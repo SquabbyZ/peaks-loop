@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.3.8 — 2026-11-28
+
+**版本级别**：**patch**（修复采集时机：客户端渲染的页面在渲染完成前被测量）。
+
+- **就绪判定**：导航与测量之间新增有界的三段等待——`networkidle`（≤5s，超时继续）→ 字体 + 一帧 →（仅 fidelity）等第一个 `data-peaks-object`（≤15s）→ DOM 变动静默 300ms（≤5s）。观察结果记录为 `settledMs / markersFound / timedOut`，**不参与指纹**（同一文档两次读指纹相同）。
+- **影响面**：不只是 `design fidelity` 误判，`design layout build` 在 CSR 应用上同样只能量到空壳。
+- **不掩盖缺失**：真正没有标记的页面仍然 `fail`，且失败原因写明"等待 Xms 后 `[data-peaks-object]` 仍未出现"。
+- **浏览器缺失**：仍 `blocked`，但给出 `npx playwright install chromium`。
+- 实测：700ms 后才注入标记的页面，修复前 `fail / paired=0 / missing=1`，修复后 `pass / paired=2 / anchor=1 / token=1`。
+
 ## 4.3.7 — 2026-11-28
 
 **版本级别**：**minor**（新增设计还原度测量与门禁、按栈加严的审查维度、race/design 车道并行、跨包调度边；不改既有门禁的 accepted verdict 集合，`backCompatUntil` 不变）。
