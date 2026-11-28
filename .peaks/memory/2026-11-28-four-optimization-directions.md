@@ -1,6 +1,6 @@
 ---
 name: 2026-11-28-four-optimization-directions
-description: Four user-chosen directions shipped in 24h mode (design fidelity, stack-aware gates, race-lane parallelism, repo-aware slicing) across 11 slices / 15 commits; records the two invisible defects they exposed (reviewer policy 'feat' vs 'feature'; the scheduler dropping every bare specifier) and the residuals deliberately left (runtime-contract coupling, fidelity role advisory, real-project calibration).
+description: Four user-chosen directions shipped in 24h mode (design fidelity, stack-aware gates, race-lane parallelism, repo-aware slicing), released as v4.3.7 on 2026-11-28 (21 commits, registry 6/6 verified); records the two invisible defects they exposed (reviewer policy 'feat' vs 'feature'; the scheduler dropping every bare specifier), the two long-standing defects fixed with them (api-surface Windows zero-scan + Linux maxBuffer; mutation kill rate 56.2%→84.3%), the node:http/readonly-proof regression CI caught, and the residuals deliberately left.
 kind: project
 ---
 
@@ -38,11 +38,50 @@ sub-agents and verified by the orchestrator before each commit.
    landed in one `parallelizableWithinBatch: true` batch with zero DAG edges — even though codegraph
    itself knew the plain-import edge.
 
+## Released as v4.3.7 (2026-11-28)
+
+Commit `06859e47 chore(release): v4.3.7`, tag `v4.3.7`, `publish.yml` run 46147439457 success.
+Every exact-version URL was polled until 200 — the registry lagged ~3 minutes and one sub-package
+answered before the root did, so a single early check would have read as a failed release:
+
+```
+peaks-loop 4.3.7 · shared 0.0.130 · mut 0.1.95 · shared-channel 0.0.98
+workspace-runtime 0.0.15 · internal-runtime 0.0.81 · dist-tags.latest = 4.3.7
+```
+
+The four-layer `release precheck` was ok on all layers before tagging (rootVsShared, tagCollision,
+changesetStaged, workspaceLockstep). Root was bumped **with** all five publishable packages by
+`scripts/bump-version.mjs --to 4.3.7` — the 4.3.6 release failed precisely because only the root
+was bumped.
+
+## Two long-standing defects fixed in the same release
+
+- **`scan api-surface`**: two bugs. On Windows `path.relative` returns backslashes while the scanner
+  filters with `startsWith('src/...')`, so every count was 0 — and the integration test only
+  asserted "the counts are integers", which 0 is, so it was fake-green locally. On Linux the scan
+  did find files and the pretty-printed envelope (1,101,280 bytes) exceeded `execFileSync`'s default
+  1 MiB maxBuffer; ENOBUFS has no numeric status and the harness mapped it to exit 1. Fixed by
+  normalising to POSIX separators (the precedent in `orphan-service.ts`), raising the buffer,
+  asserting `cli > 0 && service > 0`, and putting stderr into the failure message.
+- **Mutation kill rate** 56.2% → 84.3% (threshold 80%): boundary assertions instead of weak
+  `toBeDefined`/`toBeTruthy` — epsilon equality, touching/side-by-side/reversed/overlapping pairs,
+  whitespace collapse, empty-string/empty-object defaults; 24 remaining mutants are equivalent or
+  unreachable and each is named.
+
+## The regression this work introduced, and how CI caught it
+
+`fidelity-static-server` imports `node:http` at module top level and was reached statically from
+`_register.ts`, so every command loaded it at startup. The read-only proof replaces `node:http`'s
+namespace with a loader hook to prove "no network", so under that proof **every** command died with
+`does not provide an export named 'createServer'`. Fixed by dynamic-importing the server only on the
+file-prototype branch, with a comment explaining why it must stay lazy. This is the argument for
+keeping the readonly proof green: it is the only check that would notice.
+
 ## Verified at close
 
 Whole-repo gate held with lower ceilings than at start (eslint findings 1663→1658, files over cap
-77→76, excess lines 21461→21157); `tests/unit` 826 files / 9237 pass; affected integration 8 files
-/ 46 pass; red-rule and BDD ratchet green.
+77→76, excess lines 21461→21157); `tests/unit` 829 files / 9264 pass; affected integration suites
+green; CI on the release commit success; red-rule and BDD ratchet green.
 
 ## Deliberately not done
 

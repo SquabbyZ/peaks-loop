@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-27T23:49:14.407Z",
+  "updatedAt": "2026-11-28T13:11:04.465Z",
   "hot": {
     "rule": [
       {
@@ -3551,7 +3551,7 @@
         "description": "Every direction ran a grilling pass first (user pre-authorized \"all recommendations\"), then slices were implemented b...",
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-11-28-four-optimization-directions.md",
         "sourceArtifact": null,
-        "updatedAt": "2026-11-27"
+        "updatedAt": "2026-11-28"
       },
       {
         "name": "24h-loop-audit-2026-07-28",
