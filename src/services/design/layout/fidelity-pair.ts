@@ -22,6 +22,7 @@ export type Side = {
   elements: readonly LayoutElement[];
   byId: ReadonlyMap<string, LayoutElement>;
   duplicates: readonly Duplicate[];
+  readiness?: LayoutGeometry['readiness'] | undefined;
 };
 
 function countIds(geometry: LayoutGeometry): Map<string, number> {
@@ -47,7 +48,17 @@ export function sideOf(geometry: LayoutGeometry): Side {
     if (id === undefined || duplicated.has(id) || byId.has(id)) continue;
     byId.set(id, element);
   }
-  return { elements: geometry.elements, byId, duplicates };
+  return { elements: geometry.elements, byId, duplicates, readiness: geometry.readiness };
+}
+
+/** Why an identity is absent; a timed-out wait names how long it spent. */
+function absentText(side: Side): string {
+  const readiness = side.readiness;
+  if (readiness === undefined || !readiness.timedOut) return 'absent';
+  return (
+    `absent (readiness waited ${String(readiness.settledMs)}ms for ` +
+    'data-peaks-object and none appeared)'
+  );
 }
 
 export type FailureInput = {
@@ -95,7 +106,7 @@ export function presenceFailures(
         objectId: id,
         property: 'data-peaks-object',
         expected: 'present',
-        actual: 'absent'
+        actual: absentText(implementation)
       })
     );
   }

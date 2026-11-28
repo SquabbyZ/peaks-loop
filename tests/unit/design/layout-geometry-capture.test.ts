@@ -15,6 +15,7 @@ import { serializeEntry } from '../../../src/services/design/layout/layout-graph
 import { parseEntry } from '../../../src/services/design/layout/layout-graph-parse.js';
 import {
   captureLayoutGeometry,
+  captureLayoutPage,
   LAYOUT_CAPTURE_VERSION,
   LAYOUT_GEOMETRY_SCRIPT,
   LAYOUT_READY_SCRIPT,
@@ -22,6 +23,12 @@ import {
   type LayoutGeometry,
   type PlaywrightBrowser
 } from '../../../src/services/design/layout/layout-geometry.js';
+import {
+  LAYOUT_MARKER_SELECTOR,
+  LAYOUT_MARKER_TIMEOUT_MS,
+  layoutSettleScript,
+  type LayoutReadiness
+} from '../../../src/services/design/layout/layout-readiness.js';
 import { readSpacingTokens } from '../../../src/services/design/layout/layout-tokens.js';
 
 declareDimensions(
@@ -150,7 +157,10 @@ function measuredByScript(elements: FakeElement[]): LayoutElement[] {
 }
 
 /** A browser seam that executes the real scripts and records each evaluation. */
-function scriptedLauncher(elements: FakeElement[]): {
+function scriptedLauncher(
+  elements: FakeElement[],
+  readiness: LayoutReadiness = { settledMs: 7, markersFound: 0, timedOut: false }
+): {
   launch: () => Promise<PlaywrightBrowser>;
   calls: string[];
 } {
@@ -159,8 +169,9 @@ function scriptedLauncher(elements: FakeElement[]): {
     goto: async (): Promise<unknown> => undefined,
     evaluate: async <T>(expression: string): Promise<T> => {
       calls.push(expression);
-      const value: unknown =
-        expression === LAYOUT_GEOMETRY_SCRIPT ? measuredByScript(elements) : true;
+      let value: unknown = readiness;
+      if (expression === LAYOUT_GEOMETRY_SCRIPT) value = measuredByScript(elements);
+      else if (expression === LAYOUT_READY_SCRIPT) value = true;
       return value as T;
     },
     close: async (): Promise<void> => undefined
@@ -211,15 +222,70 @@ describe('(render) what one element records', () => {
 });
 
 describe('(behavior) the pre-measure wait', () => {
-  it('when a page is captured, should await fonts and one frame before measuring', async () => {
+  it('when a page is captured, should settle before measuring it', async () => {
     // given: a browser seam that records every evaluation
     // when: the capture runs
-    // then: the ready script is evaluated first, then the geometry script
+    // then: fonts and a frame, then the bounded settle script, then geometry
     const { launch, calls } = scriptedLauncher(plainPage('Waiting'));
     await captureLayoutGeometry({ route: '/', url: URL, viewport: VIEWPORT, launch });
-    expect(calls).toEqual([LAYOUT_READY_SCRIPT, LAYOUT_GEOMETRY_SCRIPT]);
+    expect(calls).toHaveLength(3);
+    expect(calls[0]).toBe(LAYOUT_READY_SCRIPT);
+    expect(calls[1]).toContain('MutationObserver');
+    expect(calls[2]).toBe(LAYOUT_GEOMETRY_SCRIPT);
     expect(LAYOUT_READY_SCRIPT).toContain('document.fonts.ready');
     expect(LAYOUT_READY_SCRIPT).toContain('requestAnimationFrame');
+  });
+});
+
+describe('(behavior) the bounded readiness gate', () => {
+  it('when the caller does not wait for markers, should settle without watching them', () => {
+    // given: a capture that did not request a marker wait
+    // when: the settle script is built
+    // then: it observes mutations but never names the marker selector
+    const script = layoutSettleScript(false);
+    expect(script).toContain('MutationObserver');
+    expect(script).not.toContain(LAYOUT_MARKER_SELECTOR);
+  });
+
+  it('when the caller waits for markers, should bound the wait at the constant', () => {
+    // given: a capture that pairs on markers
+    // when: the settle script is built
+    // then: it watches the selector for the recorded bound
+    const script = layoutSettleScript(true);
+    expect(script).toContain(JSON.stringify(LAYOUT_MARKER_SELECTOR));
+    expect(script).toContain(String(LAYOUT_MARKER_TIMEOUT_MS));
+  });
+
+  it('when a marker wait timed out, should record the wait and the timeout', async () => {
+    // given: a settle report with no marker after the bound
+    // when: the capture runs and asks for markers
+    // then: the geometry carries the observed duration and the timeout
+    const readiness: LayoutReadiness = {
+      settledMs: LAYOUT_MARKER_TIMEOUT_MS,
+      markersFound: 0,
+      timedOut: true
+    };
+    const { launch } = scriptedLauncher(plainPage('Absent'), readiness);
+    const result = await captureLayoutPage({
+      route: '/',
+      url: URL,
+      viewport: VIEWPORT,
+      waitForMarkers: true,
+      launch
+    });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.page.geometry.readiness).toEqual(readiness);
+  });
+
+  it('when markers were never requested, should not claim a timeout', async () => {
+    // given: a settle report whose timeout flag is only meaningful on request
+    // when: the capture runs without a marker wait
+    // then: the recorded readiness reports no marker timeout
+    const readiness: LayoutReadiness = { settledMs: 20, markersFound: 0, timedOut: true };
+    const { launch } = scriptedLauncher(plainPage('Quiet'), readiness);
+    const result = await captureLayoutPage({ route: '/', url: URL, viewport: VIEWPORT, launch });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.page.geometry.readiness?.timedOut).toBe(false);
   });
 });
 

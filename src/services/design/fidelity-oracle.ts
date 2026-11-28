@@ -36,6 +36,7 @@ export type FidelityCaptureFn = (input: {
   url: string;
   viewport: Viewport;
   mode: FidelityMode;
+  waitForMarkers?: boolean;
 }) => Promise<LayoutPageResult>;
 
 export type FidelityOracleInput = {
@@ -57,8 +58,14 @@ export function layoutCapture(input: {
   route: string;
   url: string;
   viewport: Viewport;
+  waitForMarkers?: boolean;
 }): Promise<LayoutPageResult> {
-  return captureLayoutPage({ route: input.route, url: input.url, viewport: input.viewport });
+  return captureLayoutPage({
+    route: input.route,
+    url: input.url,
+    viewport: input.viewport,
+    waitForMarkers: input.waitForMarkers === true
+  });
 }
 
 type Captured =
@@ -77,7 +84,8 @@ async function capturePair(
       route: input.route,
       url: prototypeUrl,
       viewport,
-      mode: input.mode
+      mode: input.mode,
+      waitForMarkers: true
     });
     if (!proto.ok) {
       return {
@@ -89,7 +97,8 @@ async function capturePair(
       route: input.route,
       url: implementationUrl,
       viewport,
-      mode: input.mode
+      mode: input.mode,
+      waitForMarkers: true
     });
     if (!impl.ok) {
       return {

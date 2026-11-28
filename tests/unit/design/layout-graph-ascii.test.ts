@@ -93,6 +93,18 @@ describe('(behavior) fingerprints and freshness', () => {
     );
   });
 
+  it('when two reads differ only in readiness, should produce the same fingerprint', () => {
+    // given: one document recorded after a quiet settle and one after a timed-out marker wait
+    // when: both captures are fingerprinted
+    // then: the wait never enters the digest that identifies the document
+    const settled = geometryOf('aligned');
+    settled.readiness = { settledMs: 120, markersFound: 2, timedOut: false };
+    const timedOut = geometryOf('aligned');
+    timedOut.readiness = { settledMs: 15_000, markersFound: 0, timedOut: true };
+    expect(geometryFingerprint(settled)).toBe(geometryFingerprint(timedOut));
+    expect(geometryFingerprint(settled)).toBe(geometryFingerprint(geometryOf('aligned')));
+  });
+
   it('when a computed padding moves, should change the fingerprint', () => {
     // given: the aligned document and a copy with one padding changed by a whole pixel
     // when: both are fingerprinted

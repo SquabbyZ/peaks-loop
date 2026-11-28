@@ -423,7 +423,10 @@ describe('(integration) the contract and the capture seam', () => {
       }
     });
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toContain('could not launch');
+    if (!result.ok) {
+      expect(result.reason).toContain('could not launch');
+      expect(result.reason).toContain('npx playwright install chromium');
+    }
   });
 
   it('when the page navigation fails, should return a reason instead of throwing', async () => {

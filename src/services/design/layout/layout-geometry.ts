@@ -7,6 +7,10 @@
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 
+import { settlePage, type LayoutReadiness } from './layout-readiness.js';
+
+export { LAYOUT_READY_SCRIPT } from './layout-readiness.js';
+
 export type Viewport = { width: number; height: number };
 
 export type PaddingSides = { top: number; right: number; bottom: number; left: number };
@@ -52,6 +56,8 @@ export type LayoutGeometry = {
   viewport: Viewport;
   /** Absent in captures that predate versioning, which read as not current. */
   captureVersion?: string;
+  /** What the readiness gate waited for; absent on captures that predate it. */
+  readiness?: LayoutReadiness;
   elements: LayoutElement[];
 };
 
@@ -86,17 +92,14 @@ export type LayoutCaptureInput = {
   viewport: Viewport;
   /** One page action, a CSS selector to click, performed after navigation. */
   click?: string;
+  /** Wait for the first `[data-peaks-object]` before settling; off by default. */
+  waitForMarkers?: boolean;
   /** Injected by a unit test so no test launches a browser. */
   launch?: () => Promise<PlaywrightBrowser>;
 };
 
 /** Subtree text is capped so one huge page cannot bloat the fingerprint input. */
 export const LAYOUT_TEXT_CAP = 200;
-
-/** Settle before measuring: webfonts, then one frame; exported for the capture test. */
-export const LAYOUT_READY_SCRIPT =
-  '(async () => { await document.fonts.ready; await new Promise((done) => ' +
-  'requestAnimationFrame(() => done(true))); return true; })()';
 
 /**
  * All elements in document order, each with a parent index into the SAME
@@ -233,7 +236,7 @@ async function capturePage(
   } catch (error) {
     return {
       ok: false,
-      reason: `the layout capture browser could not launch (${errorText(error)})`
+      reason: `the layout capture browser could not launch (${errorText(error)}); run \`npx playwright install chromium\``
     };
   }
   try {
@@ -250,13 +253,14 @@ async function capturePage(
           return { ok: false, reason: `the declared action found no element for ${input.click}` };
         }
       }
-      await page.evaluate<boolean>(LAYOUT_READY_SCRIPT);
+      const readiness = await settlePage(page, input.waitForMarkers === true);
       const elements = await page.evaluate<LayoutElement[]>(LAYOUT_GEOMETRY_SCRIPT);
       const html = withHtml ? await page.evaluate<string>(LAYOUT_HTML_SCRIPT) : '';
       const geometry: LayoutGeometry = {
         route: input.route,
         viewport: input.viewport,
         captureVersion: LAYOUT_CAPTURE_VERSION,
+        readiness,
         elements
       };
       return { ok: true, page: { geometry, html } };
