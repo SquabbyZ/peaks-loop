@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.3.9 — 2026-11-29
+
+**版本级别**：**patch**（还原度结论新增采样覆盖说明；不改变任何判定）。
+
+- **`sampling: { paired, marked, visible }`**：配对数、实现侧带 `data-peaks-object` 的元素数、以及实现侧的可见对象数。取**覆盖最少的视口**上报，避免一个标记齐全的断点稀释另一个标记稀疏的断点。
+- **人话提示**：当 `paired < visible` 时，工件与信封会写 `only 1 of 3 visible objects were compared; 1 carried a data-peaks-object marker`。`paired === visible` 时该段不出现。
+- **判定完全不变**：阈值、`pass/fail/blocked`、原型 sha256 绑定都不动；`sampling` 不参与评分、不进入指纹。
+- 起因：真实项目得到 `score=1, paired=1`，读数容易被理解为整页满分；实际只比对了一个根节点。
+
 ## 4.3.8 — 2026-11-28
 
 **版本级别**：**patch**（修复采集时机：客户端渲染的页面在渲染完成前被测量）。
