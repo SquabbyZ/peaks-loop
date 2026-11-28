@@ -77,6 +77,26 @@ namespace with a loader hook to prove "no network", so under that proof **every*
 file-prototype branch, with a comment explaining why it must stay lazy. This is the argument for
 keeping the readonly proof green: it is the only check that would notice.
 
+## 4.3.8 — the capture-timing defect a real project exposed (2026-11-28)
+
+The user ran `peaks design fidelity` on a real React app: `fail / paired=0 / missing=1`,
+`missing-object chunk-workbench actual=absent`, while the attribute was demonstrably in the DOM.
+Root cause was not the marker but the **clock**: the capture measured at `load` + webfonts + one
+frame, which on any client-rendered app is the empty shell before hydration. `design layout build`
+had the same defect on CSR apps and reported no error at all.
+
+Fixed in `0a2a5879` with a bounded readiness gate between navigation and measurement —
+`networkidle` (≤5s, timeout continues) → fonts + one frame → (fidelity only) first
+`[data-peaks-object]` (≤15s) → mute window (300ms, bound 5s). The marker wait runs **before** the
+quiet window on purpose: an unrendered shell is already quiet. Observations are recorded as
+`settledMs / markersFound / timedOut` and never hashed, so two reads of one document still
+fingerprint the same. A page that never renders a marker still fails, and the failure names how long
+it waited.
+
+Released as **v4.3.8** (`618083cd`), publish run 46161753469 success; all six exact-version URLs
+verified 200 (`peaks-loop 4.3.8`, shared 0.0.131, mut 0.1.96, shared-channel 0.0.99,
+workspace-runtime 0.0.16, internal-runtime 0.0.82), `dist-tags.latest = 4.3.8`.
+
 ## Verified at close
 
 Whole-repo gate held with lower ceilings than at start (eslint findings 1663→1658, files over cap
