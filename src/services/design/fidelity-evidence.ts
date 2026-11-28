@@ -127,9 +127,18 @@ function viewportLine(score: ViewportScore): string {
     `- ${score.viewport}: ${score.verdict} score=${String(score.score)} ` +
     `anchor=${String(score.anchorScore)} token=${String(score.tokenScore)} ` +
     `role=${String(score.roleScore)} paired=${String(score.paired)} ` +
+    `marked=${String(score.marked)} visible=${String(score.visible)} ` +
     `missing=${String(score.missing)} extra=${String(score.extra)} ` +
     `duplicate=${String(score.duplicate)}`
   );
+}
+
+/** The result-level coverage line, plus its caveat when coverage was partial. */
+function samplingLines(sampling: FidelityResult['sampling']): string[] {
+  const head =
+    `sampling: paired=${String(sampling.paired)} marked=${String(sampling.marked)} ` +
+    `visible=${String(sampling.visible)}`;
+  return sampling.note === undefined ? [head] : [head, `sampling-note: ${sampling.note}`];
 }
 
 function failureLine(failure: FidelityFailure): string {
@@ -160,6 +169,9 @@ export function renderFidelityMarkdown(result: FidelityResult, meta: FidelityEvi
     '',
     '## Viewports',
     ...(result.viewports.length === 0 ? ['- (none)'] : result.viewports.map(viewportLine)),
+    '',
+    '## Sampling',
+    ...samplingLines(result.sampling),
     '',
     '## Failures',
     ...linesOf(result.failures),

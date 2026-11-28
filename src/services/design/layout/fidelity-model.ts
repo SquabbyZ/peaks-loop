@@ -42,10 +42,31 @@ export type FidelityFailure = {
   actual: string;
 };
 
+/**
+ * How much of the implementation's visible surface the comparison actually
+ * covered. A perfect score over one paired node says nothing about the objects
+ * that never carried a marker; this record says so without judging. It is
+ * reported evidence only: no score, threshold or verdict reads it.
+ */
+export type FidelitySampling = {
+  /** Objects carrying `data-peaks-object` on both sides and paired successfully. */
+  paired: number;
+  /** Implementation-side elements carrying `data-peaks-object`. */
+  marked: number;
+  /** Implementation-side visual objects, by the layout graph's own cut. */
+  visible: number;
+  /** Present only when `paired < visible`; never a verdict input. */
+  note?: string;
+};
+
 export type ViewportScore = {
   viewport: string;
   verdict: 'pass' | 'fail';
   paired: number;
+  /** Implementation-side elements carrying `data-peaks-object`. */
+  marked: number;
+  /** Implementation-side visual objects, by the layout graph's own cut. */
+  visible: number;
   missing: number;
   extra: number;
   duplicate: number;
@@ -84,9 +105,57 @@ export type FidelityResult = {
   prototype: FidelityPrototype | null;
   implementation: { url: string } | null;
   viewports: ViewportScore[];
+  /**
+   * Coverage from the viewport with the least paired-to-visible share, so a
+   * fully covered viewport cannot dilute an under-covered one. It is the same
+   * page-level statement the caveat needs; per-viewport counts stay on each
+   * `ViewportScore`. Never a verdict input.
+   */
+  sampling: FidelitySampling;
   failures: FidelityFailure[];
   roleMismatches: FidelityFailure[];
 };
+
+/**
+ * The plain-language caveat carried by the artifact and the envelope: a
+ * complete score over one node invites reading it as the whole page. It is
+ * null when the comparison covered every visible object.
+ */
+export function samplingNote(paired: number, marked: number, visible: number): string | null {
+  if (paired >= visible) return null;
+  return (
+    `only ${String(paired)} of ${String(visible)} visible objects were compared; ` +
+    `${String(marked)} carried a data-peaks-object marker`
+  );
+}
+
+/** Fold per-viewport scores into the one coverage record the result carries. */
+export function summarizeSampling(viewports: readonly ViewportScore[]): FidelitySampling {
+  const first = viewports[0];
+  if (first === undefined) return emptySampling();
+  let worst = first;
+  let worstCoverage = coverageOf(first);
+  for (const viewport of viewports.slice(1)) {
+    const coverage = coverageOf(viewport);
+    if (coverage < worstCoverage) {
+      worst = viewport;
+      worstCoverage = coverage;
+    }
+  }
+  const note = samplingNote(worst.paired, worst.marked, worst.visible);
+  const record = { paired: worst.paired, marked: worst.marked, visible: worst.visible };
+  return note === null ? record : { ...record, note };
+}
+
+/** Paired share of the visible objects; a page with none to cover is complete. */
+function coverageOf(score: ViewportScore): number {
+  return score.visible === 0 ? 1 : score.paired / score.visible;
+}
+
+/** The coverage record for a run that captured nothing to compare. */
+export function emptySampling(): FidelitySampling {
+  return { paired: 0, marked: 0, visible: 0 };
+}
 
 export function viewportText(viewport: Viewport): string {
   return `${String(viewport.width)}x${String(viewport.height)}`;
@@ -107,6 +176,7 @@ export function notApplicableFidelity(route: string, mode: FidelityMode): Fideli
     prototype: null,
     implementation: null,
     viewports: [],
+    sampling: emptySampling(),
     failures: [],
     roleMismatches: []
   };
@@ -122,6 +192,7 @@ export function blockedFidelity(route: string, mode: FidelityMode, reason: strin
     prototype: null,
     implementation: null,
     viewports: [],
+    sampling: emptySampling(),
     failures: [],
     roleMismatches: []
   };

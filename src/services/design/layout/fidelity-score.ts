@@ -13,6 +13,7 @@ import {
   type ViewportScore
 } from './fidelity-model.js';
 import { pairOutcome, presenceFailures, sideOf, type Side } from './fidelity-pair.js';
+import { selectObjects } from './layout-cut.js';
 import type { LayoutElement, LayoutGeometry, Viewport } from './layout-geometry.js';
 import type { SpacingToken } from './layout-tokens.js';
 
@@ -113,10 +114,16 @@ export function scoreViewport(input: ScoreInput): ViewportScore {
   const duplicate = presence.filter((entry) => entry.failureClass === 'duplicate-object').length;
   const anchorScore = share(tally.anchor, tally.pairs);
   const tokenScore = share(tally.token, tally.pairs);
+  const marked = input.implementation.elements.filter(
+    (element) => element.peaks?.object !== undefined
+  ).length;
+  const visible = selectObjects(input.implementation.elements).size;
   return {
     viewport: viewportText(input.viewport),
     verdict: verdictOf({ missing, extra, duplicate, anchorScore, tokenScore }),
     paired: tally.pairs,
+    marked,
+    visible,
     missing,
     extra,
     duplicate,

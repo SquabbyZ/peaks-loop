@@ -16,6 +16,7 @@ import {
   blockedFidelity,
   notApplicableFidelity,
   objectMarkers,
+  summarizeSampling,
   viewportText,
   type FidelityMode,
   type FidelityPrototype,
@@ -155,6 +156,7 @@ function assemble(
     prototype,
     implementation: { url: implementationUrl },
     viewports: [...viewports],
+    sampling: summarizeSampling(viewports),
     failures: viewports.flatMap((score) => score.failures),
     roleMismatches: viewports.flatMap((score) => score.roleMismatches)
   };
