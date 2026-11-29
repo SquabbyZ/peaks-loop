@@ -131,8 +131,9 @@ function byId(a: FloorProbeResult, b: FloorProbeResult): number {
 const MIN_PROBES = 3;
 
 function floorVerdict(total: number, failed: number): FloorReport['verdict'] {
+  if (failed > 0) return 'fail';
   if (total < MIN_PROBES) return 'insufficient-evidence';
-  return failed > 0 ? 'fail' : 'pass';
+  return 'pass';
 }
 
 export function runFloorBenchmark(probes: readonly FloorProbe[]): FloorReport {

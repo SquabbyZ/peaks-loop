@@ -59,15 +59,31 @@ describe('Scenario: behavior — floor benchmark', () => {
     expect(report.verdict).toBe('pass');
   });
 
-  it('when fewer than three probes run, should report insufficient evidence rather than pass', () => {
-    // given: two passing probes and, separately, a failing pair
+  it('when fewer than three probes run, should report insufficient evidence only when none failed', () => {
+    // given: two passing probes and, separately, a two-probe pair with one failure
     // when: runFloorBenchmark runs each pair
-    // then: both verdicts are insufficient-evidence, never pass and never fail
+    // then: the all-pass pair is insufficient-evidence and the failing pair is fail
     const passingPair = runFloorBenchmark(BUILT_IN_PROBES.slice(0, 2));
     expect(passingPair.total).toBe(2);
     expect(passingPair.verdict).toBe('insufficient-evidence');
     const failingPair = runFloorBenchmark([makeProbe('probe-a'), makeProbe('probe-b', false)]);
-    expect(failingPair.verdict).toBe('insufficient-evidence');
+    expect(failingPair.verdict).toBe('fail');
+  });
+
+  it('when one of only two probes throws, should report fail rather than insufficient evidence', () => {
+    // given: one passing probe and one that throws
+    // when: runFloorBenchmark runs the pair
+    // then: the failed probe wins and the verdict is fail
+    const throwing: FloorProbe = {
+      id: 'probe-throws',
+      statement: 'a probe that throws',
+      run: () => {
+        throw new Error('probe exploded');
+      }
+    };
+    const report = runFloorBenchmark([makeProbe('probe-a'), throwing]);
+    expect(report.verdict).toBe('fail');
+    expect(report.failed).toBe(1);
   });
 
   it('when a probe throws, should record it failed and keep running the others', () => {

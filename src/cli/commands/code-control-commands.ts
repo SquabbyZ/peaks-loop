@@ -47,6 +47,7 @@ import {
   type SliceDeclaration
 } from '../../services/control/slice-declaration.js';
 import { registerCodeControlEvidenceCommand } from './code-control-evidence-command.js';
+import { registerCodeControlFloorCommand } from './code-control-floor-command.js';
 import { registerCodeControlRetroCommand } from './code-control-retro-command.js';
 
 const SAFE_RID = /^[A-Za-z0-9._-]+$/;
@@ -228,4 +229,5 @@ export function registerCodeControlCommands(code: Command, io: ProgramIO): void 
   registerSliceCommands(control, io);
   registerCodeControlEvidenceCommand(control, io);
   registerCodeControlRetroCommand(control, io);
+  registerCodeControlFloorCommand(control, io);
 }
