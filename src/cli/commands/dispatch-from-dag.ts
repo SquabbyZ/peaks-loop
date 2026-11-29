@@ -28,6 +28,7 @@
 import { type ProgramIO, printResult } from '../cli-helpers.js';
 import type { SliceDag } from '../../services/dispatch/slice-dag.js';
 
+import { loadDispatchCriteria } from './dispatch-criteria-source.js';
 import { buildDagSuccessEnvelope } from './dispatch-dag-envelope.js';
 import { emitDagFailure } from './dispatch-dag-failure.js';
 import {
@@ -169,7 +170,7 @@ async function runLevels(run: DagRun): Promise<void> {
     dispatcher: dispatched.dispatcher,
     ids,
     emissions,
-    criteria: []
+    criteria: loadDispatchCriteria(ids.projectRoot, lane)
   });
   const writeContractFn = makeNoopWriter(runtime.hashContract, ids.sid);
   try {
