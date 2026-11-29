@@ -270,6 +270,8 @@ export function emitDispatchEvent(opts: {
   projectRoot: string;
   role: ObservabilitySubagentRole;
   status?: 'queued' | 'running' | 'done' | 'failed';
+  /** The slice this dispatch belongs to; written as the event's top-level `sliceRid`. */
+  rid?: string;
 }): EmitResult {
   return emitObservabilityEvent(
     {
@@ -278,6 +280,7 @@ export function emitDispatchEvent(opts: {
       sessionId: opts.sessionId,
       category: 'dispatch',
       role: opts.role,
+      ...(opts.rid !== undefined ? { sliceRid: opts.rid } : {}),
       detail: { status: opts.status ?? 'done' }
     },
     { projectRoot: opts.projectRoot }

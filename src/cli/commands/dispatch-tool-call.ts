@@ -143,6 +143,7 @@ function emitDispatchObservability(input: DispatchObservabilityInput): void {
       sessionId: sid,
       category: 'dispatch',
       ...(knownRole !== null ? { role: knownRole } : {}),
+      sliceRid: rid,
       detail: {
         requestId: rid,
         ide: adapter.subAgentDispatcher.label,

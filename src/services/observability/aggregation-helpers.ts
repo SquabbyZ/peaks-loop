@@ -30,6 +30,25 @@ export function artifactRole(event: ObservabilityEvent): string {
   return typeof detail.artifactRole === 'string' ? detail.artifactRole : '';
 }
 
+/**
+ * The slice a `dispatch` event belongs to, or null when it names none.
+ *
+ * Reads the top-level `sliceRid` the emitter writes, then falls back to
+ * `detail.requestId` — the field the real dispatch site writes and the only one
+ * legacy events carry, so an event whose role was dropped is still attributable.
+ * A non-dispatch event names no dispatch slice, so it never attributes.
+ */
+export function dispatchRid(event: ObservabilityEvent): string | null {
+  if (event.category !== 'dispatch') {
+    return null;
+  }
+  if (typeof event.sliceRid === 'string') {
+    return event.sliceRid;
+  }
+  const requestId = event.detail['requestId'];
+  return typeof requestId === 'string' ? requestId : null;
+}
+
 export function transitionTo(event: ObservabilityEvent): string | null {
   const detail = event.detail as { to?: unknown };
   return typeof detail.to === 'string' ? detail.to : null;
