@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T15:58:46.781Z",
+  "updatedAt": "2026-11-29T10:26:16.227Z",
   "hot": {
     "rule": [
       {
@@ -2046,6 +2046,14 @@
         "updatedAt": "2026-10-28"
       },
       {
+        "name": "an-over-cap-file-cannot-grow-pay-for-new-lines-by-extracting",
+        "kind": "lesson",
+        "description": "In peaks-loop the  file-size cap is 300 raw lines (, i.e.",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\an-over-cap-file-cannot-grow-pay-for-new-lines-by-extracting.md",
+        "sourceArtifact": ".peaks/_runtime/2026-11-29-session-5c8e65/txt/handoff.md",
+        "updatedAt": "2026-11-29"
+      },
+      {
         "name": "auto-compact context probe 根因修复 — 三级链全断 + vendor-neutral + token-based 模型感知校准",
         "kind": "lesson",
         "description": "auto-compact context probe 根因修复 > **优先级**：项目级 lesson。任何 context-probe / auto-compact 改动必须遵守本文三条约束：(1) fallback 必须 ada...",
@@ -2452,6 +2460,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\refactoring-a-guard-into-pieces-needs-an-arm-that-can-see-the-difference.md",
         "sourceArtifact": ".peaks/_runtime/2026-09-29-session-b7cf21/rd/requests/2026-10-02-wave9-generator-split-repair1.md",
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "regenerate-the-gate-baseline-after-git-add-not-before",
+        "kind": "lesson",
+        "description": "counts the tree through , so a new file that exists only in the working tree is invisible to it.",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\regenerate-the-gate-baseline-after-git-add-not-before.md",
+        "sourceArtifact": ".peaks/_runtime/2026-11-29-session-5c8e65/txt/handoff.md",
+        "updatedAt": "2026-11-29"
       },
       {
         "name": "regenerate-the-gate-baseline-after-the-last-line-count-edit-not-before",
@@ -2922,6 +2938,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\run-the-typecheck-config-that-includes-the-tests.md",
         "sourceArtifact": ".peaks/_runtime/2026-09-10-session-528a63/txt/handoff-s4.md",
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "the-peaks-cmd-shim-rejects-newline-arguments-pass-a-single-line-plus-a-brief-file",
+        "kind": "technical-pattern",
+        "description": "fails with  because the Windows  shim cannot carry a newline in an argument (recorded as an open defect in  §7.12).",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\the-peaks-cmd-shim-rejects-newline-arguments-pass-a-single-line-plus-a-brief-file.md",
+        "sourceArtifact": ".peaks/_runtime/2026-11-29-session-5c8e65/txt/handoff.md",
+        "updatedAt": "2026-11-29"
       }
     ],
     "project-rule": [

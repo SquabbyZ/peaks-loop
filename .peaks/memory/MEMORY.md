@@ -195,7 +195,7 @@
 - [src-services-ide-module-is-the-single-source-of-truth-for-ide-aware-behavior](src-services-ide-module-is-the-single-source-of-truth-for-ide-aware-behavior.md) — The  module is the single source of truth for IDE-aware behavior.
 - [src-services-session-canonical-workspace-resolver](src-services-session-canonical-workspace-resolver.md) — is the canonical home for the per-session workspace.
 
-## lesson (181)
+## lesson (183)
 
 - [2026-06-26-unknown-sid-root-cause](archived/2026-06-26-unknown-sid-root-cause.md) — Root cause + remediation log for the  and  orphan session dirs.
 - [2026-07-28-rid-034-handoff-no-sediment-block](2026-07-28-rid-034-handoff-no-sediment-block.md) — rid-034 收尾遇 sediment 反向 — no peaks-memory:start/end 闭合块 **Date:** 2026-07-28 **Rid:** 2026-07-28-rid-034-v2-13-0-clea...
@@ -277,6 +277,7 @@
 - [an-installed-build-whose-version-string-matches-the-worktree-can-still-be-missing-every-new-file](an-installed-build-whose-version-string-matches-the-worktree-can-still-be-missing-every-new-file.md) — PATH resolution is not a build check.
 - [an-llm-facing-contract-copy-must-be-guarded-by-a-test-that-reads-the-file-itself](an-llm-facing-contract-copy-must-be-guarded-by-a-test-that-reads-the-file-itself.md) — has 21 values; the sentence telling LLMs which  values are legal advertised 7 — and the same stale sentence had been ...
 - [an-orchestrator-must-dispatch-the-prd-phase-before-rd-or-the-audits-cannot-write](an-orchestrator-must-dispatch-the-prd-phase-before-rd-or-the-audits-cannot-write.md) — In a four-slice peaks-code run (2026-10-28), the orchestrator dispatched **RD** directly and skipped the **PRD** phase.
+- [an-over-cap-file-cannot-grow-pay-for-new-lines-by-extracting](an-over-cap-file-cannot-grow-pay-for-new-lines-by-extracting.md) — In peaks-loop the  file-size cap is 300 raw lines (, i.e.
 - [auto-compact context probe 根因修复 — 三级链全断 + vendor-neutral + token-based 模型感知校准](2026-09-01-auto-compact-context-probe-root-cause.md) — auto-compact context probe 根因修复 > **优先级**：项目级 lesson。任何 context-probe / auto-compact 改动必须遵守本文三条约束：(1) fallback 必须 ada...
 - [calling-a-finding-pre-existing-without-consulting-a-prior-is-recognition-not-measurement](calling-a-finding-pre-existing-without-consulting-a-prior-is-recognition-not-measurement.md) — An RD reported that  on its five changed files showed **10 messages, all pre-existing**.
 - [codegraph 8 子任务集成 closure — 7 ship + 1 spike PARTIAL verdict (CG-006/007/001/009/005/008/002 ship; CG-003 spike 4 follow-ups)](2026-08-11-codegraph-8-subtask-integration-closure.md) — codegraph 8-子任务集成 closure > **优先级**：项目级 lesson。codegraph 集成的 future slice 必须按本 sediment 的 downstream-compat filter + ...
@@ -328,6 +329,7 @@
 - [r3-retrospective-defaults-to-index-compact](r3-retrospective-defaults-to-index-compact.md) — r3 — retrospective reads come from index.json Slice 023 (R3).
 - [real-cmdline-regression-test-for-spawn](real-cmdline-regression-test-for-spawn.md) — For any  call on Windows that goes through , assertion-only dogfood (e.g.
 - [refactoring-a-guard-into-pieces-needs-an-arm-that-can-see-the-difference](refactoring-a-guard-into-pieces-needs-an-arm-that-can-see-the-difference.md) — Three slices of wave 9 split the ratchet's own files (gate entry 1019 → 102 + 8 modules; monotonicity 672 → 125 6; ge...
+- [regenerate-the-gate-baseline-after-git-add-not-before](regenerate-the-gate-baseline-after-git-add-not-before.md) — counts the tree through , so a new file that exists only in the working tree is invisible to it.
 - [regenerate-the-gate-baseline-after-the-last-line-count-edit-not-before](regenerate-the-gate-baseline-after-the-last-line-count-edit-not-before.md) — publishes measured numbers that  asserts against the live census.
 - [registry-check-after-publish-hits-subpackage-lag](registry-check-after-publish-hits-subpackage-lag.md) — 的 dependencies 对四个子包版本做**精确 pin**。发布后立刻查 registry， /  可能仍显示旧版本（表现为 MISSING）；而 pin 指向的新版本尚不存在时， 会直接失败。等待数十秒后重查即恢复正常 ——...
 - [resolve-the-gate-that-refuses-you-and-do-not-call-the-bypass-a-decision](resolve-the-gate-that-refuses-you-and-do-not-call-the-bypass-a-decision.md) — Measured 2026-10-23 (T1 backlog campaign, rid ).
@@ -391,10 +393,11 @@
 - [2026-06-23-audit-p0-reaudit-findings](archived/2026-06-23-audit-p0-reaudit-findings.md) — 2026-06-23 audit-p0 re-audit findings (handoff after compact) archived: 2026-06-29 reason: v2.16.0-alpha change-id ax...
 - [v2-11-0-window-orphan-path-stripping-bug](archived/2026-06-26-orphan-path-stripping-bug-investigation.md) — Path-Stripping Orphan — Investigation **Date:** 2026-06-26 **Trigger:** User noticed  directory in project root after...
 
-## technical-pattern (2)
+## technical-pattern (3)
 
 - [ide-adapter-detectcurrentmodel-optional-interface-pattern](ide-adapter-detectcurrentmodel-optional-interface-pattern.md) — IdeAdapter optional  扩展模式 **日期:** 2026-07-09 **触发:** RID 003 Slice C 新增运行时探测 model Pattern 为什么这么做 1.
 - [run-the-typecheck-config-that-includes-the-tests](run-the-typecheck-config-that-includes-the-tests.md) — S4 made  a **required** member.
+- [the-peaks-cmd-shim-rejects-newline-arguments-pass-a-single-line-plus-a-brief-file](the-peaks-cmd-shim-rejects-newline-arguments-pass-a-single-line-plus-a-brief-file.md) — fails with  because the Windows  shim cannot carry a newline in an argument (recorded as an open defect in  §7.12).
 
 ## project-rule (6)
 
