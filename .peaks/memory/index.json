@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T10:26:16.227Z",
+  "updatedAt": "2026-11-29T19:54:19.358Z",
   "hot": {
     "rule": [
       {
@@ -1548,6 +1548,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\a-cli-options-parsed-name-is-not-its-flag-name.md",
         "sourceArtifact": ".peaks/_runtime/2026-10-18-session-dedff6/txt/handoff-lintidem.md",
         "updatedAt": "2026-10-18"
+      },
+      {
+        "name": "a-component-is-not-a-feature-until-its-production-caller-supplies-real-data",
+        "kind": "lesson",
+        "description": "In the criteria-injection work, three slices shipped with green tests — storage, formatting, and the prompt-injection...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\a-component-is-not-a-feature-until-its-production-caller-supplies-real-data.md",
+        "sourceArtifact": ".peaks/_runtime/2026-11-29-session-5c8e65/txt/handoff-24h.md",
+        "updatedAt": "2026-11-29"
       },
       {
         "name": "a-count-cannot-distinguish-zero-findings-from-never-ran",
