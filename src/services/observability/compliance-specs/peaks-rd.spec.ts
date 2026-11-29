@@ -35,6 +35,7 @@
  * several sections of it; each step's description names its own section.
  */
 
+import { deriveEvidenceDensity } from '../../control/evidence-density.js';
 import type { ComplianceContractGap, ComplianceSpec } from '../compliance-spec.js';
 
 /** The steps `peaks-rd` declares, as the compliance spec sees them. */
@@ -42,6 +43,11 @@ export const PEAKS_RD_SPEC: ComplianceSpec = {
   id: 'peaks-rd',
   source: 'skills/bee/peaks-rd/SKILL.md',
   owner: 'peaks-rd',
+  control: {
+    controlledQuantity: 'correctness',
+    failureCost: 'needs-discovery',
+    evidenceDensity: deriveEvidenceDensity('needs-discovery')
+  },
   steps: [
     {
       id: 'rd-request-artifact',

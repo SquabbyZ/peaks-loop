@@ -27,6 +27,12 @@
  * never touches a disk.
  */
 
+import type {
+  ControlledQuantity,
+  EvidenceDensity,
+  FailureCost
+} from '../control/control-contract-types.js';
+
 /** One step a skill declares, and the deterministic check that says it ran. */
 export type ComplianceStep = {
   /** Stable id of the step inside its spec. */
@@ -68,6 +74,19 @@ export type ComplianceStep = {
   readonly afterStep?: string;
 };
 
+/**
+ * The control contract a spec declares for its lane: what the lane is buying,
+ * how expensive a miss is, and therefore how dense the evidence must be.
+ *
+ * The density is DERIVED from the failure cost by `deriveEvidenceDensity`, not
+ * chosen here, so a spec cannot claim denser evidence than its cost requires.
+ */
+export interface ComplianceControlBlock {
+  readonly controlledQuantity: ControlledQuantity;
+  readonly failureCost: FailureCost;
+  readonly evidenceDensity: EvidenceDensity;
+}
+
 /** The steps one skill declares, and the skill they belong to. */
 export type ComplianceSpec = {
   /** Stable id of the spec. */
@@ -78,6 +97,12 @@ export type ComplianceSpec = {
   readonly owner: string;
   /** The declared steps, in the order the skill declares them. */
   readonly steps: readonly ComplianceStep[];
+  /**
+   * The lane's control contract, when the spec declares one. Optional so that
+   * every spec written before the control block existed keeps compiling and
+   * reading exactly as it did.
+   */
+  readonly control?: ComplianceControlBlock;
 };
 
 /**
@@ -95,3 +120,13 @@ export type ComplianceContractGap = {
   /** Why the contract does not name it yet. */
   readonly reason: string;
 };
+
+/**
+ * The evidence density a spec declared, or `null` when it declared none.
+ *
+ * A pure read: the earlier specs carry no control block, and they must keep
+ * being readable rather than become an error.
+ */
+export function specEvidenceDensity(spec: ComplianceSpec): EvidenceDensity | null {
+  return spec.control?.evidenceDensity ?? null;
+}
