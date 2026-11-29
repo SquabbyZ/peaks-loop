@@ -109,4 +109,31 @@ describe('Scenario: behavior — validateRetroTicket', () => {
     });
     expect(result).toEqual({ ok: false, errors: ['EMPTY_VERBATIM_CHOICE'] });
   });
+
+  it('when an unrecognised clarity still promotes a criterion, should report CRITERION_FORBIDDEN', () => {
+    // given: a ticket whose clarity is outside the three known values and promotes a criterion
+    // when: validateRetroTicket is called
+    // then: the unknown clarity is coerced to not-reproducible, so it reports CRITERION_FORBIDDEN
+    const result = validateRetroTicket({
+      ...validTicket,
+      clarity: 'bogus',
+      promotesCriterion: true
+    });
+    expect(result).toEqual({ ok: false, errors: ['CRITERION_FORBIDDEN'] });
+  });
+
+  it('when an unrecognised layer meets a clear mechanism, should report UNRESOLVED_LAYER_REQUIRES_UNCLEAR_MECHANISM', () => {
+    // given: a ticket whose layer is outside the known values and whose mechanism is clear
+    // when: validateRetroTicket is called
+    // then: the unknown layer is coerced to unresolved, so it reports the unresolved-layer error
+    const result = validateRetroTicket({
+      ...validTicket,
+      clarity: 'clear',
+      layer: 'bogus'
+    });
+    expect(result).toEqual({
+      ok: false,
+      errors: ['UNRESOLVED_LAYER_REQUIRES_UNCLEAR_MECHANISM']
+    });
+  });
 });
