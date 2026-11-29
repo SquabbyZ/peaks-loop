@@ -163,12 +163,13 @@ async function runLevels(run: DagRun): Promise<void> {
   const { runtime, dag, levelArr, dispatched, ids, scope, fromDag, lane } = run;
   const existingContracts = runtime.listContracts(ids.projectRoot, ids.sid);
   const firstLevelIds = new Set<string>(levelArr[0] ?? []);
-  const emissions: DagEmissions = { toolCalls: [], sliceIds: [] };
+  const emissions: DagEmissions = { toolCalls: [], sliceIds: [], appliedCriteria: {} };
   const runSlice = makeCliRunner({
     firstLevelIds,
     dispatcher: dispatched.dispatcher,
     ids,
-    emissions
+    emissions,
+    criteria: []
   });
   const writeContractFn = makeNoopWriter(runtime.hashContract, ids.sid);
   try {
@@ -193,6 +194,7 @@ async function runLevels(run: DagRun): Promise<void> {
       levelsTotal: levelArr.length,
       emittedSliceIds: emissions.sliceIds,
       emittedToolCalls: emissions.toolCalls,
+      appliedCriteria: emissions.appliedCriteria,
       firstLevelWaves: planFirstLevelWaves(dag, levelArr),
       existingContractCount: existingContracts.length,
       dag,

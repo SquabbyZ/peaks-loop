@@ -8,12 +8,16 @@ import type {
 import type { SliceDag } from '../../services/dispatch/slice-dag.js';
 import type { DispatchSpec, SliceOutcome } from '../../services/code/dag-orchestrator.js';
 import type { SliceContract, WriteContractInput } from '../../services/dispatch/contract-store.js';
+import type { Criterion } from '../../services/control/criterion.js';
+import { resolveCriteriaInjection } from '../../services/control/criteria-injection.js';
 import { buildScratchPathInjection } from './dispatch-scratch-path-block.js';
 
 /** What the CLI runner collected while `runLayeredDag` walked the levels. */
 export type DagEmissions = {
   readonly toolCalls: SubAgentToolCall[];
   readonly sliceIds: string[];
+  /** Per emitted slice, the criterion ids the system put into its prompt. */
+  readonly appliedCriteria: Record<string, readonly string[]>;
 };
 
 /** The resolved IDE + sub-agent dispatcher the `--from-dag` path runs on. */
@@ -57,8 +61,10 @@ export function makeCliRunner(args: {
   dispatcher: SubAgentDispatcher;
   ids: { readonly rid: string; readonly sid: string; readonly projectRoot: string };
   emissions: DagEmissions;
+  criteria?: readonly Criterion[];
 }): (spec: DispatchSpec) => Promise<SliceOutcome> {
   const { firstLevelIds, dispatcher, ids, emissions } = args;
+  const { block: criteriaBlock, appliedIds } = resolveCriteriaInjection(args.criteria ?? []);
   return async (spec: DispatchSpec): Promise<SliceOutcome> => {
     // The scratch path is pinned HERE, in the brief the leaf receives: the DAG
     // path does not pass through the prompt composer, so without this the leaf
@@ -69,15 +75,20 @@ export function makeCliRunner(args: {
       sid: ids.sid,
       role: spec.role
     });
+    const prompt =
+      criteriaBlock === ''
+        ? `${spec.prompt}\n\n${scratch.block}`
+        : `${spec.prompt}\n\n${criteriaBlock}\n\n${scratch.block}`;
     const toolCall = dispatcher.buildToolCall({
       role: spec.role,
-      prompt: `${spec.prompt}\n\n${scratch.block}`,
+      prompt,
       requestId: ids.rid,
       sessionId: ids.sid
     });
     if (firstLevelIds.has(spec.sliceId)) {
       emissions.toolCalls.push(toolCall);
       emissions.sliceIds.push(spec.sliceId);
+      emissions.appliedCriteria[spec.sliceId] = appliedIds;
     }
     return { status: 'done', publicSurface: { exports: [], types: [], publicSignatures: [] } };
   };

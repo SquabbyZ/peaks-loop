@@ -13,6 +13,8 @@ export type DagEnvelopeInput = {
   readonly levelsTotal: number;
   readonly emittedSliceIds: readonly string[];
   readonly emittedToolCalls: readonly SubAgentToolCall[];
+  /** Per emitted slice, the criterion ids the system put into its prompt. */
+  readonly appliedCriteria: Record<string, readonly string[]>;
   readonly firstLevelWaves: unknown;
   readonly existingContractCount: number;
   readonly dag: SliceDag;
@@ -53,6 +55,7 @@ export function buildDagSuccessEnvelope(input: DagEnvelopeInput) {
     levelsTotal,
     emittedSliceIds,
     emittedToolCalls,
+    appliedCriteria,
     firstLevelWaves,
     existingContractCount,
     dag,
@@ -74,6 +77,7 @@ export function buildDagSuccessEnvelope(input: DagEnvelopeInput) {
       firstLevel: emittedSliceIds,
       firstLevelWaves,
       toolCalls: emittedToolCalls,
+      appliedCriteria,
       existingContractCount,
       expectedCompletionSeconds: 60,
       artifactsPublicPaths: [],
