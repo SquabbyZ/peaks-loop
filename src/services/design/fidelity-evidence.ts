@@ -127,6 +127,7 @@ function viewportLine(score: ViewportScore): string {
     `- ${score.viewport}: ${score.verdict} score=${String(score.score)} ` +
     `anchor=${String(score.anchorScore)} token=${String(score.tokenScore)} ` +
     `role=${String(score.roleScore)} paired=${String(score.paired)} ` +
+    `pairedVisible=${String(score.pairedVisible)} ` +
     `marked=${String(score.marked)} visible=${String(score.visible)} ` +
     `missing=${String(score.missing)} extra=${String(score.extra)} ` +
     `duplicate=${String(score.duplicate)}`
@@ -136,8 +137,9 @@ function viewportLine(score: ViewportScore): string {
 /** The result-level coverage line, plus its caveat when coverage was partial. */
 function samplingLines(sampling: FidelityResult['sampling']): string[] {
   const head =
-    `sampling: paired=${String(sampling.paired)} marked=${String(sampling.marked)} ` +
-    `visible=${String(sampling.visible)}`;
+    `sampling: paired=${String(sampling.paired)} ` +
+    `pairedVisible=${String(sampling.pairedVisible)} ` +
+    `marked=${String(sampling.marked)} visible=${String(sampling.visible)}`;
   return sampling.note === undefined ? [head] : [head, `sampling-note: ${sampling.note}`];
 }
 

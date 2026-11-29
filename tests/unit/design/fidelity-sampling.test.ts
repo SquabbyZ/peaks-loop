@@ -26,6 +26,7 @@ import {
   type FidelityData
 } from './_fidelity-fixtures.js';
 import { runDesignFidelity } from '../../../src/cli/commands/design-fidelity-command.js';
+import type { FidelityCaptureFn } from '../../../src/services/design/fidelity-oracle.js';
 import type { LayoutGeometry } from '../../../src/services/design/layout/layout-geometry.js';
 
 declareDimensions('tests/unit/design/fidelity-sampling.test.ts', [
@@ -35,8 +36,18 @@ declareDimensions('tests/unit/design/fidelity-sampling.test.ts', [
   'a11y'
 ]);
 
-type Sampling = { paired: number; marked: number; visible: number; note?: string };
-type SamplingViewport = FidelityData['viewports'][number] & { marked: number; visible: number };
+type Sampling = {
+  paired: number;
+  pairedVisible: number;
+  marked: number;
+  visible: number;
+  note?: string;
+};
+type SamplingViewport = FidelityData['viewports'][number] & {
+  pairedVisible: number;
+  marked: number;
+  visible: number;
+};
 type SamplingData = Omit<FidelityData, 'viewports'> & {
   sampling: Sampling;
   viewports: SamplingViewport[];
@@ -77,6 +88,141 @@ function onlyRootMarked(): LayoutGeometry {
   };
 }
 
+/**
+ * The measured shape: five markers on four visible objects, plus one inline
+ * span that carries a marker but is not a visual object.
+ */
+function fiveMarkersFourObjects(): LayoutGeometry {
+  return {
+    route: '/',
+    viewport: VIEWPORT,
+    captureVersion: '2',
+    elements: [
+      element({ parent: -1, tag: 'html', box: [0, 0, 390, 300] }),
+      element({ parent: 0, tag: 'body', box: [0, 0, 390, 300] }),
+      element({ parent: 1, tag: 'section', box: [0, 0, 390, 300] }),
+      element({ parent: 2, tag: 'h2', box: [16, 16, 374, 40], text: 'Reports', object: 'title' }),
+      element({ parent: 2, tag: 'p', box: [16, 50, 374, 80], text: 'Body', object: 'body' }),
+      element({
+        parent: 2,
+        tag: 'button',
+        box: [16, 100, 120, 140],
+        text: 'Load more',
+        object: 'action'
+      }),
+      element({ parent: 2, tag: 'img', box: [16, 150, 120, 200], object: 'logo' }),
+      {
+        ...element({
+          parent: 2,
+          tag: 'span',
+          box: [130, 150, 180, 166],
+          text: 'chip',
+          object: 'chip'
+        }),
+        display: 'inline'
+      }
+    ]
+  };
+}
+
+/**
+ * Five markers, only three on visible objects: two inline spans carry markers
+ * while the fourth visible object (an image) carries none.
+ */
+function markersMostlyOffObjects(): LayoutGeometry {
+  return {
+    route: '/',
+    viewport: VIEWPORT,
+    captureVersion: '2',
+    elements: [
+      element({ parent: -1, tag: 'html', box: [0, 0, 390, 300] }),
+      element({ parent: 0, tag: 'body', box: [0, 0, 390, 300] }),
+      element({ parent: 1, tag: 'section', box: [0, 0, 390, 300] }),
+      element({ parent: 2, tag: 'h2', box: [16, 16, 374, 40], text: 'Reports', object: 'title' }),
+      element({ parent: 2, tag: 'p', box: [16, 50, 374, 80], text: 'Body', object: 'body' }),
+      element({
+        parent: 2,
+        tag: 'button',
+        box: [16, 100, 120, 140],
+        text: 'Load more',
+        object: 'action'
+      }),
+      element({ parent: 2, tag: 'img', box: [16, 150, 120, 200] }),
+      {
+        ...element({
+          parent: 2,
+          tag: 'span',
+          box: [130, 150, 180, 166],
+          text: 'chip',
+          object: 'chip'
+        }),
+        display: 'inline'
+      },
+      {
+        ...element({
+          parent: 2,
+          tag: 'span',
+          box: [130, 170, 180, 186],
+          text: 'tag',
+          object: 'tag'
+        }),
+        display: 'inline'
+      }
+    ]
+  };
+}
+
+/**
+ * Four visible objects, one marker on an object and four inline markers that
+ * are not objects: five pairs but only one covered visible object.
+ */
+function oneObjectFourInlineMarkers(): LayoutGeometry {
+  return {
+    route: '/',
+    viewport: VIEWPORT,
+    captureVersion: '2',
+    elements: [
+      element({ parent: -1, tag: 'html', box: [0, 0, 390, 300] }),
+      element({ parent: 0, tag: 'body', box: [0, 0, 390, 300] }),
+      element({ parent: 1, tag: 'section', box: [0, 0, 390, 300] }),
+      element({ parent: 2, tag: 'h2', box: [16, 16, 374, 40], text: 'Reports', object: 'title' }),
+      element({ parent: 2, tag: 'p', box: [16, 50, 374, 80], text: 'Body' }),
+      element({ parent: 2, tag: 'button', box: [16, 100, 120, 140], text: 'Load more' }),
+      element({ parent: 2, tag: 'img', box: [16, 150, 120, 200] }),
+      {
+        ...element({ parent: 2, tag: 'span', box: [16, 210, 80, 226], text: 'a', object: 'a' }),
+        display: 'inline'
+      },
+      {
+        ...element({ parent: 2, tag: 'span', box: [86, 210, 150, 226], text: 'b', object: 'b' }),
+        display: 'inline'
+      },
+      {
+        ...element({ parent: 2, tag: 'span', box: [16, 230, 80, 246], text: 'c', object: 'c' }),
+        display: 'inline'
+      },
+      {
+        ...element({ parent: 2, tag: 'span', box: [86, 230, 150, 246], text: 'd', object: 'd' }),
+        display: 'inline'
+      }
+    ]
+  };
+}
+
+/** A seam that answers each capture with the geometry registered for its width. */
+function captureByWidth(byWidth: ReadonlyMap<number, () => LayoutGeometry>): FidelityCaptureFn {
+  return async (input) => {
+    const geometry = (byWidth.get(input.viewport.width) ?? baseGeometry)();
+    return {
+      ok: true,
+      page: {
+        geometry: { ...geometry, route: input.route, viewport: input.viewport },
+        html: ''
+      }
+    };
+  };
+}
+
 function options(root: string): Parameters<typeof runDesignFidelity>[0] {
   return {
     project: root,
@@ -103,6 +249,16 @@ async function run(
   return envelopeOf(io.out()).data as SamplingData;
 }
 
+async function runAcross(
+  root: string,
+  viewports: string,
+  capture: FidelityCaptureFn
+): Promise<SamplingData> {
+  const io = captureIo();
+  await runDesignFidelity({ ...options(root), viewport: viewports }, io.io, capture);
+  return envelopeOf(io.out()).data as SamplingData;
+}
+
 describe('(render) the sampling line in the artifact', () => {
   it('when only the root is marked, should write the counts and the caveat', async () => {
     // given: a prototype and implementation that mark only the root of six elements
@@ -113,10 +269,11 @@ describe('(render) the sampling line in the artifact', () => {
 
     expect(data.viewports[0]?.marked).toBe(1);
     expect(data.viewports[0]?.visible).toBe(3);
+    expect(data.viewports[0]?.pairedVisible).toBe(0);
     expect(data.viewports[0]?.score).toBe(1);
-    expect(markdownAt(root)).toContain('sampling: paired=1 marked=1 visible=3');
+    expect(markdownAt(root)).toContain('sampling: paired=1 pairedVisible=0 marked=1 visible=3');
     expect(markdownAt(root)).toContain(
-      'sampling-note: only 1 of 3 visible objects were compared; ' +
+      'sampling-note: only 0 of 3 visible objects were compared; ' +
         '1 carried a data-peaks-object marker'
     );
     expect(jsonAt(root).sampling).toEqual(data.sampling);
@@ -131,7 +288,7 @@ describe('(behavior) the counts and the caveat condition', () => {
     const root = tempProject();
     const data = await run(root, baseGeometry, baseGeometry);
 
-    expect(data.sampling).toEqual({ paired: 3, marked: 3, visible: 3 });
+    expect(data.sampling).toEqual({ paired: 3, pairedVisible: 3, marked: 3, visible: 3 });
     expect('note' in data.sampling).toBe(false);
     expect(markdownAt(root)).not.toContain('sampling-note');
   });
@@ -147,9 +304,68 @@ describe('(behavior) the counts and the caveat condition', () => {
     expect(data.viewports[0]?.missing).toBe(1);
     expect(data.sampling).toEqual({
       paired: 2,
+      pairedVisible: 2,
       marked: 2,
       visible: 3,
       note: 'only 2 of 3 visible objects were compared; 2 carried a data-peaks-object marker'
+    });
+  });
+
+  it('when five markers sit on four visible objects, should keep pairedVisible within visible', async () => {
+    // given: five marked elements of which one inline span is not a visual object
+    // when: the fidelity command compares the page with itself
+    // then: paired exceeds visible while pairedVisible equals the four objects and the verdict stays pass
+    const root = tempProject();
+    const data = await run(root, fiveMarkersFourObjects, fiveMarkersFourObjects);
+    const viewport = data.viewports[0];
+
+    expect(viewport?.paired).toBe(5);
+    expect(viewport?.marked).toBe(5);
+    expect(viewport?.visible).toBe(4);
+    expect(viewport?.pairedVisible).toBe(4);
+    expect(viewport?.pairedVisible ?? Infinity).toBeLessThanOrEqual(viewport?.visible ?? 0);
+    expect(data.sampling).toEqual({ paired: 5, pairedVisible: 4, marked: 5, visible: 4 });
+    expect(data.verdict).toBe('pass');
+    expect(markdownAt(root)).toContain('sampling: paired=5 pairedVisible=4 marked=5 visible=4');
+    expect(markdownAt(root)).toContain('role=1 paired=5 pairedVisible=4 marked=5 visible=4');
+  });
+
+  it('when most markers sit on non-objects, should caveat the visible objects compared', async () => {
+    // given: five marked elements of which only three are visible objects
+    // when: the fidelity command compares the page with itself
+    // then: the caveat appears and counts three of four visible objects, not the five markers
+    const root = tempProject();
+    const data = await run(root, markersMostlyOffObjects, markersMostlyOffObjects);
+
+    expect(data.viewports[0]?.paired).toBe(5);
+    expect(data.viewports[0]?.pairedVisible).toBe(3);
+    expect(data.viewports[0]?.visible).toBe(4);
+    expect(data.sampling.note).toBe(
+      'only 3 of 4 visible objects were compared; 5 carried a data-peaks-object marker'
+    );
+    expect(data.verdict).toBe('pass');
+  });
+
+  it('when raw pairing and pairedVisible rank two viewports oppositely, should sample the pairedVisible worst', async () => {
+    // given: at 390x844 one of four objects is covered while at 834x1112 all three are
+    // when: the fidelity command scores both viewports
+    // then: sampling comes from 390x844, the viewport the raw pairing ratio would have skipped
+    const root = tempProject();
+    const capture = captureByWidth(
+      new Map([
+        [390, oneObjectFourInlineMarkers],
+        [834, baseGeometry]
+      ])
+    );
+    const data = await runAcross(root, '390x844,834x1112', capture);
+
+    expect(data.viewports).toHaveLength(2);
+    expect(data.sampling).toEqual({
+      paired: 5,
+      pairedVisible: 1,
+      marked: 5,
+      visible: 4,
+      note: 'only 1 of 4 visible objects were compared; 5 carried a data-peaks-object marker'
     });
   });
 });
@@ -178,7 +394,7 @@ describe('(a11y) the human-readable caveat and the exit code', () => {
 
     expect(data.verdict).toBe('pass');
     expect(data.sampling.note).toBe(
-      'only 1 of 3 visible objects were compared; 1 carried a data-peaks-object marker'
+      'only 0 of 3 visible objects were compared; 1 carried a data-peaks-object marker'
     );
     expect(process.exitCode).toBe(0);
   });

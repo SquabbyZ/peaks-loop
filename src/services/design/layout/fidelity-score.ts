@@ -117,11 +117,21 @@ export function scoreViewport(input: ScoreInput): ViewportScore {
   const marked = input.implementation.elements.filter(
     (element) => element.peaks?.object !== undefined
   ).length;
-  const visible = selectObjects(input.implementation.elements).size;
+  const objects = selectObjects(input.implementation.elements);
+  const visible = objects.size;
+  const objectElements = new Set<LayoutElement>();
+  input.implementation.elements.forEach((entry, index) => {
+    if (objects.has(index)) objectElements.add(entry);
+  });
+  const pairedVisible = paired.filter((id) => {
+    const entry = implementation.byId.get(id);
+    return entry !== undefined && objectElements.has(entry);
+  }).length;
   return {
     viewport: viewportText(input.viewport),
     verdict: verdictOf({ missing, extra, duplicate, anchorScore, tokenScore }),
     paired: tally.pairs,
+    pairedVisible,
     marked,
     visible,
     missing,
