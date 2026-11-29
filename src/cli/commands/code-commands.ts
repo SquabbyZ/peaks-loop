@@ -34,6 +34,7 @@ import { registerCodeModeGateCommands } from './code-mode-gate-commands.js';
 import { registerCodeJobShapeCommands } from './code-job-shape-commands.js';
 import { registerCodeRuntimeCommands } from './code-runtime-commands.js';
 import { registerCodeOrchestratorCanDoCommand } from './code-orchestrator-can-do.js';
+import { registerCodeControlCommands } from './code-control-commands.js';
 
 export type CodeStepKind = 'memory' | 'preflight' | 'rd' | 'qa' | 'emit';
 export interface CodeStep {
@@ -166,4 +167,5 @@ export function registerCodeCommands(program: Command, io: ProgramIO): void {
   registerCodeRuntimeCommands(code, io);
   registerCodeOrchestratorCanDoCommand(code, io);
   registerCodeRunCommand(code, io);
+  registerCodeControlCommands(code, io);
 }
