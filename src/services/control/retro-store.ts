@@ -72,11 +72,19 @@ export function readRetroTicket(projectRoot: string, rid: string): RetroTicket |
   return verdict.ok ? verdict.value : null;
 }
 
-/** Persist a ticket as pretty JSON, creating the store directory. */
+/**
+ * Persist a ticket, refusing one that does not validate. The validated value is
+ * what lands on disk, so a caller cannot store a ticket with no mechanism, an
+ * unclear mechanism that still wants to promote, or no human signature.
+ */
 export function writeRetroTicket(projectRoot: string, ticket: RetroTicket): void {
-  const filePath = retroTicketPath(projectRoot, ticket.rid);
+  const verdict = validateRetroTicket(ticket);
+  if (!verdict.ok) {
+    throw new Error(`refusing to write an invalid retro ticket: ${verdict.errors.join(', ')}`);
+  }
+  const filePath = retroTicketPath(projectRoot, verdict.value.rid);
   mkdirSync(dirname(filePath), { recursive: true });
-  writeFileSync(filePath, `${JSON.stringify(ticket, null, 2)}\n`, 'utf8');
+  writeFileSync(filePath, `${JSON.stringify(verdict.value, null, 2)}\n`, 'utf8');
 }
 
 /** A raise is always allowed; a fall needs non-blank evidence; unknown costs refuse. */

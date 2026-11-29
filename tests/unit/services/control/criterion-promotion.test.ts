@@ -118,6 +118,38 @@ describe('Scenario: behavior — evaluatePromotion', () => {
     expect(result).toEqual({ ok: false, errors: ['LAYER_MISMATCH'] });
   });
 
+  it('when a supporting ticket is not clearer, should report MECHANISM_NOT_CLEAR', () => {
+    // given: a method criterion whose second supporting ticket has an unclear mechanism
+    // when: evaluatePromotion is called
+    // then: it reports MECHANISM_NOT_CLEAR, not LAYER_MISMATCH — the layer still matches
+    const result = evaluatePromotion({
+      criterion: candidate,
+      tickets: [
+        { rid: 'rid-512', layer: 'criterion', clearer: true },
+        { rid: 'rid-513', layer: 'criterion', clearer: false }
+      ],
+      wouldFireOn: ['rid-512'],
+      signature
+    });
+    expect(result).toEqual({ ok: false, errors: ['MECHANISM_NOT_CLEAR'] });
+  });
+
+  it('when a clearer ticket sits on the wrong layer, should still report LAYER_MISMATCH', () => {
+    // given: a method criterion supported by one criterion-layer and one execution-layer clearer ticket
+    // when: evaluatePromotion is called
+    // then: it reports LAYER_MISMATCH, so the layer rule survives the clarity split
+    const result = evaluatePromotion({
+      criterion: candidate,
+      tickets: [
+        { rid: 'rid-512', layer: 'criterion', clearer: true },
+        { rid: 'rid-513', layer: 'execution', clearer: true }
+      ],
+      wouldFireOn: ['rid-512'],
+      signature
+    });
+    expect(result).toEqual({ ok: false, errors: ['LAYER_MISMATCH'] });
+  });
+
   it('when replay catches no supporting ticket, should report NO_REPLAY_PROOF', () => {
     // given: two qualifying tickets and an empty replay result
     // when: evaluatePromotion is called

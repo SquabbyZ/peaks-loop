@@ -18,6 +18,7 @@ export type PromotionError =
   | 'NOT_ENOUGH_SUPPORT'
   | 'DUPLICATE_SUPPORT'
   | 'TICKET_MISSING'
+  | 'MECHANISM_NOT_CLEAR'
   | 'LAYER_MISMATCH'
   | 'NO_REPLAY_PROOF'
   | 'MISSING_SIGNATURE'
@@ -82,10 +83,10 @@ export function evaluatePromotion(
     input.tickets.find((ticket) => ticket.rid.trim() === rid)
   );
   if (facts.some((fact) => fact === undefined)) errors.push('TICKET_MISSING');
+  const unclear = facts.some((fact) => fact !== undefined && fact.clearer !== true);
+  if (unclear) errors.push('MECHANISM_NOT_CLEAR');
   const mismatched = facts.some(
-    (fact) =>
-      fact !== undefined &&
-      !(fact.clearer === true && layerMatches(input.criterion.layer, fact.layer))
+    (fact) => fact !== undefined && !layerMatches(input.criterion.layer, fact.layer)
   );
   if (mismatched) errors.push('LAYER_MISMATCH');
 

@@ -2,7 +2,7 @@
  * `peaks code control` — declare a lane's control contract and a slice's kind.
  *
  * The group hangs under the existing `peaks code` command; nothing here adds a
- * top-level verb. Two surfaces are registered:
+ * top-level verb. Six surfaces are registered:
  *
  *   - `contract set` / `contract show` — the lane-level declaration: what the
  *     lane controls, the constraint it runs under, the cost of getting it
@@ -11,6 +11,13 @@
  *   - `slice declare` — whether a slice is execution work that names the point
  *     where its outcome is discovered, or exploration work bounded by a
  *     question and a time box.
+ *   - `criterion list` / `criterion promote` — read a lane's criterion store and
+ *     run the promotion gate before writing a promoted criterion back.
+ *   - `evidence` — the read-only query over a session's control evidence.
+ *   - `retro open` / `retro show` — validate and store a retrospective ticket,
+ *     then read the ticket stored for a rid.
+ *   - `floor run` / `floor compare` — run the capability-floor benchmark and
+ *     compare two saved reports.
  *
  * Refusals are raised as `CommanderError`, never `process.exit`: a caller that
  * overrides exit (the real program, and every test) observes a rejection

@@ -13,7 +13,7 @@
 //     a separate byte-level output surface.
 //   - a11y: no human-visible text or exit code.
 
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -133,6 +133,18 @@ describe('Scenario: integration — the retro store on disk', () => {
     writeFileSync(join(root, '.peaks', 'control', 'retro', 'rid-513.json'), '{not json');
 
     expect(readRetroTicket(root, 'rid-513')).toBeNull();
+  });
+
+  it('when a ticket has a blank mechanism, should refuse the write and create no file', () => {
+    // given: a project root and a ticket whose mechanism is whitespace only
+    // when: writeRetroTicket is called
+    // then: it throws and no ticket file is created
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+
+    expect(() => writeRetroTicket(root, { ...ticket, mechanism: '   ' })).toThrow(
+      /EMPTY_MECHANISM/
+    );
+    expect(existsSync(retroTicketPath(root, 'rid-513'))).toBe(false);
   });
 
   it('when an unsafe rid escapes the store, should read null and refuse the write', () => {
