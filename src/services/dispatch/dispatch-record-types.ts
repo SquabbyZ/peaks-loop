@@ -225,6 +225,12 @@ export interface DispatchRecord {
   readonly criteriaSetHash?: string;
   readonly decisionReason?: string;
   readonly contextSnapshot?: { readonly ref: string; readonly hash: string };
+  /**
+   * S5 retrieval ledger (R2-6): the criterion ids the system applied to this
+   * decision, written structurally by the control-field projection rather than
+   * inferred from prose. Optional and additive like the four fields above.
+   */
+  readonly appliedCriteria?: readonly string[];
 }
 
 /**

@@ -89,4 +89,9 @@ export type WriteInitialDispatchInput = {
   criteriaSetHash?: string;
   decisionReason?: string;
   contextSnapshot?: { readonly ref: string; readonly hash: string };
+  /**
+   * S5 retrieval ledger: the criterion ids applied to this decision (R2-6).
+   * Optional on input; the record carries it only when the caller supplied one.
+   */
+  appliedCriteria?: readonly string[];
 };

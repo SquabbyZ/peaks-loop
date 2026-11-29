@@ -9,11 +9,15 @@ import type { DispatchRecord, WriteInitialDispatchInput } from './dispatch-recor
 
 export function pickControlFields(
   input: WriteInitialDispatchInput
-): Pick<DispatchRecord, 'sliceRid' | 'criteriaSetHash' | 'decisionReason' | 'contextSnapshot'> {
+): Pick<
+  DispatchRecord,
+  'sliceRid' | 'criteriaSetHash' | 'decisionReason' | 'contextSnapshot' | 'appliedCriteria'
+> {
   return {
     ...(input.sliceRid !== undefined ? { sliceRid: input.sliceRid } : {}),
     ...(input.criteriaSetHash !== undefined ? { criteriaSetHash: input.criteriaSetHash } : {}),
     ...(input.decisionReason !== undefined ? { decisionReason: input.decisionReason } : {}),
-    ...(input.contextSnapshot !== undefined ? { contextSnapshot: input.contextSnapshot } : {})
+    ...(input.contextSnapshot !== undefined ? { contextSnapshot: input.contextSnapshot } : {}),
+    ...(input.appliedCriteria !== undefined ? { appliedCriteria: input.appliedCriteria } : {})
   };
 }

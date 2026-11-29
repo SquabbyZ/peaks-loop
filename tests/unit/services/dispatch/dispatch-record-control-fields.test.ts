@@ -3,7 +3,8 @@
 // S2 decision-chain ledger: a dispatch record carries the slice rid, the
 // criteria-set hash that was in force, the dispatch decision reason and a
 // context-snapshot pointer. The fields are optional and additive, so a record
-// written without them keeps the legacy shape and still reads back.
+// written without them keeps the legacy shape and still reads back. S5 adds the
+// applied criterion ids, written by the system rather than inferred from prose.
 //
 // Dimensions covered: behavior, integration.
 // Dimensions omitted:
@@ -87,6 +88,25 @@ describe('Scenario: behavior — decision-chain field persistence', () => {
       })
     );
     expect(bytes).toBeLessThanOrEqual(2048);
+  });
+
+  it('when applied criterion ids are supplied, should round-trip them through the record', () => {
+    // given: a writer call carrying two applied criterion ids
+    // when: the initial record is written and read back
+    // then: the same ids come back in the same order
+    const root = mkdtempSync(join(tmpdir(), 'peaks-dispatch-'));
+    const { path } = writeInitialDispatchRecord({
+      projectRoot: root,
+      sessionId: '2026-11-29-session-test',
+      requestId: 'rid-4',
+      role: 'rd',
+      prompt: 'p',
+      toolCall,
+      batchId: 'b1',
+      appliedCriteria: ['c-1', 'c-2']
+    });
+    const record = readRecord(path);
+    expect(record.appliedCriteria).toEqual(['c-1', 'c-2']);
   });
 });
 

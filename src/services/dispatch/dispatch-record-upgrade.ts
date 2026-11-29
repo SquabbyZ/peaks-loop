@@ -36,7 +36,7 @@ export function upgradeRecord(parsed: unknown): DispatchRecord {
  * S2: the decision-chain fields are optional and additive, so
  * `buildUpgradedRecord`'s 4.1.0 literal does not carry them. Copy each one
  * back when the on-disk record has it, and leave it absent when it does not —
- * a legacy record then reads back with all four `undefined`, exactly as it
+ * a legacy record then reads back with every one `undefined`, exactly as it
  * did before the slice. This is the only read-side change the fields need:
  * every reader (this writer's `readRecord`, the ledger reader, the audit-plan
  * gate) goes through `upgradeRecord`.
@@ -46,13 +46,22 @@ function withDecisionChainFields(
   obj: Record<string, unknown>
 ): DispatchRecord {
   const contextSnapshot = parseContextSnapshotField(obj.contextSnapshot);
+  const appliedCriteria = parseAppliedCriteriaField(obj.appliedCriteria);
   return {
     ...record,
     ...(typeof obj.sliceRid === 'string' ? { sliceRid: obj.sliceRid } : {}),
     ...(typeof obj.criteriaSetHash === 'string' ? { criteriaSetHash: obj.criteriaSetHash } : {}),
     ...(typeof obj.decisionReason === 'string' ? { decisionReason: obj.decisionReason } : {}),
-    ...(contextSnapshot !== null ? { contextSnapshot } : {})
+    ...(contextSnapshot !== null ? { contextSnapshot } : {}),
+    ...(appliedCriteria !== null ? { appliedCriteria } : {})
   };
+}
+
+/** S5: the applied criterion ids read back as a string array only; a malformed
+ *  value reads as absent rather than reaching a caller half-built. */
+function parseAppliedCriteriaField(value: unknown): readonly string[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.filter((id): id is string => typeof id === 'string');
 }
 
 /** The snapshot is a pointer + hash, not the context body (R2-4). A malformed
