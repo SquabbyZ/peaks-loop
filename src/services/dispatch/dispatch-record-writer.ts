@@ -21,8 +21,7 @@
  * `null` / `false` / `'no-execution'` if the file was written by an
  * older peaks build.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import {
   assertSafeDispatchRecordPath,
   dispatchRecordPath
@@ -33,6 +32,8 @@ import { reapStaleQueuedEntries } from './ledger-reaper.js';
 import { isStageLabel, type StageLabel } from './stage-enum.js';
 import { emitLeaseEvent } from '../observability/observability-service.js';
 import { upgradeRecord } from './dispatch-record-upgrade.js';
+import { pickControlFields } from './dispatch-record-control-fields.js';
+import { writeAtomic } from './dispatch-record-atomic-write.js';
 import { MAX_PROMPT_BYTES, MS_PER_DAY, NOTE_MAX_CHARS } from './dispatch-record-types.js';
 import type {
   AppendHeartbeatInput,
@@ -258,7 +259,10 @@ function buildInitialDispatchRecord(
               ? { totalCostUsd: input.tokenUsage.totalCostUsd }
               : {})
           }
-        : null
+        : null,
+    // Each decision-chain field is spread only when the caller defined it, so
+    // an absent field never lands in the JSON and a legacy record keeps its shape.
+    ...pickControlFields(input)
   };
 }
 
@@ -743,16 +747,4 @@ export function readRecords(paths: readonly string[]): DispatchRecord[] {
     }
   }
   return out;
-}
-
-function writeAtomic(path: string, record: DispatchRecord): void {
-  const dir = dirname(path);
-  // exists (every heartbeat + every dispatch read-modify-write).
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
-  }
-  const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-  const safeTmp = resolve(dir, tmp.split(/[\\/]/).pop() as string);
-  writeFileSync(safeTmp, JSON.stringify(record, null, 2) + '\n', 'utf8');
-  renameSync(safeTmp, path);
 }

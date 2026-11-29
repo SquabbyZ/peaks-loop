@@ -213,6 +213,18 @@ export interface DispatchRecord {
    * dispatched before the plan existed.
    */
   readonly auditPlan: AuditPlan | null;
+  /**
+   * S2 decision-chain ledger. All four are optional and additive, so a record
+   * written without them keeps the 4.1.0 shape and reads back unchanged:
+   * `sliceRid` ties the dispatch to its slice, `criteriaSetHash` is the
+   * criteria bundle in force (Task 3's 16-char hash), `decisionReason` says
+   * why the dispatch was made, and `contextSnapshot` is a pointer + hash
+   * rather than the context body (R2-4: the four fields stay ≤ 2KB).
+   */
+  readonly sliceRid?: string;
+  readonly criteriaSetHash?: string;
+  readonly decisionReason?: string;
+  readonly contextSnapshot?: { readonly ref: string; readonly hash: string };
 }
 
 /**

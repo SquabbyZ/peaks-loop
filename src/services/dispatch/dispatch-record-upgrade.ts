@@ -29,7 +29,42 @@ export function upgradeRecord(parsed: unknown): DispatchRecord {
     );
   }
 
-  return buildUpgradedRecord(obj, readUpgradeRecordVendorField(obj));
+  return withDecisionChainFields(buildUpgradedRecord(obj, readUpgradeRecordVendorField(obj)), obj);
+}
+
+/**
+ * S2: the decision-chain fields are optional and additive, so
+ * `buildUpgradedRecord`'s 4.1.0 literal does not carry them. Copy each one
+ * back when the on-disk record has it, and leave it absent when it does not —
+ * a legacy record then reads back with all four `undefined`, exactly as it
+ * did before the slice. This is the only read-side change the fields need:
+ * every reader (this writer's `readRecord`, the ledger reader, the audit-plan
+ * gate) goes through `upgradeRecord`.
+ */
+function withDecisionChainFields(
+  record: DispatchRecord,
+  obj: Record<string, unknown>
+): DispatchRecord {
+  const contextSnapshot = parseContextSnapshotField(obj.contextSnapshot);
+  return {
+    ...record,
+    ...(typeof obj.sliceRid === 'string' ? { sliceRid: obj.sliceRid } : {}),
+    ...(typeof obj.criteriaSetHash === 'string' ? { criteriaSetHash: obj.criteriaSetHash } : {}),
+    ...(typeof obj.decisionReason === 'string' ? { decisionReason: obj.decisionReason } : {}),
+    ...(contextSnapshot !== null ? { contextSnapshot } : {})
+  };
+}
+
+/** The snapshot is a pointer + hash, not the context body (R2-4). A malformed
+ *  value reads as absent rather than reaching a caller half-built. */
+function parseContextSnapshotField(
+  value: unknown
+): { readonly ref: string; readonly hash: string } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const snapshot = value as Record<string, unknown>;
+  return typeof snapshot.ref === 'string' && typeof snapshot.hash === 'string'
+    ? { ref: snapshot.ref, hash: snapshot.hash }
+    : null;
 }
 
 /**

@@ -79,4 +79,14 @@ export type WriteInitialDispatchInput = {
    * input (a non-rd dispatch has none); the record writes `null` when absent.
    */
   auditPlan?: AuditPlan | null;
+  /**
+   * S2 decision-chain fields. Optional on input and persisted only when
+   * defined, so a legacy writer call that omits them keeps the old record
+   * shape. `criteriaSetHash` is the Task 3 bundle hash; `contextSnapshot` is
+   * a pointer + hash, not the context body.
+   */
+  sliceRid?: string;
+  criteriaSetHash?: string;
+  decisionReason?: string;
+  contextSnapshot?: { readonly ref: string; readonly hash: string };
 };
