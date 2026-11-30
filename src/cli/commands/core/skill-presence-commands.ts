@@ -27,6 +27,7 @@ const PRESENCE_DESCRIPTION = 'Show the currently active Peaks skill (alias: pres
 const PRESENCE_CHECK_STALE_HELP =
   'slice 002 (v2.15.0): also report whether the recorded outer session id still matches the current one. Default false (back-compat).';
 const PRESENCE_PROJECT_HELP = 'project root (default: cwd)';
+const PRESENCE_ANCHOR_COMMAND = 'peaks skill presence:set <skill>';
 
 type GeneratedConfig = ReturnType<typeof generatedConfigNotice>;
 type ContextVerdict = ReturnType<typeof contextVerdict>;
@@ -74,9 +75,27 @@ function presenceStaleData(
 }
 
 /**
- * The INACTIVE envelope. Without `--check-stale` it stays exactly
- * `{ active: false }` — an optimistic default is not allowed. With it, the
- * caller asked "why is nothing active?", so the diagnostic is attached.
+ * The anchor signal carried by an INACTIVE read. `active: false` alone leaves
+ * a skill with no loop-hygiene verdict — no ratio, no action — so the
+ * `anchorRequired` / `anchorCommand` pair names the one call that fixes it.
+ * This is a diagnostic, not a fake active state: the context is attached only
+ * when the verdict is genuinely computable, never invented.
+ */
+function presenceAnchorData(projectRoot: string): Record<string, unknown> {
+  const verdict = contextVerdict(projectRoot);
+  return {
+    anchorRequired: true,
+    anchorCommand: PRESENCE_ANCHOR_COMMAND,
+    ...(verdict.context !== null
+      ? { context: { ...verdict.context, action: 'anchor-required' } }
+      : {})
+  };
+}
+
+/**
+ * The INACTIVE diagnostic. Without `--check-stale` the stale counts are
+ * omitted — no optimistic default is allowed. With it, the caller asked "why
+ * is nothing active?", so the counts are attached.
  */
 function presenceInactiveData(
   generatedConfig: GeneratedConfig,
@@ -99,22 +118,29 @@ function presenceInactiveData(
 
 function runSkillPresence(options: PresenceOptions, io: ProgramIO): void {
   const projectOption = canonicalizeProjectOption(options.project);
+  const verdictRoot = projectOption ?? process.cwd();
   const generatedConfig = generatedConfigNotice(
     projectOption ?? findProjectRoot(process.cwd()) ?? process.cwd()
   );
   const presence = getSkillPresence(projectOption);
   if (presence === null) {
-    // Without `--check-stale` the envelope stays exactly `{ active: false }`.
-    const data =
+    // Inactive is a diagnostic, not an optimistic default: the anchor fields
+    // always ride the envelope, and the context rides it only when computable.
+    const anchor = presenceAnchorData(verdictRoot);
+    const diagnostics =
       options.checkStale === true
         ? presenceInactiveData(generatedConfig, diagnosePresence(resolveProjectRoot(projectOption)))
         : { active: false, ...generatedConfig.field };
-    printResult(io, ok('skill.presence', data, generatedConfig.warnings), options.json);
+    printResult(
+      io,
+      ok('skill.presence', { ...diagnostics, ...anchor }, generatedConfig.warnings),
+      options.json
+    );
     return;
   }
   // Loop-hygiene verdict: attached to every ACTIVE read, so the
   // zero-pause contract travels with the one call every skill makes.
-  const verdict = contextVerdict(projectOption ?? process.cwd());
+  const verdict = contextVerdict(verdictRoot);
   const parts = { verdict, generatedConfig };
   // `--check-stale` gives both pieces of info in one invocation; the
   // presence itself is returned UNCHANGED — it is a read-only flag.

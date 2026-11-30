@@ -215,16 +215,19 @@ async function runPresence(
 }
 
 describe('Scenario: render — the `peaks skill presence --json` envelope', () => {
-  it('when no lease exists anywhere, should report exactly `active: false`', async () => {
+  it('when no lease exists anywhere, should signal the anchor call instead of a bare inactive', async () => {
     // given: a bound session tree with no lease anywhere in the project
     // when: the presence is read as JSON
-    // then: the envelope reports active false and carries no other field
+    // then: the envelope reports inactive and names the call that anchors it
     seedBoundSession(ws.path, BOUND_SID);
     const { stdout } = await runPresence(ws.path, ['--json']);
     const envelope = JSON.parse(stdout) as { data: Record<string, unknown> };
     expect(envelope.data.active).toBe(false);
-    // The empty case stays empty — no optimistic default, no extra fields.
-    expect(Object.keys(envelope.data).sort()).toEqual(['active']);
+    // The empty case is no longer empty: the anchor signal rides out, and no
+    // optimistic default fakes an active lease.
+    expect(envelope.data.anchorRequired).toBe(true);
+    expect(String(envelope.data.anchorCommand)).toContain('peaks skill presence:set');
+    expect(envelope.data).not.toHaveProperty('skill');
   });
 
   it('when a lease is live in another tree, should report the skill and the gate', async () => {

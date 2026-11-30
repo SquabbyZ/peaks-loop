@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
-import { makeCapturedIo } from '../_setup/io.js';
+import { makeCapturedIo, withEnv } from '../_setup/io.js';
 import { withTmpWorkspacePerTest } from '../_setup/tmp-workspace.js';
 import { registerSkillCommand } from '../../../src/cli/commands/core/skill-command.js';
 import { buildClaudeSettingsLocalJson } from '../../../src/services/workspace/claude-settings-template.js';
@@ -44,6 +44,51 @@ declareDimensions('tests/unit/cli/skill-presence-generated-config-drift.test.ts'
 ]);
 
 const getWs = withTmpWorkspacePerTest('peaks-presence-drift-');
+
+const SID = '2026-11-29-session-0000dd';
+
+/** Bind the project to a session tree, so the context verdict is computable. */
+function seedBoundSession(projectRoot: string): void {
+  const dir = join(projectRoot, '.peaks', '_runtime');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'session.json'),
+    JSON.stringify({ sessionId: SID, projectRoot }, null, 2),
+    'utf8'
+  );
+}
+
+/** A live lease under the bound session, so the presence read is active. */
+function seedLiveLease(projectRoot: string, skill: string): void {
+  const dir = join(projectRoot, '.peaks', '_runtime', SID, 'leases');
+  mkdirSync(dir, { recursive: true });
+  const now = new Date().toISOString();
+  writeFileSync(
+    join(dir, 'presence-caller-a-wf-a.json'),
+    JSON.stringify(
+      {
+        callerId: 'caller-a',
+        workflowId: 'wf-a',
+        graphRef: 'graphs/wf-a.json',
+        skill,
+        depth: 0,
+        startedAt: now,
+        lastHeartbeat: now,
+        status: 'running',
+        schemaVersion: 1
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+}
+
+async function runPresenceData(projectRoot: string): Promise<Record<string, unknown>> {
+  const { stdout } = await runPresence(projectRoot, ['--json']);
+  const envelope = JSON.parse(stdout) as { data: Record<string, unknown> };
+  return envelope.data;
+}
 
 /** A project that has been initialized: a generated artifact exists on disk. */
 function seedGeneratedArtifact(projectRoot: string): void {
@@ -190,5 +235,59 @@ describe('Scenario: render — generated-config drift rides `skill presence`', (
     expect(envelope.data.generatedArtifacts).toBeUndefined();
     // Sanity: the stamp really is on disk.
     expect(generatedArtifactsStampPath(ws.path)).toContain('generated-artifacts.json');
+  });
+});
+
+// An unanchored skill calls no `presence:set`, so `active: false` used to be
+// the whole envelope — no ratio, no action, and the loop-hygiene rule keyed on
+// `context.action` could never fire. The inactive envelope now names the call
+// that fixes it, and carries the real context when the verdict is computable.
+describe('Scenario: render — an inactive presence signals anchor-required', () => {
+  it('when nothing is active, should name the anchor command', async () => {
+    // given: a bound session tree with no lease anywhere
+    // when: the presence is read as JSON
+    // then: the envelope is still inactive and names the call that anchors it
+    seedBoundSession(getWs().path);
+    const data = await runPresenceData(getWs().path);
+    expect(data.active).toBe(false);
+    expect(data.anchorRequired).toBe(true);
+    expect(String(data.anchorCommand)).toContain('peaks skill presence:set');
+  });
+
+  it('when the verdict is computable, should report anchor-required at the real ratio', async () => {
+    // given: a bound session and a window the probe can read
+    // when: the presence is read as JSON
+    // then: the context carries the verdict's own ratio under the anchor action
+    seedBoundSession(getWs().path);
+    withEnv('CLAUDE_CODE_ENTRYPOINT', 'cli');
+    withEnv('CLAUDE_CONTEXT_USAGE_PERCENT', '0.82');
+    const data = await runPresenceData(getWs().path);
+    const context = data.context as { ratioPct?: string; action?: string };
+    expect(context.action).toBe('anchor-required');
+    expect(context.ratioPct).toBe('82.0%');
+  });
+
+  it('when the verdict cannot be computed, should omit context and keep anchorRequired', async () => {
+    // given: a project with no bound session, so no ratio can be read
+    // when: the presence is read as JSON
+    // then: no context is invented, and the anchor signal still rides out
+    const data = await runPresenceData(getWs().path);
+    expect('context' in data).toBe(false);
+    expect(data.anchorRequired).toBe(true);
+  });
+
+  it('when a lease is active, should leave the envelope and its tiers unchanged', async () => {
+    // given: a live lease and a window below every threshold
+    // when: the presence is read as JSON
+    // then: the active envelope carries no anchor fields, and still tiers
+    seedBoundSession(getWs().path);
+    seedLiveLease(getWs().path, 'peaks-rd');
+    withEnv('CLAUDE_CODE_ENTRYPOINT', 'cli');
+    withEnv('CLAUDE_CONTEXT_USAGE_PERCENT', '0.10');
+    const data = await runPresenceData(getWs().path);
+    expect(data.active).toBe(true);
+    expect('anchorRequired' in data).toBe(false);
+    expect('anchorCommand' in data).toBe(false);
+    expect((data.context as { action?: string }).action).toBe('none');
   });
 });

@@ -370,17 +370,19 @@ describe('Scenario: integration — a lease can still reach a terminal state', (
   });
 });
 
-/* ---------- render: the empty envelope stays empty ---------- */
+/* ---------- render: the empty envelope signals the anchor ---------- */
 
-describe('Scenario: render — the empty scenario stays false', () => {
-  it('when no lease exists anywhere, should report exactly `active: false`', async () => {
+describe('Scenario: render — the empty scenario signals the anchor', () => {
+  it('when no lease exists anywhere, should name the anchor call', async () => {
     // given: a project with a bound tree and no lease at all
     // when: the presence is read
-    // then: it is inactive, with no optimistic default and no extra field
+    // then: it is inactive, with the anchor signal and no optimistic default
     bindTree(ws.path, TREE_B);
     const envelope = await runSkill(['presence'], ws.path);
     expect(envelope.data.active).toBe(false);
-    expect(Object.keys(envelope.data).sort()).toEqual(['active']);
+    expect(envelope.data.anchorRequired).toBe(true);
+    expect(String(envelope.data.anchorCommand)).toContain('peaks skill presence:set');
+    expect(envelope.data).not.toHaveProperty('skill');
   });
 });
 
