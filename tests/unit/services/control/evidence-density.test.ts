@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../../_setup/4dim-template.js';
+import type { FailureCost } from '~/src/services/control/control-contract-types.js';
 import {
   deriveEvidenceDensity,
   deriveRetroThreshold
@@ -52,6 +53,13 @@ describe('Scenario: behavior — deriveEvidenceDensity', () => {
     // then: it returns pre-independent-full
     expect(deriveEvidenceDensity('irreversible')).toBe('pre-independent-full');
   });
+
+  it('when the cost is outside the union at runtime, should pass it through instead of inventing a density', () => {
+    // given: a failure cost that reached the module past the type boundary
+    // when: deriveEvidenceDensity is called
+    // then: the never-guard returns the value unchanged and never maps it onto a real density
+    expect(deriveEvidenceDensity('unlisted' as FailureCost)).toBe('unlisted');
+  });
 });
 
 describe('Scenario: behavior — deriveRetroThreshold', () => {
@@ -77,5 +85,12 @@ describe('Scenario: behavior — deriveRetroThreshold', () => {
       minEscapeSlices: 1,
       minHumanInterventions: 0
     });
+  });
+
+  it('when the cost is outside the union at runtime, should pass it through instead of inventing a threshold', () => {
+    // given: a failure cost that reached the module past the type boundary
+    // when: deriveRetroThreshold is called
+    // then: the never-guard returns the value unchanged and never maps it onto a real threshold
+    expect(deriveRetroThreshold('unlisted' as FailureCost)).toBe('unlisted');
   });
 });
