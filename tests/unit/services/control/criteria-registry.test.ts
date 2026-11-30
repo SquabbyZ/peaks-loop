@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../../_setup/4dim-template.js';
 import {
+  criteriaRegistryPath,
   emptyCriteriaBundle,
   hashCriteriaBundle,
   readCriteriaBundle,
@@ -37,6 +38,12 @@ declareDimensions(
     { dim: 'a11y', reason: 'no human-visible text or exit code' }
   ]
 );
+
+function writeRawBundle(root: string, raw: unknown): void {
+  const dir = join(root, '.peaks', 'control', 'criteria');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'peaks-code.json'), JSON.stringify(raw));
+}
 
 describe('Scenario: behavior — hashCriteriaBundle', () => {
   it('when two equal bundles differ only in key order, should hash to the same 16 characters', () => {
@@ -56,6 +63,44 @@ describe('Scenario: behavior — hashCriteriaBundle', () => {
 
     expect(hashCriteriaBundle(a)).toBe(hashCriteriaBundle(b));
     expect(hashCriteriaBundle(a)).toHaveLength(16);
+  });
+
+  it('when the empty bundle is built, should carry version one and no criteria', () => {
+    // given: a lane
+    // when: emptyCriteriaBundle is called
+    // then: the bundle is version one with an empty criteria list
+    expect(emptyCriteriaBundle('peaks-code')).toEqual({
+      version: '1',
+      lane: 'peaks-code',
+      criteria: []
+    });
+  });
+
+  it('when the empty bundle for a known lane is hashed, should return the pinned digest', () => {
+    // given: the empty bundle for the peaks-code lane
+    // when: hashCriteriaBundle is called
+    // then: the pinned 16-character digest is returned
+    expect(hashCriteriaBundle(emptyCriteriaBundle('peaks-code'))).toBe('352b65ea7afd8061');
+  });
+
+  it('when a one-criterion bundle is hashed, should return the pinned digest', () => {
+    // given: one active method criterion on the peaks-code lane
+    // when: hashCriteriaBundle is called
+    // then: the pinned 16-character digest is returned
+    const bundle = {
+      version: '1',
+      lane: 'peaks-code',
+      criteria: [{ id: 'c1', layer: 'method' as const, status: 'active' as const }]
+    };
+
+    expect(hashCriteriaBundle(bundle)).toBe('e8dff0ee4414fec4');
+  });
+
+  it('when a bundle is hashed, should return 16 lowercase hex characters', () => {
+    // given: the empty bundle
+    // when: hashCriteriaBundle is called
+    // then: the digest is a 16-character lowercase hex string
+    expect(hashCriteriaBundle(emptyCriteriaBundle('peaks-code'))).toMatch(/^[0-9a-f]{16}$/);
   });
 
   it('when two bundles differ only in version, should hash to the same digest', () => {
@@ -112,12 +157,139 @@ describe('Scenario: integration — the registry on disk', () => {
     expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
   });
 
+  it('when a bundle file carries a non-string version, should return null', () => {
+    // given: a criteria file whose version is a number
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of the malformed bundle
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, { version: 1, lane: 'peaks-code', criteria: [] });
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a bundle file carries a non-string lane, should return null', () => {
+    // given: a criteria file whose lane is null
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of the malformed bundle
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, { version: '1', lane: null, criteria: [] });
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a bundle file carries a non-array criteria field, should return null', () => {
+    // given: a criteria file whose criteria is an object
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of the malformed bundle
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, { version: '1', lane: 'peaks-code', criteria: {} });
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a bundle file is a JSON array, should return null', () => {
+    // given: a criteria file whose top-level value is an array
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of the malformed bundle
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, []);
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a criterion is null, should return null', () => {
+    // given: a criteria file whose only criterion is null
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of throwing
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, { version: '1', lane: 'peaks-code', criteria: [null] });
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a criterion is an array, should return null', () => {
+    // given: a criteria file whose only criterion is an array
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of throwing
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, { version: '1', lane: 'peaks-code', criteria: [[]] });
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a criterion has a non-string id, should return null', () => {
+    // given: a criteria file whose criterion id is a number
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of the malformed bundle
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, {
+      version: '1',
+      lane: 'peaks-code',
+      criteria: [{ id: 1, layer: 'method', status: 'active' }]
+    });
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a criterion has an unknown layer, should return null', () => {
+    // given: a criteria file whose criterion layer is not method or implementation
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of the malformed bundle
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, {
+      version: '1',
+      lane: 'peaks-code',
+      criteria: [{ id: 'c1', layer: 'other', status: 'active' }]
+    });
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a criterion has an unknown status, should return null', () => {
+    // given: a criteria file whose criterion status is not active or suspect
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of the malformed bundle
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, {
+      version: '1',
+      lane: 'peaks-code',
+      criteria: [{ id: 'c1', layer: 'method', status: 'done' }]
+    });
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when the lane is not a safe path segment, should return null', () => {
+    // given: a project root and an unsafe lane
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of escaping the registry
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+
+    expect(readCriteriaBundle(root, '../escape')).toBeNull();
+  });
+
   it('when a bundle is written and read back, should equal the written bundle', () => {
     // given: an empty bundle for a lane
     // when: it is written and then read through the registry
     // then: the read bundle equals the written one
     const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
     const bundle = emptyCriteriaBundle('peaks-code');
+
+    writeCriteriaBundle(root, 'peaks-code', bundle);
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toEqual(bundle);
+  });
+
+  it('when a bundle holds an implementation/suspect criterion, should read it back unchanged', () => {
+    // given: a bundle with the other valid layer and status pair
+    // when: it is written and read through the registry
+    // then: the read bundle equals the written one
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    const bundle = {
+      version: '1',
+      lane: 'peaks-code',
+      criteria: [{ id: 'c2', layer: 'implementation' as const, status: 'suspect' as const }]
+    };
 
     writeCriteriaBundle(root, 'peaks-code', bundle);
 
@@ -137,5 +309,61 @@ describe('Scenario: integration — the registry on disk', () => {
     if (readback === null) throw new Error('written bundle did not read back');
 
     expect(readback.version).toBe(hashCriteriaBundle(readback));
+  });
+});
+
+describe('Scenario: integration — the registry path', () => {
+  it('when the lane is safe, should build the path under .peaks/control/criteria', () => {
+    // given: a project root and a safe lane with dots, underscores and a hyphen
+    // when: criteriaRegistryPath is called
+    // then: the path is that lane's bundle under the registry directory
+    expect(criteriaRegistryPath('/root', 'a.b_c-d')).toBe(
+      join('/root', '.peaks', 'control', 'criteria', 'a.b_c-d.json')
+    );
+  });
+
+  it('when a two-character safe lane is given, should build its path', () => {
+    // given: a safe lane made of two letters
+    // when: criteriaRegistryPath is called
+    // then: the lane is accepted and its path is returned
+    expect(criteriaRegistryPath('/root', 'ab')).toBe(
+      join('/root', '.peaks', 'control', 'criteria', 'ab.json')
+    );
+  });
+
+  it('when the lane has a leading unsafe character, should refuse it', () => {
+    // given: a lane with a leading space
+    // when: criteriaRegistryPath is called
+    // then: it throws before any filesystem call
+    expect(() => criteriaRegistryPath('/root', ' a')).toThrow(/safe path segment/);
+  });
+
+  it('when the lane has a trailing unsafe character, should refuse it', () => {
+    // given: a lane with a trailing space
+    // when: criteriaRegistryPath is called
+    // then: it throws before any filesystem call
+    expect(() => criteriaRegistryPath('/root', 'a ')).toThrow(/safe path segment/);
+  });
+
+  it('when the lane contains a path separator, should refuse it', () => {
+    // given: a lane containing a forward slash
+    // when: criteriaRegistryPath is called
+    // then: it throws before any filesystem call
+    expect(() => criteriaRegistryPath('/root', 'a/b')).toThrow(/safe path segment/);
+  });
+
+  it('when the lane is a dot or dot-dot segment, should refuse it', () => {
+    // given: the two path traversal segments
+    // when: criteriaRegistryPath is called for each
+    // then: both throw before any filesystem call
+    expect(() => criteriaRegistryPath('/root', '.')).toThrow(/safe path segment/);
+    expect(() => criteriaRegistryPath('/root', '..')).toThrow(/safe path segment/);
+  });
+
+  it('when the lane is empty, should refuse it', () => {
+    // given: an empty lane
+    // when: criteriaRegistryPath is called
+    // then: it throws before any filesystem call
+    expect(() => criteriaRegistryPath('/root', '')).toThrow(/safe path segment/);
   });
 });
