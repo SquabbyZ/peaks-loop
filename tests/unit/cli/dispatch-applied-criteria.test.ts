@@ -41,6 +41,13 @@ interface DispatchEnvelope {
 
 const SESSION_ID = 'rid-532-applied-criteria';
 
+/**
+ * A dispatch through the real CLI does session resolution, a file lock and a
+ * record write; under Stryker's sandbox that occasionally crosses vitest's 5 s
+ * default. The budget is a guard on harness latency, not on the assertion.
+ */
+const DISPATCH_TEST_TIMEOUT_MS = 15_000;
+
 let project: string;
 
 beforeEach(() => {
@@ -87,38 +94,66 @@ function readAppliedCriteria(recordPath: string): unknown {
 }
 
 describe('Scenario: behavior — the applied criteria are stamped onto the record', () => {
-  it('when --applied-criteria names two ids, should persist them in order', async () => {
-    // given: a dispatch naming two criterion ids
-    // when:  the dispatch record is written
-    // then:  the record carries the same two ids in the same order
-    const env = await runDispatch(['--applied-criteria', 'c-1,c-2']);
-    expect(readAppliedCriteria(env.data.dispatchRecordPath)).toEqual(['c-1', 'c-2']);
-  });
+  it(
+    'when --applied-criteria names two ids, should persist them in order',
+    async () => {
+      // given: a dispatch naming two criterion ids
+      // when:  the dispatch record is written
+      // then:  the record carries the same two ids in the same order
+      const env = await runDispatch(['--applied-criteria', 'c-1,c-2']);
+      expect(readAppliedCriteria(env.data.dispatchRecordPath)).toEqual(['c-1', 'c-2']);
+    },
+    DISPATCH_TEST_TIMEOUT_MS
+  );
 
-  it('when the flag is absent, should leave the key out of the record', async () => {
-    // given: a dispatch that names no criteria
-    // when:  the dispatch record is written
-    // then:  the key is absent rather than an empty array
-    const env = await runDispatch([]);
-    expect(readAppliedCriteria(env.data.dispatchRecordPath)).toBeUndefined();
-  });
+  it(
+    'when the flag is absent, should leave the key out of the record',
+    async () => {
+      // given: a dispatch that names no criteria
+      // when:  the dispatch record is written
+      // then:  the key is absent rather than an empty array
+      const env = await runDispatch([]);
+      expect(readAppliedCriteria(env.data.dispatchRecordPath)).toBeUndefined();
+    },
+    DISPATCH_TEST_TIMEOUT_MS
+  );
 
-  it('when the ids carry spaces and an empty slot, should trim and drop the empties', async () => {
-    // given: an id list with padding and a gap between the ids
-    // when:  the option parser runs
-    // then:  the record carries only the two trimmed ids
-    const env = await runDispatch(['--applied-criteria', ' c-1 , , c-2 ']);
-    expect(readAppliedCriteria(env.data.dispatchRecordPath)).toEqual(['c-1', 'c-2']);
-  });
+  it(
+    'when the ids carry spaces and an empty slot, should trim and drop the empties',
+    async () => {
+      // given: an id list with padding and a gap between the ids
+      // when:  the option parser runs
+      // then:  the record carries only the two trimmed ids
+      const env = await runDispatch(['--applied-criteria', ' c-1 , , c-2 ']);
+      expect(readAppliedCriteria(env.data.dispatchRecordPath)).toEqual(['c-1', 'c-2']);
+    },
+    DISPATCH_TEST_TIMEOUT_MS
+  );
+
+  it(
+    'when the list has only separators, should not store an empty id array',
+    async () => {
+      // given: a value that splits into two blank ids and nothing else
+      // when:  the option parser runs
+      // then:  the record does not carry an array of ids (the list is normalised away)
+      const env = await runDispatch(['--applied-criteria', ',']);
+      expect(Array.isArray(readAppliedCriteria(env.data.dispatchRecordPath))).toBe(false);
+    },
+    DISPATCH_TEST_TIMEOUT_MS
+  );
 });
 
 describe('Scenario: integration — the option round-trips through the real CLI', () => {
-  it('when the dispatch completes, should succeed with the record pointing at the stamped ids', async () => {
-    // given: a dispatch that supplies one criterion id
-    // when:  the real command action runs
-    // then:  the envelope is ok and the record it names carries that id
-    const env = await runDispatch(['--applied-criteria', 'c-only']);
-    expect(env.ok).toBe(true);
-    expect(readAppliedCriteria(env.data.dispatchRecordPath)).toEqual(['c-only']);
-  });
+  it(
+    'when the dispatch completes, should succeed with the record pointing at the stamped ids',
+    async () => {
+      // given: a dispatch that supplies one criterion id
+      // when:  the real command action runs
+      // then:  the envelope is ok and the record it names carries that id
+      const env = await runDispatch(['--applied-criteria', 'c-only']);
+      expect(env.ok).toBe(true);
+      expect(readAppliedCriteria(env.data.dispatchRecordPath)).toEqual(['c-only']);
+    },
+    DISPATCH_TEST_TIMEOUT_MS
+  );
 });
