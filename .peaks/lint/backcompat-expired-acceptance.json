@@ -7,12 +7,6 @@
       "until": "v2.15.0",
       "reason": "No reviewer configured: peaks reviewer status reports no-reviewer-config, and the prerequisite table soft-skips this artifact in that state. Documented deviation: this commit-leg gate does not re-evaluate the reviewer.providers conditional, so the window is accepted here regardless of that config.",
       "reviewBy": "v4.4.0"
-    },
-    {
-      "path": "mut/mut-report.json",
-      "until": "v2.14.0",
-      "reason": "The mutation prerequisite's back-compat window expired before this repository's mutation baseline could satisfy it: the recorded kill rate is 19%, so a truthful report would say passed:false and be refused outright. The representative-rid artifact-ledger validation (rid-532) covers the RD/QA artifact flow only and deliberately excludes a Stryker run; fabricating a passing report was rejected as the dishonest alternative. Scope of this acceptance: the commit-leg artifact contract for rids opened after 2026-11-30. Revisit with a real mutation run, or retire the prerequisite, before reviewBy.",
-      "reviewBy": "v4.5.0"
     }
   ]
 }
