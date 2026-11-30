@@ -279,6 +279,23 @@ describe('Scenario: behavior — a defer changes nothing', () => {
   });
 });
 
+describe('Scenario: behavior — a defer writes no lane bundle', () => {
+  it('when a stored candidate is deferred, should leave the lane bundle absent', async () => {
+    // given: a candidate in the lane store and no lane bundle
+    // when: criterion defer runs for its id
+    // then: the parse resolves and no bundle file is created
+    const root = tempRoot();
+    writeCriterion(root, 'alpha', candidate);
+    const program = makeProgram();
+
+    await expect(program.parseAsync(decisionArgs('defer', 'crit-001', root))).resolves.toBe(
+      program
+    );
+
+    expect(readCriteriaBundle(root, 'alpha')).toBeNull();
+  });
+});
+
 describe('Scenario: a11y — rejecting an unknown id exits 2', () => {
   it('when no criterion is stored for the id, should reject with CRITERION_NOT_FOUND', async () => {
     // given: a lane with no stored criterion for the id
@@ -294,6 +311,26 @@ describe('Scenario: a11y — rejecting an unknown id exits 2', () => {
       code: 'CRITERION_NOT_FOUND',
       message: 'no criterion "crit-404" stored in lane "alpha"'
     });
+
+    expect(readCriterion(root, 'alpha', 'crit-404')).toBeNull();
+  });
+});
+
+describe('Scenario: a11y — deferring an unknown id exits 2', () => {
+  it('when no criterion is stored for the id, should refuse without confirming a deferral', async () => {
+    // given: a lane with no stored criterion for the id
+    // when: criterion defer runs for that id
+    // then: the parse rejects with exit code 2, the not-found code and the id
+    const root = tempRoot();
+    const program = makeProgram();
+
+    await expect(program.parseAsync(decisionArgs('defer', 'crit-404', root))).rejects.toMatchObject(
+      {
+        exitCode: 2,
+        code: 'CRITERION_NOT_FOUND',
+        message: 'no criterion "crit-404" stored in lane "alpha"'
+      }
+    );
 
     expect(readCriterion(root, 'alpha', 'crit-404')).toBeNull();
   });
