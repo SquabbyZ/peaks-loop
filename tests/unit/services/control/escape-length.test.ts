@@ -110,4 +110,75 @@ describe('Scenario: behavior — computeEscapeLength', () => {
 
     expect(computeEscapeLength(evidence, gates)).toEqual([]);
   });
+
+  it('when another rid observed a gate earlier, should not count it', () => {
+    // given: a rid whose window contains one of its own gates and a sibling rid's gate
+    // when: computeEscapeLength counts the observations before its first failure
+    // then: only its own earlier gate is counted, so a sibling's traffic is not attributed to it
+    const evidence: readonly RidEvidence[] = [
+      {
+        rid: 'rid-4',
+        dispatchCount: 1,
+        firstDispatchAt: '2026-11-29T00:00:00.000Z',
+        lastDispatchAt: '2026-11-29T00:00:00.000Z',
+        gatePass: 2,
+        gateFail: 1,
+        firstFailureAt: '2026-11-29T00:20:00.000Z',
+        firstFailureGateId: 'g7',
+        tokensBeforeFailure: null
+      }
+    ];
+    const gates: readonly GateFact[] = [
+      { sliceRid: 'rid-4', at: '2026-11-29T00:05:00.000Z', outcome: 'pass', gateId: 'g4a' },
+      { sliceRid: 'rid-9', at: '2026-11-29T00:07:00.000Z', outcome: 'pass', gateId: 'g9a' },
+      { sliceRid: 'rid-4', at: '2026-11-29T00:20:00.000Z', outcome: 'fail', gateId: 'g7' }
+    ];
+
+    const rows: readonly EscapeLength[] = computeEscapeLength(evidence, gates);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.observationsBeforeFailure).toBe(1);
+  });
+
+  it('when no failure time was recorded, should emit no row even though a failing gate is named', () => {
+    // given: a rid that dispatched and carries a failing gate id but no first-failure timestamp
+    // when: computeEscapeLength is called with that evidence
+    // then: it yields no row, because the end of the window is unknown
+    const evidence: readonly RidEvidence[] = [
+      {
+        rid: 'rid-5',
+        dispatchCount: 1,
+        firstDispatchAt: '2026-11-29T00:00:00.000Z',
+        lastDispatchAt: '2026-11-29T00:00:00.000Z',
+        gatePass: 0,
+        gateFail: 1,
+        firstFailureAt: null,
+        firstFailureGateId: 'g5',
+        tokensBeforeFailure: null
+      }
+    ];
+
+    expect(computeEscapeLength(evidence, [])).toEqual([]);
+  });
+
+  it('when the failing gate id is unknown, should emit no row even though both times are present', () => {
+    // given: a rid with a first dispatch and a first failure but no gate id on the failure
+    // when: computeEscapeLength is called with that evidence
+    // then: it yields no row, because a failure with no named gate is not a measurement
+    const evidence: readonly RidEvidence[] = [
+      {
+        rid: 'rid-6',
+        dispatchCount: 1,
+        firstDispatchAt: '2026-11-29T00:00:00.000Z',
+        lastDispatchAt: '2026-11-29T00:00:00.000Z',
+        gatePass: 0,
+        gateFail: 1,
+        firstFailureAt: '2026-11-29T00:20:00.000Z',
+        firstFailureGateId: null,
+        tokensBeforeFailure: null
+      }
+    ];
+
+    expect(computeEscapeLength(evidence, [])).toEqual([]);
+  });
 });
