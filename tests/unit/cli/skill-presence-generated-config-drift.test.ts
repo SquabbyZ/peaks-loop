@@ -22,13 +22,13 @@
 //                  stuffed into a human-facing line
 
 import { Command } from 'commander';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
 import { makeCapturedIo, withEnv } from '../_setup/io.js';
-import { withTmpWorkspacePerTest } from '../_setup/tmp-workspace.js';
 import { registerSkillCommand } from '../../../src/cli/commands/core/skill-command.js';
 import { buildClaudeSettingsLocalJson } from '../../../src/services/workspace/claude-settings-template.js';
 import {
@@ -43,7 +43,27 @@ declareDimensions('tests/unit/cli/skill-presence-generated-config-drift.test.ts'
   'a11y'
 ]);
 
-const getWs = withTmpWorkspacePerTest('peaks-presence-drift-');
+// A chdir-free workspace: `_setup/tmp-workspace.ts` calls `process.chdir()`,
+// which throws under Stryker's threads pool. Every test here passes
+// `--project <path>` explicitly, so none of them needs the cwd.
+const roots: string[] = [];
+let active: { path: string } | null = null;
+
+function getWs(): { path: string } {
+  if (active === null) {
+    const path = mkdtempSync(join(tmpdir(), 'peaks-presence-drift-'));
+    roots.push(path);
+    active = { path };
+  }
+  return active;
+}
+
+afterEach(() => {
+  active = null;
+  while (roots.length > 0) {
+    rmSync(roots.pop() as string, { recursive: true, force: true });
+  }
+});
 
 const SID = '2026-11-29-session-0000dd';
 
@@ -58,35 +78,37 @@ function seedBoundSession(projectRoot: string): void {
   );
 }
 
-/** A live lease under the bound session, so the presence read is active. */
-function seedLiveLease(projectRoot: string, skill: string): void {
+/** A lease under the bound session; options vary its gate and heartbeat age. */
+function seedLease(
+  projectRoot: string,
+  skill: string,
+  opts: { gate?: string | number; heartbeatAgeMs?: number } = {}
+): void {
   const dir = join(projectRoot, '.peaks', '_runtime', SID, 'leases');
   mkdirSync(dir, { recursive: true });
-  const now = new Date().toISOString();
-  writeFileSync(
-    join(dir, 'presence-caller-a-wf-a.json'),
-    JSON.stringify(
-      {
-        callerId: 'caller-a',
-        workflowId: 'wf-a',
-        graphRef: 'graphs/wf-a.json',
-        skill,
-        depth: 0,
-        startedAt: now,
-        lastHeartbeat: now,
-        status: 'running',
-        schemaVersion: 1
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
+  const stamp = new Date(Date.now() - (opts.heartbeatAgeMs ?? 0)).toISOString();
+  const lease: Record<string, unknown> = {
+    callerId: 'caller-a',
+    workflowId: 'wf-a',
+    graphRef: 'graphs/wf-a.json',
+    skill,
+    depth: 0,
+    startedAt: stamp,
+    lastHeartbeat: stamp,
+    status: 'running',
+    schemaVersion: 1
+  };
+  if ('gate' in opts) lease.gate = opts.gate;
+  writeFileSync(join(dir, 'presence-caller-a-wf-a.json'), JSON.stringify(lease, null, 2), 'utf8');
 }
 
-async function runPresenceData(projectRoot: string): Promise<Record<string, unknown>> {
-  const { stdout } = await runPresence(projectRoot, ['--json']);
-  const envelope = JSON.parse(stdout) as { data: Record<string, unknown> };
+async function runPresenceData(
+  projectRoot: string,
+  extraArgs: readonly string[] = []
+): Promise<Record<string, unknown>> {
+  const { stdout } = await runPresence(projectRoot, ['--json', ...extraArgs]);
+  const envelope = JSON.parse(stdout) as { command?: string; data: Record<string, unknown> };
+  expect(envelope.command).toBe('skill.presence');
   return envelope.data;
 }
 
@@ -250,8 +272,12 @@ describe('Scenario: render — an inactive presence signals anchor-required', ()
     seedBoundSession(getWs().path);
     const data = await runPresenceData(getWs().path);
     expect(data.active).toBe(false);
+    // Without --check-stale the diagnostic is NOT attached: the anchor signal
+    // rides out instead, and no stale count is invented.
+    expect('presenceInactive' in data).toBe(false);
+    expect('stale' in data).toBe(false);
     expect(data.anchorRequired).toBe(true);
-    expect(String(data.anchorCommand)).toContain('peaks skill presence:set');
+    expect(data.anchorCommand).toBe('peaks skill presence:set <skill>');
   });
 
   it('when the verdict is computable, should report anchor-required at the real ratio', async () => {
@@ -281,13 +307,130 @@ describe('Scenario: render — an inactive presence signals anchor-required', ()
     // when: the presence is read as JSON
     // then: the active envelope carries no anchor fields, and still tiers
     seedBoundSession(getWs().path);
-    seedLiveLease(getWs().path, 'peaks-rd');
+    seedLease(getWs().path, 'peaks-rd');
     withEnv('CLAUDE_CODE_ENTRYPOINT', 'cli');
     withEnv('CLAUDE_CONTEXT_USAGE_PERCENT', '0.10');
     const data = await runPresenceData(getWs().path);
     expect(data.active).toBe(true);
+    // Without --check-stale the staleness fields are NOT attached.
+    expect('stale' in data).toBe(false);
+    expect('staleReason' in data).toBe(false);
     expect('anchorRequired' in data).toBe(false);
     expect('anchorCommand' in data).toBe(false);
     expect((data.context as { action?: string }).action).toBe('none');
+  });
+});
+
+// The inactive and stale envelopes have their own branches. The cases below
+// drive them through the real command so the whole file is measurable without
+// a cwd (the cross-session suites that also cover this file call chdir).
+describe('Scenario: behavior — the inactive and stale envelopes carry their branches', () => {
+  it('when the read is inactive and --check-stale is asked for, should attach the diagnostic and the anchor', async () => {
+    // given: a bound session tree holding only a stale lease
+    // when: the presence is read as JSON with --check-stale
+    // then: the envelope explains why nothing is active and still names the anchor
+    const ws = getWs();
+    seedBoundSession(ws.path);
+    seedLease(ws.path, 'peaks-code', { heartbeatAgeMs: 2 * 60 * 60 * 1000 });
+    const data = await runPresenceData(ws.path, ['--check-stale']);
+    const inactive = data.presenceInactive as {
+      reason?: string;
+      leaseCount?: number;
+      staleCount?: number;
+    };
+    expect(data.active).toBe(false);
+    expect(data.stale).toBe(true);
+    expect(data.staleReason).toBe('no-presence');
+    expect(inactive.reason).toBe('all-stale');
+    expect(inactive.leaseCount).toBe(1);
+    expect(inactive.staleCount).toBe(1);
+    expect(data.anchorRequired).toBe(true);
+    expect(String(data.anchorCommand)).toContain('peaks skill presence:set');
+  });
+
+  it('when a lease is active and --check-stale is asked for, should attach the staleness fields', async () => {
+    // given: a bound session tree holding a live lease whose caller id is the current outer session
+    // when: the presence is read as JSON with --check-stale
+    // then: the envelope reports the lease active and not stale, with no anchor fields
+    const ws = getWs();
+    seedBoundSession(ws.path);
+    seedLease(ws.path, 'peaks-rd', { gate: 'qa-validation' });
+    withEnv('CLAUDE_CODE_SESSION_ID', 'caller-a');
+    withEnv('CLAUDE_CODE_ENTRYPOINT', 'cli');
+    withEnv('CLAUDE_CONTEXT_USAGE_PERCENT', '0.10');
+    const data = await runPresenceData(ws.path, ['--check-stale']);
+    expect(data.active).toBe(true);
+    expect(data.stale).toBe(false);
+    expect(data.gate).toBe('qa-validation');
+    expect('anchorRequired' in data).toBe(false);
+    expect((data.context as { action?: string }).action).toBe('none');
+  });
+
+  it('when an active lease records a gate, should project it', async () => {
+    // given: a live lease whose gate is a non-empty string
+    // when: the presence is read as JSON
+    // then: the gate cell carries that string
+    const ws = getWs();
+    seedBoundSession(ws.path);
+    seedLease(ws.path, 'peaks-code', { gate: 'startup' });
+    const data = await runPresenceData(ws.path);
+    expect(data.active).toBe(true);
+    expect(data.gate).toBe('startup');
+  });
+
+  it('when an active lease records an empty gate, should project null instead of an empty string', async () => {
+    // given: a live lease whose gate is the empty string
+    // when: the presence is read as JSON
+    // then: the gate cell is null, not an empty string
+    const ws = getWs();
+    seedBoundSession(ws.path);
+    seedLease(ws.path, 'peaks-code', { gate: '' });
+    const data = await runPresenceData(ws.path);
+    expect(data.active).toBe(true);
+    expect(data.gate).toBeNull();
+  });
+
+  it('when an active lease records a non-string gate, should project null', async () => {
+    // given: a live lease whose gate is a number, not a string
+    // when: the presence is read as JSON
+    // then: the gate cell is null, so a malformed lease cannot leak a non-string
+    const ws = getWs();
+    seedBoundSession(ws.path);
+    seedLease(ws.path, 'peaks-code', { gate: 42 });
+    const data = await runPresenceData(ws.path);
+    expect(data.active).toBe(true);
+    expect(data.gate).toBeNull();
+  });
+
+  it('when a lease is active but no session is bound, should report the lease without inventing a context', async () => {
+    // given: a live lease in a project with no session binding, so no ratio is readable
+    // when: the presence is read as JSON
+    // then: the lease is active, and no context is invented
+    const ws = getWs();
+    seedLease(ws.path, 'peaks-qa');
+    const data = await runPresenceData(ws.path);
+    expect(data.active).toBe(true);
+    expect(data.skill).toBe('peaks-qa');
+    expect('context' in data).toBe(false);
+    expect('anchorRequired' in data).toBe(false);
+  });
+});
+
+describe('Scenario: render — the presence command help names its surface', () => {
+  it('when skill presence --help renders, should name the command and its options', () => {
+    // given: the skill command tree
+    // when: the presence subcommand's help is rendered
+    // then: its description and both option help lines are present
+    const { io } = makeCapturedIo();
+    const program = new Command();
+    registerSkillCommand(program, io);
+    const skill = program.commands.find((c) => c.name() === 'skill');
+    const presence = skill?.commands.find((c) => c.name() === 'presence');
+    expect(presence?.description()).toBe(
+      'Show the currently active Peaks skill (alias: presence:get)'
+    );
+    const help = presence?.helpInformation() ?? '';
+    expect(help).toContain('slice 002 (v2.15.0)');
+    expect(help).toContain('project root (default: cwd)');
   });
 });
