@@ -98,4 +98,137 @@ describe('Scenario: behavior — deriveRidEvidence', () => {
 
     expect(rows.map((r) => r.rid)).toEqual(['rid-a', 'rid-b']);
   });
+
+  it('when dispatches arrive out of chronological order, should pick the earliest and latest instant', () => {
+    // given: a later dispatch listed before an earlier one
+    // when: deriveRidEvidence is called
+    // then: the first and last dispatch fields follow the instants, not the list order
+    const rows = deriveRidEvidence(
+      [
+        { sliceRid: 'rid-3', createdAt: '2026-11-29T00:10:00.000Z', totalTokens: 20 },
+        { sliceRid: 'rid-3', createdAt: '2026-11-29T00:00:00.000Z', totalTokens: 10 }
+      ],
+      []
+    );
+
+    expect(rows[0]).toMatchObject({
+      dispatchCount: 2,
+      firstDispatchAt: '2026-11-29T00:00:00.000Z',
+      lastDispatchAt: '2026-11-29T00:10:00.000Z'
+    });
+  });
+
+  it('when several gates failed, should report the earliest failure by instant', () => {
+    // given: three failures whose list order is not chronological
+    // when: deriveRidEvidence is called with a dispatch before all of them
+    // then: the failure fields name the earliest failure, not the first or last listed
+    const rows = deriveRidEvidence(
+      [{ sliceRid: 'rid-4', createdAt: '2026-11-29T00:00:00.000Z', totalTokens: 1 }],
+      [
+        { sliceRid: 'rid-4', at: '2026-11-29T00:20:00.000Z', outcome: 'fail', gateId: 'g-mid' },
+        {
+          sliceRid: 'rid-4',
+          at: '2026-11-29T00:05:00.000Z',
+          outcome: 'fail',
+          gateId: 'g-earliest'
+        },
+        { sliceRid: 'rid-4', at: '2026-11-29T00:30:00.000Z', outcome: 'fail', gateId: 'g-late' }
+      ]
+    );
+
+    expect(rows[0]).toMatchObject({
+      gateFail: 3,
+      gatePass: 0,
+      firstFailureAt: '2026-11-29T00:05:00.000Z',
+      firstFailureGateId: 'g-earliest',
+      tokensBeforeFailure: 1
+    });
+  });
+
+  it('when a dispatch lands exactly at the failure instant, should include it but exclude later ones', () => {
+    // given: a dispatch at the failure instant and another after it
+    // when: deriveRidEvidence is called
+    // then: tokensBeforeFailure sums the at-or-before dispatches only
+    const rows = deriveRidEvidence(
+      [
+        { sliceRid: 'rid-5', createdAt: '2026-11-29T00:00:00.000Z', totalTokens: 2 },
+        { sliceRid: 'rid-5', createdAt: '2026-11-29T00:20:00.000Z', totalTokens: 5 },
+        { sliceRid: 'rid-5', createdAt: '2026-11-29T00:30:00.000Z', totalTokens: 100 }
+      ],
+      [{ sliceRid: 'rid-5', at: '2026-11-29T00:20:00.000Z', outcome: 'fail', gateId: 'g-fail' }]
+    );
+
+    expect(rows[0]).toMatchObject({ tokensBeforeFailure: 7 });
+  });
+
+  it('when a rid only has gate facts, should report zero dispatches and null dispatch fields', () => {
+    // given: a rid that appears only in the gate facts
+    // when: deriveRidEvidence is called
+    // then: the row keeps the gate tally and leaves the dispatch-derived fields empty
+    const rows = deriveRidEvidence(
+      [],
+      [{ sliceRid: 'rid-6', at: '2026-11-29T00:00:00.000Z', outcome: 'pass', gateId: 'g-pass' }]
+    );
+
+    expect(rows[0]).toMatchObject({
+      rid: 'rid-6',
+      dispatchCount: 0,
+      firstDispatchAt: null,
+      lastDispatchAt: null,
+      gatePass: 1,
+      gateFail: 0,
+      firstFailureAt: null,
+      firstFailureGateId: null,
+      tokensBeforeFailure: null
+    });
+  });
+
+  it('when two gates failed at the same instant, should report the first one listed', () => {
+    // given: two failures stamped with the same instant
+    // when: deriveRidEvidence is called
+    // then: the first-listed failure is reported, because only an earlier one replaces it
+    const rows = deriveRidEvidence(
+      [],
+      [
+        { sliceRid: 'rid-8', at: '2026-11-29T00:05:00.000Z', outcome: 'fail', gateId: 'g-first' },
+        { sliceRid: 'rid-8', at: '2026-11-29T00:05:00.000Z', outcome: 'fail', gateId: 'g-second' }
+      ]
+    );
+
+    expect(rows[0]).toMatchObject({
+      firstFailureAt: '2026-11-29T00:05:00.000Z',
+      firstFailureGateId: 'g-first'
+    });
+  });
+
+  it('when a gate records an empty outcome, should not count it as a pass or a fail', () => {
+    // given: one empty-outcome gate beside one real pass
+    // when: deriveRidEvidence is called
+    // then: only the real pass is tallied
+    const rows = deriveRidEvidence(
+      [],
+      [
+        { sliceRid: 'rid-9', at: '2026-11-29T00:00:00.000Z', outcome: '', gateId: 'g-empty' },
+        { sliceRid: 'rid-9', at: '2026-11-29T00:01:00.000Z', outcome: 'pass', gateId: 'g-pass' }
+      ]
+    );
+
+    expect(rows[0]).toMatchObject({ gatePass: 1, gateFail: 0 });
+  });
+
+  it('when a gate outcome is neither pass nor fail, should not count it in either tally', () => {
+    // given: one skip gate beside one pass and one fail
+    // when: deriveRidEvidence is called
+    // then: only the pass and fail gates are counted
+    const rows = deriveRidEvidence(
+      [],
+      [
+        { sliceRid: 'rid-7', at: '2026-11-29T00:00:00.000Z', outcome: 'skip', gateId: 'g-skip' },
+        { sliceRid: 'rid-7', at: '2026-11-29T00:01:00.000Z', outcome: 'pass', gateId: 'g-pass' },
+        { sliceRid: 'rid-7', at: '2026-11-29T00:02:00.000Z', outcome: 'fail', gateId: 'g-fail' }
+      ]
+    );
+
+    expect(rows[0]).toMatchObject({ gatePass: 1, gateFail: 1 });
+  });
 });
