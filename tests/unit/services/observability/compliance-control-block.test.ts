@@ -45,4 +45,15 @@ describe('Scenario: behavior — specEvidenceDensity', () => {
     // then: it returns null instead of throwing
     expect(specEvidenceDensity({ id: 'x', source: 's', owner: 'o', steps: [] })).toBeNull();
   });
+
+  it('when the pilot spec declares its lane, should name its quantity, cost and derived density', () => {
+    // given: the pilot peaks-rd spec, the first spec to declare a control block
+    // when: its control block is read directly
+    // then: it names correctness at discovery cost with the density that cost implies
+    expect(PEAKS_RD_SPEC.control).toMatchObject({
+      controlledQuantity: 'correctness',
+      failureCost: 'needs-discovery',
+      evidenceDensity: 'pre-and-post'
+    });
+  });
 });
