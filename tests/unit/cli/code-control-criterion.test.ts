@@ -21,6 +21,11 @@ import { describe, expect, it } from 'vitest';
 import { registerCodeControlCriterionCommand } from '~/src/cli/commands/code-control-criterion-command.js';
 import type { Criterion } from '~/src/services/control/criterion.js';
 import { readCriterion } from '~/src/services/control/criterion-store.js';
+import {
+  emptyCriteriaBundle,
+  hashCriteriaBundle,
+  readCriteriaBundle
+} from '~/src/services/control/criteria-registry.js';
 import { declareDimensions } from '../_setup/4dim-template.js';
 
 declareDimensions(
@@ -131,6 +136,50 @@ describe('Scenario: behavior — an accepted promotion is stored as active', () 
     ).resolves.toBe(program);
 
     expect(readCriterion(root, 'alpha', 'crit-001')).toMatchObject({ status: 'active' });
+  });
+});
+
+describe('Scenario: integration — an accepted promotion rebuilds the lane bundle', () => {
+  it('when a promotion is accepted, should carry the promoted id into the bundle with its own hash', async () => {
+    // given: a project root and a promotion input that meets every gate condition
+    // when: criterion promote reads it
+    // then: the parse resolves, the store holds the criterion, and the lane bundle
+    //       lists it under the version the sync hashes from the draft it writes
+    const root = tempRoot();
+    const inputFile = writeInputFile(root, validPromotion());
+    const program = makeProgram();
+
+    await expect(
+      program.parseAsync([
+        'node',
+        'peaks',
+        'code',
+        'control',
+        'criterion',
+        'promote',
+        '--lane',
+        'alpha',
+        '--input',
+        inputFile,
+        '--project',
+        root
+      ])
+    ).resolves.toBe(program);
+
+    expect(readCriterion(root, 'alpha', 'crit-001')).toMatchObject({ status: 'active' });
+
+    const bundle = readCriteriaBundle(root, 'alpha');
+    if (bundle === null) throw new Error('promotion left no lane bundle');
+    expect(bundle.criteria).toContainEqual({
+      id: 'crit-001',
+      layer: 'implementation',
+      status: 'active'
+    });
+    // The sync stamps the version as the hash of the draft it wrote, so the stamp
+    // hashes back from that draft — a hand-written version could not.
+    expect(bundle.version).toBe(
+      hashCriteriaBundle({ ...bundle, version: emptyCriteriaBundle('alpha').version })
+    );
   });
 });
 

@@ -2,8 +2,10 @@
  * `peaks code control criterion` — the criterion promotion surface.
  *
  * `list` reads a lane's criterion store; `promote` runs the promotion gate on a
- * supplied input document and only then writes the criterion back. Both hang
- * under the existing `peaks code control` group and add no top-level verb.
+ * supplied input document and only then writes the criterion back. A successful
+ * promotion also rebuilds the lane's ref-only bundle from the store; a bundle
+ * sync failure surfaces after the store write rather than rolling it back. Both
+ * hang under the existing `peaks code control` group and add no top-level verb.
  *
  * The gate is D12's mechanical half: two distinct clearer tickets that match
  * the criterion's layer, at least one caught by replay, and a human signature
@@ -23,6 +25,7 @@ import {
   resolveWritableProjectRoot
 } from '../../services/config/config-safety.js';
 import type { Criterion } from '../../services/control/criterion.js';
+import { syncCriteriaBundle } from '../../services/control/criteria-bundle-sync.js';
 import {
   evaluatePromotion,
   type PromotionInput
@@ -78,6 +81,28 @@ function readPromotionInput(filePath: string): PromotionInput {
   return parsed as PromotionInput;
 }
 
+/** The failure text of an unknown throwable, without leaking a stack. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Rebuild the lane's ref-only bundle after a promotion. The criterion is already
+ * stored, so a refusal here is surfaced rather than rolled back: the store keeps
+ * the write and the caller learns the bundle is stale.
+ */
+function syncBundle(projectRoot: string, lane: string): void {
+  try {
+    syncCriteriaBundle(projectRoot, lane);
+  } catch (error) {
+    throw new CommanderError(
+      2,
+      'CRITERION_BUNDLE_SYNC_FAILED',
+      `criterion stored but bundle sync failed: ${messageOf(error)}`
+    );
+  }
+}
+
 function promoteCriterion(opts: PromoteOptions, io: ProgramIO): void {
   const verdict = evaluatePromotion(readPromotionInput(opts.input));
   if (!verdict.ok) {
@@ -87,7 +112,9 @@ function promoteCriterion(opts: PromoteOptions, io: ProgramIO): void {
       `criterion promotion refused: ${verdict.errors.join(', ')}`
     );
   }
-  writeCriterion(resolveWritableProjectRoot(opts.project), opts.lane, verdict.value);
+  const projectRoot = resolveWritableProjectRoot(opts.project);
+  writeCriterion(projectRoot, opts.lane, verdict.value);
+  syncBundle(projectRoot, opts.lane);
   emit(
     io,
     opts.json === true
