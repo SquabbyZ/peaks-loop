@@ -204,10 +204,11 @@ describe('Scenario: integration — an accepted promotion rebuilds the lane bund
 });
 
 describe('Scenario: a11y — a refused promotion exits 2', () => {
-  it('when the criterion support repeats the same rid, should reject with exit code 2', async () => {
+  it('when the criterion support repeats the same rid, should name every unmet condition', async () => {
     // given: a promotion input whose criterion lists rid-514 twice
     // when: criterion promote reads it
-    // then: the parse rejects with commander's exit code 2 and nothing is written
+    // then: the parse rejects with exit code 2, the refusal code, and both unmet
+    //       conditions joined by ", ", and nothing is written
     const root = tempRoot();
     const inputFile = writeInputFile(root, {
       ...(validPromotion() as object),
@@ -230,7 +231,11 @@ describe('Scenario: a11y — a refused promotion exits 2', () => {
         '--project',
         root
       ])
-    ).rejects.toMatchObject({ exitCode: 2 });
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      code: 'CRITERION_PROMOTION_REFUSED',
+      message: 'criterion promotion refused: NOT_ENOUGH_SUPPORT, DUPLICATE_SUPPORT'
+    });
 
     expect(readCriterion(root, 'alpha', 'crit-001')).toBeNull();
   });
@@ -278,13 +283,17 @@ describe('Scenario: a11y — rejecting an unknown id exits 2', () => {
   it('when no criterion is stored for the id, should reject with CRITERION_NOT_FOUND', async () => {
     // given: a lane with no stored criterion for the id
     // when: criterion reject runs for that id
-    // then: the parse rejects with exit code 2 and the CRITERION_NOT_FOUND code
+    // then: the parse rejects with exit code 2, the not-found code and the id
     const root = tempRoot();
     const program = makeProgram();
 
     await expect(
       program.parseAsync(decisionArgs('reject', 'crit-404', root))
-    ).rejects.toMatchObject({ exitCode: 2, code: 'CRITERION_NOT_FOUND' });
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      code: 'CRITERION_NOT_FOUND',
+      message: 'no criterion "crit-404" stored in lane "alpha"'
+    });
 
     expect(readCriterion(root, 'alpha', 'crit-404')).toBeNull();
   });
