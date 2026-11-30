@@ -7,6 +7,11 @@
  * sync failure surfaces after the store write rather than rolling it back. Both
  * hang under the existing `peaks code control` group and add no top-level verb.
  *
+ * The human decision is three-way, so `reject` retires a stored criterion and
+ * rebuilds the bundle behind it. `defer` records nothing: "not now" is the
+ * human's description of this moment, not a state the store carries, so the
+ * candidate stays a candidate and the command only confirms it was seen.
+ *
  * The gate is D12's mechanical half: two distinct clearer tickets that match
  * the criterion's layer, at least one caught by replay, and a human signature
  * that carries the user's choice verbatim. A refusal names every unmet
@@ -30,10 +35,21 @@ import {
   evaluatePromotion,
   type PromotionInput
 } from '../../services/control/criterion-promotion.js';
-import { listCriteria, writeCriterion } from '../../services/control/criterion-store.js';
+import {
+  listCriteria,
+  readCriterion,
+  writeCriterion
+} from '../../services/control/criterion-store.js';
 
 type ListOptions = {
   lane: string;
+  project: string;
+  json?: boolean;
+};
+
+type DecisionOptions = {
+  lane: string;
+  id: string;
   project: string;
   json?: boolean;
 };
@@ -123,11 +139,53 @@ function promoteCriterion(opts: PromoteOptions, io: ProgramIO): void {
   );
 }
 
+/** The stored criterion, or a refusal when the lane holds none for the id. */
+function requireCriterion(projectRoot: string, lane: string, id: string): Criterion {
+  const criterion = readCriterion(projectRoot, lane, id);
+  if (criterion === null) {
+    throw new CommanderError(
+      2,
+      'CRITERION_NOT_FOUND',
+      `no criterion "${id}" stored in lane "${lane}"`
+    );
+  }
+  return criterion;
+}
+
+/** Withdraw a criterion to `retired`, then rebuild the lane's ref-only bundle. */
+function rejectCriterion(opts: DecisionOptions, io: ProgramIO): void {
+  const projectRoot = resolveWritableProjectRoot(opts.project);
+  const retired: Criterion = {
+    ...requireCriterion(projectRoot, opts.lane, opts.id),
+    status: 'retired'
+  };
+  writeCriterion(projectRoot, opts.lane, retired);
+  syncBundle(projectRoot, opts.lane);
+  emit(
+    io,
+    opts.json === true
+      ? `${JSON.stringify({ ok: true, data: retired }, null, 2)}\n`
+      : `${retired.id}\n`
+  );
+}
+
+/** Confirm a deferral without touching the store: the candidate stays a candidate. */
+function deferCriterion(opts: DecisionOptions, io: ProgramIO): void {
+  const projectRoot = resolveCanonicalProjectRoot(opts.project);
+  const criterion = requireCriterion(projectRoot, opts.lane, opts.id);
+  emit(
+    io,
+    opts.json === true
+      ? `${JSON.stringify({ ok: true, data: { id: criterion.id, deferred: true } }, null, 2)}\n`
+      : `${criterion.id} deferred\n`
+  );
+}
+
 /** Registers `peaks code control criterion` and its subcommands. */
 export function registerCodeControlCriterionCommand(control: Command, io: ProgramIO): void {
   const criterion = control
     .command('criterion')
-    .description('List a lane’s criteria and promote one through the gate');
+    .description('List a lane’s criteria and record a human decision: promote, reject or defer');
 
   criterion
     .command('list')
@@ -145,4 +203,22 @@ export function registerCodeControlCriterionCommand(control: Command, io: Progra
     .requiredOption('--project <path>', 'project root')
     .option('--json', 'emit machine-readable JSON')
     .action((opts: PromoteOptions) => promoteCriterion(opts, io));
+
+  criterion
+    .command('reject')
+    .description('Retire a stored criterion and rebuild the lane bundle')
+    .requiredOption('--lane <lane>', 'lane id')
+    .requiredOption('--id <id>', 'criterion id')
+    .requiredOption('--project <path>', 'project root')
+    .option('--json', 'emit machine-readable JSON')
+    .action((opts: DecisionOptions) => rejectCriterion(opts, io));
+
+  criterion
+    .command('defer')
+    .description('Confirm a criterion is left for later without changing it')
+    .requiredOption('--lane <lane>', 'lane id')
+    .requiredOption('--id <id>', 'criterion id')
+    .requiredOption('--project <path>', 'project root')
+    .option('--json', 'emit machine-readable JSON')
+    .action((opts: DecisionOptions) => deferCriterion(opts, io));
 }

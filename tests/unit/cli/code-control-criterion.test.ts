@@ -3,6 +3,8 @@
 // The `peaks code control criterion` surface: `list` reads a lane's criterion
 // store and `promote` runs the promotion gate before anything is written. A
 // refused promotion surfaces as exit code 2 and leaves the store untouched.
+// `reject` retires a stored criterion; `defer` confirms "not now" and changes
+// nothing.
 //
 // Dimensions covered:
 //   - behavior: an accepted promotion lands in the store as `active`
@@ -20,7 +22,7 @@ import { describe, expect, it } from 'vitest';
 
 import { registerCodeControlCriterionCommand } from '~/src/cli/commands/code-control-criterion-command.js';
 import type { Criterion } from '~/src/services/control/criterion.js';
-import { readCriterion } from '~/src/services/control/criterion-store.js';
+import { readCriterion, writeCriterion } from '~/src/services/control/criterion-store.js';
 import {
   emptyCriteriaBundle,
   hashCriteriaBundle,
@@ -82,6 +84,24 @@ function validPromotion(): unknown {
       verbatimChoice: 'promote this criterion'
     }
   };
+}
+
+/** The argv for a criterion decision on lane `alpha`. */
+function decisionArgs(verb: string, id: string, root: string): string[] {
+  return [
+    'node',
+    'peaks',
+    'code',
+    'control',
+    'criterion',
+    verb,
+    '--lane',
+    'alpha',
+    '--id',
+    id,
+    '--project',
+    root
+  ];
 }
 
 describe('Scenario: integration — criterion list reads a lane store', () => {
@@ -213,5 +233,59 @@ describe('Scenario: a11y — a refused promotion exits 2', () => {
     ).rejects.toMatchObject({ exitCode: 2 });
 
     expect(readCriterion(root, 'alpha', 'crit-001')).toBeNull();
+  });
+});
+
+describe('Scenario: behavior — a reject retires the criterion', () => {
+  it('when a stored candidate is rejected, should retire it and leave it out of the bundle', async () => {
+    // given: a candidate in the lane store
+    // when: criterion reject runs for its id
+    // then: the store holds it retired, unchanged otherwise, and the lane bundle
+    //       does not list it
+    const root = tempRoot();
+    writeCriterion(root, 'alpha', candidate);
+    const program = makeProgram();
+
+    await expect(program.parseAsync(decisionArgs('reject', 'crit-001', root))).resolves.toBe(
+      program
+    );
+
+    expect(readCriterion(root, 'alpha', 'crit-001')).toEqual({ ...candidate, status: 'retired' });
+    const bundle = readCriteriaBundle(root, 'alpha');
+    if (bundle === null) throw new Error('reject left no lane bundle');
+    expect(bundle.criteria.map((ref) => ref.id)).not.toContain('crit-001');
+  });
+});
+
+describe('Scenario: behavior — a defer changes nothing', () => {
+  it('when a stored candidate is deferred, should resolve and leave it a candidate', async () => {
+    // given: a candidate in the lane store
+    // when: criterion defer runs for its id
+    // then: the parse resolves and the stored criterion is byte-for-byte unchanged
+    const root = tempRoot();
+    writeCriterion(root, 'alpha', candidate);
+    const program = makeProgram();
+
+    await expect(program.parseAsync(decisionArgs('defer', 'crit-001', root))).resolves.toBe(
+      program
+    );
+
+    expect(readCriterion(root, 'alpha', 'crit-001')).toEqual(candidate);
+  });
+});
+
+describe('Scenario: a11y — rejecting an unknown id exits 2', () => {
+  it('when no criterion is stored for the id, should reject with CRITERION_NOT_FOUND', async () => {
+    // given: a lane with no stored criterion for the id
+    // when: criterion reject runs for that id
+    // then: the parse rejects with exit code 2 and the CRITERION_NOT_FOUND code
+    const root = tempRoot();
+    const program = makeProgram();
+
+    await expect(
+      program.parseAsync(decisionArgs('reject', 'crit-404', root))
+    ).rejects.toMatchObject({ exitCode: 2, code: 'CRITERION_NOT_FOUND' });
+
+    expect(readCriterion(root, 'alpha', 'crit-404')).toBeNull();
   });
 });
