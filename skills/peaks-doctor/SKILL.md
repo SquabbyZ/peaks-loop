@@ -20,7 +20,9 @@ frontmatter, for example `peaks-design` or `peaks-race-design`. Without it
 `peaks skill presence --json` returns `active: false`, the every-turn probe below has no
 `context` block, and the auto-compact rule can never fire; that is exactly how a long run
 ends up telling the user to start a new session. Re-run it whenever this skill takes over,
-and never end a turn with presence `active: false` while this skill is driving. If the
+and never end a turn with presence `active: false` while this skill is driving. The probe
+signals it as `data.anchorRequired: true` and `data.context.action: 'anchor-required'` —
+either one is the trigger. If the
 command itself reports no active session, bind one first (see *No active session* below).
 
 **Context is this skill's own business.** Run `peaks skill presence --json` every turn and
