@@ -106,8 +106,39 @@ function fastLaneOf(lane: string | undefined): 'fast' | undefined {
   return lane === 'fast' ? 'fast' : undefined;
 }
 
+/** The roles the DAG's own nodes declare, de-duplicated — what an omitted `[role]` resolves to. */
+function dagRoles(dag: SliceDag): string {
+  return [...new Set(dag.nodes.map((node) => node.role))].join(',');
+}
+
+/**
+ * The role this DAG run stamps: the caller's, or the nodes' own when it was omitted.
+ * `dag` is `null` before the file is read — only the failure envelope needs it then.
+ */
+function dagRunRole(role: string | undefined, dag: SliceDag | null): string {
+  if (role !== undefined) return role;
+  return dag === null ? '' : dagRoles(dag);
+}
+
+/** Refuse a role the caller supplied but that is invalid, before any DAG work starts. */
+function refuseInvalidRole(io: ProgramIO, asJson: boolean, role: string | undefined): boolean {
+  if (role === undefined) return false;
+  const validation = validateRole(role);
+  if (validation === null) return false;
+  emitDagFailure(io, asJson, {
+    role,
+    code: 'INVALID_ROLE',
+    message: validation,
+    nextActions: [
+      'Use a non-empty role string with no control characters.',
+      `Recommended: ${RECOMMENDED_ROLES}.`
+    ]
+  });
+  return true;
+}
+
 export async function runDispatchFromDag(
-  role: string,
+  role: string | undefined,
   options: DispatchOptions,
   asJson: boolean,
   io: ProgramIO
@@ -115,32 +146,23 @@ export async function runDispatchFromDag(
   // Backlog §2.1: the warm path refuses an invalid role in `preflightDispatch`,
   // but this branch returns before it ever runs. Validate here, before the DAG
   // file is opened, so both paths share one rule and no DAG work can start.
-  const validation = validateRole(role);
-  if (validation !== null) {
-    emitDagFailure(io, asJson, {
-      role,
-      code: 'INVALID_ROLE',
-      message: validation,
-      nextActions: [
-        'Use a non-empty role string with no control characters.',
-        `Recommended: ${RECOMMENDED_ROLES}.`
-      ]
-    });
-    return;
-  }
+  // An OMITTED role is not an invalid one — the DAG nodes carry their own.
+  if (refuseInvalidRole(io, asJson, role)) return;
   if (!options.fromDag) return;
   const lane = options.lane;
-  if (rejectUnknownLane(lane, role, asJson, io)) return;
-  const scope: DagScope = { role, asJson, io };
+  const requestedRole = dagRunRole(role, null);
+  if (rejectUnknownLane(lane, requestedRole, asJson, io)) return;
   const ids = resolveDagIds(options);
   const runtime = await loadDagRuntime();
-  const dag = readDagOrFail(runtime, options.fromDag, scope);
+  // The read-failure envelope runs before any node exists to derive a role from.
+  const dag = readDagOrFail(runtime, options.fromDag, { role: requestedRole, asJson, io });
   if (dag === null) return;
+  const scope: DagScope = { role: dagRunRole(role, dag), asJson, io };
   if (lane === 'fast' && assertFastLaneFiles(dag, scope) === null) return;
   if (assertGraphNodesMapped(dag, scope) === null) return;
   const levelArr = topologicalLevelsOrFail(runtime, dag, options.fromDag, scope);
   if (levelArr === null) return;
-  const dispatched = resolveSupportedDispatcherOrNull(role, ids, asJson, io);
+  const dispatched = resolveSupportedDispatcherOrNull(scope.role, ids, asJson, io);
   if (dispatched === null) return;
   await runLevels({
     runtime,

@@ -76,6 +76,29 @@ function rejectMissingPrompt(io: ProgramIO, role: string, asJson: boolean): null
   return null;
 }
 
+// The `[role]` positional is optional so `--from-dag` can omit it (each DAG node
+// carries its own role). Every other path still needs one, and the omission is
+// refused here rather than defaulted — the role picks the adapter, the prompt
+// block and the dispatch record.
+export function rejectMissingRole(io: ProgramIO, asJson: boolean): void {
+  printResult(
+    io,
+    fail(
+      'sub-agent.dispatch',
+      'MISSING_REQUIRED_ARGUMENT',
+      'role is required when --from-dag is not provided',
+      { role: null, toolCall: null, dispatchRecordPath: null } as never,
+      [
+        'Re-run with either:',
+        '  • `peaks sub-agent dispatch <role> --prompt <text>` for single-role dispatch, OR',
+        '  • `peaks sub-agent dispatch --from-dag <file>` for DAG-aware multi-slice dispatch (each node declares its own role).'
+      ]
+    ),
+    asJson
+  );
+  process.exitCode = 1;
+}
+
 // DOGFOOD ONLY: --prompt-length overrides the actual prompt content with
 // a synthetic prompt of the given size in bytes. The original --prompt
 // is still required (commander needs it). This avoids ARG_MAX limits

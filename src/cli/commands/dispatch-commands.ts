@@ -28,7 +28,7 @@ import { type DispatchOptions } from './sub-agent-shared.js';
 import { runDispatchFromDag } from './dispatch-from-dag.js';
 import { buildDispatchCommandSpec } from './dispatch-command-spec.js';
 import { runDetachedDispatch } from './dispatch-detached-branch.js';
-import { preflightDispatch } from './dispatch-preflight.js';
+import { preflightDispatch, rejectMissingRole } from './dispatch-preflight.js';
 import { resolveIsolationLease, type IsolationLease } from './dispatch-isolation-lease.js';
 import {
   composeDispatchPrompt,
@@ -224,7 +224,7 @@ async function runDispatchPipeline(
 }
 
 async function runDispatchAction(
-  role: string,
+  role: string | undefined,
   options: DispatchOptions,
   io: ProgramIO,
   rootCommand: Command
@@ -239,6 +239,8 @@ async function runDispatchAction(
   //     the in-process envelope shape byte-identical
   //   - One validation entry-point reduces double-pipe maintenance
   if (options.mode === 'detached') {
+    // this path never reads `--from-dag`, so an omitted role is still missing one
+    if (role === undefined) return rejectMissingRole(io, asJson);
     await runDetachedDispatch(io, role, options, asJson);
     return;
   }
@@ -248,6 +250,8 @@ async function runDispatchAction(
     await runDispatchFromDag(role, options, asJson, io);
     return;
   }
+  // `[role]` is optional only because `--from-dag` needs none.
+  if (role === undefined) return rejectMissingRole(io, asJson);
   const preflight = preflightDispatch(io, role, options, asJson);
   if (preflight === null) return;
   const { decision, prompt } = preflight;
@@ -278,7 +282,7 @@ export function registerDispatchCommand(parent: Command, io: ProgramIO): void {
   // that mounted the group on a bare `Command` (as the unit tests do) gets that
   // Command, which is the whole tree it has.
   const rootCommand: Command = parent.parent ?? parent;
-  buildDispatchCommandSpec(parent).action((role: string, options: DispatchOptions) =>
+  buildDispatchCommandSpec(parent).action((role: string | undefined, options: DispatchOptions) =>
     runDispatchAction(role, options, io, rootCommand)
   );
 }

@@ -12,10 +12,19 @@ const DISPATCH_DESCRIPTION =
   'orchestrator contract.';
 
 function buildDispatchCommandBase(parent: Command): Command {
-  return parent
-    .command('dispatch')
-    .description(DISPATCH_DESCRIPTION)
-    .argument('<role>', 'sub-agent role (e.g. rd | qa | ui | txt | qa-business | qa-business-api)');
+  return (
+    parent
+      .command('dispatch')
+      .description(DISPATCH_DESCRIPTION)
+      // OPTIONAL, not required. `--from-dag` ignores this positional — each
+      // DAG node declares its own role — yet a required `<role>` made commander
+      // refuse `dispatch --from-dag <file>` before the action body ran. The warm
+      // path still needs a role; `runDispatchAction` refuses the omission.
+      .argument(
+        '[role]',
+        'sub-agent role (e.g. rd | qa | ui | txt | qa-business | qa-business-api); required unless --from-dag is provided'
+      )
+  );
 }
 
 function applyDispatchInputOptions(command: Command): Command {
