@@ -27,6 +27,18 @@ function buildDispatchCommandBase(parent: Command): Command {
   );
 }
 
+// The criterion ids the caller applied to this dispatch. The record field and
+// the writer both existed already; no caller ever supplied one. An absent or
+// all-empty list stays absent, so the record omits the key rather than writing
+// `[]` (which would claim "criteria were considered, none used").
+function parseAppliedCriteria(value: string): readonly string[] | undefined {
+  const ids = value
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+  return ids.length > 0 ? ids : undefined;
+}
+
 function applyDispatchInputOptions(command: Command): Command {
   return (
     command
@@ -87,6 +99,14 @@ function applyDispatchInputOptions(command: Command): Command {
   );
 }
 
+function applyDispatchCriteriaOption(command: Command): Command {
+  return command.option(
+    '--applied-criteria <ids>',
+    'comma-separated criterion ids applied to this dispatch (written to the dispatch record; absent when none are supplied)',
+    parseAppliedCriteria
+  );
+}
+
 function applyDispatchExecutionOptions(command: Command): Command {
   return (
     command
@@ -127,6 +147,8 @@ function applyDispatchExecutionOptions(command: Command): Command {
 
 export function buildDispatchCommandSpec(parent: Command): Command {
   return addJsonOption(
-    applyDispatchExecutionOptions(applyDispatchInputOptions(buildDispatchCommandBase(parent)))
+    applyDispatchCriteriaOption(
+      applyDispatchExecutionOptions(applyDispatchInputOptions(buildDispatchCommandBase(parent)))
+    )
   );
 }

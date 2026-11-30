@@ -135,7 +135,10 @@ export function writeDispatchRecord(input: WriteDispatchRecordInput): DispatchRe
     // isolation duration without cross-referencing the
     // metrics stream.
     isolationStartedAt: isolationMode !== null ? new Date().toISOString() : null,
-    auditPlan: input.auditPlan
+    auditPlan: input.auditPlan,
+    // Carry the applied criterion ids only when the caller supplied them, so a
+    // record written without --applied-criteria keeps its old shape.
+    ...(options.appliedCriteria !== undefined ? { appliedCriteria: options.appliedCriteria } : {})
   });
   const counter = noteDispatched(projectRoot, sid, batchId);
   if (counter.warning) {

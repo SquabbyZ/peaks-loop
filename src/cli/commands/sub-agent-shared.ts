@@ -118,6 +118,13 @@ export type DispatchOptions = {
    * the 106+ existing dispatch call sites).
    */
   mustLsFiles?: string;
+  /**
+   * The criterion ids the caller applied to this dispatch, persisted on the
+   * dispatch record (R2-6: structural, never inferred from prose). Absent when
+   * `--applied-criteria` was not supplied — an empty list is normalised to
+   * absent so the record never claims "none applied".
+   */
+  appliedCriteria?: readonly string[];
   json?: boolean;
 };
 
