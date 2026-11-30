@@ -71,9 +71,16 @@ export function emptyCriteriaBundle(lane: string): CriteriaBundle {
   return { version: EMPTY_BUNDLE_VERSION, lane, criteria: [] };
 }
 
-/** A 16-character sha256 prefix that is stable across key insertion order. */
+/**
+ * A 16-character sha256 prefix that is stable across key insertion order.
+ *
+ * `version` is excluded: the version IS this digest, so hashing it would make
+ * the stamp impossible to re-derive from a stored bundle.
+ */
 export function hashCriteriaBundle(bundle: CriteriaBundle): string {
-  const digest = createHash('sha256').update(stableStringify(bundle), 'utf8').digest('hex');
+  const content: Record<string, unknown> = { ...bundle };
+  delete content.version;
+  const digest = createHash('sha256').update(stableStringify(content), 'utf8').digest('hex');
   return digest.slice(0, HASH_HEX_LENGTH);
 }
 

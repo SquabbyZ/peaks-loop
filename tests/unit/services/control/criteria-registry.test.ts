@@ -57,6 +57,38 @@ describe('Scenario: behavior — hashCriteriaBundle', () => {
     expect(hashCriteriaBundle(a)).toBe(hashCriteriaBundle(b));
     expect(hashCriteriaBundle(a)).toHaveLength(16);
   });
+
+  it('when two bundles differ only in version, should hash to the same digest', () => {
+    // given: the same lane and criteria under two different version stamps
+    // when: hashCriteriaBundle is called for each
+    // then: the version is not part of the digest
+    const lane = 'peaks-code';
+    const criteria = [{ id: 'c1', layer: 'method' as const, status: 'active' as const }];
+
+    expect(hashCriteriaBundle({ version: '1', lane, criteria })).toBe(
+      hashCriteriaBundle({ version: '9', lane, criteria })
+    );
+  });
+
+  it('when a criterion is added, should change the digest', () => {
+    // given: a one-criterion bundle and the same bundle with a second criterion
+    // when: hashCriteriaBundle is called for each
+    // then: the criteria are part of the digest and the two differ
+    const one = {
+      version: '1',
+      lane: 'peaks-code',
+      criteria: [{ id: 'c1', layer: 'method' as const, status: 'active' as const }]
+    };
+    const two = {
+      ...one,
+      criteria: [
+        ...one.criteria,
+        { id: 'c2', layer: 'implementation' as const, status: 'suspect' as const }
+      ]
+    };
+
+    expect(hashCriteriaBundle(one)).not.toBe(hashCriteriaBundle(two));
+  });
 });
 
 describe('Scenario: integration — the registry on disk', () => {
@@ -90,5 +122,20 @@ describe('Scenario: integration — the registry on disk', () => {
     writeCriteriaBundle(root, 'peaks-code', bundle);
 
     expect(readCriteriaBundle(root, 'peaks-code')).toEqual(bundle);
+  });
+
+  it('when a stamped bundle is read back, should satisfy version === hashCriteriaBundle(readback)', () => {
+    // given: a bundle whose version is the hash of its own content
+    // when: it is written, read back, and re-hashed
+    // then: the read-back version equals the hash of the read-back bundle
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    const draft = emptyCriteriaBundle('peaks-code');
+    const bundle = { ...draft, version: hashCriteriaBundle(draft) };
+
+    writeCriteriaBundle(root, 'peaks-code', bundle);
+    const readback = readCriteriaBundle(root, 'peaks-code');
+    if (readback === null) throw new Error('written bundle did not read back');
+
+    expect(readback.version).toBe(hashCriteriaBundle(readback));
   });
 });
