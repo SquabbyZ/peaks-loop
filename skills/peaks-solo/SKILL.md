@@ -24,12 +24,28 @@ Every turn, not only the first — it is how the user knows which skill is drivi
 `Role` and `Context` are machine facts: copy them from `peaks skill presence --json`
 (`data.role`, `data.context.ratioPct`, `data.context.action`) — never invent them.
 
+**Anchor the presence before anything else.** On the first turn, run
+`peaks skill presence:set <this skill's name>` — the `name:` value from this SKILL.md's
+frontmatter, for example `peaks-design` or `peaks-race-design`. Without it
+`peaks skill presence --json` returns `active: false`, the every-turn probe below has no
+`context` block, and the auto-compact rule can never fire; that is exactly how a long run
+ends up telling the user to start a new session. Re-run it whenever this skill takes over,
+and never end a turn with presence `active: false` while this skill is driving. If the
+command itself reports no active session, bind one first (see *No active session* below).
+
 **Context is this skill's own business.** Run `peaks skill presence --json` every turn and
 read its `context` block. When `action` is `auto-fire`, `pre-compact`, or `red-line`,
 run `peaks code auto-compact --project .` **yourself**, then continue. Tell the user the
 ratio in one line if it helps, but never hand them the compaction step: asking the user to
 run `/compact` is the regression the zero-pause contract forbids. This holds in **every
 mode** — standard *and* 24h. The mode moves the threshold, never the obligation.
+**This command is not peaks-code-exclusive — every skill in this family may and must run it.**
+
+**No active session.** If any `peaks` command reports no active session — the envelope says
+`NO_ACTIVE_SESSION`, or stderr says "No active session bound" / "No active session —" — run
+`peaks workspace init --project <repo> --json` **once**, then retry the same command. Do not
+invent a `--session-id`, do not skip the step, and do not ask the user to run it: binding the
+session is this skill's own job, in every skill, exactly like auto-compact.
 
 **Read before you edit.** Read a file before your first `Edit` / `Write` / `MultiEdit` on
 it — the normal way to work here — for every path outside `.peaks/**` (source, tests, docs,
