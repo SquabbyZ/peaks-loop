@@ -98,6 +98,24 @@ describe('Scenario: behavior — checkCostOverride', () => {
       })
     ).toEqual({ ok: false, reason: 'UNKNOWN_COST' });
   });
+
+  it('when the cost falls with real evidence, should allow it', () => {
+    // given: an override from irreversible to reversible with evidence
+    // when: checkCostOverride is called
+    // then: a justified downgrade is allowed
+    expect(
+      checkCostOverride({ from: 'irreversible', to: 'reversible', evidence: 'measured twice' })
+    ).toEqual({ ok: true });
+  });
+
+  it('when the from cost is unrecognised, should refuse with UNKNOWN_COST', () => {
+    // given: an override whose from names an unknown cost
+    // when: checkCostOverride is called
+    // then: it refuses with UNKNOWN_COST rather than ordering it
+    expect(
+      checkCostOverride({ from: 'cheap' as FailureCost, to: 'reversible', evidence: 'proof' })
+    ).toEqual({ ok: false, reason: 'UNKNOWN_COST' });
+  });
 });
 
 describe('Scenario: integration — the retro store on disk', () => {
@@ -157,5 +175,83 @@ describe('Scenario: integration — the retro store on disk', () => {
     expect(() => writeRetroTicket(root, { ...ticket, rid: '../escape' })).toThrow(
       /safe path segment/
     );
+  });
+
+  it('when a rid is a dot segment or carries an unsafe character, should refuse with the exact message', () => {
+    // given: rids that are not one safe path segment
+    // when: retroTicketPath is called with each
+    // then: each throws the exact refusal message naming the rid
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+
+    for (const rid of ['.', '..', 'a/b', 'a b', 'x\u0000abc']) {
+      expect(() => retroTicketPath(root, rid)).toThrow(`rid must be a safe path segment: ${rid}`);
+    }
+  });
+
+  it('when an unclear ticket still promotes, should refuse the write and create no file', () => {
+    // given: a ticket marked reproducible-unclear that also promotes a criterion
+    // when: writeRetroTicket is called
+    // then: it throws CRITERION_FORBIDDEN and creates no ticket file
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+
+    expect(() => writeRetroTicket(root, { ...ticket, clarity: 'reproducible-unclear' })).toThrow(
+      /CRITERION_FORBIDDEN/
+    );
+    expect(existsSync(retroTicketPath(root, 'rid-513'))).toBe(false);
+  });
+
+  it('when a ticket carries no human signature, should refuse the write', () => {
+    // given: a ticket whose signature has no decider and no decision time
+    // when: writeRetroTicket is called
+    // then: it names MISSING_SIGNATURE and writes nothing
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+
+    expect(() =>
+      writeRetroTicket(root, {
+        ...ticket,
+        signature: { decidedBy: '', decidedAt: '', verbatimChoice: 'ok' }
+      })
+    ).toThrow(/MISSING_SIGNATURE/);
+    expect(existsSync(retroTicketPath(root, 'rid-513'))).toBe(false);
+  });
+
+  it('when several fields are invalid, should name every error in the refusal', () => {
+    // given: a ticket with a blank mechanism and no signature decision time
+    // when: writeRetroTicket is called
+    // then: the refusal names both errors, not only the first
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+
+    expect(() =>
+      writeRetroTicket(root, {
+        ...ticket,
+        mechanism: '',
+        signature: { decidedBy: 'SquabbyZ', decidedAt: '', verbatimChoice: 'ok' }
+      })
+    ).toThrow('refusing to write an invalid retro ticket: EMPTY_MECHANISM, MISSING_SIGNATURE');
+  });
+
+  it('when a ticket is written, should persist the validated value not the caller object', () => {
+    // given: a ticket whose mechanism carries surrounding whitespace
+    // when: writeRetroTicket is called
+    // then: the stored JSON holds the trimmed mechanism
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+
+    writeRetroTicket(root, { ...ticket, mechanism: '  the gate read the wrong root  ' });
+
+    expect(readRetroTicket(root, 'rid-513')?.mechanism).toBe('the gate read the wrong root');
+  });
+
+  it('when the stored ticket parses but does not validate, should return null', () => {
+    // given: a well-formed JSON document whose mechanism is blank
+    // when: readRetroTicket is called
+    // then: it returns null rather than the invalid value
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    mkdirSync(join(root, '.peaks', 'control', 'retro'), { recursive: true });
+    writeFileSync(
+      join(root, '.peaks', 'control', 'retro', 'rid-513.json'),
+      JSON.stringify({ ...ticket, mechanism: '   ' })
+    );
+
+    expect(readRetroTicket(root, 'rid-513')).toBeNull();
   });
 });

@@ -170,4 +170,145 @@ describe('Scenario: behavior — evaluatePromotion', () => {
     });
     expect(result).toEqual({ ok: false, errors: ['EMPTY_VERBATIM_CHOICE'] });
   });
+
+  it('when an implementation criterion is supported by execution and design tickets, should promote it', () => {
+    // given: an implementation criterion whose two clearer tickets sit on implementation layers
+    // when: evaluatePromotion is called
+    // then: both layers qualify and the criterion becomes active
+    const result = evaluatePromotion({
+      criterion: { ...candidate, layer: 'implementation' },
+      tickets: [
+        { rid: 'rid-512', layer: 'execution', clearer: true },
+        { rid: 'rid-513', layer: 'design', clearer: true }
+      ],
+      wouldFireOn: ['rid-512'],
+      signature
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.status).toBe('active');
+  });
+
+  it('when a supporting rid names no ticket, should report TICKET_MISSING alone', () => {
+    // given: a supporting rid with no matching ticket fact
+    // when: evaluatePromotion is called
+    // then: it reports TICKET_MISSING without also calling the mechanism unclear
+    const result = evaluatePromotion({
+      criterion: { ...candidate, supportingTickets: ['rid-512', 'rid-999'] },
+      tickets,
+      wouldFireOn: ['rid-512'],
+      signature
+    });
+    expect(result).toEqual({ ok: false, errors: ['TICKET_MISSING'] });
+  });
+
+  it('when an unclear ticket also sits on the wrong layer, should report both refusals', () => {
+    // given: a method criterion with one unclear criterion-layer ticket and one execution-layer ticket
+    // when: evaluatePromotion is called
+    // then: MECHANISM_NOT_CLEAR and LAYER_MISMATCH are both reported
+    const result = evaluatePromotion({
+      criterion: candidate,
+      tickets: [
+        { rid: 'rid-512', layer: 'criterion', clearer: false },
+        { rid: 'rid-513', layer: 'execution', clearer: true }
+      ],
+      wouldFireOn: ['rid-512'],
+      signature
+    });
+    expect(result).toEqual({ ok: false, errors: ['MECHANISM_NOT_CLEAR', 'LAYER_MISMATCH'] });
+  });
+
+  it('when a supporting rid is padded, should trim it before matching a ticket', () => {
+    // given: supporting rids padded with surrounding whitespace
+    // when: evaluatePromotion is called
+    // then: the trimmed rids match the ticket facts and the criterion is promoted
+    const result = evaluatePromotion({
+      criterion: { ...candidate, supportingTickets: [' rid-512 ', 'rid-513 '] },
+      tickets,
+      wouldFireOn: [' rid-512 '],
+      signature
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it('when a stored ticket rid is padded, should trim it before matching', () => {
+    // given: ticket facts whose rids carry surrounding whitespace
+    // when: evaluatePromotion is called
+    // then: the trimmed ticket rids match the supporting rids
+    const result = evaluatePromotion({
+      criterion: candidate,
+      tickets: [
+        { rid: ' rid-512 ', layer: 'criterion', clearer: true },
+        { rid: ' rid-513 ', layer: 'criterion', clearer: true }
+      ],
+      wouldFireOn: ['rid-512'],
+      signature
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it('when a blank supporting rid is listed, should filter it and report NOT_ENOUGH_SUPPORT', () => {
+    // given: one real supporting rid and one blank entry
+    // when: evaluatePromotion is called
+    // then: the blank is filtered out and only NOT_ENOUGH_SUPPORT is reported
+    const result = evaluatePromotion({
+      criterion: { ...candidate, supportingTickets: ['rid-512', '   '] },
+      tickets,
+      wouldFireOn: ['rid-512'],
+      signature
+    });
+    expect(result).toEqual({ ok: false, errors: ['NOT_ENOUGH_SUPPORT'] });
+  });
+
+  it('when the signature input is null, should report MISSING_SIGNATURE', () => {
+    // given: a null signature where the signature object is expected
+    // when: evaluatePromotion is called
+    // then: no field can be read, so it reports MISSING_SIGNATURE alone
+    const result = evaluatePromotion({
+      criterion: candidate,
+      tickets,
+      wouldFireOn: ['rid-512'],
+      signature: null as unknown as HumanSignature
+    });
+    expect(result).toEqual({ ok: false, errors: ['MISSING_SIGNATURE'] });
+  });
+
+  it('when the signature input is a string or an array, should report MISSING_SIGNATURE', () => {
+    // given: a string and an array where the signature object is expected
+    // when: evaluatePromotion is called with each
+    // then: neither is a record, so both report MISSING_SIGNATURE alone
+    const base = { criterion: candidate, tickets, wouldFireOn: ['rid-512'] };
+    expect(
+      evaluatePromotion({ ...base, signature: 'approve' as unknown as HumanSignature })
+    ).toEqual({ ok: false, errors: ['MISSING_SIGNATURE'] });
+    expect(evaluatePromotion({ ...base, signature: [] as unknown as HumanSignature })).toEqual({
+      ok: false,
+      errors: ['MISSING_SIGNATURE']
+    });
+  });
+
+  it('when decidedBy is not a string, should treat it as blank and report MISSING_SIGNATURE', () => {
+    // given: a signature whose decidedBy is a number
+    // when: evaluatePromotion is called
+    // then: only string fields count, so MISSING_SIGNATURE is reported alone
+    const result = evaluatePromotion({
+      criterion: candidate,
+      tickets,
+      wouldFireOn: ['rid-512'],
+      signature: { ...signature, decidedBy: 42 as unknown as string }
+    });
+    expect(result).toEqual({ ok: false, errors: ['MISSING_SIGNATURE'] });
+  });
+
+  it('when only decidedAt is blank, should still report MISSING_SIGNATURE', () => {
+    // given: a signature with a named decider but no decision time
+    // when: evaluatePromotion is called
+    // then: either blank field suffices for MISSING_SIGNATURE
+    const result = evaluatePromotion({
+      criterion: candidate,
+      tickets,
+      wouldFireOn: ['rid-512'],
+      signature: { ...signature, decidedAt: '  ' }
+    });
+    expect(result).toEqual({ ok: false, errors: ['MISSING_SIGNATURE'] });
+  });
 });
