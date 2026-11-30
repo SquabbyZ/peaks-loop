@@ -224,6 +224,25 @@ describe('Scenario: render — promote prints its outcome', () => {
   });
 });
 
+describe('Scenario: integration — a promotion is visible to list', () => {
+  it('when a promotion is accepted, should list the promoted criterion in the lane', async () => {
+    // given: a project root and a promotion input that meets every gate condition
+    // when: criterion promote stores it and criterion list reads the lane back
+    // then: the list output names the promoted id, status and statement
+    const root = tempRoot();
+    const inputFile = writeInputFile(root, validPromotion());
+    const promoted = makeCapturedIo();
+    const listed = makeCapturedIo();
+
+    await makeProgram(promoted.io).parseAsync(promoteArgs(inputFile, root));
+    await makeProgram(listed.io).parseAsync(listArgs(root));
+
+    expect(listed.captured.stdout).toEqual([
+      'crit-001 active pin the project root before a gate reads it\n'
+    ]);
+  });
+});
+
 describe('Scenario: render — reject prints its outcome', () => {
   it('when a candidate is rejected, should print the id, or the retired criterion with --json', async () => {
     // given: a candidate in the lane store run once plainly and once with --json
