@@ -134,6 +134,40 @@ describe('Scenario: behavior — hashCriteriaBundle', () => {
 
     expect(hashCriteriaBundle(one)).not.toBe(hashCriteriaBundle(two));
   });
+
+  it('when a two-criterion bundle is hashed, should return the pinned digest', () => {
+    // given: one method and one implementation criterion in a fixed order
+    // when: hashCriteriaBundle is called
+    // then: the pinned digest covers both criteria as a JSON array
+    const bundle = {
+      version: '1',
+      lane: 'peaks-code',
+      criteria: [
+        { id: 'c1', layer: 'method' as const, status: 'active' as const },
+        { id: 'c2', layer: 'implementation' as const, status: 'suspect' as const }
+      ]
+    };
+
+    expect(hashCriteriaBundle(bundle)).toBe('8e34e6878e03f226');
+  });
+
+  it('when two criteria swap order, should change the digest', () => {
+    // given: the same two criteria written in opposite array order
+    // when: hashCriteriaBundle is called for each
+    // then: array order is part of the digest even though object keys are not
+    const method = { id: 'c1', layer: 'method' as const, status: 'active' as const };
+    const implementation = {
+      id: 'c2',
+      layer: 'implementation' as const,
+      status: 'suspect' as const
+    };
+
+    expect(
+      hashCriteriaBundle({ version: '1', lane: 'peaks-code', criteria: [method, implementation] })
+    ).not.toBe(
+      hashCriteriaBundle({ version: '1', lane: 'peaks-code', criteria: [implementation, method] })
+    );
+  });
 });
 
 describe('Scenario: integration — the registry on disk', () => {
@@ -193,6 +227,26 @@ describe('Scenario: integration — the registry on disk', () => {
     // then: it returns null instead of the malformed bundle
     const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
     writeRawBundle(root, []);
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a bundle file is a JSON string, should return null', () => {
+    // given: a criteria file whose top-level value is a string
+    // when: readCriteriaBundle is called
+    // then: it returns null instead of the non-object value
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, 'peaks-code');
+
+    expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
+  });
+
+  it('when a bundle file carries no version, should return null', () => {
+    // given: a criteria file without the required version key
+    // when: readCriteriaBundle is called
+    // then: it returns null because every readable bundle carries a version
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeRawBundle(root, { lane: 'peaks-code', criteria: [] });
 
     expect(readCriteriaBundle(root, 'peaks-code')).toBeNull();
   });
