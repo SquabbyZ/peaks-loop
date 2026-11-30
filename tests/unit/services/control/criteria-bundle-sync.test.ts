@@ -21,7 +21,10 @@ import { describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../../_setup/4dim-template.js';
 import { syncCriteriaBundle } from '~/src/services/control/criteria-bundle-sync.js';
-import { readCriteriaBundle } from '~/src/services/control/criteria-registry.js';
+import {
+  hashCriteriaBundle,
+  readCriteriaBundle
+} from '~/src/services/control/criteria-registry.js';
 import { writeCriterion } from '~/src/services/control/criterion-store.js';
 import type { Criterion } from '~/src/services/control/criterion.js';
 
@@ -38,11 +41,15 @@ declareDimensions(
   ]
 );
 
-function criterionAt(id: string, status: Criterion['status']): Criterion {
+function criterionAt(
+  id: string,
+  status: Criterion['status'],
+  layer: Criterion['layer'] = 'method'
+): Criterion {
   return {
     id,
     statement: `criterion ${id}`,
-    layer: 'method',
+    layer,
     status,
     predicate: { kind: 'gate-fail-at-least', gateId: 'verify-pipeline', count: 2 },
     supportingTickets: [`rid-${id}`],
@@ -116,5 +123,64 @@ describe('Scenario: behavior — rebuild the bundle from the store', () => {
     const bundle = syncCriteriaBundle(root, 'peaks-code');
 
     expect(bundle.criteria).toEqual([{ id: 'c-active', layer: 'method', status: 'active' }]);
+  });
+
+  it('when only a candidate is stored, should still write an empty bundle', () => {
+    // given: a store whose only criterion is a candidate
+    // when: syncCriteriaBundle runs
+    // then: the bundle carries no refs and the registry holds the empty bundle
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeCriterion(root, 'peaks-code', criterionAt('c-candidate', 'candidate'));
+
+    const bundle = syncCriteriaBundle(root, 'peaks-code');
+
+    expect(bundle.criteria).toEqual([]);
+    expect(readCriteriaBundle(root, 'peaks-code')).toEqual(bundle);
+  });
+
+  it('when an implementation-layer criterion is stored, should preserve its layer in the ref', () => {
+    // given: a store holding one implementation-layer criterion
+    // when: syncCriteriaBundle runs
+    // then: the ref carries layer implementation
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeCriterion(root, 'peaks-code', criterionAt('c-impl', 'active', 'implementation'));
+
+    const bundle = syncCriteriaBundle(root, 'peaks-code');
+
+    expect(bundle.criteria).toEqual([{ id: 'c-impl', layer: 'implementation', status: 'active' }]);
+  });
+
+  it('when a bundle is rebuilt, should stamp it with the hash of its own lane and refs', () => {
+    // given: a store holding two in-force criteria
+    // when: syncCriteriaBundle runs
+    // then: the version equals the bundle's own hash, re-derived from lane and refs
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeCriterion(root, 'peaks-code', criterionAt('c-1', 'active'));
+    writeCriterion(root, 'peaks-code', criterionAt('c-2', 'suspect'));
+
+    const bundle = syncCriteriaBundle(root, 'peaks-code');
+
+    expect(bundle.version).toBe(hashCriteriaBundle(bundle));
+  });
+
+  it('when a criterion is added between syncs, should change the version and replace the refs', () => {
+    // given: a synced store that then gains a third criterion
+    // when: syncCriteriaBundle runs again
+    // then: the version changes and the registry holds all three refs, not an appended copy
+    const root = mkdtempSync(join(tmpdir(), 'peaks-control-'));
+    writeCriterion(root, 'peaks-code', criterionAt('c-1', 'active'));
+    writeCriterion(root, 'peaks-code', criterionAt('c-2', 'active'));
+    const first = syncCriteriaBundle(root, 'peaks-code');
+
+    writeCriterion(root, 'peaks-code', criterionAt('c-3', 'suspect'));
+    const second = syncCriteriaBundle(root, 'peaks-code');
+
+    expect(second.version).not.toBe(first.version);
+    expect(second.criteria).toHaveLength(3);
+    expect(readCriteriaBundle(root, 'peaks-code')?.criteria).toEqual([
+      { id: 'c-1', layer: 'method', status: 'active' },
+      { id: 'c-2', layer: 'method', status: 'active' },
+      { id: 'c-3', layer: 'method', status: 'suspect' }
+    ]);
   });
 });
