@@ -25,8 +25,11 @@
  * cancel-on-fail path is exercised end-to-end during the MVP emit; only the
  * CLI envelope is filtered to level-1 toolCalls (see `firstLevelIds`).
  */
+import { cpus, freemem, totalmem } from 'node:os';
+
 import { type ProgramIO, printResult } from '../cli-helpers.js';
 import type { SliceDag } from '../../services/dispatch/slice-dag.js';
+import { systemSnapshot, type SystemSnapshot } from '../../services/dispatch/dispatch-waves.js';
 
 import { loadDispatchCriteria } from './dispatch-criteria-source.js';
 import { buildDagSuccessEnvelope } from './dispatch-dag-envelope.js';
@@ -62,7 +65,33 @@ type DagRun = {
   readonly scope: DagScope;
   readonly fromDag: string;
   readonly lane: 'fast' | undefined;
+  /** `--max-concurrent`, resolved from the string flag; absent → old envelope. */
+  readonly maxConcurrent: number | undefined;
 };
+
+/**
+ * Parse `--max-concurrent` the same way the detached path does. A non-numeric
+ * value parses to NaN and is treated as absent, so the envelope keeps the
+ * pre-flag shape instead of claiming a cap it cannot honour.
+ */
+function resolveWaveConcurrency(options: DispatchOptions): number | undefined {
+  const raw = options.maxConcurrent;
+  if (raw === undefined || raw.length === 0) return undefined;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/** `node:os` reports bytes; the envelope reports decimal megabytes. */
+const BYTES_PER_MEGABYTE = 1000 * 1000;
+
+/** Sample the host once for the emitted level. */
+function hostSnapshot(): SystemSnapshot {
+  return systemSnapshot(
+    freemem() / BYTES_PER_MEGABYTE,
+    totalmem() / BYTES_PER_MEGABYTE,
+    cpus().length
+  );
+}
 
 /** Refuse an unknown `--lane` value; `true` once the refusal is emitted. */
 function rejectUnknownLane(
@@ -172,7 +201,8 @@ export async function runDispatchFromDag(
     ids,
     scope,
     fromDag: options.fromDag,
-    lane: fastLaneOf(lane)
+    lane: fastLaneOf(lane),
+    maxConcurrent: resolveWaveConcurrency(options)
   });
 }
 
@@ -183,7 +213,7 @@ export async function runDispatchFromDag(
  * time, which is when the LLM re-invokes with fresh level-1 contracts).
  */
 async function runLevels(run: DagRun): Promise<void> {
-  const { runtime, dag, levelArr, dispatched, ids, scope, fromDag, lane } = run;
+  const { runtime, dag, levelArr, dispatched, ids, scope, fromDag, lane, maxConcurrent } = run;
   const existingContracts = runtime.listContracts(ids.projectRoot, ids.sid);
   const firstLevelIds = new Set<string>(levelArr[0] ?? []);
   const emissions: DagEmissions = { toolCalls: [], sliceIds: [], appliedCriteria: {} };
@@ -207,6 +237,8 @@ async function runLevels(run: DagRun): Promise<void> {
     emitLayeredFailure(scope, fromDag, err);
     return;
   }
+  const concurrency =
+    maxConcurrent === undefined ? undefined : { maxConcurrent, system: hostSnapshot() };
   printResult(
     scope.io,
     buildDagSuccessEnvelope({
@@ -222,7 +254,8 @@ async function runLevels(run: DagRun): Promise<void> {
       existingContractCount: existingContracts.length,
       dag,
       isSliceComplexity: runtime.isSliceComplexity,
-      ...(lane !== undefined ? { lane } : {})
+      ...(lane !== undefined ? { lane } : {}),
+      ...(concurrency !== undefined ? { concurrency } : {})
     }),
     scope.asJson
   );

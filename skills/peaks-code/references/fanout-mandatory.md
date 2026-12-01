@@ -47,6 +47,21 @@ topological-level leaf count === 1
 
 `config | docs | chore` request types still skip Swarm (no DAG emitted).
 
+## Wave cap (`--max-concurrent`)
+
+`--max-concurrent <n>` on `peaks sub-agent dispatch --from-dag` caps a **wave**:
+the emitted first-level `toolCalls` are chunked into consecutive waves of at
+most `n`, and the envelope reports them as
+`waves: [{ waveIndex, slices, toolCallIndexes }]` together with `maxConcurrent`.
+The envelope's `system.freeMemMb` is the sizing signal — it is `node:os`
+`freemem()` in whole megabytes, sampled when the level is emitted, and the
+orchestrator picks `--max-concurrent` from it rather than from the slice count
+alone. A wave whose free memory is below the 4096 MB floor appends a
+`memoryWarning` to `warnings`; that warning is advice, not a gate. A wave above
+the free-memory floor is an operator error: split the level with a lower
+`--max-concurrent` and run wave 0 first. Without the flag the envelope keeps its
+pre-existing bytes and the level fans out as before.
+
 ## Migration: legacy `'serial'` preferences.json
 
 A project that wrote `'serial'` into `.peaks/preferences.json` between

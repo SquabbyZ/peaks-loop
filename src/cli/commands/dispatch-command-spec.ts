@@ -128,7 +128,7 @@ function applyDispatchExecutionOptions(command: Command): Command {
       )
       .option(
         '--max-concurrent <n>',
-        'rid-001 detached: override the per-tenant max concurrent budget (default 8). Effective in both detached and in-process paths.'
+        'rid-001 detached: override the per-tenant max concurrent budget (default 8). Effective in both detached and in-process paths. With --from-dag it caps a wave: the emitted first-level toolCalls are chunked and reported as `waves` with a system memory snapshot.'
       )
       // §Lesson 1): the RD sub-agent's fake-green failure mode was that it
       // claimed "5/5 reachability tests PASS" while the files were never
