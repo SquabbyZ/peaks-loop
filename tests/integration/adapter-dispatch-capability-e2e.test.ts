@@ -43,7 +43,7 @@ describe('peaks sub-agent dispatch <role> (P2-B.4 adapter/distribution e2e)', ()
       const sessionId = initWorkspace(project);
       expectRegisteredHelp(
         ['sub-agent', 'dispatch', 'rd'],
-        'peaks sub-agent dispatch [options] <role>',
+        'peaks sub-agent dispatch [options] [role]',
         project
       );
       const result = runCli(
@@ -80,7 +80,7 @@ describe('peaks dispatch-from-dag top-level (P2-B.4 adapter/distribution e2e)', 
     expectCommandNotRegistered(['dispatch-from-dag'], 'peaks [options] [command]');
     const nestedHelp = expectRegisteredHelp(
       ['sub-agent', 'dispatch', 'rd'],
-      'peaks sub-agent dispatch [options] <role>'
+      'peaks sub-agent dispatch [options] [role]'
     );
     expect(nestedHelp.stdout).toContain('--from-dag <file>');
   });
