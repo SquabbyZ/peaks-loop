@@ -1,0 +1,18 @@
+{
+  "rid": "rid-534",
+  "observedAt": "2026-12-01T04:00:00+08:00",
+  "mechanism": "The code-control CLI ledger wrote a single new test suite of 856 raw lines, above the 500-line cap for test files. The file-size census refused the new over-cap file; splitting it into two sub-500 suites plus a shared fixture helper let the same ledger commit.",
+  "clarity": "clear",
+  "layer": "execution",
+  "evidenceRefs": [
+    ".peaks/_runtime/2026-11-29-session-5c8e65/qa/test-reports/rid-534.md",
+    ".peaks/_runtime/2026-11-29-session-5c8e65/rd/scratch/baseline-534.log"
+  ],
+  "proposal": "Split a new test suite at the cap before writing it whole: keep each file under 500 raw lines and move shared fixtures into a helper.",
+  "signature": {
+    "decidedBy": "SquabbyZ",
+    "decidedAt": "2026-12-01T08:23:34+08:00",
+    "verbatimChoice": "批准：两张票据 + 晋升准则"
+  },
+  "promotesCriterion": true
+}

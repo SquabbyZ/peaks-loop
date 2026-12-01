@@ -1,0 +1,18 @@
+{
+  "rid": "rid-505",
+  "observedAt": "2026-11-29T17:25:33+08:00",
+  "mechanism": "The record-fields slice added the decision-chain fields in place to dispatch-record-writer.ts, which was already 750 raw lines against a 300-line cap. The baseline generation refused: fileSizeExcessLines rose 21157 -> 21178, and the ratchet only descends. Extracting pickControlFields and writeAtomic brought the writer back under the measured boundary and the same run then wrote the baseline.",
+  "clarity": "clear",
+  "layer": "execution",
+  "evidenceRefs": [
+    ".peaks/_runtime/2026-11-29-session-5c8e65/rd/scratch/baseline-505.log",
+    ".peaks/_runtime/2026-11-29-session-5c8e65/rd/scratch/gate-baseline.before.json"
+  ],
+  "proposal": "Before adding lines to a file that is already over its cap, extract cohesive helpers first so the excess falls; never grow an over-cap file in place.",
+  "signature": {
+    "decidedBy": "SquabbyZ",
+    "decidedAt": "2026-12-01T08:23:34+08:00",
+    "verbatimChoice": "批准：两张票据 + 晋升准则"
+  },
+  "promotesCriterion": true
+}

@@ -1,0 +1,11 @@
+{
+  "version": "187aa8f1f5edfdc8",
+  "lane": "peaks-race-code",
+  "criteria": [
+    {
+      "id": "split-at-the-cap",
+      "layer": "implementation",
+      "status": "active"
+    }
+  ]
+}

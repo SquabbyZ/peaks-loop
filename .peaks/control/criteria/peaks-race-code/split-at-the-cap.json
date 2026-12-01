@@ -1,0 +1,21 @@
+{
+  "id": "split-at-the-cap",
+  "statement": "文件已超上限时先拆分（抽出）再加行；新文件将超上限时先拆再写——file-size ratchet 拒绝任何上调 fileSizeExcessLines 的运行，上调是回归不是数字。",
+  "layer": "implementation",
+  "status": "active",
+  "predicate": {
+    "kind": "gate-fail-at-least",
+    "gateId": "file-size-ratchet",
+    "count": 1
+  },
+  "supportingTickets": [
+    "rid-505",
+    "rid-534"
+  ],
+  "promotedAt": "2026-12-01T08:23:34+08:00",
+  "signature": {
+    "decidedBy": "SquabbyZ",
+    "decidedAt": "2026-12-01T08:23:34+08:00",
+    "verbatimChoice": "批准：两张票据 + 晋升准则"
+  }
+}
