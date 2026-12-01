@@ -188,6 +188,22 @@ describe('Scenario: behavior — evaluatePromotion', () => {
     if (result.ok) expect(result.value.status).toBe('active');
   });
 
+  it('when an implementation criterion is supported by a criterion-layer ticket, should report LAYER_MISMATCH', () => {
+    // given: an implementation criterion supported by one criterion-layer and one execution-layer clearer ticket
+    // when: evaluatePromotion is called with replay on one of them
+    // then: it reports LAYER_MISMATCH, so a criterion-layer ticket cannot support an implementation criterion
+    const result = evaluatePromotion({
+      criterion: { ...candidate, layer: 'implementation' },
+      tickets: [
+        { rid: 'rid-512', layer: 'criterion', clearer: true },
+        { rid: 'rid-513', layer: 'execution', clearer: true }
+      ],
+      wouldFireOn: ['rid-512'],
+      signature
+    });
+    expect(result).toEqual({ ok: false, errors: ['LAYER_MISMATCH'] });
+  });
+
   it('when a supporting rid names no ticket, should report TICKET_MISSING alone', () => {
     // given: a supporting rid with no matching ticket fact
     // when: evaluatePromotion is called
