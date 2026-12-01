@@ -64,6 +64,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Capability usage ratchet
+        # rid-545. The audit was report-only, so a command that landed with no skill
+        # reference and no triage row was invisible until someone re-read the report
+        # (`peaks code control` shipped that way in 4.4.0). `--check` compares the
+        # current unreferenced set against the committed baseline and exits 1 on a
+        # name that is unreferenced now but absent from it. A `matcher: SUSPECT` run
+        # exits 0: a broken matcher must neither fail nor pass the ratchet. The
+        # baseline is seeded by `--update` and never hand-typed.
+        run: node scripts/audit-capability-usage.mjs --check
+
       - name: Build
         # Canonical typecheck happens inside `npm run build`: it builds every
         # workspace package (creating packages/*/dist, which the shared

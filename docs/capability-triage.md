@@ -125,6 +125,26 @@ re-running the audit on the tree that contains it must still print
 `registered: 357`, `referenced: 203`, `unreferenced: 154`, `matcher: OK`. A moved number
 means the prose leaked into the corpus, or the tree changed somewhere else.
 
+## Ratchet
+
+`node scripts/audit-capability-usage.mjs --check` turns the measurement into a ratchet against
+`.peaks/lint/capability-usage-baseline.json`. The baseline holds the unreferenced set at the
+moment `--update` wrote it; `--check` exits 1 when a name is unreferenced now but absent from the
+baseline, and lists the names it no longer finds as information only. CI runs this step in the
+`test` job, so a command that lands unclassified fails the build instead of waiting to be
+re-read.
+
+When `--check` fails, do one of two things:
+
+1. wire a reference in the `peaks <verb>` form the matcher credits — in `skills/`, `scripts/` or
+   `.husky/`, never in a document; or
+2. classify the command in one of the class tables above, then run
+   `node scripts/audit-capability-usage.mjs --update`.
+
+The baseline only shrinks. `--update` rewrites it from the measurement, so a run that ADDS a
+name is a regression to justify in review, not a refresh to accept. A `matcher: SUSPECT` line
+stops both modes at exit 0: a broken matcher must neither fail nor pass the ratchet.
+
 ## How to re-run the audit
 
 ```bash
