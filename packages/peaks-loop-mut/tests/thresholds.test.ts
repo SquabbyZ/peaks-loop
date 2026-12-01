@@ -25,7 +25,7 @@
 //
 // Run with: pnpm --filter peaks-loop-mut test
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 type Dim = 'render' | 'behavior' | 'integration' | 'a11y';
 function declareDimensions(
@@ -52,7 +52,11 @@ declareDimensions(
   ]
 );
 
-import { DEFAULT_THRESHOLDS, evaluateThresholds } from '../src/services/mut/thresholds.js';
+import {
+  ALL_AXES,
+  DEFAULT_THRESHOLDS,
+  evaluateThresholds
+} from '../src/services/mut/thresholds.js';
 import { MUT_REPORT_RELATIVE_PATH, mutReportPath } from '../src/services/mut/report-loader.js';
 import { MutReportSchema, WeakPatternSchema } from '../src/services/mut/types.js';
 
@@ -90,7 +94,8 @@ function validMinimalReport(overrides: Record<string, unknown> = {}): Record<str
 describe('render — DEFAULT_THRESHOLDS + WeakPattern + MutReportSchema', () => {
   it('DEFAULT_THRESHOLDS is frozen and has the documented values', () => {
     expect(Object.isFrozen(DEFAULT_THRESHOLDS)).toBe(true);
-    expect(DEFAULT_THRESHOLDS.mutationKillRateMin).toBe(0.8);
+    expect(DEFAULT_THRESHOLDS).toEqual({ mutationKillRateMin: 0.89, weakAssertionRateMax: 0.05 });
+    expect(DEFAULT_THRESHOLDS.mutationKillRateMin).toBe(0.89);
     expect(DEFAULT_THRESHOLDS.weakAssertionRateMax).toBe(0.05);
   });
 
@@ -121,8 +126,22 @@ describe('render — mutReportPath composition', () => {
 });
 
 describe('behavior — evaluateThresholds', () => {
+  it('ALL_AXES is the default that judges both axes', () => {
+    expect(ALL_AXES).toEqual({ mutation: true, assertions: true });
+  });
+
+  it('reloads the module and pins the same frozen defaults', async () => {
+    vi.resetModules();
+    const mod = await import('../src/services/mut/thresholds.js');
+    expect(mod.DEFAULT_THRESHOLDS).toEqual({
+      mutationKillRateMin: 0.89,
+      weakAssertionRateMax: 0.05
+    });
+    expect(mod.ALL_AXES).toEqual({ mutation: true, assertions: true });
+  });
+
   it('passes when both actuals are within the limits', () => {
-    const out = evaluateThresholds(DEFAULT_THRESHOLDS, 0.85, 0.02);
+    const out = evaluateThresholds(DEFAULT_THRESHOLDS, 0.9, 0.02);
     expect(out.passed).toBe(true);
     expect(out.violations).toEqual([]);
   });
@@ -133,11 +152,11 @@ describe('behavior — evaluateThresholds', () => {
     expect(out.violations).toHaveLength(1);
     expect(out.violations[0]?.kind).toBe('mutationKillRateMin');
     expect(out.violations[0]?.actual).toBe(0.5);
-    expect(out.violations[0]?.threshold).toBe(0.8);
+    expect(out.violations[0]?.threshold).toBe(0.89);
   });
 
   it('fails when actualWeakRate > weakAssertionRateMax (the only violation)', () => {
-    const out = evaluateThresholds(DEFAULT_THRESHOLDS, 0.85, 0.1);
+    const out = evaluateThresholds(DEFAULT_THRESHOLDS, 0.9, 0.1);
     expect(out.passed).toBe(false);
     expect(out.violations).toHaveLength(1);
     expect(out.violations[0]?.kind).toBe('weakAssertionRateMax');
@@ -150,12 +169,12 @@ describe('behavior — evaluateThresholds', () => {
   });
 
   it('boundary: actualKillRate == mutationKillRateMin is in-budget (no violation)', () => {
-    const out = evaluateThresholds(DEFAULT_THRESHOLDS, 0.8, 0.02);
+    const out = evaluateThresholds(DEFAULT_THRESHOLDS, 0.89, 0.02);
     expect(out.passed).toBe(true);
   });
 
   it('boundary: actualWeakRate == weakAssertionRateMax is in-budget (no violation)', () => {
-    const out = evaluateThresholds(DEFAULT_THRESHOLDS, 0.85, 0.05);
+    const out = evaluateThresholds(DEFAULT_THRESHOLDS, 0.89, 0.05);
     expect(out.passed).toBe(true);
   });
 

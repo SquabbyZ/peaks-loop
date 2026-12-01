@@ -1,7 +1,5 @@
 /**
  * Per spec §4.2 验收审计 — Default thresholds + evaluator.
- *
- * Override via `peaks-mut.config.json` at project root.
  */
 import type { EvaluatedAxes } from './types.js';
 
@@ -11,7 +9,7 @@ export interface Thresholds {
 }
 
 export const DEFAULT_THRESHOLDS: Thresholds = Object.freeze({
-  mutationKillRateMin: 0.8,
+  mutationKillRateMin: 0.89,
   weakAssertionRateMax: 0.05
 });
 

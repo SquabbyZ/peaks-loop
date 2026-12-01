@@ -115,7 +115,7 @@ peaks-code or peaks-rd dispatches peaks-mut after peaks-rd/战术 (TACT.sig exis
 
 | Metric                 | Default | Severity of the emitted followup                            | Override |
 | ---------------------- | ------- | ----------------------------------------------------------- | -------- |
-| `mutationKillRateMin`  | `0.80`  | `soft` — the followup carries `issue: low_kill_rate`        | none     |
+| `mutationKillRateMin`  | `0.89`  | `soft` — the followup carries `issue: low_kill_rate`        | none     |
 | `weakAssertionRateMax` | `0.05`  | `hard` — the followup carries `issue: high_weak_assertions` | none     |
 
 A breach sets `thresholds.passed = false`. There is **no** override channel: `buildMutReport` takes the thresholds as an input, falls back to `DEFAULT_THRESHOLDS`, and the CLI never overrides them — so the two defaults above are the only numbers that can apply. `passed` is the sole gate for `process.exitCode` from `peaks mut run` (`1` when it is `false`).
