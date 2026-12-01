@@ -79,15 +79,33 @@ git add -p
 # commit message: [micro-cycle] <slice-id>: <one-line summary>
 ```
 
+### 7.1 slice 边界提交：先 `git add`，再 regenerate baseline
+
+`.husky/peaks-gate-baseline.mjs` 的全部 census 都走 `git ls-files`，读的是**索引**。
+一个只存在于工作树、还没 stage 的新文件对它不存在 —— 于是 baseline 是过期的；commit
+让文件变成 tracked 之后，whole-tree 断言（`tests/unit/standards/file-size-cap.test.ts`
+等）才会红，再补第二个 baseline commit。
+
+提交前的硬顺序：
+
+1. `git add` 本 slice 的**全部**改动，含新文件 —— 边界提交不用 `git add -p` 的部分暂存。
+2. `node .husky/peaks-gate-baseline.mjs` —— 只在 stage 之后运行，ceiling 只许下降或持平。
+3. `peaks test tests/unit/standards/file-size-cap.test.ts --no-cache-result` —— 证明
+   baseline 与 staged tree 一致。
+4. `git diff .peaks/lint/gate-baseline.json` 无抬顶，再 commit（baseline 与代码同一个 commit）。
+
+worked example：rid-541 把 `scripts/audit-capability-usage.mjs` 提交进 HEAD 却没有重新生成
+baseline，whole-tree census 在 HEAD 上一直红到 rid-542 重新生成它。
+
 ## micro-cycle 内**禁止**触发
 
-| 命令 | 理由 |
-|---|---|
-| `npx vitest run`（无 filter）| 30s+，micro-cycle 内禁止 |
-| `npx tsc --noEmit` | 边界点才跑 |
-| `peaks workflow verify-pipeline` | 边界点才跑 |
-| 3-way fan-out（code-review / security-review / perf-baseline）| 边界点 + RD-internal 才跑 |
-| `peaks request transition <rid> --state qa-handoff` | micro-cycle 内**不切 slice 状态** |
+| 命令                                                           | 理由                              |
+| -------------------------------------------------------------- | --------------------------------- |
+| `npx vitest run`（无 filter）                                  | 30s+，micro-cycle 内禁止          |
+| `npx tsc --noEmit`                                             | 边界点才跑                        |
+| `peaks workflow verify-pipeline`                               | 边界点才跑                        |
+| 3-way fan-out（code-review / security-review / perf-baseline） | 边界点 + RD-internal 才跑         |
+| `peaks request transition <rid> --state qa-handoff`            | micro-cycle 内**不切 slice 状态** |
 
 **违反任何一条 = workflow violation**（slice 边界才能跑全套）。
 
@@ -100,6 +118,7 @@ peaks slice check [--rid <rid>] [--project <path>] [--json]
 ```
 
 这个命令编排：
+
 1. `npx tsc --noEmit`（typecheck）
 2. `npx vitest run --changed`（默认；changed-only suite，只跑 git 改动相关的 test，~1-3s）。要全量请加 `--run-tests`；要彻底跳过请加 `--skip-tests`。
 3. 3-way fan-out（code-review + security-review + perf-baseline）
@@ -141,14 +160,14 @@ verdict=return-to-rd → RD 修 (new slice 内部走 micro-cycle)
 
 ## 跟其他 skill 的边界
 
-| 阶段 | 谁负责 | 节奏 |
-|---|---|---|
-| RD slice 内部 | peaks-code (main loop) | micro-cycle（5-10s 一个） |
-| RD slice 边界 | peaks-code 调用 `peaks slice check` | 一次 |
-| QA test execution | peaks-qa (sub-agent or inline) | slice 级 |
-| 3-way fan-out (CR + sec + perf) | peaks-rd (sub-agent) | slice 级（RD 内部一次 + 边界 check 一次） |
-| TXT handoff | peaks-txt | slice 级 |
-| SC commit-boundaries | peaks-sc | slice 级 |
+| 阶段                            | 谁负责                              | 节奏                                      |
+| ------------------------------- | ----------------------------------- | ----------------------------------------- |
+| RD slice 内部                   | peaks-code (main loop)              | micro-cycle（5-10s 一个）                 |
+| RD slice 边界                   | peaks-code 调用 `peaks slice check` | 一次                                      |
+| QA test execution               | peaks-qa (sub-agent or inline)      | slice 级                                  |
+| 3-way fan-out (CR + sec + perf) | peaks-rd (sub-agent)                | slice 级（RD 内部一次 + 边界 check 一次） |
+| TXT handoff                     | peaks-txt                           | slice 级                                  |
+| SC commit-boundaries            | peaks-sc                            | slice 级                                  |
 
 ## 为什么这套比当前 peaks-code 的设计合理
 
@@ -223,7 +242,7 @@ When `peaks-qa` returns `verdict=return-to-rd`, Code does NOT manually rewrite R
 3. Re-launch `peaks-rd` work. Two paths, mode-driven:
    - **Swarm / full-auto**: launch a fresh `peaks sub-agent dispatch rd` sub-agent (then execute the returned toolCall) with the same `peaks-rd` body used in the Swarm phase, plus the QA findings path so it can read the failure list. Code restores presence after the sub-agent returns.
    - **Assisted / strict / inline-fallback**: Code executes the RD repair steps directly in the main loop, since there is no concurrent fan-out to coordinate.
-   In both paths, pass the QA findings path so the repair sees what failed.
+     In both paths, pass the QA findings path so the repair sees what failed.
 4. peaks-rd fixes the reported issues only (red-line scope: do not modify unrelated surfaces), regenerates code-review and security-review evidence if changes touched reviewed surfaces, then transitions `rd → implemented → qa-handoff` again.
 5. Code re-runs QA (sub-agent Task in swarm/full-auto, inline in assisted/strict) with the same `<request-id>`. QA re-runs gates against the new diff.
 6. Repeat steps 1-5 until QA returns `verdict=pass`, or the cap below fires.
@@ -252,8 +271,8 @@ In full-auto mode, treat the RD↔QA repair loop as a built-in controller object
 
 Trigger an aggregator call **before** re-running RD. The reasons
 array is the payload that gets persisted into the rd transition note
-so the artifact history shows *why* a re-run was triggered, not just
-*that* it was. Print format (compatible with `peaks log --json`):
+so the artifact history shows _why_ a re-run was triggered, not just
+_that_ it was. Print format (compatible with `peaks log --json`):
 
 ```
 re-run reason: { source, signal, severity, file, line, hint }
@@ -295,12 +314,12 @@ Aggregated verdict (top-level precedence `block > return-to-rd > warn > pass`):
 
 ### Decision table: `return-to-rd` vs `block`
 
-| Aggregator verdict | Runbook action | Why |
-|---|---|---|
-| `pass` | Stop — accept the slice. | All signals green; no repair needed. |
-| `warn` | Re-run RD (repair loop) once. | Soft signal; RD can address the warnings without escalation. |
-| `return-to-rd` | Re-run RD (repair loop) up to cap. | QA found a recoverable failing acceptance item; stay in the loop. |
-| `block` | Emit blocked TXT handoff. | Hard gate (security / perf CRITICAL / karpathy block / mut `passed:false` / qa `blocked`) — do NOT re-run RD; mark as known blocker per the repair-cycle cap rule above. |
+| Aggregator verdict | Runbook action                     | Why                                                                                                                                                                      |
+| ------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pass`             | Stop — accept the slice.           | All signals green; no repair needed.                                                                                                                                     |
+| `warn`             | Re-run RD (repair loop) once.      | Soft signal; RD can address the warnings without escalation.                                                                                                             |
+| `return-to-rd`     | Re-run RD (repair loop) up to cap. | QA found a recoverable failing acceptance item; stay in the loop.                                                                                                        |
+| `block`            | Emit blocked TXT handoff.          | Hard gate (security / perf CRITICAL / karpathy block / mut `passed:false` / qa `blocked`) — do NOT re-run RD; mark as known blocker per the repair-cycle cap rule above. |
 
 The `block` row is what **does NOT** consume a repair cycle. The 3-cycle
 cap counts only `return-to-rd` and `warn` re-runs; a `block` exits the
@@ -319,7 +338,7 @@ prereq missing, the runbook now does:
    `HIGH`, then threshold delta for mut).
 3. Print the sorted reasons using the format above. The print must
    happen **before** `peaks request transition --role rd --state
-   spec-locked` so the user can see what triggered the re-run.
+spec-locked` so the user can see what triggered the re-run.
 4. Apply the decision table to pick `return-to-rd` (loop) vs `block`
    (TXT handoff).
 
