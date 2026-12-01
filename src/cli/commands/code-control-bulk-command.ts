@@ -17,7 +17,7 @@
 
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 import { CommanderError, type Command } from 'commander';
 
@@ -31,6 +31,7 @@ import {
   type BulkTransformEvidence
 } from '../../services/control/bulk-transform.js';
 import { isUnsafePathInput } from '../../shared/path-safety.js';
+import { guardRuntimeSegment, runtimeRoot } from '../../shared/runtime-root.js';
 import { readActiveSid } from './code-runtime-session.js';
 
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
@@ -79,7 +80,12 @@ function resolveSessionId(projectRoot: string, override: string | undefined): st
 
 function bulkRecordPath(projectRoot: string, sessionId: string, rid: string): string {
   const safeRid = requireSafeSegment(rid, 'INVALID_BULK_RID', 'rid');
-  return join(projectRoot, '.peaks', '_runtime', sessionId, 'rd', `bulk-${safeRid}.json`);
+  const runtime = runtimeRoot(projectRoot);
+  return runtime.join(
+    guardRuntimeSegment(sessionId, 'session id'),
+    guardRuntimeSegment('rd', 'role'),
+    guardRuntimeSegment(`bulk-${safeRid}.json`, 'bulk record file')
+  );
 }
 
 function readInputFile(inputPath: string): unknown {
