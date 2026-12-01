@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.4.0 — 2026-12-01
+
+**版本级别**：**minor**（控制闭环准则资产、波次派发与内存评估、批量转换证据；变异默认阈值 0.80 → 0.89，属门禁收紧）。
+
+- **准则闭环**：`peaks code control criterion / retro / evidence / floor` —— 经验只有在"两条不同 rid 的清晰机制 + 历史回放命中 + 人签署"之后才成为准则；快泳道派发自动注入，`appliedCriteria` 写入派发记录。项目级存储位于 `.peaks/control/{criteria,retro}/`，随仓库共享。
+- **波次派发**：`peaks sub-agent dispatch --from-dag --max-concurrent <n>` 按上限切波；信封新增 `waves` 与 `system`（`freeMemMb / totalMemMb / cpuCount / freeRatioPct / headroomMb / suggestedMaxConcurrent / pressure`）。压力非 `ok` 或请求超过建议值时，`nextActions` 明确要求由用户决定是否释放内存提高并发。不传旗标时信封与旧版一致。
+- **批量转换证据**：规范"脚本优先、git 为证"（`coding-style.md`），新增 `peaks code control bulk record|show`：校验脚本 sha256 与磁盘一致、检测器命令、轮次、miss=0 关闭条件，记录写入 `rd/bulk-<rid>.json`。
+- **变异默认阈值 0.80 → 0.89**（产品级）：低于 0.89 的报告判失败；存量 0.80–0.889 的文件需补测试或按改变 hunk 收窄。删除 `peaks-mut.config.json` 覆盖声明——该加载器从未实现。
+- **presence 信号**：无活跃技能时 `peaks skill presence --json` 返回 `anchorRequired` / `anchorCommand` 与可计算的上下文比值；27 个 SKILL 的循环卫生块同步说明"每个 skill 都可 auto-compact、锚定 presence、缺 session 先绑定"。
+- **运行时路径守卫**：`peaks code control bulk` 的存储路径改走 `runtimeRoot().join(guardRuntimeSegment(...))`，修复全树不变量（直接拼 `.peaks/_runtime` 会被 `tests/unit/runtime` 与 `tests/unit/services/session` 拒绝）。
+
 ## 4.3.10 — 2026-11-29
 
 **版本级别**：**patch**（修正 4.3.9 采样指标的同集合比较；不改变判定）。
