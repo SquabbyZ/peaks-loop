@@ -161,3 +161,19 @@ set -e
 node .husky/format-check-ratchet.mjs
 node .husky/peaks-gate.mjs changed
 pnpm test:changed -- origin/main
+#   4. `node scripts/integration-surface-smoke.mjs` — the CLI-surface integration
+#      smoke, CONDITIONAL on the diff. When the pushed set touches `src/cli/**` or
+#      `tests/integration/**`, it runs the integration files that assert a
+#      `Usage: peaks` string (the surface-asserting subset; exactly two files
+#      today, about a minute measured 2026-12-01). Any other diff prints one line
+#      and exits 0.
+#
+#      Why it exists: four consecutive main pushes went red in CI (first
+#      `5040a6b5`, last `74596d97`) because a dispatch usage test still expected
+#      `<role>` after the role became optional. The pre-push gate ran only unit
+#      tests; the integration job lives in CI, so 16 hours of green local gates
+#      hid a red remote. The trigger is the point — running the integration suite
+#      unconditionally would make this gate expensive enough to be skipped.
+#      The full integration suite is a RELEASE prerequisite, not a push one; see
+#      `skills/peaks-code/references/release-flow.md` step 4.
+node scripts/integration-surface-smoke.mjs

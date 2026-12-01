@@ -58,7 +58,24 @@ verify into a blocker, so the check cannot read "ok" when it could not check. Do
 CI runs the same command with `--strict --tag-already-pushed` at publish; the local run is
 the early warning that keeps 4.4.0's "tag first, discover the failure in CI" from repeating.
 
-## 4. Commit, annotate, push main + tag
+## 4. Run the FULL integration suite before tagging
+
+The push gate's integration smoke (`scripts/integration-surface-smoke.mjs`) is
+conditional and covers only the surface-asserting subset. A release covers more:
+run the whole integration suite once, after the main push and before the tag, so
+a tag cannot ship a suite that only passed locally in part.
+
+```bash
+pnpm test:integration
+```
+
+That is the repo script for `vitest run --config vitest.config.integration.ts
+tests/integration`. Attach its result — pass/fail counts and exit code — to the
+release notes and the release commit. Do not tag when it is red, or when it did
+not run. The smoke leg protects ordinary pushes; this full run is the release's
+evidence.
+
+## 5. Commit, annotate, push main + tag
 
 ```bash
 git add -A
@@ -75,7 +92,7 @@ git push origin vX.Y.Z
   (roughly 8–10 minutes when the diff touches `docs/**`); keep the SSH connection alive with
   `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=30"` if it drops.
 
-## 5. Verify the registry — and read a 404 correctly
+## 6. Verify the registry — and read a 404 correctly
 
 Publishing is asynchronous propagation, not an instant write:
 
@@ -88,7 +105,7 @@ the URL (and the per-package `peaks-loop-<suffix>/X.Y.Z` URLs) before re-tagging
 publishes a second time and can skip a version. `npm view peaks-loop@X.Y.Z` can also serve a
 stale cached packument, so prefer the registry URL as the source of truth.
 
-## 6. Announce behavior-breaking items a minor release carries
+## 7. Announce behavior-breaking items a minor release carries
 
 A minor release announces every behavior change in `CHANGELOG.md` and the release notes.
 The 4.4.0 worked example has two:
