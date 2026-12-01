@@ -53,6 +53,7 @@ import {
   validateSliceDeclaration,
   type SliceDeclaration
 } from '../../services/control/slice-declaration.js';
+import { registerCodeControlBulkCommand } from './code-control-bulk-command.js';
 import { registerCodeControlCriterionCommand } from './code-control-criterion-command.js';
 import { registerCodeControlEvidenceCommand } from './code-control-evidence-command.js';
 import { registerCodeControlFloorCommand } from './code-control-floor-command.js';
@@ -235,6 +236,7 @@ export function registerCodeControlCommands(code: Command, io: ProgramIO): void 
 
   registerContractCommands(control, io);
   registerSliceCommands(control, io);
+  registerCodeControlBulkCommand(control, io);
   registerCodeControlCriterionCommand(control, io);
   registerCodeControlEvidenceCommand(control, io);
   registerCodeControlRetroCommand(control, io);

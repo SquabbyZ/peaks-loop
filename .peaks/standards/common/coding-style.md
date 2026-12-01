@@ -42,3 +42,31 @@ This class of bug is silent: the code does not crash, but Windows Git Bash users
 
 - `2026-08-04-rid-001-path-canonicalize` (session-manager.ts read/write) — commit `5ae2fa6d`.
 - `2026-08-04-rid-002-bridge-canonicalize` (session-binding-bridge.ts read/write + `projectRootsMatch` lift to `path-utils.ts`) — commit `e8b467d8`.
+
+## Bulk transforms — script-first, git as evidence (effective 2026-12-01)
+
+For repetitive file work, produce the change with a script, judge the result from `git diff`,
+and let a mechanical detector enumerate what the script missed. Loop until it converges.
+
+### Trigger
+
+- One repetitive rule applied to more than 10 files.
+- Any generated mass edit.
+
+### Required evidence
+
+- The script: its path and sha256.
+- A hunk-level `git diff -U0` review by the LLM (judgment).
+- A detector command that enumerates non-conforming files/hunks (mechanical completeness).
+- Iterations until misses = 0, or a documented plateau.
+- The shipped script committed under `scripts/` when it is part of the product.
+
+### Independence rule
+
+The detector reads the diff or the files, NEVER the transform script's own matcher. A detector
+that shares the script's matcher agrees with the script by construction and proves nothing.
+
+### Durability
+
+The git commit is the durable pointer; `.peaks/_runtime/**` evidence is local-only. A record that
+lives only in the runtime tree has not shipped and cannot be cited later.
