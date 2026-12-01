@@ -37,6 +37,7 @@ import {
   type DagEmissions
 } from '../../../src/cli/commands/dispatch-dag-runners.js';
 import { buildScratchPathInjection } from '../../../src/cli/commands/dispatch-scratch-path-block.js';
+import { assessMemory } from '../../../src/services/dispatch/dispatch-waves.js';
 import type { DispatchSpec } from '../../../src/services/code/dag-orchestrator.js';
 import type { Criterion, CriterionStatus } from '../../../src/services/control/criterion.js';
 import { resolveCriteriaInjection } from '../../../src/services/control/criteria-injection.js';
@@ -190,7 +191,8 @@ describe('Scenario: render — the DAG envelope reports the applied criteria', (
       existingContractCount: 0,
       dag,
       isSliceComplexity,
-      appliedCriteria: { 's-1': ['c-1', 'c-2'] }
+      appliedCriteria: { 's-1': ['c-1', 'c-2'] },
+      memory: assessMemory({ freeMemMb: 32768, totalMemMb: 65536, cpuCount: 16 })
     });
     expect(envelope.data.appliedCriteria).toEqual({ 's-1': ['c-1', 'c-2'] });
   });

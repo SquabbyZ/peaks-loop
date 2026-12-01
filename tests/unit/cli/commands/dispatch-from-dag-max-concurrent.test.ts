@@ -101,14 +101,22 @@ describe('behavior — the level is split into consecutive waves', () => {
 });
 
 describe('render — the addendum keys and the back-compat shape', () => {
-  it('when the flag is passed, should report waves, maxConcurrent and the system snapshot', async () => {
+  it('when the flag is passed, should report waves, maxConcurrent and the memory assessment', async () => {
     // given: a 3-node DAG and --max-concurrent 2
     // when:  the envelope is built
     // then:  all three addendum keys are present with the documented shape
     const envelope = await runFromDag({ maxConcurrent: '2' });
     expect(envelope.data.maxConcurrent).toBe(2);
-    const system = envelope.data.system as Record<string, number>;
-    expect(Object.keys(system).sort()).toEqual(['cpuCount', 'freeMemMb', 'totalMemMb']);
+    const system = envelope.data.system as Record<string, unknown>;
+    expect(Object.keys(system).sort()).toEqual([
+      'cpuCount',
+      'freeMemMb',
+      'freeRatioPct',
+      'headroomMb',
+      'pressure',
+      'suggestedMaxConcurrent',
+      'totalMemMb'
+    ]);
     expect(envelope.data.waves).toHaveLength(2);
   });
 
@@ -153,15 +161,17 @@ describe('render — the addendum keys and the back-compat shape', () => {
     expect(waves.map((wave) => wave.slices)).toEqual([['A', 'B'], ['C']]);
   });
 
-  it('when the system snapshot is sampled, should report plausible megabytes and a positive cpu count', async () => {
+  it('when the memory assessment is sampled, should report plausible megabytes and a wave suggestion', async () => {
     // given: the host the command runs on
-    // when:  the snapshot is sampled
-    // then:  memory is finite, under a terabyte in MB, and free does not exceed total
+    // when:  the assessment is sampled
+    // then:  memory is finite, under a terabyte in MB, free does not exceed total, and the suggestion is at least one
     const envelope = await runFromDag({ maxConcurrent: '2' });
     const system = envelope.data.system as {
       freeMemMb: number;
       totalMemMb: number;
       cpuCount: number;
+      suggestedMaxConcurrent: number;
+      pressure: string;
     };
     expect(system.freeMemMb).toBeGreaterThanOrEqual(0);
     expect(system.totalMemMb).toBeGreaterThan(0);
@@ -169,6 +179,9 @@ describe('render — the addendum keys and the back-compat shape', () => {
     expect(system.freeMemMb).toBeLessThanOrEqual(system.totalMemMb);
     expect(Number.isInteger(system.cpuCount)).toBe(true);
     expect(system.cpuCount).toBeGreaterThanOrEqual(1);
+    expect(Number.isInteger(system.suggestedMaxConcurrent)).toBe(true);
+    expect(system.suggestedMaxConcurrent).toBeGreaterThanOrEqual(1);
+    expect(['ok', 'tight', 'critical']).toContain(system.pressure);
   });
 });
 

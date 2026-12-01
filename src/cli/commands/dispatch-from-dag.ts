@@ -29,7 +29,11 @@ import { cpus, freemem, totalmem } from 'node:os';
 
 import { type ProgramIO, printResult } from '../cli-helpers.js';
 import type { SliceDag } from '../../services/dispatch/slice-dag.js';
-import { systemSnapshot, type SystemSnapshot } from '../../services/dispatch/dispatch-waves.js';
+import {
+  assessMemory,
+  systemSnapshot,
+  type SystemSnapshot
+} from '../../services/dispatch/dispatch-waves.js';
 
 import { loadDispatchCriteria } from './dispatch-criteria-source.js';
 import { buildDagSuccessEnvelope } from './dispatch-dag-envelope.js';
@@ -237,8 +241,9 @@ async function runLevels(run: DagRun): Promise<void> {
     emitLayeredFailure(scope, fromDag, err);
     return;
   }
-  const concurrency =
-    maxConcurrent === undefined ? undefined : { maxConcurrent, system: hostSnapshot() };
+  // Sampled with or without the flag: the memory advice is offered either way.
+  const memory = assessMemory(hostSnapshot());
+  const concurrency = maxConcurrent === undefined ? undefined : { maxConcurrent, system: memory };
   printResult(
     scope.io,
     buildDagSuccessEnvelope({
@@ -255,6 +260,7 @@ async function runLevels(run: DagRun): Promise<void> {
       dag,
       isSliceComplexity: runtime.isSliceComplexity,
       ...(lane !== undefined ? { lane } : {}),
+      memory,
       ...(concurrency !== undefined ? { concurrency } : {})
     }),
     scope.asJson

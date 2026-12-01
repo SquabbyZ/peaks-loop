@@ -36,6 +36,7 @@ import {
 import type { DispatchSpec } from '../../../src/services/code/dag-orchestrator.js';
 import type { WriteContractInput } from '../../../src/services/dispatch/contract-store.js';
 import { isSliceComplexity } from '../../../src/services/dispatch/slice-dag-types.js';
+import { assessMemory } from '../../../src/services/dispatch/dispatch-waves.js';
 import type { SliceDag } from '../../../src/services/dispatch/slice-dag.js';
 import type { SubAgentDispatcher } from '../../../src/services/dispatch/sub-agent-dispatcher.js';
 
@@ -106,6 +107,7 @@ function envelopeOf(overrides: {
     existingContractCount: overrides.existingContractCount ?? 0,
     dag: overrides.dag ?? dagOf([{ id: 's-1', role: 'rd' }]),
     isSliceComplexity,
+    memory: assessMemory({ freeMemMb: 32768, totalMemMb: 65536, cpuCount: 16 }),
     ...(overrides.lane === undefined ? {} : { lane: overrides.lane })
   });
 }

@@ -62,6 +62,19 @@ the free-memory floor is an operator error: split the level with a lower
 `--max-concurrent` and run wave 0 first. Without the flag the envelope keeps its
 pre-existing bytes and the level fans out as before.
 
+### Memory-pressure decision (rid-538)
+
+`system` is an `assessMemory` result, not a raw snapshot: `freeRatioPct`,
+`headroomMb`, `suggestedMaxConcurrent` and `pressure` (`ok` | `tight` |
+`critical`) come from TOTAL and FREE memory together, because the same free
+figure means different things on a 16 GB host and a 64 GB one. When
+`system.pressure` is not `ok`, the orchestrator asks the user — a natural-language
+pick — whether to free memory and re-dispatch with a higher `--max-concurrent`,
+or keep the suggested wave size; the `nextActions` line the envelope emits is
+that question. This is advice plus a user decision: the CLI never auto-raises the
+cap and never blocks the dispatch on memory. A passed cap above
+`suggestedMaxConcurrent` draws the same question rather than a correction.
+
 ## Migration: legacy `'serial'` preferences.json
 
 A project that wrote `'serial'` into `.peaks/preferences.json` between
