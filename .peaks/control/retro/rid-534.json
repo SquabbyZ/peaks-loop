@@ -5,8 +5,9 @@
   "clarity": "clear",
   "layer": "execution",
   "evidenceRefs": [
-    ".peaks/_runtime/2026-11-29-session-5c8e65/qa/test-reports/rid-534.md",
-    ".peaks/_runtime/2026-11-29-session-5c8e65/rd/scratch/baseline-534.log"
+    ".peaks/control/retro/evidence/rid-534-split.md",
+    "commit 7aa0bd15",
+    "commit 8a7ad90a"
   ],
   "proposal": "Split a new test suite at the cap before writing it whole: keep each file under 500 raw lines and move shared fixtures into a helper.",
   "signature": {

@@ -1,0 +1,26 @@
+# Verbatim excerpt — .peaks/_runtime/2026-11-29-session-5c8e65/rd/scratch/baseline-505.log, lines 10-31
+# Recorded 2026-11-29T17:25:33+08:00 (file mtime); the run is the file-size baseline generation for the S2 record-fields slice (commit 6f5eff50).
+# The source path is ephemeral (gitignored). This copy is the durable evidence and is what the retro ticket references.
+
+silent-warning: catch-return-null=43, empty-catch=59, 1621 file(s) scanned, == the enforced scope (git ls-files <scope dirs>)
+running the comment-hygiene detector...
+comment-hygiene: dead-reference=0, narrative=21, 1621 file(s) scanned, == the enforced scope (git ls-files <scope dirs>)
+running the file-size census...
+file-size: 109 of 2802 file(s) over the policy cap (300/500 raw lines; src 76, tests 32, packages 0, scripts 1; 32033 excess lines)
+file-size hooks: 0 of 61 file(s) over the hooks cap (300 raw lines in git ls-files <hooks dirs>; 0 excess lines)
+out-of-scope (not gated, owner decision 2026-10-03): 1181 files, 870 findings, 10855 excess lines
+WARNING: shadow moved up: measuredFiles 1180 -> 1181 — the boundary exempts it; nobody fixed it
+  compared: this run 1181 files, 870 findings, 353 errors, 33 over-cap, 10855 excess lines against HEAD's 1180 files, 870 findings, 353 errors, 33 over-cap, 10855 excess lines
+
+REFUSING to write .peaks/lint/gate-baseline.json: every ceiling may only go DOWN, and this run asks to move the ratchet up.
+
+  RAISED — 1 ceiling(s) above the number they are the ceiling OF. A raise is a regression to fix, not a number to commit:
+    - fileSizeExcessLines: 21157 → 21178
+
+  Fix the regression and re-run `node .husky/peaks-gate-baseline.mjs`: a ceiling descends
+  by itself when the measurement does. Editing a ceiling to clear this, or deleting its row,
+  is the weakening this guard exists to refuse.
+
+  The anchor is HEAD:.peaks/lint/gate-baseline.json. Nothing above it was rewritten by this run.
+  Nothing has been written; the existing ceilings are untouched.
+

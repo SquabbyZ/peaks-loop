@@ -5,8 +5,8 @@
   "clarity": "clear",
   "layer": "execution",
   "evidenceRefs": [
-    ".peaks/_runtime/2026-11-29-session-5c8e65/rd/scratch/baseline-505.log",
-    ".peaks/_runtime/2026-11-29-session-5c8e65/rd/scratch/gate-baseline.before.json"
+    ".peaks/control/retro/evidence/evidence-rid-505-file-size-refusal.txt",
+    "commit 6f5eff50"
   ],
   "proposal": "Before adding lines to a file that is already over its cap, extract cohesive helpers first so the excess falls; never grow an over-cap file in place.",
   "signature": {
