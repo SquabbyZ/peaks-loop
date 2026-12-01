@@ -396,6 +396,7 @@ Index of every `references/` file in this skill. Read on demand.
 | `references/browser-self-test-contracts.md` | Browser self-test contracts (1) + (2). |
 | `references/codegraph-project-analysis.md` | Codegraph local analysis (untrusted evidence). |
 | `references/compact-handoff.md` | RD compact handoff capsule. |
+| `references/control-loop.md` | RD control-loop card: slice kind, bulk evidence, retro tickets, independent detector. |
 | `references/external-references.md` | External 3rd-party inventory. |
 | `references/frontend-project-generation.md` | React + Vite + shadcn/ui default. |
 | `references/frontend-acl-mapper.md` | 前端防腐层 ACL + DTO↔VM 映射 + Mapper 聚合硬约束. |

@@ -413,3 +413,6 @@ Three CLI primitives: `peaks sub-agent share / shared-read / await` (last-write-
 ## References
 
 Index of every `references/` file. Read on demand. There is no separate generated index — list `references/` directly (kept outside the SKILL.md byte cap). Top-5 by usage: `runbook.md`, `sub-agent-dispatch.md`, `micro-cycle.md`, `worktree-governance.md`, `workflow-gates-and-types.md`.
+
+- Control-loop declarations and evidence (`peaks code control`): `references/control-loop.md`.
+- Release procedure (bump → build → precheck → tag → registry): `references/release-flow.md`.
