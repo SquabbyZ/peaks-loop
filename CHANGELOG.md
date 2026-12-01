@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.4.1 — 2026-12-01
+
+**版本级别**：**patch**（能力可达性与流程前置规则；不改变任何命令行为）。
+
+- **`peaks code control` 接线**：新增 `skills/peaks-code/references/control-loop.md` 与 `skills/bee/peaks-rd/references/control-loop.md`，把 contract / slice / criterion / retro / evidence / floor / bulk 七个子命令写成可执行卡片——4.4.0 发布时该组在技能里零引用。
+- **发布流程文档**：`skills/peaks-code/references/release-flow.md`，含本地强制 `peaks release precheck --strict`（CI 的 publish 门禁同样执行）。
+- **能力审计**：`scripts/audit-capability-usage.mjs`（report-only，带检测器自检），统计已注册命令在 `skills/`/`scripts/`/`.husky/` 中的使用情况；实测 357 注册 / 203 引用 / 154 未引用。
+- **能力分诊**：`docs/capability-triage.md` 对未引用命令逐簇定性（canonical / diagnostic / internal / legacy / operator-only），每个结论附读过的文件与符号。
+- **前置规则**：新命令"被引用或被分类"二选一；提交边界"先 `git add` 再重生成 baseline"（census 读 `git ls-files`，未暂存的新文件对基线不可见）。
+
 ## 4.4.0 — 2026-12-01
 
 **版本级别**：**minor**（控制闭环准则资产、波次派发与内存评估、批量转换证据；变异默认阈值 0.80 → 0.89，属门禁收紧）。
