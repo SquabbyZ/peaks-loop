@@ -21,10 +21,13 @@
  * registers `show`, templated names are skipped, and aliases such as `presence:set` are not
  * counted as their own commands. The set is deduplicated across files.
  *
- * Usage side: `peaks` followed by zero to four command tokens and then the exact name, on one
- * line, in `skills/`, `scripts/`, `.husky/` or `docs/`. The token window is why a name that
- * only appears in prose far from a `peaks` invocation does not count, and the trailing
- * lookahead is why a prefix such as `add` does not count inside `add-path`.
+ * Usage side: usage means the executable workflow surfaces — `skills/`, `scripts/`, `.husky/`.
+ * A document that merely names a command is commentary, not usage, and must not raise the
+ * count, so `docs/` is deliberately excluded from the corpus. Within those surfaces, a name
+ * counts when `peaks` is followed by zero to four command tokens and then the exact name, on
+ * one line. The token window is why a name that only appears in prose far from a `peaks`
+ * invocation does not count, and the trailing lookahead is why a prefix such as `add` does
+ * not count inside `add-path`.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -33,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_ROOTS = ['src/cli/commands', 'src/cli'];
-const USAGE_ROOTS = ['skills', 'scripts', '.husky', 'docs'];
+const USAGE_ROOTS = ['skills', 'scripts', '.husky'];
 const SOURCE_FILE = '.ts';
 const USAGE_FILE = /\.(ts|md|mjs|js)$/;
 const COMMAND_CALL = /\.command\(\s*(['"`])([^'"`]+)\1/g;
