@@ -235,11 +235,10 @@ describe('Scenario: integration — the derivation follows the real contract tab
     expect(rdGatesForType('docs').map((gate) => gate.name)).not.toContain('design-conformance');
   });
 
-  it('when a feature slice is missing in-window design evidence, should soft-pass and name the window', () => {
+  it('when a feature slice is missing design evidence after the window, should violate', () => {
     // given: the production gate list and a project root holding no evidence at all
-    // when:  the resolver walks the gates it was handed
-    // then:  the design gate soft-passes under the back-compat window, and the
-    //        next action still says the artifact is owed before it closes
+    // when:  the resolver walks the gates it was handed at/after the window's close
+    // then:  the design gate is a hard failure and the next action names the artifact
     const projectRoot = mkdtempSync(join(tmpdir(), 'peaks-design-gate-'));
     try {
       const gates = rdGatesForType('feature');
@@ -256,12 +255,12 @@ describe('Scenario: integration — the derivation follows the real contract tab
         { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
       );
       const gate = gates.find((entry) => entry.name === 'design-conformance');
-      expect(gate?.passed).toBe(true);
-      expect(gate?.detail).toBe('missing (back-compat until v4.4.0)');
-      expect(violations).not.toContain(
+      expect(gate?.passed).toBe(false);
+      expect(gate?.detail).toMatch(/^missing: /);
+      expect(violations).toContain(
         'RD evidence missing: Design conformance evidence (peaks design check --gate) (design/check-rid-design-gate.md)'
       );
-      expect(nextActions.some((action) => action.includes('v4.4.0'))).toBe(true);
+      expect(nextActions.some((action) => action.includes('v4.4.0'))).toBe(false);
       expect(nextActions.some((action) => action.includes('design/check-rid-design-gate.md'))).toBe(
         true
       );

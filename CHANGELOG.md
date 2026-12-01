@@ -10,6 +10,7 @@
 - **变异默认阈值 0.80 → 0.89**（产品级）：低于 0.89 的报告判失败；存量 0.80–0.889 的文件需补测试或按改变 hunk 收窄。删除 `peaks-mut.config.json` 覆盖声明——该加载器从未实现。
 - **presence 信号**：无活跃技能时 `peaks skill presence --json` 返回 `anchorRequired` / `anchorCommand` 与可计算的上下文比值；27 个 SKILL 的循环卫生块同步说明"每个 skill 都可 auto-compact、锚定 presence、缺 session 先绑定"。
 - **运行时路径守卫**：`peaks code control bulk` 的存储路径改走 `runtimeRoot().join(guardRuntimeSegment(...))`，修复全树不变量（直接拼 `.peaks/_runtime` 会被 `tests/unit/runtime` 与 `tests/unit/services/session` 拒绝）。
+- **设计一致性证据转为硬要求**：`design/check-<rid>.md` 的 back-compat 窗口在 v4.4.0 到期——feature 切片缺少该工件现在会**判定失败**（此前仅警告）。窗口期内未补齐的消费者项目需运行 `peaks design check --gate`（无 UI 面时产出 `not-applicable`）。
 
 ## 4.3.10 — 2026-11-29
 
