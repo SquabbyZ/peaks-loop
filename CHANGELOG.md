@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.4.2 — 2026-12-01
+
+**版本级别**：**patch**（推送/CI 门禁补强；不改变任何命令行为）。
+
+- **CLI 表面冒烟腿**：`.husky/pre-push` 新增第 4 腿。当 diff 触及 `src/cli/` 或 `tests/integration/` 时，自动运行断言 `Usage: peaks` 的 integration 文件（当前 2 个，约 65 秒）；当前 diff 与表面无关时 0 测试快速通过。起因：rid-509 把 role 改为可选后，一个硬编码用法串让 4 次推送的 CI 连续变红，而本地门禁只跑 unit。冒烟腿跑的是构建产物，`dist/` 陈旧时明确失败并提示 `pnpm build`。
+- **发布流程补步**：`release-flow.md` 写明打标签前必须运行完整 integration 套件并记录结果。
+- **能力审计棘轮**：`scripts/audit-capability-usage.mjs` 支持 `--check` / `--update`，基线 `.peaks/lint/capability-usage-baseline.json`（154 个名字，由 `--update` 生成）。`--check` 只对"新增未引用命令"报红，允许收缩；matcher 自检失败时既不红也不绿。CI 的 `test` job 已接入该步骤。
+- **前置规则**（4.4.1 已入仓，本版起由棘轮强制执行）：新命令必须被技能/脚本引用或在分诊文档中分类。
+
 ## 4.4.1 — 2026-12-01
 
 **版本级别**：**patch**（能力可达性与流程前置规则；不改变任何命令行为）。
