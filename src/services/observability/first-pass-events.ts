@@ -88,6 +88,15 @@ export function sortLocated(events: readonly LocatedEvent[]): LocatedEvent[] {
   });
 }
 
+/**
+ * Compare two strings by UTF-16 code unit. Ordering that enters a content
+ * hash must not depend on the host's locale, which `localeCompare` does.
+ */
+export function compareCodeUnits(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 export function firstMeasurable(group: KeyGroup): LocatedEvent | null {
   for (const located of group.events) {
     if (isMeasurable(located.event)) return located;

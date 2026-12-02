@@ -1,8 +1,8 @@
 /**
- * `peaks evolution evaluate` — M4 / spec §6 / §7.4.
- * Split out of `evolution-commands.ts`: the option surface, the
- * envelope keys, the error codes and the exit-code sites are
- * unchanged.
+ * `peaks evolution evaluate` — M4 / spec §6 / §7.4. Adds
+ * `--holdout-measurement` and a `holdoutGuard` block: recorded evidence is
+ * always applied, an explicit record must match it, and a holdout
+ * regression forces `revert`.
  */
 import type { Command } from 'commander';
 import {
@@ -14,6 +14,11 @@ import {
   type IndependentEvaluatorResult
 } from '../../services/evolution/evolution-types.js';
 import { runIndependentEvaluator } from '../../services/evolution/independent-evaluator-runner.js';
+import {
+  evaluateHoldoutGuard,
+  type HoldoutGuard
+} from '../../services/evolution/evolution-holdout-guard.js';
+import { recordedMeasurementOf } from '../../services/evolution/evolution-measured-proposal.js';
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
 import { ok } from 'peaks-loop-shared/result';
 import {
@@ -22,6 +27,7 @@ import {
   proposalNotFoundFailure,
   reportFailure,
   reportIntegrityFailure,
+  resolveEvolutionProjectRoot,
   scoreRangeFailure,
   withEvolutionDbAsync
 } from './evolution-command-shared.js';
@@ -38,6 +44,7 @@ export interface EvaluateOptions {
   refuteParagraph?: string;
   riskTag: string[];
   briefPointer?: string;
+  holdoutMeasurement?: string;
   project?: string;
   json?: boolean;
 }
@@ -45,7 +52,8 @@ export interface EvaluateOptions {
 /** The `svc.score(...)` argument object, built from the CLI flags. */
 function evaluateScoreArgs(
   options: EvaluateOptions,
-  evaluatorResult: IndependentEvaluatorResult
+  evaluatorResult: IndependentEvaluatorResult,
+  blocker: string | undefined
 ): Parameters<EvolutionService['score']>[1] {
   return {
     evaluator_id: options.evaluator,
@@ -54,7 +62,8 @@ function evaluateScoreArgs(
     skeptic_result: {
       driftRisks: [],
       overfitRisks: [],
-      safetyRegressionRisks: []
+      safetyRegressionRisks: [],
+      ...(blocker !== undefined ? { blocker } : {})
     },
     ...(options.briefPointer !== undefined ? { brief_pointer: options.briefPointer } : {})
   };
@@ -78,7 +87,10 @@ function evaluateNextActions(evaluation: EvolutionEvaluation): string[] {
 }
 
 /** The `ok(...)` `data` payload for a completed evaluation. */
-function evaluateEnvelopeData(evaluation: EvolutionEvaluation): Record<string, unknown> {
+function evaluateEnvelopeData(
+  evaluation: EvolutionEvaluation,
+  holdoutGuard: HoldoutGuard
+): Record<string, unknown> {
   return {
     proposalId: evaluation.id,
     verdict: evaluation.verdict,
@@ -89,6 +101,7 @@ function evaluateEnvelopeData(evaluation: EvolutionEvaluation): Record<string, u
     score_delta: evaluation.proposal.score_delta,
     score_delta_min: evaluation.proposal.score_delta_min,
     after_score: evaluation.proposal.after_score,
+    holdoutGuard,
     nextActions: evaluateNextActions(evaluation)
   };
 }
@@ -118,13 +131,64 @@ function reportEvaluateFailure(io: ProgramIO, err: unknown, options: EvaluateOpt
   });
 }
 
+type EvaluateContext = {
+  readonly projectRoot: string;
+  readonly io: ProgramIO;
+};
+
+/** The guard's verdict, its blocker and the warning it contributes. */
+function guardResult(guard: HoldoutGuard): {
+  guard: HoldoutGuard;
+  blocker: string | undefined;
+  warnings: string[];
+} {
+  return {
+    guard,
+    blocker: guard.status === 'revert' ? guard.blocker : undefined,
+    warnings: guard.status === 'advisory' ? [guard.note] : []
+  };
+}
+
+/**
+ * The holdout guard for this evaluation. A measured proposal's recorded
+ * evidence is always applied, with or without the flag; an explicit record
+ * must hash-match what the proposal stored. A legacy proposal keeps the
+ * opt-in path.
+ */
+function resolveHoldout(args: {
+  options: EvaluateOptions;
+  projectRoot: string;
+  evaluation: EvolutionEvaluation;
+}): { guard: HoldoutGuard; blocker: string | undefined; warnings: string[] } {
+  const recorded = recordedMeasurementOf(args.evaluation.proposal.after_snapshot);
+  const explicitPath = args.options.holdoutMeasurement;
+  if (recorded === undefined) {
+    if (explicitPath === undefined) {
+      return { guard: { status: 'not-supplied' }, blocker: undefined, warnings: [] };
+    }
+    return guardResult(
+      evaluateHoldoutGuard({ projectRoot: args.projectRoot, measurementPath: explicitPath })
+    );
+  }
+  return guardResult(
+    evaluateHoldoutGuard({
+      projectRoot: args.projectRoot,
+      measurementPath: explicitPath ?? recorded.path,
+      expectedBenchmarkId: recorded.benchmarkId,
+      expectedAfterHash: recorded.hash,
+      expectedBenchmarkHash: recorded.benchmarkHash
+    })
+  );
+}
+
 /** The service-side half of the `evaluate` action, inside the open DB scope. */
 async function evaluateWithinService(
   svc: EvolutionService,
   options: EvaluateOptions,
   score: number,
-  io: ProgramIO
+  context: EvaluateContext
 ): Promise<void> {
+  const { projectRoot, io } = context;
   const evaluation = svc.read(options.proposal);
   if (!evaluation) {
     printResult(
@@ -151,8 +215,16 @@ async function evaluateWithinService(
     evaluatorResult.riskTags = [...evaluatorResult.riskTags, ...options.riskTag];
   }
 
-  const scored = svc.score(options.proposal, evaluateScoreArgs(options, evaluatorResult));
-  printResult(io, ok('evolution.evaluate', evaluateEnvelopeData(scored), [], []), options.json);
+  const holdout = resolveHoldout({ options, projectRoot, evaluation });
+  const scored = svc.score(
+    options.proposal,
+    evaluateScoreArgs(options, evaluatorResult, holdout.blocker)
+  );
+  printResult(
+    io,
+    ok('evolution.evaluate', evaluateEnvelopeData(scored, holdout.guard), holdout.warnings, []),
+    options.json
+  );
   if (scored.verdict === 'revert') process.exitCode = 1;
 }
 
@@ -177,7 +249,10 @@ export async function runEvaluate(options: EvaluateOptions, io: ProgramIO): Prom
       return;
     }
     await withEvolutionDbAsync(options.project, (svc) =>
-      evaluateWithinService(svc, options, score, io)
+      evaluateWithinService(svc, options, score, {
+        projectRoot: resolveEvolutionProjectRoot(options.project),
+        io
+      })
     );
   } catch (err) {
     reportEvaluateFailure(io, err, options);
@@ -215,6 +290,10 @@ export function registerEvaluateCommand(evolution: Command, io: ProgramIO): void
         [] as string[]
       )
       .option('--brief-pointer <ptr>', 'pointer to the evidence brief (spec §4.7 / §4.4)')
+      .option(
+        '--holdout-measurement <path>',
+        "an after-window measurement record; a measured proposal's recorded record is used when omitted, and an explicit path must hash-match it"
+      )
       .option('--project <path>', 'project root (default: cwd)')
   ).action((options: EvaluateOptions) => runEvaluate(options, io));
 }

@@ -21,22 +21,19 @@ import { computeVerdict } from './first-pass-verdict.js';
 import {
   artifactRole,
   continuedAfterBlock,
-  detailString,
   firstMeasurable,
-  isMeasurable,
   missingArtifacts,
   passed,
   sortLocated,
-  timestampMs,
   type KeyGroup,
   type LocatedEvent
 } from './first-pass-events.js';
+import { buildKeyGroups, collectLocated, groupByStream } from './first-pass-key-scan.js';
 import type {
   FirstPassArtifact,
   FirstPassBlockedArtifact,
   FirstPassProjectionInput,
   FirstPassRoleRow,
-  FirstPassStream,
   FirstPassUnmeasured,
   FirstPassUnmeasuredReason,
   FirstPassUnmeasuredSets
@@ -88,63 +85,6 @@ const UNMEASURED_KEY_ORDER: readonly KeyUnmeasuredReason[] = [
 function roundRate(numerator: number, denominator: number): number {
   if (denominator === 0) return 0;
   return Math.round((numerator / denominator) * RATE_SCALE) / RATE_SCALE;
-}
-
-function collectLocated(streams: readonly FirstPassStream[]): LocatedEvent[] {
-  const located: LocatedEvent[] = [];
-  for (const stream of streams) {
-    for (const event of stream.events) {
-      if (event.category !== 'slice-transition') continue;
-      located.push({ event, streamId: stream.streamId, seq: located.length });
-    }
-  }
-  return located;
-}
-
-function groupByStream(ordered: readonly LocatedEvent[]): Map<string, LocatedEvent[]> {
-  const byStream = new Map<string, LocatedEvent[]>();
-  for (const item of ordered) {
-    const stream = byStream.get(item.streamId) ?? [];
-    stream.push(item);
-    byStream.set(item.streamId, stream);
-  }
-  return byStream;
-}
-
-function buildGroups(ordered: readonly LocatedEvent[]): {
-  groups: Map<string, KeyGroup>;
-  ridMissing: number;
-  unkeyable: number;
-  invalidTimestamp: number;
-  measurableEvents: number;
-} {
-  const groups = new Map<string, KeyGroup>();
-  let ridMissing = 0;
-  let unkeyable = 0;
-  let invalidTimestamp = 0;
-  let measurableEvents = 0;
-  for (const item of ordered) {
-    if (timestampMs(item.event) === null) {
-      invalidTimestamp += 1;
-      continue;
-    }
-    const rid = typeof item.event.sliceRid === 'string' ? item.event.sliceRid : '';
-    if (rid.length === 0) {
-      ridMissing += 1;
-      continue;
-    }
-    const to = detailString(item.event, 'to');
-    if (to === null) {
-      unkeyable += 1;
-      continue;
-    }
-    if (isMeasurable(item.event)) measurableEvents += 1;
-    const key = `${rid}\u0000${to}`;
-    const group = groups.get(key) ?? { rid, to, events: [] };
-    group.events.push(item);
-    groups.set(key, group);
-  }
-  return { groups, ridMissing, unkeyable, invalidTimestamp, measurableEvents };
 }
 
 function newRoleRow(): RoleAccumulator {
@@ -228,7 +168,7 @@ export function projectFirstPass(input: FirstPassProjectionInput): FirstPassArti
   const spec = input.spec ?? FIRST_PASS_SPEC;
   const ordered = sortLocated(collectLocated(input.streams));
   const byStream = groupByStream(ordered);
-  const built = buildGroups(ordered);
+  const built = buildKeyGroups(ordered);
   const eventCounts: Record<EventUnmeasuredReason, number> = {
     'rid-missing': built.ridMissing,
     'unkeyable-event': built.unkeyable,

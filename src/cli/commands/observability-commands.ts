@@ -11,11 +11,10 @@
  * so each subcommand returns a meaningful empty result on a fresh
  * tree.
  *
- * ONE EXCEPTION TO THE READ-ONLY RULE: `peaks observability baseline
- * --write` regenerates the tracked results-layer baseline at
- * `.peaks/observability/results-baseline.json`. It is the only command
- * here that writes, and it exists because the results layer needs a
- * baseline that can be regenerated and compared on demand.
+ * WRITE PATHS: `peaks observability baseline --write` regenerates the tracked
+ * results-layer baseline at `.peaks/observability/results-baseline.json`.
+ * `benchmark freeze` writes the tracked benchmark artifact and `benchmark
+ * measure` writes a runtime measurement record.
  */
 
 import type { Command } from 'commander';
@@ -59,6 +58,7 @@ import { registerNearMissCommand } from './observability-commands-near-miss.js';
 import { registerSessionRowCommand } from './observability-commands-session-row.js';
 import { hotspotRequestTypes, registerHotspotsCommand } from './observability-commands-hotspots.js';
 import { registerFirstPassCommand } from './observability-commands-first-pass.js';
+import { registerBenchmarkCommands } from './observability-commands-benchmark.js';
 
 const VALID_PERIODS: ReadonlyArray<Period> = ['day', 'week', 'month'];
 
@@ -287,4 +287,5 @@ export function registerObservabilityCommands(program: Command, io: ProgramIO): 
   registerSessionRowCommand(observability, io);
   registerHotspotsCommand(observability, io);
   registerFirstPassCommand(observability, io);
+  registerBenchmarkCommands(observability, io);
 }

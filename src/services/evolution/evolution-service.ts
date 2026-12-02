@@ -21,6 +21,11 @@ import {
   newEvaluationId,
   updateEvolutionVerdict
 } from './evolution-store.js';
+import { EvolutionIntegrityError } from './evolution-errors.js';
+import { assertPolicyMeasurementEvidence } from './evolution-measurement-evidence.js';
+
+export { EvolutionIntegrityError } from './evolution-errors.js';
+export type { EvolutionIntegrityErrorCode } from './evolution-errors.js';
 
 /**
  * EvolutionService — Darwin-style ratchet enforcement.
@@ -42,34 +47,6 @@ import {
  * separate files so the author reasoning is NEVER imported into
  * the evaluator's process boundary.
  */
-
-/* ---------------------------------------------------------------------- */
-/* Domain error                                                            */
-/* ---------------------------------------------------------------------- */
-
-export type EvolutionIntegrityErrorCode =
-  | 'EVOLUTION_MULTI_OBJECT'
-  | 'EVOLUTION_MULTI_DIMENSION'
-  | 'EVOLUTION_SELF_SCORE'
-  | 'EVOLUTION_DELTA_BELOW_THRESHOLD'
-  | 'EVOLUTION_MISSING_USER_CONFIRMATION'
-  | 'EVOLUTION_BELOW_RUBRIC';
-
-export class EvolutionIntegrityError extends Error {
-  readonly code: EvolutionIntegrityErrorCode;
-  readonly findings: ReadonlyArray<{ path: string; message: string }>;
-
-  constructor(
-    code: EvolutionIntegrityErrorCode,
-    message: string,
-    findings: ReadonlyArray<{ path: string; message: string }> = []
-  ) {
-    super(message);
-    this.name = 'EvolutionIntegrityError';
-    this.code = code;
-    this.findings = findings;
-  }
-}
 
 /* ---------------------------------------------------------------------- */
 /* Service                                                                 */
@@ -100,7 +77,10 @@ export class EvolutionService {
    *   - EvolutionIntegrityError(EVOLUTION_MULTI_DIMENSION) if
    *     single_optimization_dimension !== true.
    */
-  createProposal(input: EvolutionProposalInput): EvolutionProposal {
+  createProposal(
+    input: EvolutionProposalInput,
+    options: { briefPointer?: string } = {}
+  ): EvolutionProposal {
     // Parse with the input schema first (so we get defaults applied).
     // The input schema already enforces `single_object: literal(true)`
     // and `single_optimization_dimension: literal(true)`; we map
@@ -161,6 +141,8 @@ export class EvolutionService {
       );
     }
 
+    assertPolicyMeasurementEvidence(parsedInput);
+
     const id = newEvaluationId();
     const proposal = buildProposal(id, parsedInput);
     // Persist a stub evaluation row with verdict='needs-user-decision';
@@ -181,6 +163,7 @@ export class EvolutionService {
         safetyRegressionRisks: []
       },
       verdict: 'needs-user-decision',
+      ...(options.briefPointer !== undefined ? { brief_pointer: options.briefPointer } : {}),
       schema_version: 'peaks.evolution/1',
       created_at: proposal.created_at
     };
@@ -261,6 +244,7 @@ export class EvolutionService {
       verdict = 'revert';
     }
 
+    const briefPointer = args.brief_pointer ?? existing.brief_pointer;
     const next: EvolutionEvaluationInput = {
       id: existing.id,
       proposal: {
@@ -273,7 +257,7 @@ export class EvolutionService {
       evaluator_result: args.evaluator_result,
       skeptic_result: args.skeptic_result,
       verdict,
-      ...(args.brief_pointer !== undefined ? { brief_pointer: args.brief_pointer } : {}),
+      ...(briefPointer !== undefined ? { brief_pointer: briefPointer } : {}),
       ...(args.user_confirmation_pointer !== undefined
         ? { user_confirmation_pointer: args.user_confirmation_pointer }
         : {}),

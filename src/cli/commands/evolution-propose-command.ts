@@ -1,145 +1,32 @@
 /**
  * `peaks evolution propose` — M4 / spec §4.4 / §6.1 #5. Split out of
- * `evolution-commands.ts`: the option surface, the envelope keys and
- * the exit-code sites are unchanged.
+ * `evolution-commands.ts`. The measured mode adds `--benchmark`,
+ * `--after-measurement` and `--before-measurement`: it takes both scores from
+ * the frozen benchmark and the re-derived records instead of
+ * `--before-score`/`--after-score`, refuses those manual scores alongside
+ * `--benchmark`, and its envelope carries the benchmark id, both evidence
+ * hashes and both record paths. The validation and payload half lives in
+ * `evolution-propose-preparation.ts`.
  */
 import type { Command } from 'commander';
 import { EvolutionIntegrityError } from '../../services/evolution/evolution-service.js';
-import {
-  type EvolutionProposal,
-  type EvolutionProposalInput
-} from '../../services/evolution/evolution-types.js';
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
-import { ok, type ResultEnvelope } from 'peaks-loop-shared/result';
+import { ok } from 'peaks-loop-shared/result';
 import {
-  deltaMinFailure,
-  invalidTargetFailure,
-  isScoreInRange,
-  parseTargetFlag,
   reportFailure,
   reportIntegrityFailure,
-  scoreRangeFailure,
-  type EvolutionTarget,
+  resolveEvolutionProjectRoot,
   withEvolutionDb
 } from './evolution-command-shared.js';
+import {
+  preparePropose,
+  proposeEnvelopeData,
+  proposeInput,
+  type ProposeOptions
+} from './evolution-propose-preparation.js';
 
 const PROPOSE_DESCRIPTION =
   "M4: persist a new evolution proposal. Enforces AC-8 (single object + single dimension). The proposal's verdict starts at 'needs-user-decision' until the scoring + skeptic step lands.";
-
-/** The `--options` Commander hands to the `propose` action. */
-export interface ProposeOptions {
-  target: string;
-  dimension: string;
-  beforeScore: string;
-  afterScore: string;
-  deltaMin: string;
-  author: string;
-  briefPointer?: string;
-  project?: string;
-  json?: boolean;
-}
-
-/** The validated propose inputs, or the envelope to print instead. */
-type ProposePreparation =
-  | { ok: true; target: EvolutionTarget; before: number; after: number; deltaMin: number }
-  | { ok: false; failure: ResultEnvelope<unknown> };
-
-/**
- * Validate `--target`, `--before-score`, `--after-score` and
- * `--delta-min` in that order, returning the first failure envelope
- * the original action would have printed.
- */
-function preparePropose(options: ProposeOptions): ProposePreparation {
-  const target = parseTargetFlag(options.target);
-  if (!target)
-    return { ok: false, failure: invalidTargetFailure('evolution.propose', options.target) };
-
-  const before = Number(options.beforeScore);
-  if (!isScoreInRange(before)) {
-    return {
-      ok: false,
-      failure: scoreRangeFailure({
-        command: 'evolution.propose',
-        code: 'EVOLUTION_INVALID_BEFORE_SCORE',
-        label: 'before_score',
-        flag: '--before-score',
-        key: 'beforeScore',
-        raw: options.beforeScore
-      })
-    };
-  }
-
-  const after = Number(options.afterScore);
-  if (!isScoreInRange(after)) {
-    return {
-      ok: false,
-      failure: scoreRangeFailure({
-        command: 'evolution.propose',
-        code: 'EVOLUTION_INVALID_AFTER_SCORE',
-        label: 'after_score',
-        flag: '--after-score',
-        key: 'afterScore',
-        raw: options.afterScore
-      })
-    };
-  }
-
-  const deltaMin = Number(options.deltaMin);
-  if (!Number.isFinite(deltaMin) || deltaMin < 0) {
-    return { ok: false, failure: deltaMinFailure('evolution.propose', options.deltaMin) };
-  }
-
-  return { ok: true, target, before, after, deltaMin };
-}
-
-/** The `EvolutionProposalInput` the service receives. */
-function proposeInput(
-  prep: Extract<ProposePreparation, { ok: true }>,
-  options: ProposeOptions
-): EvolutionProposalInput {
-  return {
-    target_kind: prep.target.kind,
-    target_release_id: prep.target.id,
-    optimization_dimension: options.dimension,
-    before_snapshot: {},
-    after_snapshot: { after_score: prep.after },
-    diff: {},
-    before_score: prep.before,
-    after_score: prep.after,
-    score_delta_min: prep.deltaMin,
-    author_id: options.author,
-    single_object: true,
-    single_optimization_dimension: true,
-    rubric: {},
-    red_lines: [],
-    source_traces: []
-  };
-}
-
-/** The `ok(...)` `data` payload for a freshly created proposal. */
-function proposeEnvelopeData(
-  proposal: EvolutionProposal,
-  options: ProposeOptions
-): Record<string, unknown> {
-  return {
-    proposal: {
-      id: proposal.id,
-      target_kind: proposal.target_kind,
-      target_release_id: proposal.target_release_id,
-      optimization_dimension: proposal.optimization_dimension,
-      before_score: proposal.before_score,
-      after_score: proposal.after_score,
-      score_delta: proposal.score_delta,
-      score_delta_min: proposal.score_delta_min,
-      author_id: proposal.author_id,
-      verdict: 'needs-user-decision',
-      ...(options.briefPointer !== undefined ? { brief_pointer: options.briefPointer } : {})
-    },
-    nextActions: [
-      `Run \`peaks evolution evaluate --proposal ${proposal.id} --evaluator <id> --skeptic <id> --evaluator-score <n> --json\` to score the proposal.`
-    ]
-  };
-}
 
 /** Print the propose failure envelope for `err` and set exit code 1. */
 function reportProposeFailure(io: ProgramIO, err: unknown, options: ProposeOptions): void {
@@ -170,17 +57,23 @@ function reportProposeFailure(io: ProgramIO, err: unknown, options: ProposeOptio
 /** The `propose` action body. */
 export function runPropose(options: ProposeOptions, io: ProgramIO): void {
   try {
-    const prep = preparePropose(options);
+    const projectRoot = resolveEvolutionProjectRoot(options.project);
+    const prep = preparePropose(options, projectRoot);
     if (!prep.ok) {
       printResult(io, prep.failure, options.json);
       process.exitCode = 1;
       return;
     }
     const input = proposeInput(prep, options);
-    const proposal = withEvolutionDb(options.project, (svc) => svc.createProposal(input));
+    const proposal = withEvolutionDb(options.project, (svc) =>
+      svc.createProposal(
+        input,
+        prep.measurement !== undefined ? { briefPointer: prep.measurement.pointer } : {}
+      )
+    );
     printResult(
       io,
-      ok('evolution.propose', proposeEnvelopeData(proposal, options), [], []),
+      ok('evolution.propose', proposeEnvelopeData(proposal, options, prep.measurement), [], []),
       options.json
     );
   } catch (err) {
@@ -199,10 +92,13 @@ export function registerProposeCommand(evolution: Command, io: ProgramIO): void 
         "target asset, e.g. 'loop:loop-onboarding-research' or 'bee:42'"
       )
       .requiredOption('--dimension <name>', "single optimization dimension (e.g. 'clarity')")
-      .requiredOption('--before-score <n>', 'score on the 0..10 scale BEFORE the change')
-      .requiredOption(
+      .option(
+        '--before-score <n>',
+        'score on the 0..10 scale BEFORE the change (required unless --benchmark is supplied)'
+      )
+      .option(
         '--after-score <n>',
-        'score on the 0..10 scale AFTER the change (LLM-claimed)'
+        'score on the 0..10 scale AFTER the change (required unless --benchmark is supplied)'
       )
       .option(
         '--delta-min <n>',
@@ -213,6 +109,15 @@ export function registerProposeCommand(evolution: Command, io: ProgramIO): void 
       .option(
         '--brief-pointer <ptr>',
         'pointer to the evidence brief used in the recommendation (spec §4.7 / §4.4)'
+      )
+      .option('--benchmark <id>', 'frozen benchmark id; measured mode supplies both scores')
+      .option(
+        '--after-measurement <path>',
+        "the benchmark's after-window measurement record (required with --benchmark); it is re-derived from the event streams before its scores are trusted"
+      )
+      .option(
+        '--before-measurement <path>',
+        "an optional before-window measurement record; defaults to the benchmark's baseline and is re-derived like the after record"
       )
       .option('--project <path>', 'project root (default: cwd)')
   ).action((options: ProposeOptions) => runPropose(options, io));

@@ -131,13 +131,18 @@ export function deltaMinFailure(
   );
 }
 
+/** Resolve the project root the evolution store and its evidence readers share. */
+export function resolveEvolutionProjectRoot(project: string | undefined): string {
+  return project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+}
+
 /**
  * Resolve the project root, bootstrap an empty `.peaks/` dir when it
  * is missing (so tests do not need a full peaks project) and open the
  * state DB.
  */
 function openEvolutionDb(project: string | undefined): ReturnType<typeof openStateDb> {
-  const projectRoot = project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const projectRoot = resolveEvolutionProjectRoot(project);
   if (!existsSync(join(projectRoot, '.peaks'))) {
     mkdirSync(join(projectRoot, '.peaks'), { recursive: true });
   }
