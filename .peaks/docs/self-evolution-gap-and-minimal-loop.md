@@ -227,11 +227,12 @@ prd 100%，`notApplicable` 139。
 **首个 policy `4b399fd9`**：rd dispatch 注入 handoff 契约（指向已生成的 artifact
 contract）+ 测量反馈块（上一窗口的 rd first-pass、blocked 数、top blocked
 artifacts/owners）。block 仅作用于 rd、fail-soft、≤2KB、校验数值、跨 clone/locale
-确定；非 rd 的 prompt/record 字节不变。after 窗口从 2026-12-03 起积累；达到
+确定；非 rd 的 prompt/record 字节不变。after 窗口从 policy 提交 `4b399fd9`
+（`2026-12-02T16:51:23Z`，即本地 2026-12-03 00:51）起积累；达到
 ≥30 个检查型键后运行：
 
 ```text
-peaks observability benchmark measure --benchmark rd-first-pass-full --phase after --from 2026-12-03 --to <date>
+peaks observability benchmark measure --benchmark rd-first-pass-full --phase after --from 2026-12-02T16:51:23Z --to <date>
 peaks evolution propose --target policy:rd-dispatch --benchmark rd-first-pass-full --after-measurement <record>
 peaks evolution evaluate --proposal <id> --evaluator <id> --skeptic <id> --holdout-measurement <record>
 # 人只做 keep / revert

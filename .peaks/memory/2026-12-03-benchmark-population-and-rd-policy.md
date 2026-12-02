@@ -40,7 +40,7 @@ benchmark 的统计人口改为“检查型键”（纯 move 键记 `notApplicab
 
 ## 未完成
 
-after 窗口从 2026-12-03 起积累；达到 ≥30 个检查型键后运行
-`benchmark measure --phase after` → `evolution propose` → `evaluate`，
-最后人只做一次 keep/revert。此前不会伪造前后对比。
+after 窗口从 policy 提交 `4b399fd9`（`2026-12-02T16:51:23Z`）起积累；达到
+≥30 个检查型键后运行 `benchmark measure --phase after` → `evolution propose`
+→ `evaluate`，最后人只做一次 keep/revert。此前不会伪造前后对比。
 <!-- peaks-memory:end -->
