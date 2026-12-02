@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T19:54:19.358Z",
+  "updatedAt": "2026-12-02T05:14:07.747Z",
   "hot": {
     "rule": [
       {
@@ -2268,6 +2268,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\pass-shaped-output-that-verified-nothing.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-09"
+      },
+      {
+        "name": "peaks hooks install 兼装 codegraph post-commit 与 statusLine",
+        "kind": "lesson",
+        "description": "hooks install 的两个 setup extras 一句话 下游\"commit 不刷新 codegraph\"与\"完全看不到状态栏\"是同一类缺口：setup 需要两个 记忆中的动词。 现在一次装好 statusLine 条目与...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-12-02-hooks-install-codegraph-and-statusline.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-02"
       },
       {
         "name": "peaks-的-windows-cmd-代理吃不下多行-prompt",
