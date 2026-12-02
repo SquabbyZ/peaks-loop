@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02T22:48:19.425Z",
+  "updatedAt": "2026-12-02T22:51:47.345Z",
   "hot": {
     "rule": [
       {
@@ -3752,6 +3752,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\a-sweeps-scope-is-the-deliverable-not-its-findings.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "assume-zero-basis-users",
+        "kind": "project",
+        "description": "默认用户是 0 基础（项目级） 2026-12-03 用户明确：**使用 peaks-loop 的人默认当作很初级或 0 基础**。降低学习成本和 理解难度。这也是 Human-NL-Choice-Only 宗旨的由来：人只做选择，不...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\assume-zero-basis-users.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-02"
       },
       {
         "name": "baseline-guard-audit-fabricates-fifteen-passes",
