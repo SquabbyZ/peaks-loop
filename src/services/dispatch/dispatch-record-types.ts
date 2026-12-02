@@ -231,6 +231,9 @@ export interface DispatchRecord {
    * inferred from prose. Optional and additive like the four fields above.
    */
   readonly appliedCriteria?: readonly string[];
+  /** rd dispatch policy version metadata, absent when no policy block rode the dispatch. */
+  readonly rdPolicyVersion?: string;
+  readonly rdPolicyBlockHash?: string;
 }
 
 /**

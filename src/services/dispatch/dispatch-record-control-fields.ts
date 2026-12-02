@@ -11,13 +11,25 @@ export function pickControlFields(
   input: WriteInitialDispatchInput
 ): Pick<
   DispatchRecord,
-  'sliceRid' | 'criteriaSetHash' | 'decisionReason' | 'contextSnapshot' | 'appliedCriteria'
+  | 'sliceRid'
+  | 'criteriaSetHash'
+  | 'decisionReason'
+  | 'contextSnapshot'
+  | 'appliedCriteria'
+  | 'rdPolicyVersion'
+  | 'rdPolicyBlockHash'
 > {
   return {
     ...(input.sliceRid !== undefined ? { sliceRid: input.sliceRid } : {}),
     ...(input.criteriaSetHash !== undefined ? { criteriaSetHash: input.criteriaSetHash } : {}),
     ...(input.decisionReason !== undefined ? { decisionReason: input.decisionReason } : {}),
     ...(input.contextSnapshot !== undefined ? { contextSnapshot: input.contextSnapshot } : {}),
-    ...(input.appliedCriteria !== undefined ? { appliedCriteria: input.appliedCriteria } : {})
+    ...(input.appliedCriteria !== undefined ? { appliedCriteria: input.appliedCriteria } : {}),
+    ...(input.rdPolicy !== undefined && input.rdPolicy !== null
+      ? {
+          rdPolicyVersion: input.rdPolicy.policyVersion,
+          rdPolicyBlockHash: input.rdPolicy.blockHash
+        }
+      : {})
   };
 }

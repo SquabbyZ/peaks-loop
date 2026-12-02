@@ -27,6 +27,8 @@ export interface WriteDispatchRecordInput {
   auditPlan: AuditPlan | null;
   /** The dispatch's warning list — this function appends to it, as the inline block did. */
   warnings: string[];
+  /** rd dispatch policy version metadata; omitted when no policy block rode the dispatch. */
+  rdPolicy?: { readonly policyVersion: string; readonly blockHash: string } | null;
 }
 
 export interface DispatchRecordWrite {
@@ -136,6 +138,8 @@ export function writeDispatchRecord(input: WriteDispatchRecordInput): DispatchRe
     // metrics stream.
     isolationStartedAt: isolationMode !== null ? new Date().toISOString() : null,
     auditPlan: input.auditPlan,
+    // Omitted on every non-rd dispatch, so the record keeps its legacy shape.
+    ...(input.rdPolicy !== undefined ? { rdPolicy: input.rdPolicy } : {}),
     // Carry the applied criterion ids only when the caller supplied them, so a
     // record written without --applied-criteria keeps its old shape.
     ...(options.appliedCriteria !== undefined ? { appliedCriteria: options.appliedCriteria } : {})

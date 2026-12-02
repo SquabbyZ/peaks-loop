@@ -94,4 +94,9 @@ export type WriteInitialDispatchInput = {
    * Optional on input; the record carries it only when the caller supplied one.
    */
   appliedCriteria?: readonly string[];
+  /**
+   * The rd dispatch policy block's version metadata. Omitted when the dispatch
+   * carried no policy block, so a non-rd record keeps its legacy shape.
+   */
+  rdPolicy?: { readonly policyVersion: string; readonly blockHash: string } | null;
 };

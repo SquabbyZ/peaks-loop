@@ -65,6 +65,7 @@ interface WriteRecordPhaseInput {
   lease: IsolationLease;
   auditPlan: AuditPlan | null;
   warnings: string[];
+  rdPolicy: ComposedDispatchPrompt['rdPolicy'];
 }
 
 interface DispatchPipelineInput {
@@ -169,7 +170,8 @@ function writeRecordPhase(
     isolationMode: input.lease.isolationMode,
     leaseId: input.lease.leaseId,
     auditPlan: input.auditPlan,
-    warnings: input.warnings
+    warnings: input.warnings,
+    rdPolicy: input.rdPolicy
   });
 }
 
@@ -189,7 +191,7 @@ async function runDispatchPipeline(
     rootCommand: input.rootCommand
   });
   if (composed === null) return;
-  const { adapter, effectivePrompt, warnings, mustLsFilesVerification } = composed;
+  const { adapter, effectivePrompt, warnings, mustLsFilesVerification, rdPolicy } = composed;
   const planInput = planInputFor(role, ctx, options);
   const plan = await reviewPlanForDispatch(planInput);
   const auditPlan = await auditPlanForDispatch(planInput);
@@ -201,7 +203,8 @@ async function runDispatchPipeline(
     toolCall,
     lease,
     auditPlan: auditPlan.auditPlan ?? null,
-    warnings
+    warnings,
+    rdPolicy
   });
   const envelopeInput: DispatchEnvelopeInput = {
     ctx,

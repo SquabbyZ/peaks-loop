@@ -53,7 +53,11 @@ function withDecisionChainFields(
     ...(typeof obj.criteriaSetHash === 'string' ? { criteriaSetHash: obj.criteriaSetHash } : {}),
     ...(typeof obj.decisionReason === 'string' ? { decisionReason: obj.decisionReason } : {}),
     ...(contextSnapshot !== null ? { contextSnapshot } : {}),
-    ...(appliedCriteria !== null ? { appliedCriteria } : {})
+    ...(appliedCriteria !== null ? { appliedCriteria } : {}),
+    ...(typeof obj.rdPolicyVersion === 'string' ? { rdPolicyVersion: obj.rdPolicyVersion } : {}),
+    ...(typeof obj.rdPolicyBlockHash === 'string'
+      ? { rdPolicyBlockHash: obj.rdPolicyBlockHash }
+      : {})
   };
 }
 

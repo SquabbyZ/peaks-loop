@@ -31,6 +31,7 @@ import {
   readArtifactContractBlock
 } from '../../services/artifacts/artifact-contract-block.js';
 import { ensureKarpathyBlock } from '../../services/dispatch/karpathy-block.js';
+import { loadRdDispatchPolicyForRole } from '../../services/dispatch/rd-dispatch-policy-block.js';
 import { cliInvocationWarnings } from './dispatch-cli-invocation-check.js';
 
 export interface ComposeDispatchPromptInput {
@@ -58,6 +59,7 @@ export interface ComposedDispatchPrompt {
   adapter: ReturnType<typeof getAdapter>;
   effectivePrompt: string;
   warnings: string[];
+  rdPolicy: ReturnType<typeof loadRdDispatchPolicyForRole>;
   mustLsFilesVerification: { path: string; exists: boolean; files: readonly string[] } | null;
 }
 
@@ -187,7 +189,7 @@ async function loadContextProbe(
 async function composeMemoryAugmentedBody(
   input: ComposeDispatchPromptInput,
   projectPrefs: ProjectPreferences
-): Promise<string> {
+): Promise<[string, ReturnType<typeof loadRdDispatchPolicyForRole>]> {
   const { projectRoot, sid, rid, role, prompt } = input;
   const memoryBlock = await loadMemoryBlock(projectRoot, projectPrefs, role, prompt);
   const codegraphBlock = await loadCodegraphBlock(projectRoot, role);
@@ -198,9 +200,10 @@ async function composeMemoryAugmentedBody(
   // Absent capsule → no pointer and no precedence line (byte-identical
   // legacy prompt).
   const capsuleRef = readSessionCapsule({ projectRoot, sid, rid });
-  return buildDispatchSystemPrompt({
+  const rdPolicy = loadRdDispatchPolicyForRole(projectRoot, role);
+  const body = buildDispatchSystemPrompt({
     taskTitle: role,
-    taskBody: prompt,
+    taskBody: rdPolicy ? `${rdPolicy.block}\n\n${prompt}` : prompt,
     memoryBlock,
     // unified Test Tool Detection injection for every role.
     contextProbe,
@@ -223,6 +226,7 @@ async function composeMemoryAugmentedBody(
         }
       : {})
   });
+  return [body, rdPolicy];
 }
 
 export async function composeDispatchPrompt(
@@ -252,7 +256,7 @@ export async function composeDispatchPrompt(
     return rejectUnsupportedIde(io, ide, role, asJson);
   }
 
-  const memoryAugmentedBody = await composeMemoryAugmentedBody(input, projectPrefs);
+  const [memoryAugmentedBody, rdPolicy] = await composeMemoryAugmentedBody(input, projectPrefs);
   const isolationBlock = buildIsolationBlock(isolationMode, leaseId, worktreePath, worktreeBranch);
   const { mustLsFilesVerification, mustLsFilesBlock } = buildMustLsFilesBlock(options, projectRoot);
   // What the downstream gate will demand of this role, named in advance. `''`
@@ -291,5 +295,5 @@ export async function composeDispatchPrompt(
     ...(scratch.warning === null ? [] : [scratch.warning])
   ];
 
-  return { adapter, effectivePrompt, warnings, mustLsFilesVerification };
+  return { adapter, effectivePrompt, warnings, mustLsFilesVerification, rdPolicy };
 }
