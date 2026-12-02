@@ -19,6 +19,11 @@ import {
   type LayoutGraphSliceRefresh
 } from '../../services/design/layout/layout-graph-slice-refresh.js';
 import { triggerBestPracticeScan } from '../../services/prd/best-practice-auto-trigger.js';
+import {
+  firstPassBoundaryNotice,
+  refreshFirstPassAtSliceBoundary,
+  type FirstPassBoundaryResult
+} from '../../services/observability/first-pass-boundary.js';
 import type { RequestTransitionOptions } from './request-command-options.js';
 
 export type TransitionResult = NonNullable<Awaited<ReturnType<typeof transitionRequestArtifact>>>;
@@ -29,6 +34,8 @@ export type TransitionHooks = {
   codegraphWarning: string | null;
   layoutGraphRefresh: LayoutGraphSliceRefresh | null;
   layoutGraphWarning: string | null;
+  firstPassRefresh: FirstPassBoundaryResult | null;
+  firstPassWarning: string | null;
 };
 
 type PrdHandoffContext = {
@@ -44,8 +51,31 @@ const NO_HOOKS: TransitionHooks = {
   codegraphRefresh: null,
   codegraphWarning: null,
   layoutGraphRefresh: null,
-  layoutGraphWarning: null
+  layoutGraphWarning: null,
+  firstPassRefresh: null,
+  firstPassWarning: null
 };
+
+/** The layout graph step, isolated so the hook body stays inside its cap. */
+function layoutGraphOutcome(
+  project: string
+): Pick<TransitionHooks, 'layoutGraphRefresh' | 'layoutGraphWarning'> {
+  let layoutGraphRefresh: LayoutGraphSliceRefresh;
+  try {
+    layoutGraphRefresh = refreshLayoutGraphAtSliceBoundary(project);
+  } catch (error) {
+    layoutGraphRefresh = {
+      reason: 'unavailable',
+      markedStale: null,
+      pendingCapture: null,
+      note: `auto layout graph refresh failed: ${error instanceof Error ? error.message : String(error)}`
+    };
+  }
+  return {
+    layoutGraphRefresh,
+    layoutGraphWarning: layoutGraphRefreshNotice(layoutGraphRefresh)
+  };
+}
 
 /**
  * The RD → QA slice-complete boundary. Set only for rd:qa-handoff; null
@@ -97,23 +127,14 @@ export async function collectQaHandoffHooks(
       note: 'auto codegraph refresh failed after transition'
     };
   }
-  let layoutGraphRefresh: LayoutGraphSliceRefresh;
-  try {
-    layoutGraphRefresh = refreshLayoutGraphAtSliceBoundary(project);
-  } catch (error) {
-    layoutGraphRefresh = {
-      reason: 'unavailable',
-      markedStale: null,
-      pendingCapture: null,
-      note: `auto layout graph refresh failed: ${error instanceof Error ? error.message : String(error)}`
-    };
-  }
+  const firstPassRefresh = refreshFirstPassAtSliceBoundary(project);
   return {
     preCompact,
     codegraphRefresh,
     codegraphWarning: codegraphRefreshNotice(codegraphRefresh),
-    layoutGraphRefresh,
-    layoutGraphWarning: layoutGraphRefreshNotice(layoutGraphRefresh)
+    ...layoutGraphOutcome(project),
+    firstPassRefresh,
+    firstPassWarning: firstPassBoundaryNotice(firstPassRefresh)
   };
 }
 

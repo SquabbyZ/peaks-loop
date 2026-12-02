@@ -25,6 +25,11 @@ import {
   type LayoutGraphSliceRefresh
 } from '../../services/design/layout/layout-graph-slice-refresh.js';
 import {
+  firstPassBoundaryNotice,
+  refreshFirstPassAtSliceBoundary,
+  type FirstPassBoundaryResult
+} from '../../services/observability/first-pass-boundary.js';
+import {
   asJson,
   failResult,
   projectRoot,
@@ -51,13 +56,17 @@ type CheckpointOutcome = {
   codegraphWarning: string | null;
   layoutGraph: LayoutGraphSliceRefresh | null;
   layoutGraphWarning: string | null;
+  firstPass: FirstPassBoundaryResult | null;
+  firstPassWarning: string | null;
 };
 
 const NO_REFRESH: CheckpointOutcome = {
   codegraph: null,
   codegraphWarning: null,
   layoutGraph: null,
-  layoutGraphWarning: null
+  layoutGraphWarning: null,
+  firstPass: null,
+  firstPassWarning: null
 };
 
 /** The layout graph step, isolated twice: it catches internally and so does the caller. */
@@ -128,9 +137,12 @@ async function applyCheckpointDone(ctx: CheckpointContext): Promise<CheckpointOu
       note: `auto codegraph refresh failed: ${e instanceof Error ? e.message : String(e)}`
     };
   }
+  const firstPass = refreshFirstPassAtSliceBoundary(project);
   return {
     codegraph,
     codegraphWarning: codegraphRefreshNotice(codegraph),
+    firstPass,
+    firstPassWarning: firstPassBoundaryNotice(firstPass),
     ...layoutGraphOutcome(project)
   };
 }
@@ -195,9 +207,11 @@ async function runJobCheckpoint(opts: JobCheckpointOpts, io: ProgramIO): Promise
     data: parsed.data,
     sliceId: slice.sliceId
   });
-  const warnings = [outcome.codegraphWarning, outcome.layoutGraphWarning].filter(
-    (warning): warning is string => warning !== null
-  );
+  const warnings = [
+    outcome.codegraphWarning,
+    outcome.layoutGraphWarning,
+    outcome.firstPassWarning
+  ].filter((warning): warning is string => warning !== null);
   printResult(
     io,
     ok(
@@ -206,7 +220,8 @@ async function runJobCheckpoint(opts: JobCheckpointOpts, io: ProgramIO): Promise
         sliceId: slice.sliceId,
         status: parsed.data.state,
         codegraph: outcome.codegraph,
-        layoutGraph: outcome.layoutGraph
+        layoutGraph: outcome.layoutGraph,
+        firstPass: outcome.firstPass
       },
       warnings
     ),

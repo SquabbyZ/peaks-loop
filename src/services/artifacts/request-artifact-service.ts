@@ -680,8 +680,7 @@ export async function transitionRequestArtifact(
   );
   await writeFile(existing.path, updated, 'utf8');
 
-  // Fire-and-forget: the synchronous emit returns `{written: false}` on any
-  // error path and we ignore it, so observability never fails the transition.
+  // Fire-and-forget: a failed emit never fails the transition.
   emitObservabilityEvent(
     {
       schemaVersion: 1,
@@ -693,6 +692,7 @@ export async function transitionRequestArtifact(
         from: previousState,
         to: options.newState,
         artifactRole: options.role,
+        prereqEvaluated: false,
         reason: reasonForNote
       }
     },

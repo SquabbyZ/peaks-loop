@@ -32,6 +32,11 @@ export function emitPrereqTransitionEvent(opts: {
       detail: {
         artifactRole: opts.role,
         to: opts.newState,
+        // This emitter ran the prerequisite check, so its event can measure a
+        // first pass. The state-move emitter in `request-artifact-service.ts`
+        // writes the same field as false; a reader must not infer the
+        // difference from whether `prereqOk` happens to be present.
+        prereqEvaluated: true,
         prereqOk: opts.result.ok,
         missingCount: opts.result.missing.length,
         // The LIST, not only its length: the count says how many artifacts were

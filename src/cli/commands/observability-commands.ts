@@ -58,6 +58,7 @@ import { runBaseline } from './observability-commands-baseline.js';
 import { registerNearMissCommand } from './observability-commands-near-miss.js';
 import { registerSessionRowCommand } from './observability-commands-session-row.js';
 import { hotspotRequestTypes, registerHotspotsCommand } from './observability-commands-hotspots.js';
+import { registerFirstPassCommand } from './observability-commands-first-pass.js';
 
 const VALID_PERIODS: ReadonlyArray<Period> = ['day', 'week', 'month'];
 
@@ -285,4 +286,5 @@ export function registerObservabilityCommands(program: Command, io: ProgramIO): 
   registerNearMissCommand(observability, io);
   registerSessionRowCommand(observability, io);
   registerHotspotsCommand(observability, io);
+  registerFirstPassCommand(observability, io);
 }

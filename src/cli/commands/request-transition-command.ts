@@ -137,12 +137,14 @@ function printTransitionResult(
         ...result,
         preCompactCheckpoint: hooks.preCompact?.data ?? null,
         codegraphRefresh: hooks.codegraphRefresh,
-        layoutGraphRefresh: hooks.layoutGraphRefresh
+        layoutGraphRefresh: hooks.layoutGraphRefresh,
+        firstPassRefresh: hooks.firstPassRefresh
       },
       [
         ...(note === null ? [] : [note]),
         ...(hooks.codegraphWarning === null ? [] : [hooks.codegraphWarning]),
         ...(hooks.layoutGraphWarning === null ? [] : [hooks.layoutGraphWarning]),
+        ...(hooks.firstPassWarning === null ? [] : [hooks.firstPassWarning]),
         // A soft-passed prerequisite is a warning, not a silent pass: the
         // envelope carries it (and `printResult` puts it on stderr for a human
         // run). `data.prerequisiteWarnings` holds the structured entries.
