@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02T07:08:19.800Z",
+  "updatedAt": "2026-12-02T10:11:45.439Z",
   "hot": {
     "rule": [
       {
@@ -1460,6 +1460,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-09-10-memory-system-overhaul.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "2026-12-02 first-pass projection v1 落地",
+        "kind": "lesson",
+        "description": "first-pass projection v1 落地 一句话  有两个 emitter：前置检查（ + ）与状态推进（，无 ）。把后者当成失败，会把 rd 的 阻塞量放大约 90 倍。v1 只在前置检查事件上算 role first...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-12-02-first-pass-projection-v1.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-02"
       },
       {
         "name": "4.0.20 dogfood — CLI wiring gap + vendor detectInstalled Windows ENOENT + peaks-rd agent-type papercut",
