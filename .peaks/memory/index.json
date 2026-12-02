@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02T05:14:07.747Z",
+  "updatedAt": "2026-12-02T06:38:02.525Z",
   "hot": {
     "rule": [
       {
@@ -2928,6 +2928,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\archived\\2026-06-23-audit-p0-reaudit-findings.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "自进化差距探查基线（2026-12-02）",
+        "kind": "investigation",
+        "description": "自进化差距探查基线 一句话 peaks-loop 的传感器（事件流）与棘轮（）都在，缺的是把评测 输出做成 LLM 可直接执行的控制信号；人只在棘轮上做 keep/revert。 实测（10 个 session 的 metrics/s...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-12-02-self-evolution-gap-baseline.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-02"
       },
       {
         "name": "v2-11-0-window-orphan-path-stripping-bug",
