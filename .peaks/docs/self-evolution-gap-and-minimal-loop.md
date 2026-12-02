@@ -218,13 +218,21 @@ LLM 读这个 envelope 就能直接改，不需要再算一遍。
 **没有 replay。** before/after 是两个窗口按同一采样规则的对比，不是同一批 rid
 的重放；holdout 是每个窗口最后 20% 的漂移检查。文档与 CLI 帮助都写明这一点。
 
-**下一步（未做）**：首个 policy 目标是 rd 阶段的 dispatch prompt + context
-slice；本片只交付测量与棘轮守卫，policy 本身的改动留给下一次提案。运行方式：
+**population 修正 `e531fbe3`**：benchmark 只统计检查型键；纯 move 键记
+`notApplicable`，不进分母。冻结基线 `rd-first-pass-full`
+（2026-10-01..2026-12-03）：175 个检查型键（140 evaluation + 35 holdout），
+score 8.79，holdout 9.43，rd 69.4%（49 键，15 blocked），qa 97.6%，
+prd 100%，`notApplicable` 139。
+
+**首个 policy `4b399fd9`**：rd dispatch 注入 handoff 契约（指向已生成的 artifact
+contract）+ 测量反馈块（上一窗口的 rd first-pass、blocked 数、top blocked
+artifacts/owners）。block 仅作用于 rd、fail-soft、≤2KB、校验数值、跨 clone/locale
+确定；非 rd 的 prompt/record 字节不变。after 窗口从 2026-12-03 起积累；达到
+≥30 个检查型键后运行：
 
 ```text
-peaks observability benchmark freeze --id <id> --from <ISO> --to <ISO>
-peaks observability benchmark measure --benchmark <id> --phase after --from <ISO> --to <ISO>
-peaks evolution propose --target policy:rd-dispatch --benchmark <id> --after-measurement <record>
+peaks observability benchmark measure --benchmark rd-first-pass-full --phase after --from 2026-12-03 --to <date>
+peaks evolution propose --target policy:rd-dispatch --benchmark rd-first-pass-full --after-measurement <record>
 peaks evolution evaluate --proposal <id> --evaluator <id> --skeptic <id> --holdout-measurement <record>
 # 人只做 keep / revert
 ```

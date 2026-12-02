@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02T14:57:38.455Z",
+  "updatedAt": "2026-12-02T16:52:16.383Z",
   "hot": {
     "rule": [
       {
@@ -1474,6 +1474,14 @@
         "kind": "lesson",
         "description": "first-pass projection v1 落地 一句话  有两个 emitter：前置检查（ + ）与状态推进（，无 ）。把后者当成失败，会把 rd 的 阻塞量放大约 90 倍。v1 只在前置检查事件上算 role first...",
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-12-02-first-pass-projection-v1.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-02"
+      },
+      {
+        "name": "2026-12-03 benchmark population 与首个 rd policy 落地",
+        "kind": "lesson",
+        "description": "benchmark population 与首个 rd policy 一句话 benchmark 的统计人口改为“检查型键”（纯 move 键记 ，不进分母）， 冻结基线 （175 键，score 8.79，holdout 9.43，...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-12-03-benchmark-population-and-rd-policy.md",
         "sourceArtifact": null,
         "updatedAt": "2026-12-02"
       },
