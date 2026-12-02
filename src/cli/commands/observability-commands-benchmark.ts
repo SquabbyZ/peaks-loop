@@ -50,8 +50,8 @@ function benchmarkFailure(
   const nextActions =
     error instanceof BenchmarkError && error.code === 'BENCHMARK_INSUFFICIENT_DATA'
       ? [
-          'Widen the window until at least 30 keys are measurable and no more than 20% are unmeasured.',
-          'Check that the transitions in this window recorded a prerequisite check event.'
+          'Widen the window until at least 30 check-bearing keys are measurable and no more than 20% are unmeasured.',
+          'Move-only keys are recorded as notApplicable and excluded from the share, so check that the transitions in this window recorded a prerequisite check event.'
         ]
       : ['Verify the benchmark id, the window bounds and the measurement paths.'];
   return fail(command, code, getErrorMessage(error), { projectRoot }, nextActions);
@@ -131,14 +131,14 @@ export function registerBenchmarkCommands(observability: Command, io: ProgramIO)
   const benchmark = observability
     .command('benchmark')
     .description(
-      `Longitudinal first-pass benchmark. 'freeze' writes the tracked artifact at ${BENCHMARK_RELATIVE_DIR}/<id>.json with the 80/20 evaluation/holdout key split; 'measure' rescores a window under the same rule and writes a runtime record.`
+      `Longitudinal first-pass benchmark. 'freeze' writes the tracked artifact at ${BENCHMARK_RELATIVE_DIR}/<id>.json with the 80/20 evaluation/holdout key split over check-bearing keys; 'measure' rescores a window under the same rule and writes a runtime record. Move-only keys are recorded as notApplicable and excluded.`
     );
 
   addJsonOption(
     benchmark
       .command('freeze')
       .description(
-        `Freeze a benchmark over a window: every measured slice-transition key is ordered by time, the first 80% is the evaluation split and the last 20% is the holdout. Refuses insufficient-data windows. Writes ${BENCHMARK_RELATIVE_DIR}/<id>.json.`
+        `Freeze a benchmark over a window: every measured slice-transition key is ordered by time, the first 80% is the evaluation split and the last 20% is the holdout. Only check-bearing keys enter the population; move-only keys are recorded as notApplicable. Refuses insufficient-data windows. Writes ${BENCHMARK_RELATIVE_DIR}/<id>.json.`
       )
       .requiredOption('--id <benchmarkId>', 'stable benchmark id; becomes the artifact filename')
       .option('--from <iso>', 'inclusive lower bound on event timestamps (ISO 8601)')

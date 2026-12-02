@@ -64,6 +64,8 @@ export type BenchmarkBaseline = {
     readonly events: number;
     readonly share: number;
   };
+  /** Move-only keys: outside the prerequisite population, never in the share. */
+  readonly notApplicable: { readonly keys: number };
   readonly roles: readonly BenchmarkRoleRow[];
 };
 
@@ -87,6 +89,8 @@ export type BenchmarkCounts = {
   readonly unmeasuredKeys: number;
   readonly unmeasuredEvents: number;
   readonly unmeasuredShare: number;
+  /** Move-only keys: outside the prerequisite population, never in the share. */
+  readonly notApplicableKeys: number;
 };
 
 export type BenchmarkMeasurement = {

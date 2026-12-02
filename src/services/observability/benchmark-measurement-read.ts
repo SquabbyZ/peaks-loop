@@ -59,7 +59,8 @@ function hasCounts(value: unknown): boolean {
     Number.isInteger(value['unmeasuredKeys']) &&
     Number.isInteger(value['unmeasuredEvents']) &&
     typeof value['unmeasuredShare'] === 'number' &&
-    Number.isFinite(value['unmeasuredShare'])
+    Number.isFinite(value['unmeasuredShare']) &&
+    Number.isInteger(value['notApplicableKeys'])
   );
 }
 
@@ -108,6 +109,8 @@ function assertUsableCounts(record: BenchmarkMeasurement, path: string): void {
     );
   }
   const counts = record.counts;
+  // The denominator is the check-bearing population: `notApplicableKeys` are
+  // move-only keys and stay outside both the share and its threshold.
   const total = counts.measuredKeys + counts.unmeasuredKeys;
   const share = total === 0 ? 0 : counts.unmeasuredKeys / total;
   if (counts.measuredKeys < FIRST_PASS_SPEC.measuredMinKeys) {

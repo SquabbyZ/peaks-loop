@@ -85,7 +85,8 @@ export function buildMeasurementBody(args: {
     measuredEvents: args.scan.measuredEvents,
     unmeasuredKeys: args.scan.unmeasuredKeys,
     unmeasuredEvents: args.scan.unmeasuredEvents,
-    unmeasuredShare: Math.round(args.scan.unmeasuredShare * SHARE_SCALE) / SHARE_SCALE
+    unmeasuredShare: Math.round(args.scan.unmeasuredShare * SHARE_SCALE) / SHARE_SCALE,
+    notApplicableKeys: args.scan.notApplicableKeys
   };
   return {
     schemaVersion: BENCHMARK_SCHEMA_VERSION,

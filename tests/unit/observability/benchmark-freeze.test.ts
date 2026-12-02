@@ -29,8 +29,13 @@ import {
 } from '~/src/services/observability/benchmark-spec.js';
 import { BenchmarkError, type BenchmarkKey } from '~/src/services/observability/benchmark-types.js';
 import { declareDimensions } from '../_setup/4dim-template.js';
-import { cleanupRoots, makeRoot, seedStream, streamOf } from './first-pass-fixture.js';
-import { benchmarkStream, keyEvents, unmeasuredKeys } from './benchmark-fixture.js';
+import { check, cleanupRoots, makeRoot, seedStream, streamOf } from './first-pass-fixture.js';
+import {
+  benchmarkStream,
+  keyEvents,
+  malformedCheckKeys,
+  unmeasuredKeys
+} from './benchmark-fixture.js';
 
 declareDimensions(
   'tests/unit/observability/benchmark-freeze.test.ts',
@@ -112,6 +117,42 @@ describe('Scenario: behavior — the split is 80/20 by time and disjoint', () =>
     expect(artifact.baseline.unmeasured.keys).toBe(0);
     expect(artifact.evaluation.firstPass + artifact.evaluation.blocked).toBe(40);
   });
+
+  it('when move-only keys share the window, should record them as notApplicable and exclude them from the share', () => {
+    // given: forty check-bearing keys plus ten move-only keys
+    // when:  the benchmark freezes the window
+    // then:  the move-only keys are notApplicable and the share stays zero
+    const root = makeRoot();
+    const events = [...keyEvents({ count: 40 }), ...unmeasuredKeys(10)];
+    const { artifact } = freezeBenchmark(root, {
+      id: 'bench-not-applicable',
+      streams: [streamOf(events)]
+    });
+
+    expect(artifact.baseline.measured.keys).toBe(40);
+    expect(artifact.baseline.unmeasured.keys).toBe(0);
+    expect(artifact.baseline.unmeasured.share).toBe(0);
+    expect(artifact.baseline.notApplicable.keys).toBe(10);
+    expect(artifact.evaluation.keysCount + artifact.holdout.keysCount).toBe(40);
+  });
+
+  it('when the window is the 124-check-bearing and 96-move-only shape, should freeze over the check-bearing keys', () => {
+    // given: 124 check-bearing keys and 96 move-only keys
+    // when:  the benchmark freezes the window
+    // then:  the population is the 124 check-bearing keys and the share is zero
+    const root = makeRoot();
+    const events = [...keyEvents({ count: 124 }), ...unmeasuredKeys(96)];
+    const { artifact } = freezeBenchmark(root, {
+      id: 'bench-2026-11-29',
+      streams: [streamOf(events)]
+    });
+
+    expect(artifact.baseline.measured.keys).toBe(124);
+    expect(artifact.baseline.unmeasured.keys).toBe(0);
+    expect(artifact.baseline.unmeasured.share).toBe(0);
+    expect(artifact.baseline.notApplicable.keys).toBe(96);
+    expect(artifact.evaluation.keysCount + artifact.holdout.keysCount).toBe(124);
+  });
 });
 
 describe('Scenario: behavior — an unusable window is refused', () => {
@@ -131,12 +172,17 @@ describe('Scenario: behavior — an unusable window is refused', () => {
     }
   });
 
-  it('when more than twenty percent of keys are unmeasured, should refuse with insufficient-data', () => {
-    // given: thirty measured keys plus ten move-only keys
+  it('when more than twenty percent of check-bearing keys cannot be scored, should refuse with insufficient-data', () => {
+    // given: thirty measured keys, ten keys with malformed check markers and one invalid timestamp
     // when:  the benchmark freezes the window
-    // then:  the share exceeds the spec maximum and the freeze is refused
+    // then:  the unscorable check-bearing keys exceed the share and the freeze is refused
     const root = makeRoot();
-    const events = [...keyEvents({ count: 30 }), ...unmeasuredKeys(10)];
+    const events = [
+      ...keyEvents({ count: 30 }),
+      ...malformedCheckKeys(10),
+      // An invalid timestamp cannot join a key; it stays an unmeasured event.
+      check('invalid-ts-0', 'qa-handoff', true, { ts: 'not-a-timestamp' })
+    ];
     const action = (): unknown =>
       freezeBenchmark(root, { id: 'bench-unmeasured', streams: [streamOf(events)] });
 

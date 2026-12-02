@@ -1,0 +1,1308 @@
+{
+  "schemaVersion": 1,
+  "benchmarkId": "rd-first-pass-full",
+  "benchmarkSpecVersion": 1,
+  "window": {
+    "from": "2026-10-01",
+    "to": "2026-12-03"
+  },
+  "sampling": {
+    "rule": "slice-transition-first-measurable-80-20",
+    "order": "firstMeasuredAt-ascending-input-order",
+    "evaluationShare": 0.8,
+    "holdoutShare": 0.2
+  },
+  "spec": {
+    "specVersion": 1,
+    "unmeasuredMaxShare": 0.2,
+    "measuredMinKeys": 30,
+    "improvementMinDeltaPp": 5
+  },
+  "holdoutGuard": {
+    "minKeys": 10,
+    "maxDropPp": 5
+  },
+  "evaluation": {
+    "keys": [
+      {
+        "rid": "2026-11-03-peaks-harness-prd",
+        "state": "handed-off",
+        "role": "prd",
+        "firstPass": true,
+        "at": "2026-11-03T09:08:09.656Z"
+      },
+      {
+        "rid": "2026-11-05-workspace-runtime-extract",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-05T11:36:17.275Z"
+      },
+      {
+        "rid": "2026-11-05-workspace-runtime-extract",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-05T11:36:19.826Z"
+      },
+      {
+        "rid": "project-scan-field-refresh",
+        "state": "implemented",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-15T12:19:38.446Z"
+      },
+      {
+        "rid": "project-scan-field-refresh",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-15T12:21:55.142Z"
+      },
+      {
+        "rid": "project-scan-field-refresh",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-15T14:41:51.008Z"
+      },
+      {
+        "rid": "project-scan-field-refresh",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-15T17:12:46.601Z"
+      },
+      {
+        "rid": "rid-mut-typescript-dep",
+        "state": "implemented",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-18T18:48:11.473Z"
+      },
+      {
+        "rid": "rid-mut-typescript-dep",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-18T19:07:43.818Z"
+      },
+      {
+        "rid": "rid-mut-typescript-dep",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-18T19:10:30.242Z"
+      },
+      {
+        "rid": "rid-mut-typescript-dep",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": false,
+        "at": "2026-11-18T19:10:54.805Z"
+      },
+      {
+        "rid": "rid-release-4-2-2",
+        "state": "implemented",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-18T19:18:04.787Z"
+      },
+      {
+        "rid": "rid-release-4-2-2",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-18T19:18:17.627Z"
+      },
+      {
+        "rid": "rid-release-4-2-2",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-18T19:19:48.692Z"
+      },
+      {
+        "rid": "rid-release-4-2-2",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-18T19:19:49.688Z"
+      },
+      {
+        "rid": "rid-auto-compact-phantom-tokens",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-19T16:02:17.221Z"
+      },
+      {
+        "rid": "rid-424comp",
+        "state": "handed-off",
+        "role": "prd",
+        "firstPass": true,
+        "at": "2026-11-20T22:12:18.160Z"
+      },
+      {
+        "rid": "rid-424comp",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-21T07:38:07.022Z"
+      },
+      {
+        "rid": "rid-424comp",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-21T22:24:36.966Z"
+      },
+      {
+        "rid": "rid-424comp",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-21T22:24:39.177Z"
+      },
+      {
+        "rid": "peaks-design-s1",
+        "state": "handed-off",
+        "role": "prd",
+        "firstPass": true,
+        "at": "2026-11-23T05:06:10.367Z"
+      },
+      {
+        "rid": "peaks-design-s1",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-23T10:57:43.709Z"
+      },
+      {
+        "rid": "peaks-design-s1",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-23T10:59:16.802Z"
+      },
+      {
+        "rid": "peaks-design-s1",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-23T10:59:17.750Z"
+      },
+      {
+        "rid": "peaks-design-s2",
+        "state": "handed-off",
+        "role": "prd",
+        "firstPass": true,
+        "at": "2026-11-23T13:42:28.969Z"
+      },
+      {
+        "rid": "peaks-design-s2",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-23T17:55:18.713Z"
+      },
+      {
+        "rid": "peaks-design-s2",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-23T17:59:44.634Z"
+      },
+      {
+        "rid": "peaks-design-s2",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-23T18:17:33.835Z"
+      },
+      {
+        "rid": "peaks-design-s3",
+        "state": "handed-off",
+        "role": "prd",
+        "firstPass": true,
+        "at": "2026-11-24T01:43:28.183Z"
+      },
+      {
+        "rid": "peaks-design-s3",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-24T04:50:53.886Z"
+      },
+      {
+        "rid": "peaks-design-s3",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-24T04:52:42.549Z"
+      },
+      {
+        "rid": "peaks-design-s3",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-24T04:52:53.446Z"
+      },
+      {
+        "rid": "peaks-design-s4",
+        "state": "handed-off",
+        "role": "prd",
+        "firstPass": true,
+        "at": "2026-11-24T07:27:44.819Z"
+      },
+      {
+        "rid": "peaks-design-s4",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-24T11:47:20.829Z"
+      },
+      {
+        "rid": "peaks-design-s4",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-24T11:47:23.463Z"
+      },
+      {
+        "rid": "peaks-design-s4",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-24T11:47:26.085Z"
+      },
+      {
+        "rid": "peaks-design-s5",
+        "state": "handed-off",
+        "role": "prd",
+        "firstPass": true,
+        "at": "2026-11-24T13:14:40.922Z"
+      },
+      {
+        "rid": "peaks-design-s5",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-24T18:58:04.887Z"
+      },
+      {
+        "rid": "peaks-design-s5",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-24T18:58:07.839Z"
+      },
+      {
+        "rid": "peaks-design-s5",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": false,
+        "at": "2026-11-24T18:58:10.758Z"
+      },
+      {
+        "rid": "peaks-design-s6",
+        "state": "handed-off",
+        "role": "prd",
+        "firstPass": true,
+        "at": "2026-11-25T01:46:16.025Z"
+      },
+      {
+        "rid": "peaks-design-s6",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-25T06:31:15.260Z"
+      },
+      {
+        "rid": "peaks-design-s7",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-25T15:26:42.682Z"
+      },
+      {
+        "rid": "peaks-design-s8",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-25T22:37:18.406Z"
+      },
+      {
+        "rid": "2026-11-27-layout-graph",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-11-27T02:48:58.702Z"
+      },
+      {
+        "rid": "rid-532",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T04:13:00.351Z"
+      },
+      {
+        "rid": "rid-532",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T04:23:21.616Z"
+      },
+      {
+        "rid": "rid-532",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T04:23:27.364Z"
+      },
+      {
+        "rid": "rid-528",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T07:02:44.978Z"
+      },
+      {
+        "rid": "rid-528",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T07:15:58.223Z"
+      },
+      {
+        "rid": "rid-528",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T07:16:11.446Z"
+      },
+      {
+        "rid": "rid-531",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T08:01:36.139Z"
+      },
+      {
+        "rid": "rid-531",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T08:01:43.343Z"
+      },
+      {
+        "rid": "rid-531",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T08:01:49.568Z"
+      },
+      {
+        "rid": "rid-530",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T08:19:38.720Z"
+      },
+      {
+        "rid": "rid-530",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T08:19:47.834Z"
+      },
+      {
+        "rid": "rid-530",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T08:20:03.239Z"
+      },
+      {
+        "rid": "rid-529",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T08:41:14.736Z"
+      },
+      {
+        "rid": "rid-529",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T08:41:22.876Z"
+      },
+      {
+        "rid": "rid-529",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T08:41:30.764Z"
+      },
+      {
+        "rid": "rid-527",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T08:55:58.052Z"
+      },
+      {
+        "rid": "rid-527",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T08:56:05.753Z"
+      },
+      {
+        "rid": "rid-527",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T08:56:29.208Z"
+      },
+      {
+        "rid": "rid-526",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T09:11:55.703Z"
+      },
+      {
+        "rid": "rid-526",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T09:12:18.875Z"
+      },
+      {
+        "rid": "rid-526",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T09:12:24.761Z"
+      },
+      {
+        "rid": "rid-525",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T09:27:48.637Z"
+      },
+      {
+        "rid": "rid-525",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T09:27:54.090Z"
+      },
+      {
+        "rid": "rid-525",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T09:28:00.149Z"
+      },
+      {
+        "rid": "rid-524",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T10:10:18.744Z"
+      },
+      {
+        "rid": "rid-524",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T10:10:28.353Z"
+      },
+      {
+        "rid": "rid-524",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T10:10:47.503Z"
+      },
+      {
+        "rid": "rid-523",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T10:26:23.022Z"
+      },
+      {
+        "rid": "rid-523",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T10:26:30.617Z"
+      },
+      {
+        "rid": "rid-523",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T10:26:53.668Z"
+      },
+      {
+        "rid": "rid-522",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T11:01:29.120Z"
+      },
+      {
+        "rid": "rid-522",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T11:01:35.567Z"
+      },
+      {
+        "rid": "rid-522",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T11:01:42.067Z"
+      },
+      {
+        "rid": "rid-521",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T11:23:22.572Z"
+      },
+      {
+        "rid": "rid-521",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T11:23:28.355Z"
+      },
+      {
+        "rid": "rid-521",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T11:23:47.619Z"
+      },
+      {
+        "rid": "rid-520",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T12:17:03.727Z"
+      },
+      {
+        "rid": "rid-520",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T12:17:09.344Z"
+      },
+      {
+        "rid": "rid-520",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T12:17:15.548Z"
+      },
+      {
+        "rid": "rid-519",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T12:51:33.081Z"
+      },
+      {
+        "rid": "rid-519",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T12:51:39.662Z"
+      },
+      {
+        "rid": "rid-519",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T12:51:58.542Z"
+      },
+      {
+        "rid": "rid-518",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T13:21:35.153Z"
+      },
+      {
+        "rid": "rid-518",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T13:21:47.177Z"
+      },
+      {
+        "rid": "rid-518",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T13:22:03.944Z"
+      },
+      {
+        "rid": "rid-517",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T13:31:14.478Z"
+      },
+      {
+        "rid": "rid-517",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T13:31:22.000Z"
+      },
+      {
+        "rid": "rid-517",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T13:32:56.410Z"
+      },
+      {
+        "rid": "rid-516",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T13:45:06.355Z"
+      },
+      {
+        "rid": "rid-516",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T13:46:08.171Z"
+      },
+      {
+        "rid": "rid-516",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T13:46:15.457Z"
+      },
+      {
+        "rid": "rid-515",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T13:58:43.387Z"
+      },
+      {
+        "rid": "rid-515",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T14:01:02.854Z"
+      },
+      {
+        "rid": "rid-515",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T14:01:08.698Z"
+      },
+      {
+        "rid": "rid-514",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T14:29:48.826Z"
+      },
+      {
+        "rid": "rid-514",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T14:29:55.181Z"
+      },
+      {
+        "rid": "rid-514",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T14:30:35.390Z"
+      },
+      {
+        "rid": "rid-513",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T14:41:51.074Z"
+      },
+      {
+        "rid": "rid-513",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T14:42:48.157Z"
+      },
+      {
+        "rid": "rid-513",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T14:42:54.412Z"
+      },
+      {
+        "rid": "rid-512",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T14:59:25.721Z"
+      },
+      {
+        "rid": "rid-512",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T14:59:33.309Z"
+      },
+      {
+        "rid": "rid-512",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T14:59:58.159Z"
+      },
+      {
+        "rid": "rid-511",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T15:13:52.050Z"
+      },
+      {
+        "rid": "rid-511",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T15:13:56.834Z"
+      },
+      {
+        "rid": "rid-511",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T15:14:13.760Z"
+      },
+      {
+        "rid": "rid-510",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T15:41:24.989Z"
+      },
+      {
+        "rid": "rid-510",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T15:41:30.682Z"
+      },
+      {
+        "rid": "rid-510",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T15:41:37.038Z"
+      },
+      {
+        "rid": "rid-509",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T15:57:26.765Z"
+      },
+      {
+        "rid": "rid-509",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T15:57:34.131Z"
+      },
+      {
+        "rid": "rid-509",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T15:57:56.873Z"
+      },
+      {
+        "rid": "rid-508",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T16:48:47.765Z"
+      },
+      {
+        "rid": "rid-508",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T16:48:53.564Z"
+      },
+      {
+        "rid": "rid-508",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T16:49:20.995Z"
+      },
+      {
+        "rid": "rid-507",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T17:05:38.321Z"
+      },
+      {
+        "rid": "rid-507",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T17:05:45.369Z"
+      },
+      {
+        "rid": "rid-507",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T17:06:05.032Z"
+      },
+      {
+        "rid": "rid-506",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T17:44:30.301Z"
+      },
+      {
+        "rid": "rid-506",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T17:44:56.128Z"
+      },
+      {
+        "rid": "rid-506",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T17:45:04.177Z"
+      },
+      {
+        "rid": "rid-505",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T18:03:51.694Z"
+      },
+      {
+        "rid": "rid-505",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T18:03:56.975Z"
+      },
+      {
+        "rid": "rid-505",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T18:04:03.338Z"
+      },
+      {
+        "rid": "rid-504",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T18:19:38.152Z"
+      },
+      {
+        "rid": "rid-504",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T18:20:04.952Z"
+      },
+      {
+        "rid": "rid-504",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T18:20:07.849Z"
+      },
+      {
+        "rid": "rid-503",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T18:42:18.123Z"
+      },
+      {
+        "rid": "rid-503",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T18:42:42.630Z"
+      },
+      {
+        "rid": "rid-503",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T18:42:49.102Z"
+      },
+      {
+        "rid": "rid-501",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T19:07:44.160Z"
+      },
+      {
+        "rid": "rid-501",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T19:07:49.512Z"
+      },
+      {
+        "rid": "rid-501",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T19:08:06.360Z"
+      },
+      {
+        "rid": "rid-533",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T19:27:03.373Z"
+      },
+      {
+        "rid": "rid-533",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T19:30:45.236Z"
+      }
+    ],
+    "keysCount": 140,
+    "firstPass": 123,
+    "blocked": 17,
+    "firstPassRate": 0.8786,
+    "score": 8.79
+  },
+  "holdout": {
+    "keys": [
+      {
+        "rid": "rid-533",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T19:30:52.375Z"
+      },
+      {
+        "rid": "rid-534",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T19:58:22.824Z"
+      },
+      {
+        "rid": "rid-534",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-11-30T19:58:28.563Z"
+      },
+      {
+        "rid": "rid-534",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-11-30T19:58:54.056Z"
+      },
+      {
+        "rid": "rid-535",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T00:38:48.648Z"
+      },
+      {
+        "rid": "rid-535",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T00:38:54.410Z"
+      },
+      {
+        "rid": "rid-535",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-01T00:39:10.184Z"
+      },
+      {
+        "rid": "rid-536",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T01:24:59.782Z"
+      },
+      {
+        "rid": "rid-536",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T01:25:28.426Z"
+      },
+      {
+        "rid": "rid-536",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-01T01:25:34.828Z"
+      },
+      {
+        "rid": "rid-537",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T02:16:25.482Z"
+      },
+      {
+        "rid": "rid-537",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T02:16:31.793Z"
+      },
+      {
+        "rid": "rid-537",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-01T02:16:51.219Z"
+      },
+      {
+        "rid": "rid-538",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T02:59:37.093Z"
+      },
+      {
+        "rid": "rid-538",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T02:59:45.013Z"
+      },
+      {
+        "rid": "rid-538",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-01T03:00:10.564Z"
+      },
+      {
+        "rid": "rid-539",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T03:35:45.597Z"
+      },
+      {
+        "rid": "rid-539",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T03:35:55.108Z"
+      },
+      {
+        "rid": "rid-539",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-01T03:36:15.168Z"
+      },
+      {
+        "rid": "rid-540",
+        "state": "implemented",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-01T04:18:50.879Z"
+      },
+      {
+        "rid": "rid-540",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-01T04:18:58.667Z"
+      },
+      {
+        "rid": "rid-540",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T04:19:35.797Z"
+      },
+      {
+        "rid": "rid-540",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T04:19:38.651Z"
+      },
+      {
+        "rid": "rid-544",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T10:10:07.587Z"
+      },
+      {
+        "rid": "rid-544",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T10:10:14.085Z"
+      },
+      {
+        "rid": "rid-544",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-12-01T10:13:55.487Z"
+      },
+      {
+        "rid": "rid-545",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T10:26:26.878Z"
+      },
+      {
+        "rid": "rid-545",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-01T10:26:32.621Z"
+      },
+      {
+        "rid": "rid-545",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-01T10:26:57.360Z"
+      },
+      {
+        "rid": "rid-2026-12-02-first-pass-projection",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": false,
+        "at": "2026-12-02T08:48:41.208Z"
+      },
+      {
+        "rid": "rid-2026-12-02-first-pass-projection",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-02T10:07:37.526Z"
+      },
+      {
+        "rid": "rid-2026-12-02-first-pass-projection",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-02T10:07:49.339Z"
+      },
+      {
+        "rid": "rid-2026-12-02-ratchet-benchmark",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-02T14:44:36.576Z"
+      },
+      {
+        "rid": "rid-2026-12-02-ratchet-benchmark",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-02T14:55:03.328Z"
+      },
+      {
+        "rid": "rid-2026-12-02-ratchet-benchmark",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-02T14:55:16.896Z"
+      }
+    ],
+    "keysCount": 35,
+    "firstPass": 33,
+    "blocked": 2,
+    "firstPassRate": 0.9429,
+    "score": 9.43
+  },
+  "baseline": {
+    "score": 8.79,
+    "holdoutScore": 9.43,
+    "measured": {
+      "keys": 175,
+      "events": 219
+    },
+    "unmeasured": {
+      "keys": 0,
+      "events": 0,
+      "share": 0
+    },
+    "notApplicable": {
+      "keys": 139
+    },
+    "roles": [
+      {
+        "role": "qa",
+        "keys": 83,
+        "firstPass": 81,
+        "blocked": 2,
+        "firstPassRate": 0.9759
+      },
+      {
+        "role": "rd",
+        "keys": 49,
+        "firstPass": 34,
+        "blocked": 15,
+        "firstPassRate": 0.6939
+      },
+      {
+        "role": "prd",
+        "keys": 8,
+        "firstPass": 8,
+        "blocked": 0,
+        "firstPassRate": 1
+      }
+    ]
+  },
+  "contentHash": "1e927b4331d91e6edef860bb966b9804f08ced364a183568329af4ebfe3d1a3d"
+}

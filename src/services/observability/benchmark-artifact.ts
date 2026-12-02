@@ -100,7 +100,9 @@ function hasBaseline(value: unknown): boolean {
   return (
     isRecord(value) &&
     typeof value['score'] === 'number' &&
-    typeof value['holdoutScore'] === 'number'
+    typeof value['holdoutScore'] === 'number' &&
+    isRecord(value['notApplicable']) &&
+    typeof value['notApplicable']['keys'] === 'number'
   );
 }
 
@@ -189,6 +191,7 @@ function buildBenchmarkBody(args: {
       events: args.scan.unmeasuredEvents,
       share: Math.round(args.scan.unmeasuredShare * SHARE_SCALE) / SHARE_SCALE
     },
+    notApplicable: { keys: args.scan.notApplicableKeys },
     roles: roleRowsOf(evaluation.keys)
   };
   return {

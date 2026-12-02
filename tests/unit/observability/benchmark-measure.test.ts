@@ -19,12 +19,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { freezeBenchmark } from '~/src/services/observability/benchmark-artifact.js';
 import { hashWithoutField } from '~/src/services/observability/benchmark-hash.js';
 import { measureBenchmark } from '~/src/services/observability/benchmark-measurement.js';
-import { readMeasurementRecord } from '~/src/services/observability/benchmark-measurement-read.js';
+import {
+  readMeasurementRecord,
+  verifyMeasurement
+} from '~/src/services/observability/benchmark-measurement-read.js';
 import { BenchmarkError } from '~/src/services/observability/benchmark-types.js';
 import { isInsidePath } from '~/src/shared/path-utils.js';
 import { declareDimensions } from '../_setup/4dim-template.js';
-import { cleanupRoots, makeRoot } from './first-pass-fixture.js';
-import { benchmarkStream } from './benchmark-fixture.js';
+import { cleanupRoots, makeRoot, seedStream } from './first-pass-fixture.js';
+import { benchmarkStream, keyEvents, unmeasuredKeys } from './benchmark-fixture.js';
 
 declareDimensions(
   'tests/unit/observability/benchmark-measure.test.ts',
@@ -118,6 +121,53 @@ describe('Scenario: behavior — the after window is rescored under the frozen r
     expect(measurement.evaluation.firstPassRate).toBe(0.8);
     expect(measurement.evaluation.score).toBe(8);
     expect(measurement.holdout.score).toBe(10);
+  });
+
+  it('when the after window carries move-only keys, should record them as notApplicable and exclude them from the share', () => {
+    // given: fifty check-bearing keys plus twenty move-only keys
+    // when:  the after window is measured
+    // then:  the move-only keys are notApplicable and the share stays zero
+    const root = makeRoot();
+    frozen(root);
+    const events = [
+      ...keyEvents({ count: 50, startMs: DEC_START_MS }),
+      ...unmeasuredKeys(20, DEC_START_MS)
+    ];
+    const { measurement } = measureBenchmark(root, {
+      benchmarkId: BENCHMARK_ID,
+      phase: 'after',
+      from: DEC_FROM,
+      to: DEC_TO,
+      streams: [{ streamId: 'bench-after', events }]
+    });
+
+    expect(measurement.counts.measuredKeys).toBe(50);
+    expect(measurement.counts.unmeasuredKeys).toBe(0);
+    expect(measurement.counts.unmeasuredShare).toBe(0);
+    expect(measurement.counts.notApplicableKeys).toBe(20);
+  });
+
+  it('when the record is re-derived from the streams, should keep the same notApplicable population', () => {
+    // given: a project stream holding the before and after windows
+    // when:  the after window is measured from disk and re-derived
+    // then:  the re-derived body matches, including the notApplicable count
+    const root = makeRoot();
+    const before = keyEvents({ count: 50 });
+    const after = [
+      ...keyEvents({ count: 50, startMs: DEC_START_MS }),
+      ...unmeasuredKeys(20, DEC_START_MS)
+    ];
+    seedStream(root, [...before, ...after]);
+    frozen(root);
+    const { measurement } = measureBenchmark(root, {
+      benchmarkId: BENCHMARK_ID,
+      phase: 'after',
+      from: DEC_FROM,
+      to: DEC_TO
+    });
+
+    expect(measurement.counts.notApplicableKeys).toBe(20);
+    expect(() => verifyMeasurement(root, measurement)).not.toThrow();
   });
 
   it('when a measurement window is below the first-pass minimum, should refuse with insufficient-data', () => {

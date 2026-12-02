@@ -75,3 +75,31 @@ export function unmeasuredKeys(count: number, startMs = BENCHMARK_START_MS): Obs
   }
   return events;
 }
+
+/**
+ * Check-bearing keys that cannot be scored: each event carries a boolean
+ * result under a malformed `prereqEvaluated` marker, so the key stays in the
+ * population as unmeasured rather than being read as a pass.
+ */
+export function malformedCheckKeys(
+  count: number,
+  startMs = BENCHMARK_START_MS
+): ObservabilityEvent[] {
+  const events: ObservabilityEvent[] = [];
+  for (let index = 0; index < count; index += 1) {
+    events.push({
+      schemaVersion: 1,
+      ts: new Date(startMs + index * BENCHMARK_STEP_MS).toISOString(),
+      sessionId: '2026-12-02-session-first-pass',
+      category: 'slice-transition',
+      sliceRid: `malformed-${String(index)}`,
+      detail: {
+        artifactRole: 'rd',
+        to: 'qa-handoff',
+        prereqEvaluated: 'invalid',
+        prereqOk: true
+      }
+    });
+  }
+  return events;
+}

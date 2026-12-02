@@ -46,8 +46,9 @@ export function isSafeBenchmarkId(id: string): boolean {
 
 /**
  * Why a window cannot carry a usable benchmark, or null when it can. The
- * thresholds are the first-pass spec's own, so the benchmark refuses exactly
- * the windows the first-pass projection calls `insufficient-data`.
+ * thresholds are the first-pass spec's own, applied to the check-bearing
+ * population: move-only keys are not part of the prerequisite metric and the
+ * caller excludes them from both the numerator and the denominator.
  */
 export function insufficientDataReason(args: {
   measuredKeys: number;
