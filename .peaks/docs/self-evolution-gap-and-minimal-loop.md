@@ -24,19 +24,33 @@ per-owner 的 first-pass 信号，附上 A1–A4 动作建议，再让棘轮消�
   415 个 `(rid, state)` 键。
 - 一次性复算脚本（不入库）：`.tmp/rid-firstpass-probe.mjs`，输出逐字可用。
 
-## 2. 实测基线（2026-12-02，raw projection v0）
+## 2. 实测基线（2026-12-02，v1：只算可测子集）
 
-口径：`(rid, to)` 为一个键；`firstPass` = 该键的**第一次** transition
-`prereqOk === true`；`reworkBlocked` = 第一次成功之前的 blocked 次数；
-`stuck` = 该键没有任何一次成功记录。
+**v0 的 25.7% 是错的，已作废。** 首版把"没有 `prereqOk` 字段"当成"未通过"，
+而 773 条 `slice-transition` 里有 **449 条（58%）根本不带该字段**：普通状态
+推进不记录前置检查。181 个"stuck"键里 **179 个属于此列**，真正 blocked 的
+只有 2 个；可归因 `missing[]` 的 stuck 键只占 1.1%。错误口径把 rd 的阻塞
+量放大约 90 倍。
 
-| artifactRole | keys | firstPass | firstPassRate | stuck | reworkBlocked |
-|---|---|---|---|---|---|
-| rd | 241 | 62 | 25.7% | 155 | 208 |
-| qa | 140 | 128 | 91.4% | 9 | 16 |
-| prd | 34 | 17 | 50.0% | 17 | 18 |
+修正口径：键 = `(rid, to)`；只看**第一个携带布尔 `prereqOk` 的事件**；
+没有布尔事件 → `unmeasured`，不进分母。
 
-首次失败归因（owner skill，按第一尝试的 `missing[].ownerSkill` 去重）：
+| 指标 | 值 |
+|---|---|
+| slice-transition 事件 | 773 |
+| 携带布尔 `prereqOk` 的事件 | 324（42%） |
+| 缺字段的事件 | 449（58%） |
+| 键总数 | 415 |
+| 可测键（首个可测事件存在） | 236 |
+| unmeasured 键 | 179（43%） |
+
+| artifactRole | keys（可测） | firstPass | blocked | firstPassRate |
+|---|---|---|---|---|
+| qa | 131 | 128 | 3 | 97.7% |
+| rd | 88 | 62 | 26 | 70.5% |
+| prd | 17 | 17 | 0 | 100% |
+
+首次可测失败归因（owner skill，按 `missing[].ownerSkill` 去重）：
 
 | owner | blocked |
 |---|---|
@@ -48,13 +62,12 @@ per-owner 的 first-pass 信号，附上 A1–A4 动作建议，再让棘轮消�
 | peaks-mut | 1 |
 | peaks-reviewer | 1 |
 
-**这三个数字说明的三件事：**
+**这说明的三件事：**
 
-1. **信号今天就有**，不需要新 emitter。`slice-transition` 的
-   `detail` 已带 `artifactRole`、`prereqOk`、`missing[].ownerSkill`。
-2. **分母必须先定义**。`stuck` 155（rd）里混着"真的失败"与"会话结束时
-   未再尝试 / 旧 schema 缺字段"；不把这两类拆开，first-pass rate 就不可
-   比较。4.1.23 的 20 倍失真就是同一类问题。
+1. **信号可算，但只在"真的跑了前置检查"的转移上**；43% 的历史回答不了
+   这个问题，这个比例本身就是评估的一部分。
+2. **分母不是细节，是结论本身**：同一份数据，错误口径给 rd 25.7%，
+   正确口径给 70.5%。4.1.23 的 20 倍失真就是同一类问题。
 3. **棘轮没有吃过它**。`evolution` 的 `before/after_score` 仍需人手给；
    `state.db` 的 `evolution_evaluation` 表实测 **0 行**。事件类别实测：
    `slice-transition` 773、`dispatch` 184、`gate` 127、`checkpoint` 28，
@@ -104,10 +117,11 @@ per-owner 的 first-pass 信号，附上 A1–A4 动作建议，再让棘轮消�
 
 1. 键 = `(rid, to)`；按 `ts` 排序。
 2. `firstPass` = 第一次事件 `prereqOk === true`。
-3. `reworkBlocked` = 第一次成功之前的 blocked 次数；无成功则记入
-   `stuck`，并带 `reason`：
-   - `session-ended`：该 session 没有后续事件；
-   - `legacy-schema`：事件缺 `prereqOk`；
+3. `reworkBlocked` = 第一次可测成功之前的 blocked 次数；没有布尔事件则记入
+   `unmeasured`，并带 `reason`：
+   - `prereq-not-evaluated`：事件流里没有携带布尔 `prereqOk` 的转移
+     （当前占 43%，是最大的一类）；
+   - `session-ended`：最后一次可测事件是 blocked，且同 session 无后续事件；
    - `rid-missing`：事件缺 `sliceRid`。
 4. 每个 owner 同时输出 `blockedArtifacts[]`（path + count），直接复用
    `hotspots` 的归因。
@@ -150,6 +164,7 @@ LLM 读这个 envelope 就能直接改，不需要再算一遍。
 ### 5.5 验收标准（可判定）
 
 - 在冻结窗口上复算，first-pass rate 与一次性脚本逐位一致。
+- 分母只包含"首个可测事件存在"的键；`unmeasured` 比例必须随 envelope 输出。
 - 每条事件要么计入，要么进 `unmeasured` 且带 reason；不允许丢。
 - 构造一个负例（policy 变差）→ `verdict` 必须下降并被 skeptic 拒绝。
 - 同一输入运行两次，envelope 逐字节一致（无时间戳漂移字段）。
