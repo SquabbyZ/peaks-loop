@@ -199,3 +199,32 @@ LLM 读这个 envelope 就能直接改，不需要再算一遍。
 - **Goodhart**：first-pass rate 可以在不改善真实质量时被刷；必须配 holdout
   与周期性重算，必要时引入新的评估维度。
 - **只做快环不做慢环**：信号出来了但没人消费，就是 4.1.23 的"有裁判没有读者"。
+
+## 9. 落地状态（2026-12-02）
+
+两片已落地，快环与慢环现在闭合到"可测量、可拒绝"：
+
+- **v1 `1b823510`** — first-pass projection：双 emitter 的 `prereqEvaluated`
+  标记、role/phase 的 first-pass 投影、事件级/键级 `unmeasured`、owner 归因、
+  `peaks observability first-pass --json`、runtime artifact、`rd:qa-handoff` 与
+  `checkpoint done` 的 best-effort 触发。
+- **v2 `f20eb620`** — 纵向棘轮：`benchmark freeze` 冻结 80/20 时间切分与基线
+  （tracked artifact），`benchmark measure` 用同一规则在变更后窗口重测
+  （runtime record + hash），`evolution propose` 的 measured 模式拒绝 policy
+  目标的自报分数、校验 id/phase/hash/spec 并从事件流重推导记录，
+  `evolution evaluate --holdout-measurement` 执行记录在案的 holdout 守卫
+  （回退强制 revert，重评不带 flag 也不能清除）。
+
+**没有 replay。** before/after 是两个窗口按同一采样规则的对比，不是同一批 rid
+的重放；holdout 是每个窗口最后 20% 的漂移检查。文档与 CLI 帮助都写明这一点。
+
+**下一步（未做）**：首个 policy 目标是 rd 阶段的 dispatch prompt + context
+slice；本片只交付测量与棘轮守卫，policy 本身的改动留给下一次提案。运行方式：
+
+```text
+peaks observability benchmark freeze --id <id> --from <ISO> --to <ISO>
+peaks observability benchmark measure --benchmark <id> --phase after --from <ISO> --to <ISO>
+peaks evolution propose --target policy:rd-dispatch --benchmark <id> --after-measurement <record>
+peaks evolution evaluate --proposal <id> --evaluator <id> --skeptic <id> --holdout-measurement <record>
+# 人只做 keep / revert
+```

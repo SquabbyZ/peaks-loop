@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02T10:11:45.439Z",
+  "updatedAt": "2026-12-02T14:57:38.455Z",
   "hot": {
     "rule": [
       {
@@ -1460,6 +1460,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-09-10-memory-system-overhaul.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "2026-12-02 first-pass 与纵向棘轮两片落地",
+        "kind": "lesson",
+        "description": "first-pass 与纵向棘轮两片落地 一句话 快环（role first-pass 投影）与慢环（纵向 benchmark + measured-score 棘轮守卫） 已落地。没有 replay：before/after 是两个...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-12-02-first-pass-and-ratchet-landing.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-02"
       },
       {
         "name": "2026-12-02 first-pass projection v1 落地",
