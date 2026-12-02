@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+# >>> peaks codegraph post-commit >>>
+# Installed by `peaks hooks install`. Refreshes the codegraph index after a
+# local commit. Best-effort: it never changes the commit's outcome.
+if [ -d .codegraph ]; then
+  peaks codegraph index --project . --quiet >/dev/null 2>&1 || true
+fi
+# <<< peaks codegraph post-commit <<<

@@ -10,6 +10,8 @@ import {
   listSuperpowersDenyEntries,
   removeHookInstall
 } from '../../services/skills/hooks-settings-service.js';
+import { removeStatusLineInstall } from '../../services/skills/statusline-settings-service.js';
+import { uninstallGitCodegraphHook } from '../../services/hooks/git-codegraph-hook-service.js';
 import { resolveIdeOptionHelp } from '../../services/ide/ide-registry.js';
 import { fail, ok } from 'peaks-loop-shared/result';
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
@@ -26,6 +28,14 @@ function runHooksUninstall(io: ProgramIO, options: HookCliOptions): void {
   const ide = resolveIdeForCommand(options, projectRoot);
   try {
     const result = removeHookInstall(scope, projectRoot, { ide });
+    // The two setup extras the install writes are removed with the same scope
+    // rule: the statusLine follows the settings scope, and the commit hook is
+    // per-repository, so a --global uninstall leaves the project hook alone.
+    const statusLine = removeStatusLineInstall(scope, projectRoot, { ide });
+    const gitCodegraphHook =
+      scope === 'project'
+        ? uninstallGitCodegraphHook(projectRoot ?? process.cwd())
+        : { status: 'skipped-global-scope' as const, hookPath: null, note: null };
     // bookkeeping. `permissionsDenyRemoved` mirrors `removed` (the
     // service strips deny entries on the same atomic write that
     // strips the hook entries; they share the same boolean).
@@ -34,6 +44,8 @@ function runHooksUninstall(io: ProgramIO, options: HookCliOptions): void {
       ok('hooks.uninstall', {
         ...result,
         ide,
+        statusLine,
+        gitCodegraphHook,
         permissionsDenyRemoved: result.removed,
         permissionsDenyEntries: listSuperpowersDenyEntries()
       }),
@@ -57,7 +69,7 @@ export function registerHooksUninstallCommand(hooks: Command, io: ProgramIO): vo
     hooks
       .command('uninstall')
       .description(
-        'Remove the peaks-managed hook entries from the target settings.json — for Claude Code: peaks gate enforce (Bash and MCP tool calls), peaks code-gate (Edit|Write|MultiEdit), peaks outer-cache write, peaks session primer, peaks session reinject, peaks compact settle — plus the Layer-3 permissions.deny entries (worktree governance); the other adapters remove their own single hook entry. A legacy progress-start entry left behind by an install from before slice #014 is removed too (sentinel-based scan). Third-party hooks are preserved.'
+        'Remove the peaks-managed hook entries from the target settings.json — for Claude Code: peaks gate enforce (Bash and MCP tool calls), peaks code-gate (Edit|Write|MultiEdit), peaks outer-cache write, peaks session primer, peaks session reinject, peaks compact settle — plus the Layer-3 permissions.deny entries (worktree governance); the other adapters remove their own single hook entry. A legacy progress-start entry left behind by an install from before slice #014 is removed too (sentinel-based scan). The adapter statusLine entry and (project scope) the peaks-managed codegraph post-commit block are removed with the same scope rule; any other post-commit content is preserved. Third-party hooks are preserved.'
       )
       .option(
         '--global',

@@ -158,11 +158,15 @@ describe('Scenario: integration — the guard runs over the real census', () => 
     expect(scan.mentions.length).toBeGreaterThan(0);
   });
 
-  it('when the extensionless census is enumerated, should name only the two shell hooks', () => {
+  it('when the extensionless census is enumerated, should name only the shell hooks', () => {
     // given: the real census, filtered to the files that carry no extension
     // when:  the extensionless population is enumerated from git
-    // then:  it is exactly the two POSIX hooks — limit (4) in the header, measured
-    expect(listExtensionlessFromGit(REPO_ROOT)).toEqual(['.husky/pre-commit', '.husky/pre-push']);
+    // then:  it is exactly the POSIX hooks — limit (4) in the header, measured
+    expect(listExtensionlessFromGit(REPO_ROOT)).toEqual([
+      '.husky/post-commit',
+      '.husky/pre-commit',
+      '.husky/pre-push'
+    ]);
   });
 
   it('when the census is enumerated, should hold no file off both extension lists', () => {

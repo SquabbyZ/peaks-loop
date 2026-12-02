@@ -25,6 +25,11 @@ import type {
   HookScriptCopies,
   InstallContext
 } from './hooks-command-shared.js';
+import {
+  describeGitCodegraphHook,
+  describeStatusLine,
+  installExtras
+} from './hooks-install-extras.js';
 
 /**
  * Slice #014: compute the per-IDE peaks hook entries for the install /
@@ -106,6 +111,7 @@ export function printInstallDryRun(
   });
   const dryRunEntries = listExpectedEntriesForIde(ctx.ide, ctx.skipProgress);
   const { bridgeCopy, codeGateCopy } = copies;
+  const { statusLine, gitCodegraphHook } = installExtras(ctx, true);
   printResult(
     io,
     ok(
@@ -119,6 +125,8 @@ export function printInstallDryRun(
         entries: dryRunEntries,
         bridgeHookCopy: bridgeCopy,
         codeGateHookCopy: codeGateCopy,
+        statusLine,
+        gitCodegraphHook,
         // Layer 3 deny entries the install WOULD write. The
         // dry-run branch never actually invokes
         // `applyHookInstall`, so the on-disk snapshot is not
@@ -140,7 +148,9 @@ export function printInstallDryRun(
         ),
         `would write ${listSuperpowersDenyEntries().length} permissions.deny entries (Layer 3 worktree governance)`,
         describeHookCopy('bridge hook', bridgeCopy, ctx.scope, true),
-        describeHookCopy('code-gate hook', codeGateCopy, ctx.scope, true)
+        describeHookCopy('code-gate hook', codeGateCopy, ctx.scope, true),
+        describeStatusLine(statusLine, true),
+        describeGitCodegraphHook(gitCodegraphHook, true)
       ].filter((line): line is string => line !== null)
     ),
     options.json
@@ -164,18 +174,24 @@ export function printInstallApplied(
   // entry table — see `listExpectedEntriesForIde`.
   const installedEntries = listExpectedEntriesForIde(ctx.ide, ctx.skipProgress);
   const { bridgeCopy, codeGateCopy } = copies;
-  const nextActions = result.applied
-    ? [
-        'Restart the IDE (or reload the workspace) so the hook entries take effect',
-        `Installed: ${installedEntries.map((e) => `${e.matcher}→${e.sentinel}`).join(', ')}`,
-        // write alongside the hook install — single atomic write.
-        `Layer 3 deny: wrote ${listSuperpowersDenyEntries().length} permissions.deny entries (worktree governance)`,
-        describeHookCopy('bridge hook', bridgeCopy, ctx.scope, false),
-        describeHookCopy('code-gate hook', codeGateCopy, ctx.scope, false)
-      ].filter((line): line is string => line !== null)
-    : [describeHookCopy('bridge hook', bridgeCopy, ctx.scope, false)].filter(
-        (line): line is string => line !== null
-      );
+  const { statusLine, gitCodegraphHook } = installExtras(ctx, false);
+  // The two extras run even when the settings entries were already current: a
+  // tree installed before this surface existed still gains the statusLine and
+  // the commit hook on a re-run.
+  const nextActions = [
+    ...(result.applied
+      ? [
+          'Restart the IDE (or reload the workspace) so the hook entries take effect',
+          `Installed: ${installedEntries.map((e) => `${e.matcher}→${e.sentinel}`).join(', ')}`,
+          // write alongside the hook install — single atomic write.
+          `Layer 3 deny: wrote ${listSuperpowersDenyEntries().length} permissions.deny entries (worktree governance)`,
+          describeHookCopy('bridge hook', bridgeCopy, ctx.scope, false),
+          describeHookCopy('code-gate hook', codeGateCopy, ctx.scope, false)
+        ]
+      : [describeHookCopy('bridge hook', bridgeCopy, ctx.scope, false)]),
+    describeStatusLine(statusLine, false),
+    describeGitCodegraphHook(gitCodegraphHook, false)
+  ].filter((line): line is string => line !== null);
   // in the JSON envelope so downstream automation (audit / sc) can
   // confirm Layer 3 was applied without re-reading the file. When
   // the install is a no-op (`applied: false`) the deny block was
@@ -193,6 +209,8 @@ export function printInstallApplied(
         entries: installedEntries.map((e) => ({ matcher: e.matcher, sentinel: e.sentinel })),
         bridgeHookCopy: bridgeCopy,
         codeGateHookCopy: codeGateCopy,
+        statusLine,
+        gitCodegraphHook,
         permissionsDenyApplied: result.applied,
         permissionsDenyEntries: listSuperpowersDenyEntries()
       },
