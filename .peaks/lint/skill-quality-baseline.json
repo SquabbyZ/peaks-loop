@@ -1,7 +1,7 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-03",
-  "generatedAt": "2026-12-03T18:29:59.027Z",
+  "generatedAt": "2026-12-03T18:36:09.000Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 82.9,
@@ -92,8 +92,8 @@
     },
     "peaks-design": {
       "score": 86.8,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 66.8,
       "hardFindings": []
     },
     "peaks-doctor": {
