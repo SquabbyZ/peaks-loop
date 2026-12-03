@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02T22:51:47.345Z",
+  "updatedAt": "2026-12-03T15:17:33.300Z",
   "hot": {
     "rule": [
       {
@@ -579,7 +579,7 @@
         "description": "**决定（用户原话「退休吧」，2026-10-24）**： 里  那条过期 back-compat 接受**退休**，不续期。 **为什么不是续期**：条目里的理由是「No producer in this build: peaks ...",
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\mut-report-acceptance-retired.md",
         "sourceArtifact": ".peaks/_runtime/2026-10-23-session-5e40e0/prd/handoff-rid-t4-mut-retire-mut-acceptance.md",
-        "updatedAt": "2026-10-24"
+        "updatedAt": "2026-12-03"
       },
       {
         "name": "peaks-ide-dashboard-ok-policy-workspace-only-default",
@@ -3626,6 +3626,14 @@
         "updatedAt": "2026-11-28"
       },
       {
+        "name": "2026-12-03-sediment-repair-and-skill-quality",
+        "kind": "project",
+        "description": "Sediment repair + skill quality (2026-12-03) The person asked to fuse  into peaks-loop to give the 30 SKILL.md files ...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-12-03-sediment-repair-and-skill-quality.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-03"
+      },
+      {
         "name": "24h-loop-audit-2026-07-28",
         "kind": "project",
         "description": "peaks-loop 24h 长任务代码审计（2026-07-28） > **状态**：报告-only，未实施、未派 sub-agent、未改代码。 > **触发**：用户 2026-07-28 显式要求\"审视 + 不改代码\"。 > ...",
@@ -3759,7 +3767,7 @@
         "description": "默认用户是 0 基础（项目级） 2026-12-03 用户明确：**使用 peaks-loop 的人默认当作很初级或 0 基础**。降低学习成本和 理解难度。这也是 Human-NL-Choice-Only 宗旨的由来：人只做选择，不...",
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\assume-zero-basis-users.md",
         "sourceArtifact": null,
-        "updatedAt": "2026-12-02"
+        "updatedAt": "2026-12-03"
       },
       {
         "name": "baseline-guard-audit-fabricates-fifteen-passes",

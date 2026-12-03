@@ -109,6 +109,35 @@ peaks-maker is the user-facing skill that turns natural-language intent into `pe
 - Never auto-promote. Always ask the user in NL.
 - Never invent a CLI verb. The fixed set is `add-segment`, `add-bee`, `refine-bee`, `clone-bee`, `promote`, `retire`, `dispose`, `releases`, `release-show`, `release-diff`, `export`, `import`, `gc-blobs`, `list`, `show`, `search`, `recent`, `rebuild-index`. The blessed 18 are defined in `src/services/standards/loop-engineering-readiness-lint.ts`. Adding/removing verbs requires updating that allowlist and the CLI surface together.
 
+## Sediment surface (repaired 2026-12-03)
+
+The pool verbs are callable directly — no `--` separator — and `--help` lists
+all 18. peaks-maker runs them on the person's behalf; the person never types
+one.
+
+**Names.** A bee name must start with `bee-` or `peaks-`; anything else is
+refused by the manifest schema.
+
+**Body.** `add-bee <name> --from <dir>` copies `SKILL.md`, `scripts/`,
+`references/` and any other body files into the bee directory; `refine-bee`
+accepts the same `--from`. A source `manifest.json` is ignored — the pool's
+generated manifest is authoritative — and symlinks in the source tree are
+refused.
+
+**Retain.** `dispose <name> --decision retain [--version <v>]` archives the
+bee directory as the release body when `--scratch` is omitted; an explicit
+`--scratch` still wins. `manifest.json` is metadata, not a body file.
+
+**Read and share.** `releases <name>`; `release-show <name> --version <v>`;
+`release-diff <name> --from <v> --to <v>`; `peaks bee export --bee
+<release-id> --out <path>` and `peaks bee import --in <path> [--as <name>]`.
+An imported bee lands as **candidate**; promotion requires an
+`evolution_evaluation` row.
+
+**Quality.** The deterministic skill-quality score is recorded at the sediment
+gate and shown with the promotion choice; it does not hard-block yet. The
+person confirms keep/promote.
+
 ## Loop Engineering role
 
 peaks-loop's first-class product is the user's **Loop Engineering** —
