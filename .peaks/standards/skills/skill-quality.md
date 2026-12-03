@@ -45,7 +45,7 @@ measured skill does not register as a regression.
 | 5 | Actionable specificity | 18 | soft-phrase density ≤1 per 1000 chars (4); ≥3 concrete parameters, formats, or examples (3); no imperative "建议 / 可以考虑 / 视情况" (3) |
 | 6 | Resource integration | 4 | every backticked relative path resolves (6); every `/peaks-*` name exists (4) |
 | 7 | Architecture | 12 | ≥3 top-level sections (2); no duplicated paragraph ≥2 lines (2); no AI-filler phrases (2); ≤600 lines (2); heading levels do not skip (2) |
-| 8 | Measured effect | 23 | 2–3 test prompts; one generation with the skill and one without, in separate contexts; 3 independent judges per prompt choose blind with randomized order; majority per prompt → win/loss/tie. `effectScore = 10 × (wins + 0.5 × ties) / n`; dry runs ≤30% or the dimension is unmeasured |
+| 8 | Measured effect | 23 | 2–3 test prompts; one generation with the skill and one without, in separate contexts; 3 independent judges per prompt choose blind with randomized order; majority per prompt → win/loss/tie. `effectScore = 10 × (wins + 0.5 × ties) / n`; dry runs ≤30% or the dimension is unmeasured. The comparative arm is the **fair baseline**: the baseline gets the same goal/contract and the same tools, but not the SKILL.md. Judges must verify any claimed command output (a judge with tools re-runs it); a claimed result the repository contradicts is fabrication and loses the vote |
 | 9 | Counter-examples | 6 | a negative section (不要 / 禁止 / 反例 / Hard rules / Out of scope / NOT for) (4); ≥3 concrete negative items (4); risk actions named (2) |
 
 The shared `peaks:loop-hygiene` block is blanked before scoring. It is one

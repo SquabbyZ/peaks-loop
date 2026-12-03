@@ -106,11 +106,14 @@ peaks project memories --project <repo> --json  # load durable memory
 Use the Step 0.7 detection script (added in slice 003) to classify the current session:
 
 ```bash
-# 1. Confirm the current session id
-sid=$(cat .peaks/.session.json | python3 -c "import sys,json; print(json.load(sys.stdin)['sessionId'])")
+# 1. Confirm the current session id — the binding file when it exists, else the
+#    live presence lease (`.peaks/.session.json` is absent in newer workspaces).
+sid=$(node -e "const f=require('fs');const p='.peaks/.session.json';if(f.existsSync(p))process.stdout.write(String(JSON.parse(f.readFileSync(p,'utf8')).sessionId))")
+# empty? take data.sessionId from: peaks skill presence --json
 
-# 2. Run the detection script
-bash tests/fixtures/skill-resume-mode-detect.sh "$sid" .peaks
+# 2. Run the detection script against the artifact root — reviewable artifacts
+#    live under .peaks/_runtime/<sessionId>/, not the retired date-stamped layout.
+bash tests/fixtures/skill-resume-mode-detect.sh "$sid" .peaks/_runtime
 # Possible outputs: fresh | complete | resume:rd-planning | resume:qa-validation
 #                  | resume:txt-handoff | in-flight:<state>
 ```
@@ -156,7 +159,7 @@ Then tell the user: "Resuming from `<gate>`. The main peaks-code skill will take
 
 - Do NOT re-read 3-5 artifact files to determine the workflow state. The detection script does this in <1ms; re-reading is the bug Step 0.7 was added to prevent.
 - Do NOT skip the `AskUserQuestion` even if the user says "just continue". The user might have changed their mind, or there might be multiple in-flight slices.
-- Do NOT write to `.peaks/_runtime/<sid>/` files. This skill is read-only on the workspace; it only reads `.peaks/.session.json` + runs the detection script.
+- Do NOT write to `.peaks/_runtime/<sid>/` files. This skill is read-only on the workspace; it only reads the session binding (or the presence lease) + runs the detection script.
 - Do NOT run `peaks workspace init` on a real session (would bind a new session id). Only run it on a fresh detection where no session exists.
 
 ## Cross-references

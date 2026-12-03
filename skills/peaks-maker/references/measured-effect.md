@@ -21,11 +21,19 @@ For each prompt in the skill's `test_prompts.json` (2–3 of them):
    - **Baseline:** one generator receives only the prompt. It must not see the
      SKILL.md, the expected outcome, or the other output.
    Neither generator sees the other's output.
+   - **Fair baseline (the comparative arm).** The baseline gets the same goal
+     (the expected outcome as a contract) and the same tools, but never the
+     SKILL.md. This asks whether the skill adds value over a competent agent
+     that knows the goal; the blind arm above measures sensitivity, not added
+     value.
 2. **Anonymize.** Label the two outputs A and B; randomize the order per judge.
 3. **Judge with three independent agents.** Each judge receives the prompt, the
    expected outcome, and the two outputs. It answers `A`, `B`, or `tie`, with
    one sentence of reason. A judge must not be a generator of either output and
-   must not know which side carries the skill.
+   must not know which side carries the skill. **A judge with tools verifies
+   claimed command output** (`peaks …`, `git …`) by re-running it where that is
+   read-only; an output the repository contradicts is fabrication and loses the
+   vote, however confident it reads.
 4. **Majority per prompt** → `win` (the skill output won), `loss`, or `tie`.
 5. **Dry runs.** If generation is genuinely unavailable, mark the prompt
    `dryRun: true` and simulate the reasoning. Dry runs above 30% of the prompts

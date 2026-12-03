@@ -1,7 +1,7 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-03",
-  "generatedAt": "2026-12-03T23:00:02.384Z",
+  "generatedAt": "2026-12-03T23:23:59.343Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 82.9,
@@ -166,8 +166,8 @@
     },
     "peaks-resume": {
       "score": 80.5,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 62,
       "hardFindings": []
     },
     "peaks-slice-decompose": {
@@ -180,8 +180,8 @@
     },
     "peaks-solo": {
       "score": 83.6,
-      "effect": 0,
-      "composite": 64.4,
+      "effect": 10,
+      "composite": 87.4,
       "hardFindings": []
     },
     "peaks-sop": {
