@@ -71,4 +71,16 @@ downstream users**, and the real pain is that the sediment capability decayed
   findings), a readiness parity test, and the non-regression check in the unit
   suite.
 - Record step: retain writes the score into `bee_release.changelog`.
-- Deferred: dimension 8 (measured effect) and paired keep/revert.
+- L2 shipped (`571079de`, `98a4b05f`, `50aea228`, `9d681c93`): prompts for all
+  30 skills, paired judges with contract + truthfulness, dimension 8 in the
+  scorer, and a measurement store. 11 skills measured: ten execution-arm wins
+  (an enablement ceiling) and one fair-baseline loss for peaks-design. Code was
+  contested on a missing-precondition contract gap; idea/maker plan-level
+  results were invalid and are not stored.
+- Findings: the execution arm measures enablement; the fair baseline (same
+  goal and tools, no SKILL.md) measures added value and discriminates; contract
+  text, not judge instructions, decides whether an honest pause beats a
+  fabricated completion.
+- Remaining: fix the missing-precondition clauses, re-judge the affected
+  prompts, and run the fair-baseline campaign on the other 19 skills.
+- Deferred: paired keep/revert on proposed edits.
