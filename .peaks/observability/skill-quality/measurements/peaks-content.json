@@ -1,0 +1,8 @@
+{
+  "skill": "peaks-content",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "2026-12-03T21:58:29.000Z",
+  "prompts": [
+    { "id": "content-1", "verdict": "win", "dryRun": false }
+  ]
+}
