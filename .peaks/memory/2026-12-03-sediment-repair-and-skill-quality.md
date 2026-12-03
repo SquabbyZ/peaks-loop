@@ -60,3 +60,15 @@ downstream users**, and the real pain is that the sediment capability decayed
   not a gate.
 - [[two-forms-only-rule]] and [[human-nl-choice-only-tenet]] — the person only
   speaks or picks; the LLM runs every command.
+
+## Status 2026-12-04
+
+- P0 shipped (`f5f9c5ed`): the sediment verbs are callable without `--`,
+  `--from` carries the body, retain defaults to the bee directory,
+  export/import round-trips, and symlinks are refused.
+- P1a shipped (`7ede9406`, `f2aabd88`): a deterministic L1 scorer under
+  peaks-maker, 20 tests, a 30-skill baseline (mean 83.5, 7 pre-existing hard
+  findings), a readiness parity test, and the non-regression check in the unit
+  suite.
+- Record step: retain writes the score into `bee_release.changelog`.
+- Deferred: dimension 8 (measured effect) and paired keep/revert.

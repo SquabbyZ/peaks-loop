@@ -29,34 +29,9 @@ import type {
 } from '../../services/skillhub/types.js';
 import type { ParsedFlags } from './sediment-argv-flags.js';
 import type { CliResult, SedimentContext } from './sediment-command-shared.js';
+import { resolveVersion } from './sediment-release-version.js';
 
 const DEFAULT_RELEASE_VERSION = '0.1.0';
-
-/** A version token the global `--version` swallow may have left behind. */
-const VERSION_TOKEN_RE = /^\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$/;
-
-/**
- * Resolve `--version` for the release verbs.
- *
- * WHY THE POSITIONAL FALLBACK EXISTS. `src/cli/program.ts` declares
- * `-v, --version` on the ROOT command. Commander's default (non-positional)
- * option parsing recognises a parent's options ANYWHERE on the line, so the
- * root consumes `--version` before the `skill sediment` passthrough sees it.
- * The value token that followed the flag survives as the positional argument
- * immediately after the verb's own arguments — `release-show bee-y --version
- * 0.1.0` reaches the action as `['release-show','bee-y','0.1.0']`. Without
- * this fallback `dispose` silently used its default version and
- * `release-show` refused with MISSING_ARG. Do not "fix" this by enabling
- * positional options on the root program: the CLI accepts inherited global
- * flags after a subcommand (`peaks code context-now --verbose`), and an
- * existing test pins that behaviour.
- */
-function resolveVersion(positional: readonly string[], flags: ParsedFlags): string | undefined {
-  const explicit = flags.maybeString('version');
-  if (explicit !== undefined) return explicit;
-  const candidate = positional[2];
-  return candidate !== undefined && VERSION_TOKEN_RE.test(candidate) ? candidate : undefined;
-}
 
 function beeManifestPath(home: string, name: string): string {
   return join(resolveUserBeesDir({ home }), name, 'manifest.json');
@@ -100,12 +75,23 @@ function retainUserBee(
   // SCRATCH_NOT_FOUND unless the caller happened to stage files there.
   const scratchDir = flags.maybeString('scratch') ?? resolveUserBeeDir({ home }, manifest.name);
   if (!existsSync(scratchDir)) return { ok: false, error: 'SCRATCH_NOT_FOUND' };
+  const changelog = flags.maybeString('changelog');
   const stateDbPath = resolveStateDbPath({ home });
   const blobsDir = resolveBlobsDir({ home });
   mkdirSync(blobsDir, { recursive: true });
   const db = openStateDb(stateDbPath);
   try {
-    retainRelease({ db, blobsDir, scratchDir, manifest, version });
+    // `changelog` is optional in the retain row schema; spreading only when it
+    // was supplied keeps the no-flag case on the column's NULL default under
+    // `exactOptionalPropertyTypes`.
+    retainRelease({
+      db,
+      blobsDir,
+      scratchDir,
+      manifest,
+      version,
+      ...(changelog === undefined ? {} : { changelog })
+    });
   } finally {
     db.close();
   }

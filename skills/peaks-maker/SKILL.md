@@ -155,8 +155,10 @@ the outcome and the weakest dimensions.
 
 **Sediment gate.** Before a bee is retained or promoted, run the scorer on the
 bee body, show the person the score and the weakest dimension, and ask whether
-to keep, refine, or stop. The choice is recorded; the score does not
-hard-block yet. Never make the person read or type a command.
+to keep, refine, or stop. On retain, write the score into the release record —
+pass `--changelog "skill-quality <score> (rubric 2026-12-03)"` — so it travels
+with the release. The score does not hard-block yet. Never make the person
+read or type a command.
 
 See `references/skill-quality-rubric.md` for the dimensions and the hard
 findings.

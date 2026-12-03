@@ -147,7 +147,7 @@ Verbs:
   clone-bee <name> --as <new-name>            Duplicate a bee, reset to candidate
   promote <name>                              candidate -> stable when the promotion gate passes
   retire <name> [--reason <text>]             Mark a bee retired
-  dispose <name> --decision destroy|retain [--version <v>] [--scratch <dir>]
+  dispose <name> --decision destroy|retain [--version <v>] [--changelog <text>] [--scratch <dir>]
                                               Destroy, or retain a release (the bee dir is the default body)
   releases <name>                             List retained releases
   release-show <name> --version <v>           Show one retained release

@@ -64,7 +64,9 @@ The loop-hygiene block is optional here: downstream skills may not have one.
 
 Before a bee is retained or promoted, run the scorer on its body. Show the
 person the score and the weakest dimension, and ask whether to keep, refine, or
-stop. The score is recorded with that choice; it does not hard-block yet.
+stop. On retain, write the score into the release changelog
+(`skill-quality <score> (rubric 2026-12-03)`) so it travels with the release;
+it does not hard-block yet.
 
 ## Keep/revert (later slice)
 

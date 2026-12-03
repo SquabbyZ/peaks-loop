@@ -113,7 +113,8 @@ function makeBeeBody(): string {
 async function addAndRetain(
   program: Command,
   captured: CapturedIo,
-  version = '0.1.0'
+  version = '0.1.0',
+  changelog?: string
 ): Promise<void> {
   const body = makeBeeBody();
   await program.parseAsync([
@@ -131,7 +132,7 @@ async function addAndRetain(
     body
   ]);
   captured.stdout.length = 0;
-  await program.parseAsync([
+  const retainArgs = [
     'node',
     'peaks',
     'skill',
@@ -142,7 +143,9 @@ async function addAndRetain(
     'retain',
     '--version',
     version
-  ]);
+  ];
+  if (changelog !== undefined) retainArgs.push('--changelog', changelog);
+  await program.parseAsync(retainArgs);
 }
 
 describe('Scenario: behavior — verb routing and bee creation', () => {
@@ -332,6 +335,9 @@ describe('Scenario: integration — retained release round trip', () => {
       '0.1.0'
     ]);
     expect(envelope(captured).ok).toBe(true);
+    const noChangelog = (envelope(captured).data as { release: { changelog: string | null } })
+      .release;
+    expect(noChangelog.changelog).toBeNull();
   });
 
   it('should honor a non-default --version when retaining', async () => {
@@ -358,6 +364,34 @@ describe('Scenario: integration — retained release round trip', () => {
       '0.2.0'
     ]);
     expect(envelope(captured).ok).toBe(true);
+  });
+
+  it('should round-trip an explicit --changelog through release-show', async () => {
+    // given: a bee-y release retained with a skill-quality changelog line
+    // when: dispose retain carries --changelog and release-show reads that version
+    // then: release.changelog is the exact string, spaces and parentheses intact
+    const { program, captured } = makeFixture();
+    const changelog = 'skill-quality 83.5 (rubric 2026-12-03)';
+
+    await addAndRetain(program, captured, '0.1.0', changelog);
+    expect(envelope(captured)).toEqual({
+      ok: true,
+      data: { retained: true, version: '0.1.0' }
+    });
+
+    captured.stdout.length = 0;
+    await program.parseAsync([
+      'node',
+      'peaks',
+      'skill',
+      'sediment',
+      'release-show',
+      'bee-y',
+      '--version',
+      '0.1.0'
+    ]);
+    const release = (envelope(captured).data as { release: { changelog: string | null } }).release;
+    expect(release.changelog).toBe(changelog);
   });
 
   it('should export a retained release and import it as candidate', async () => {

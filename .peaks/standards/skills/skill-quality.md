@@ -86,8 +86,9 @@ debt is snapshotted, new debt is refused.
   and in the repo-wide pre-push pass. A skill added without a baseline entry
   fails until `--update` is run and reviewed.
 - At the sediment gate the score is **recorded, not blocking**: peaks-maker
-  writes the score into the release/evaluation evidence and asks the person
-  whether to promote. Hard blocking waits until paired evaluation is stable.
+  runs the scorer before retain/promote and writes the score into the release
+  changelog (`skill-quality <score> (rubric 2026-12-03)`). Hard blocking waits
+  until paired evaluation is stable.
 
 ## Keep/revert (L2, later slice)
 
