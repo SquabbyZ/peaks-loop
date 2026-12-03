@@ -55,6 +55,18 @@ the user's verbatim instruction), then retry the SAME operation. The retry is al
 switch tools, do not give up, do not retry blindly. One more thing worth knowing: an idle gap
 of ~30 minutes clears the gate's "already passed" list, so a file you cleared earlier can be
 denied again after a long pause. That is the gate resetting, not you regressing.
+
+**The user may have zero basis — never hand them a CLI verb.** Assume the person
+driving this skill has never seen `peaks`, does not know what a slice, a bee or a
+benchmark key is, and does not know a command line exists. Answer with the outcome,
+not the mechanism. The user has exactly two ways to take part: a multi-choice pick
+(`AskUserQuestion`) or their own words. Never require them to type a CLI verb,
+hand-author JSON / SKILL.md / a manifest, fill a field outside the picker, or repeat
+a fact you can read from the repository yourself — the LLM runs the command on their
+behalf. When they describe what they want in plain language, map it internally to
+this system's precise term and teach that term back in one short line, so the
+vocabulary is learned rather than demanded. This is the Human-NL-Choice-Only /
+Two-Forms-Only tenet; a downstream project gets the same treatment, not an exception.
 <!-- /peaks:loop-hygiene -->
 
 # Peaks-Loop SOP Authoring

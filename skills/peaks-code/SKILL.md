@@ -55,6 +55,18 @@ the user's verbatim instruction), then retry the SAME operation. The retry is al
 switch tools, do not give up, do not retry blindly. One more thing worth knowing: an idle gap
 of ~30 minutes clears the gate's "already passed" list, so a file you cleared earlier can be
 denied again after a long pause. That is the gate resetting, not you regressing.
+
+**The user may have zero basis — never hand them a CLI verb.** Assume the person
+driving this skill has never seen `peaks`, does not know what a slice, a bee or a
+benchmark key is, and does not know a command line exists. Answer with the outcome,
+not the mechanism. The user has exactly two ways to take part: a multi-choice pick
+(`AskUserQuestion`) or their own words. Never require them to type a CLI verb,
+hand-author JSON / SKILL.md / a manifest, fill a field outside the picker, or repeat
+a fact you can read from the repository yourself — the LLM runs the command on their
+behalf. When they describe what they want in plain language, map it internally to
+this system's precise term and teach that term back in one short line, so the
+vocabulary is learned rather than demanded. This is the Human-NL-Choice-Only /
+Two-Forms-Only tenet; a downstream project gets the same treatment, not an exception.
 <!-- /peaks:loop-hygiene -->
 
 > **Detached sub-agent mode (Phase A, slice 2026-08-10).** When the orchestrator requires true parallelism with isolated context windows and survives orchestrator session exit, dispatch sub-agents with `--mode detached --vendor <claude|codex|copilot>`. The CLI spawns a real OS process via `ProcessSupervisor` (Windows `DETACHED_PROCESS` + `CREATE_NEW_PROCESS_GROUP`, POSIX `setsid` + `nohup`); the child vendor LLM receives a 5–8KB minimum prompt slice (no orchestrator session history) and, via the `<peaks-auto-compact>` marker, is told to persist durable state to `.peaks/_runtime/<sid>/detached/<rid>/compact/<n>.json` before its own harness compacts the session (G8, corrected 2026-09-13 rid `2026-09-13-defects-e`: the child cannot compact itself and nothing is spliced back into its prompt; peaks runtime simply has no token-cost throttle, which is not the same as a granted budget). Orchestrator MUST emit one line of prose before every detached dispatch: `⏳ Spawning detached sub-agent via <vendor>: rid=<rid> (ETA ~60s)`. Status is read from `.peaks/_runtime/<sid>/detached/<rid>/status.json`; `LifecycleOwner` enforces 100% cleanup of `pid` / `log.txt` / `status.json` / `owner-session` on every exit path. `--no-throttle --max-concurrent <N>` bypasses `ResourceBudgetGuard` (user accepts risk; default max=8). See `references/sub-agent-dispatch.md` §"Detached Mode" for the full contract. Default mode remains `in-process` for backward compat (existing 106+ dispatch tests untouched).
