@@ -185,7 +185,8 @@ When the audit covers two or more routes, give each route one **read-only** read
 
 "The features are there, but it still looks wrong" is not fixed by "make it more premium".
 Replace adjectives with these five moves, in order; the fast lane `peaks-race-design` uses the
-same method for a single page.
+same method for a single page. Run them **after** the slop audit and the direction matrix
+below: remove the tells, pick a direction, then polish.
 
 1. **Reference by the kind of page.** Tool UI: Linear (hierarchy), Raycast (search/shortcuts);
    marketing site: Stripe (narrative), Notion (content organisation); flows: Mobbin; brand and
@@ -231,6 +232,47 @@ references (read them; do not install or execute them without the user's approva
   testimonials; preserve `aria-label`, `alt`, visible labels, links and anything tied to real
   state; a screen with nothing to cut stays untouched; unverifiable claims become follow-up tasks,
   not silent edits.
+
+## Direction matrix (after the slop audit, before the five moves)
+
+Name the possible directions before committing to one. Methods: `references/directions.md`
+(cards A–L) and `references/token-families.md` (three token families).
+
+- **Propose six named directions** (three in the fast lane), each with a metaphor, its main
+  interaction, and the product shape it suits. Draw the vocabulary from what the style does to
+  information (tool / reading / memorable), not from what it looks like.
+- **The person picks one.** Ask once, with a plain-language choice; never pick a visual
+  direction for them. The only exception is a project contract that already records
+  `styleBaseline` — then reuse it and say so.
+- **Then attach a token family** (paper-editorial, product-calm, poster-contrast) and record
+  `styleBaseline: <family>` in the contract. The family's accent is a slot: override it with the
+  project's real brand colour.
+- **Two scenario classes, both requirement-first.** A page or flow uses product composition
+  (matrix → composition → tokens → build → screenshot check). A component system uses the
+  component path below. A page that adds components runs both.
+- **Motion is part of the direction**, not decoration: use the shared motion table and always
+  honour `prefers-reduced-motion`, keyboard operation and touch.
+
+## Component path (scenario B)
+
+When the deliverable is a component system rather than a page:
+
+1. Inventory the components the product actually needs, and for each write its state matrix —
+   `default / hover / focus / active / disabled / loading / error`, plus `empty` for collections.
+2. Give each component its sizes, tokens and motion; the states are the deliverable, not an
+   afterthought.
+3. Provide one positive and one negative example per component.
+4. Record the inventory and state matrix in the contract (`## Components`), and verify the
+   rendered states, not the description.
+
+## Contract rules are classified
+
+When authoring or revising the contract, classify every rule as **mandatory** (logo proportion,
+core identity elements, required information), **variable** (a stated range for secondary
+colour, image ratio, number of selling points), **advisory** (positive and negative examples)
+or **exception** (conditions, approver, scope, expiry). Log every exception; an unlogged
+exception becomes the new standard. Card J in `references/directions.md` carries the review
+checklist.
 
 ## Hard rules (spec §10)
 

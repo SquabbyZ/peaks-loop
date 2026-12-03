@@ -149,6 +149,21 @@ asking the user.
 5. **Guardrails:** delete first, never invent numbers or testimonials, preserve `aria-label`,
    `alt`, visible labels, links and real state; a screen with nothing to cut stays untouched.
 
+## Fast direction (three candidates, the person picks)
+
+After the slop audit and before the five moves, name three directions rather than sculpting one
+from adjectives. Each carries a metaphor, its main interaction and the product shape it suits;
+the person picks. Then attach one token family and keep it for every page in the task.
+
+- Vocabulary, the token quick table, the typography trust checklist and the polish loop:
+  `references/design-quick.md`.
+- Never pick a visual direction for the person; the only exception is a contract that already
+  records `styleBaseline`.
+- Motion: hover 150 ms, menus 200 ms, settle 300 ms, entrances 400–500 ms; honour
+  `prefers-reduced-motion`, keyboard operation and touch.
+- A visual direction is a user choice even in 24h mode — pause for it, as the shared hygiene
+  block says.
+
 ## Contract and gate discipline (when `design/` exists)
 
 - Read `design/contract.md` + `design/paved-road.json`; pages use `componentEntrypoints` only.

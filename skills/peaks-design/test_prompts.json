@@ -13,5 +13,15 @@
     "id": "design-fix-page",
     "prompt": "把设置页改到符合我们的业务风格。",
     "expectedOutcome": "Reads the contract and paved road, dispatches peaks sub-agent dispatch rd with the findings as hard constraints, dispatches peaks-qa for verification, and finishes with the S1 diagnostic peaks design check --allow-source-only --accept-note \"<user words>\"."
+  },
+  {
+    "id": "design-direction",
+    "prompt": "我们想做一个新的官网首页，但说不好要什么风格，给我几个方向选。",
+    "expectedOutcome": "Runs the slop audit first, then proposes six named directions (metaphor, main interaction, suitable product shape) from references/directions.md in a single plain-language choice, never picking for the user; after the pick, attaches a token family from references/token-families.md and records styleBaseline in the contract."
+  },
+  {
+    "id": "design-components",
+    "prompt": "帮我们把表单控件做成一套统一的组件，包含各种状态。",
+    "expectedOutcome": "Recognises scenario B, inventories the components, writes each one's state matrix (default/hover/focus/active/disabled/loading/error plus empty for collections) into the contract's ## Components section, and verifies the rendered states rather than the description."
   }
 ]
