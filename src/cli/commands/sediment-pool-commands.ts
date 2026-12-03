@@ -5,11 +5,20 @@
 // `clone-bee`, `promote`, `retire`. Split out of `sediment-commands.ts`;
 // every verb's args, envelope and error strings are unchanged.
 
-import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  writeFileSync,
+  mkdirSync,
+  readFileSync,
+  existsSync,
+  cpSync,
+  lstatSync,
+  readdirSync
+} from 'node:fs';
+import { join, relative } from 'node:path';
 import {
   assertNotSystemPath,
   resolveSegmentsDir,
+  resolveUserBeeDir,
   resolveUserBeesDir
 } from '../../services/sediment/pool-paths.js';
 import { writeBeeManifest } from '../../services/sediment/pool-write.js';
@@ -35,6 +44,69 @@ export function addSegment(ctx: SedimentContext): CliResult {
   writeFileSync(join(segDir, 'SKILL.md'), `---\nname: ${name}\ndescription: ${description}\n---\n`);
   rebuildIndexFromFs({ home });
   return { ok: true };
+}
+
+/**
+ * The first symlink under `root`, as a POSIX-relative path, or `null`.
+ *
+ * `lstat` semantics (not `stat`): a symlink entry is reported as a symlink
+ * even when its target is a directory, so the walk never follows it.
+ */
+function findSymlink(root: string, base = root): string | null {
+  for (const ent of readdirSync(base, { withFileTypes: true })) {
+    const abs = join(base, ent.name);
+    if (ent.isSymbolicLink()) {
+      return relative(root, abs).split(/[\\/]/).join('/');
+    }
+    if (ent.isDirectory()) {
+      const nested = findSymlink(root, abs);
+      if (nested !== null) return nested;
+    }
+  }
+  return null;
+}
+
+/**
+ * Copy a bee body directory into `<pool>/bees/<name>/`.
+ *
+ * Two guards:
+ *  - A source tree containing a symlink is REFUSED. `cpSync` would copy the
+ *    link (or its target) and the later release walk would hash/archive bytes
+ *    that live outside the bee; `FROM_CONTAINS_SYMLINK` names the offending
+ *    relative path so the caller can remove it.
+ *  - Only the TOP-LEVEL `manifest.json` is filtered. It is the pool's
+ *    metadata, and a source copy must not replace the manifest this verb
+ *    writes; a nested `references/manifest.json` is legitimate body content
+ *    and is kept.
+ *
+ * Returns a failure envelope on a missing directory or a symlink, or `null`
+ * when the copy succeeded.
+ */
+function copyBeeBody({
+  home,
+  name,
+  from
+}: {
+  home: string;
+  name: string;
+  from: string;
+}): CliResult | null {
+  if (!existsSync(from)) return { ok: false, error: `FROM_NOT_FOUND: ${from}` };
+  if (lstatSync(from).isSymbolicLink()) {
+    return { ok: false, error: 'FROM_CONTAINS_SYMLINK: .' };
+  }
+  const symlink = findSymlink(from);
+  if (symlink !== null) {
+    return { ok: false, error: `FROM_CONTAINS_SYMLINK: ${symlink}` };
+  }
+  const dest = resolveUserBeeDir({ home }, name);
+  assertNotSystemPath(dest);
+  mkdirSync(dest, { recursive: true });
+  cpSync(from, dest, {
+    recursive: true,
+    filter: (src) => relative(from, src) !== 'manifest.json'
+  });
+  return null;
 }
 
 export function addBee(ctx: SedimentContext): CliResult {
@@ -68,6 +140,14 @@ export function addBee(ctx: SedimentContext): CliResult {
     createdBy: 'llm',
     lastTouchedAt: new Date().toISOString()
   };
+  // `--from <dir>` seeds the bee body (SKILL.md, scripts/, references/, …)
+  // before the manifest is written, so the generated manifest — not a
+  // source `manifest.json` — is what lands in the pool.
+  const from = flags.maybeString('from');
+  if (from !== undefined) {
+    const failure = copyBeeBody({ home, name, from });
+    if (failure !== null) return failure;
+  }
   // writeBeeManifest runs zod validation + SYSTEM_PATH_FORBIDDEN
   // guard internally.
   writeBeeManifest({ home }, m);
@@ -106,16 +186,28 @@ export function refineBee(ctx: SedimentContext): CliResult {
   const name = positional[1];
   if (!name) return { ok: false, error: 'MISSING_ARG: refine-bee requires <name>' };
   const patch = flags.maybeString('patch') ?? '';
-  if (!patch) return { ok: false, error: 'MISSING_ARG: refine-bee requires --patch' };
+  // `--from` may carry the refinement alone (copy the body over), or
+  // accompany `--patch`. Either is a valid refinement; neither is a
+  // missing-argument error.
+  const from = flags.maybeString('from');
+  if (!patch && from === undefined) {
+    return { ok: false, error: 'MISSING_ARG: refine-bee requires --patch or --from' };
+  }
   const m = readManifest(beeManifestPath(home, name));
   if (m === null) return { ok: false, error: 'BEE_NOT_FOUND' };
-  // Append patch note to description, preserving prior content. Cap at
-  // 1000 chars to avoid unbounded growth.
-  const ts = new Date().toISOString();
-  m.description = appendNote(m.description, 'refine', patch, ts);
-  m.lastTouchedAt = ts;
-  // promotion_status is preserved (do not touch it here).
-  writeBeeManifest({ home }, m);
+  if (from !== undefined) {
+    const failure = copyBeeBody({ home, name, from });
+    if (failure !== null) return failure;
+  }
+  if (patch) {
+    // Append patch note to description, preserving prior content. Cap at
+    // 1000 chars to avoid unbounded growth.
+    const ts = new Date().toISOString();
+    m.description = appendNote(m.description, 'refine', patch, ts);
+    m.lastTouchedAt = ts;
+    // promotion_status is preserved (do not touch it here).
+    writeBeeManifest({ home }, m);
+  }
   rebuildIndexFromFs({ home });
   return { ok: true };
 }

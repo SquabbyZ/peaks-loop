@@ -22,6 +22,10 @@ export function ensureBlob(blobsDir: string, sha: string, srcPath: string): stri
 
 export function* walk(root: string, base = root): Generator<{ abs: string; rel: string }> {
   for (const ent of readdirSync(base, { withFileTypes: true })) {
+    // Defense in depth for an explicit --scratch dir: a symlink is skipped,
+    // not followed. Its target can live outside the release body, and hashing
+    // through it would archive (and later bundle) a file the bee does not own.
+    if (ent.isSymbolicLink()) continue;
     const abs = join(base, ent.name);
     if (ent.isDirectory()) yield* walk(root, abs);
     else {
@@ -129,6 +133,12 @@ export function retainRelease({
       `INSERT INTO bee_file (release_id, owner_kind, owner_name, path, kind, size_bytes, sha256, blob_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const f of walk(scratchDir)) {
+      // The top-level manifest.json is release METADATA, not a body file.
+      // It is already captured structurally in bee_manifest / bee_segment_ref
+      // above; recording it here too would list it as a bee_file, duplicate
+      // the stored bytes into the blob store, and make `release-show` claim
+      // the manifest is part of the bee's body.
+      if (f.rel === 'manifest.json') continue;
       const { sha, bytes } = sha256OfFile(f.abs);
       const blobPath = ensureBlob(blobsDir, sha, f.abs);
       const kind = f.rel.endsWith('.md')

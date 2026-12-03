@@ -32,6 +32,32 @@ import type { CliResult, SedimentContext } from './sediment-command-shared.js';
 
 const DEFAULT_RELEASE_VERSION = '0.1.0';
 
+/** A version token the global `--version` swallow may have left behind. */
+const VERSION_TOKEN_RE = /^\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$/;
+
+/**
+ * Resolve `--version` for the release verbs.
+ *
+ * WHY THE POSITIONAL FALLBACK EXISTS. `src/cli/program.ts` declares
+ * `-v, --version` on the ROOT command. Commander's default (non-positional)
+ * option parsing recognises a parent's options ANYWHERE on the line, so the
+ * root consumes `--version` before the `skill sediment` passthrough sees it.
+ * The value token that followed the flag survives as the positional argument
+ * immediately after the verb's own arguments — `release-show bee-y --version
+ * 0.1.0` reaches the action as `['release-show','bee-y','0.1.0']`. Without
+ * this fallback `dispose` silently used its default version and
+ * `release-show` refused with MISSING_ARG. Do not "fix" this by enabling
+ * positional options on the root program: the CLI accepts inherited global
+ * flags after a subcommand (`peaks code context-now --verbose`), and an
+ * existing test pins that behaviour.
+ */
+function resolveVersion(positional: readonly string[], flags: ParsedFlags): string | undefined {
+  const explicit = flags.maybeString('version');
+  if (explicit !== undefined) return explicit;
+  const candidate = positional[2];
+  return candidate !== undefined && VERSION_TOKEN_RE.test(candidate) ? candidate : undefined;
+}
+
 function beeManifestPath(home: string, name: string): string {
   return join(resolveUserBeesDir({ home }), name, 'manifest.json');
 }
@@ -60,9 +86,19 @@ function destroyUserBee(home: string, name: string): CliResult {
 }
 
 /** User bee retain: open state.db, call retainRelease. */
-function retainUserBee(home: string, manifest: BeeManifest, flags: ParsedFlags): CliResult {
-  const version = flags.maybeString('version') ?? DEFAULT_RELEASE_VERSION;
-  const scratchDir = flags.maybeString('scratch') ?? join(home, 'scratch');
+function retainUserBee(
+  home: string,
+  manifest: BeeManifest,
+  flags: ParsedFlags,
+  positional: readonly string[]
+): CliResult {
+  const version = resolveVersion(positional, flags) ?? DEFAULT_RELEASE_VERSION;
+  // An explicit --scratch always wins. Otherwise the bee's OWN directory is
+  // the release body: that is where `add-bee --from` / `refine-bee --from`
+  // put the SKILL.md / scripts / references the release should capture.
+  // Falling back to `<home>/scratch` made every default retain fail with
+  // SCRATCH_NOT_FOUND unless the caller happened to stage files there.
+  const scratchDir = flags.maybeString('scratch') ?? resolveUserBeeDir({ home }, manifest.name);
   if (!existsSync(scratchDir)) return { ok: false, error: 'SCRATCH_NOT_FOUND' };
   const stateDbPath = resolveStateDbPath({ home });
   const blobsDir = resolveBlobsDir({ home });
@@ -91,7 +127,9 @@ export function dispose(ctx: SedimentContext): CliResult {
     if (decision === 'retain') return { ok: false, error: 'RETAIN_SYSTEM_REFUSED' };
     return { ok: true, data: { systemDestroyed: true } };
   }
-  return decision === 'destroy' ? destroyUserBee(home, name) : retainUserBee(home, m, flags);
+  return decision === 'destroy'
+    ? destroyUserBee(home, name)
+    : retainUserBee(home, m, flags, positional);
 }
 
 const RELEASES_SQL =
@@ -121,7 +159,7 @@ export function releases(ctx: SedimentContext): CliResult {
 export function releaseShow(ctx: SedimentContext): CliResult {
   const { home, positional, flags } = ctx;
   const beeName = positional[1];
-  const version = flags.maybeString('version') ?? '';
+  const version = resolveVersion(positional, flags) ?? '';
   if (!beeName || !version) {
     return {
       ok: false,
@@ -180,7 +218,7 @@ export function releaseDiffVerb(ctx: SedimentContext): CliResult {
 export function exportVerb(ctx: SedimentContext): CliResult {
   const { home, positional, flags } = ctx;
   const beeName = positional[1];
-  const version = flags.maybeString('version') ?? '';
+  const version = resolveVersion(positional, flags) ?? '';
   const outPath = flags.maybeString('out') ?? '';
   if (!beeName || !version || !outPath) {
     return { ok: false, error: 'MISSING_ARG: export requires <bee-name>, --version, --out' };

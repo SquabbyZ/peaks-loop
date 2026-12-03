@@ -131,19 +131,60 @@ function getOrCreateSkillCmd(program: Command): Command {
   return program.command('skill').description('Manage Peaks skills');
 }
 
+/** The verb surface `sediment --help` advertises.
+ *
+ * The command is registered as a variadic passthrough (`<args...>`), so
+ * Commander knows none of these verbs or their flags. This text is the
+ * only place a human/LLM sees them without reading the source.
+ */
+const SEDIMENT_VERB_HELP = `
+Verbs:
+  add-segment <name> [--describe <text>]      Scaffold a segment SKILL.md
+  add-bee <name> [--segment <s>]... [--from <dir>]
+                                              Create a bee manifest; --from copies a body directory
+  refine-bee <name> (--patch <text> | --from <dir>)
+                                              Append a description patch and/or copy body files
+  clone-bee <name> --as <new-name>            Duplicate a bee, reset to candidate
+  promote <name>                              candidate -> stable when the promotion gate passes
+  retire <name> [--reason <text>]             Mark a bee retired
+  dispose <name> --decision destroy|retain [--version <v>] [--scratch <dir>]
+                                              Destroy, or retain a release (the bee dir is the default body)
+  releases <name>                             List retained releases
+  release-show <name> --version <v>           Show one retained release
+  release-diff <name> --from <v> --to <v>     Diff two retained releases
+  export <name> --version <v> --out <path>    Export a retained release
+  import <bundle> [--as <name>]               Import a bundle, landing as candidate
+  gc-blobs [--dry-run]                        Collect unreferenced blobs
+  list                                        List pool entries
+  show <name>                                 Show one pool entry
+  search <query>                              Search the pool
+  recent                                      Recently touched entries
+  rebuild-index                               Rebuild index.json from disk
+
+Examples:
+  peaks skill sediment add-bee bee-demo --segment s1 --description "demo workflow"
+  peaks skill sediment add-bee bee-demo --from ./bee-body --segment s1
+  peaks skill sediment dispose bee-demo --decision retain --version 0.1.0
+`;
+
 /** Register the `peaks skill sediment <verb>` subcommand group.
  *
- *  Task 15a wired 4 verbs; Task 15b adds 4 more (refine-bee / clone-bee /
- *  promote / retire). The subcommand accepts variadic args so caller-side
- *  code (peaks-cli action handler) can re-dispatch to `runSediment` for
- *  the actual verb routing. Subsequent tasks (15c / 15d) will add the
- *  remaining 10 verbs by extending the `runSediment` switch statement.
+ *  All 18 verbs dispatch through `runSediment`; the subcommand accepts
+ *  variadic args and passes unknown flags through unchanged.
  */
 export function registerSedimentCommands(program: Command, io: ProgramIO): void {
   const skill = getOrCreateSkillCmd(program);
   skill
     .command('sediment <args...>')
     .description('Sediment pool operations (LLM-coordinated; see peaks-maker skill)')
+    // The verb + flag grammar is owned by `parseFlags`, not by Commander, so
+    // the command must not reject `--segment`, `--from`, … as "unknown
+    // option" before the action runs. Without these two calls a normal
+    // `add-bee bee-x --segment s1` dies at Commander with
+    // `unknown option '--segment'`; only the `--` separator worked.
+    .allowUnknownOption(true)
+    .allowExcessArguments(true)
+    .addHelpText('after', SEDIMENT_VERB_HELP)
     .action(async (args: string[]) => {
       // D-018: peaks-loop's `state.db` (loop engineering + bee sediment pool)
       // lives at PEAKS_HOME-based path, NOT under the project root. The
