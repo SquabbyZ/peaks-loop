@@ -2,14 +2,17 @@
  * Human-readable rendering for the skill-quality scorer.
  *
  * The machine-readable contract lives in the `--json` envelope; this module
- * only prints. A report always says `effectMeasured: false`: L1 is static and
- * an absolute score is triage, never a keep/revert verdict.
+ * only prints. A report without measurements states `effectMeasured: false`;
+ * L1 is static and an absolute score is triage, never a keep/revert verdict.
+ * A measured d8 is reported beside the L1 score, never folded into it.
  */
 
 import { DIMENSION_NAMES, WEIGHTS, weakestDimensions } from './dimensions.mjs';
 
 const HEADER =
   'Skill quality (rubric 2026-12-03, L1 only - effectMeasured: false; score normalized over 77 points)';
+const HEADER_MEASURED =
+  'Skill quality (rubric 2026-12-03, effect measured (d8); L1 score normalized over 77 points, composite over 100)';
 
 function pad(value, width) {
   const text = String(value);
@@ -29,8 +32,23 @@ function dimensionLines(dimensions) {
   );
 }
 
+/** The d8 line, or null when the skill carries no measurement at all. */
+function effectLine(result) {
+  if (result.effectMeasured === true) {
+    return `Effect: measured ${result.effectScore}/10 (composite ${result.composite}/100)`;
+  }
+  if (typeof result.effectScore === 'number') {
+    const share = Math.round((result.effectStats?.dryRunShare ?? 0) * 100);
+    return `Effect: not measured (dry-run share ${share}% > 30%)`;
+  }
+  return null;
+}
+
 export function formatSingle(key, result) {
-  const lines = [HEADER, '', `${key}: ${result.score}/100`];
+  const header = result.effectMeasured === true ? HEADER_MEASURED : HEADER;
+  const lines = [header, '', `${key}: ${result.score}/100`];
+  const effect = effectLine(result);
+  if (effect !== null) lines.push(effect);
   lines.push('', 'Dimensions:');
   lines.push(...dimensionLines(result.dimensions));
   lines.push('', `Weakest: ${weakestLabel(result.dimensions)}`);
@@ -44,13 +62,22 @@ export function formatSingle(key, result) {
 }
 
 export function formatAll(results) {
-  const lines = [HEADER, ''];
+  const measured = results.filter((entry) => entry.effectMeasured === true);
+  const lines = [measured.length > 0 ? HEADER_MEASURED : HEADER, ''];
   const width = Math.max(5, ...results.map((entry) => entry.key.length));
   lines.push(`${pad('score', 7)} ${pad('skill', width)}  weakest`);
   for (const entry of results) {
     lines.push(
       `${pad(entry.score, 7)} ${pad(entry.key, width)}  ${weakestLabel(entry.dimensions)}`
     );
+  }
+  if (measured.length > 0) {
+    lines.push('', 'Measured effect (d8):');
+    for (const entry of measured) {
+      lines.push(
+        `  ${entry.key}: effect ${entry.effectScore}/10, composite ${entry.composite}/100`
+      );
+    }
   }
   const scores = results.map((entry) => entry.score);
   const mean =

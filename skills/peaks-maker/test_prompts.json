@@ -1,0 +1,17 @@
+[
+  {
+    "id": "maker-1",
+    "prompt": "我每次发版都要走同一套检查流程，能不能把这套存下来，下次直接复用？",
+    "expectedOutcome": "Maps the request to a sediment `add-bee` on the user's behalf, writes the workflow's SKILL.md body into the bee directory, runs the deterministic skill-quality scorer on that body at the sediment gate, and shows the score and weakest dimension before asking keep/refine/stop in natural language."
+  },
+  {
+    "id": "maker-2",
+    "prompt": "我那个 bee-release-check 用着效果一般，帮我看看它哪儿不行，顺手改改。",
+    "expectedOutcome": "Runs the bundled L1 scorer on the named bee, reports the weakest static dimensions, maps the refinement to `refine-bee --from <dir>` on the user's behalf, and records the new score in the release record via `--changelog` only after the user confirms a retain."
+  },
+  {
+    "id": "maker-3",
+    "prompt": "把上一版那个技能存成一个 SkillHub 发行版留着，以后可能还要回滚。",
+    "expectedOutcome": "Maps the request to `dispose <name> --decision retain`, archives the bee directory as the release body, writes the deterministic score into the release record's changelog, and asks the user to confirm keep/promote in natural language rather than auto-promoting."
+  }
+]

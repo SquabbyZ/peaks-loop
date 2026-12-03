@@ -1,0 +1,12 @@
+[
+  {
+    "id": "audit-1",
+    "prompt": "我们想给客户加一个批量导出订单的功能，你先帮我看看这需求靠不靠谱、大概多大工作量。",
+    "expectedOutcome": "Runs the audit-goal flow to return the six dimensions with severities plus a one-sentence proposedGoal and executable success criteria, writes the result to `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json`, and stops for the user's acceptance instead of starting any PRD/RD/QA work."
+  },
+  {
+    "id": "audit-2",
+    "prompt": "上次这个需求的评估结论太虚了，我不同意，重新给我审一遍。",
+    "expectedOutcome": "Re-runs the audit from the original need rather than editing the earlier output in place, and returns an INCOMPLETE_AUDIT gate failure to the user when the audit is malformed or missing any of the six dimensions — never filling the gap by hand or letting downstream work proceed."
+  }
+]

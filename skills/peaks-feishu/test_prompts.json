@@ -1,0 +1,12 @@
+[
+  {
+    "id": "feishu-1",
+    "prompt": "https://acme.feishu.cn/docx/AbCdEf123456 是我们下个版本的需求文档，帮我读一下里面到底要做什么。",
+    "expectedOutcome": "Enforces URL trust for the https feishu.cn link, reads the document as markdown through `peaks feishu doc read <url>` for the PRD/RD flow without saving the body into the repository, and when lark-cli is missing or unauthenticated falls back to the one-time install hint or the `peaks feishu connect` authorization link the person approves — never auto-installing, auto-opening, or claiming connected before `peaks feishu status` says so."
+  },
+  {
+    "id": "feishu-2",
+    "prompt": "https://acme.feishu.cn/wiki/WikcnAbc789 是我们组的迭代任务清单，帮我理一下这周要做什么。",
+    "expectedOutcome": "Reads the pasted wiki page as markdown through the same Feishu read capability, summarizes its structured rows without inventing any and stays read-only, and if it cannot read the page reports the concrete reason plus the next action (install hint or authorization link to approve) rather than guessing at the content."
+  }
+]

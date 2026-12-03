@@ -1,0 +1,12 @@
+[
+  {
+    "id": "txt-1",
+    "prompt": "编排者要在本 session 结束前把 add-export 的上下文压缩成可续做的手递手材料，避免 compact 后线索丢失。",
+    "expectedOutcome": "写出 `.peaks/_runtime/<sessionId>/txt/handoff.md` 紧凑胶囊（模式、状态、各角色产物路径、开放问题、下一步），嵌入稳定的 `<!-- peaks-memory:start -->` 块后运行 `peaks memory extract --apply` 并核对 warnings[]，Gate A 确认 txt/ 下至少有一个胶囊文件。"
+  },
+  {
+    "id": "txt-2",
+    "prompt": "编排者提醒你：这轮把“导出任务统一走队列、不直连数据库”定成了硬规则，需要沉淀给下一次 peaks-prd 会话。",
+    "expectedOutcome": "把该稳定业务概念按 BusinessConcept 元组写入 `.peaks/project-scan/business-knowledge.md`，对相同 (concept, sourceRid) 幂等跳过，且不写入 secrets、登录态或临时调试信息。"
+  }
+]

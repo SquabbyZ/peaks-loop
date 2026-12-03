@@ -1,0 +1,12 @@
+[
+  {
+    "id": "final-review-1",
+    "prompt": "这个需求已经做完了，帮我准备一份验收材料，我要确认当初的目标是不是都覆盖了。",
+    "expectedOutcome": "Checks the QA/audit-goal preconditions and routes back instead of hand-writing successCriteria when any is missing, then runs `peaks prepare-final-review <rid> --session-id <sid> --json` to emit exactly four evidence-backed dimensions into `.peaks/_runtime/<sessionId>/final-review/<rid>.json`, treating a missing dimension or malformed output as an IncompleteFinalReviewError gate failure rather than a partial pass."
+  },
+  {
+    "id": "final-review-2",
+    "prompt": "确认一下这次改动没有把原来的功能弄坏，给我一份能直接看懂的对比。",
+    "expectedOutcome": "Builds the existing-functionality-intact dimension from the read-only pre/post git diff written to `.peaks/_runtime/<sessionId>/final-review/api-diff.txt`, reports it as inconclusive rather than pass when no base ref can be computed or the diff never reached the reviewer, and puts it in needsAttention when the delivered baseline itself reports STRUCTURAL DRIFT DETECTED."
+  }
+]

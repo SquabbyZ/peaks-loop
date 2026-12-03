@@ -1,0 +1,12 @@
+[
+  {
+    "id": "test-1",
+    "prompt": "跑一下测试，看看现在还有没有红的。",
+    "expectedOutcome": "Runs the project's own test runner (pnpm vitest run for this repo) with output redirected to suite.log, reads the runner's exit code rather than a pipeline's, and summarizes file/test counts and the first failures without changing any source or test file."
+  },
+  {
+    "id": "test-2",
+    "prompt": "这次只用 jest 跑，别用 vitest。",
+    "expectedOutcome": "Uses the user-named jest command instead of defaulting to vitest, captures its output, reports the pass/fail summary, and offers the three follow-up options without silently fixing anything."
+  }
+]

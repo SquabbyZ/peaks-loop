@@ -27,13 +27,14 @@ L1 (this law) is deterministic: no LLM, no judge. L2 (effect) is a later slice.
 ## Scoring
 
 Each dimension is scored 0–10, then weighted. Dimensions 1–7 and 9 are L1
-(static). Dimension 8 requires measured runs and is excluded from L1; the L1
+(static). Dimension 8 is measured and is excluded from the L1 score; the L1
 score is normalized over the available 77 points so it still reads 0–100.
 
-`score100 = round( Σ(dim / 10 × weight) / 77 × 1000 ) / 10`
+`l1Score = round( Σ(dim / 10 × weight) / 77 × 1000 ) / 10`
 
-The report always states `effectMeasured: false`. When L2 lands, dimension 8
-activates and the denominator becomes 100.
+When a valid measurement exists, dimension 8 activates and the **composite**
+uses all 100 points. The L1 ratchet keeps comparing `l1Score` only, so a newly
+measured skill does not register as a regression.
 
 | # | Dimension | Weight | Static checks (each item's points sum to 10) |
 |---|---|---|---|
@@ -44,7 +45,7 @@ activates and the denominator becomes 100.
 | 5 | Actionable specificity | 18 | soft-phrase density ≤1 per 1000 chars (4); ≥3 concrete parameters, formats, or examples (3); no imperative "建议 / 可以考虑 / 视情况" (3) |
 | 6 | Resource integration | 4 | every backticked relative path resolves (6); every `/peaks-*` name exists (4) |
 | 7 | Architecture | 12 | ≥3 top-level sections (2); no duplicated paragraph ≥2 lines (2); no AI-filler phrases (2); ≤600 lines (2); heading levels do not skip (2) |
-| 8 | Measured effect | 23 | **L2 only** — 2–3 test prompts, paired same-judge comparison against a no-skill baseline; dry runs must stay ≤30% |
+| 8 | Measured effect | 23 | 2–3 test prompts; one generation with the skill and one without, in separate contexts; 3 independent judges per prompt choose blind with randomized order; majority per prompt → win/loss/tie. `effectScore = 10 × (wins + 0.5 × ties) / n`; dry runs ≤30% or the dimension is unmeasured |
 | 9 | Counter-examples | 6 | a negative section (不要 / 禁止 / 反例 / Hard rules / Out of scope / NOT for) (4); ≥3 concrete negative items (4); risk actions named (2) |
 
 The shared `peaks:loop-hygiene` block is blanked before scoring. It is one
@@ -90,12 +91,29 @@ debt is snapshotted, new debt is refused.
   changelog (`skill-quality <score> (rubric 2026-12-03)`). Hard blocking waits
   until paired evaluation is stable.
 
-## Keep/revert (L2, later slice)
+## Keep/revert and measured effect (L2)
 
 A proposed SKILL.md edit is evaluated by paired comparison: the same judge sees
 the old and new text (order randomized), odd N ≥ 3, and the majority decides.
 Absolute scores rank which skill to work on; they never decide keep/revert.
 The person sees only the keep/revert choice.
+
+The measurement record is one JSON per skill, keyed by its tree-relative name,
+stored under the project's observability directory:
+
+```json
+{
+  "skill": "peaks-code",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "<ISO>",
+  "prompts": [{ "id": "code-1", "verdict": "win", "dryRun": false }]
+}
+```
+
+The scorer's measurements flag reads that record and reports `effectScore`
+(0–10 or null), `effectMeasured`, and `composite` (0–100 or null). The baseline
+stores `effect` and `composite` beside the L1 score for visibility; the ratchet
+still gates on L1.
 
 ## Not in scope
 

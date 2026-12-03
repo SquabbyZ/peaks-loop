@@ -1,0 +1,17 @@
+[
+  {
+    "id": "content-1",
+    "prompt": "帮我把最近 Hermes Agent 发布这件事写一篇博客，从初稿一路做到发出去。",
+    "expectedOutcome": "Walks the four-stage chain (draft → edit → publish → archive) with the one-question-at-a-time NL interview first, writes `.peaks/content/drafts/<slug>.md` and the four-section edit report, asks the user to confirm channel + tone + length before any external write, and records the run summary and publish receipt under `.peaks/_runtime/<sessionId>/peaks-content/`."
+  },
+  {
+    "id": "content-2",
+    "prompt": "初稿太啰嗦了，语气也偏官方，帮我改得轻快一点，顺便查一下有没有没出处的数字。",
+    "expectedOutcome": "Runs the edit stage only (`bee-content-edit`), checks tone, length, claims-without-citations and PII against the user-confirmed brief, writes the findings to `.peaks/content/drafts/<slug>.edit-report.md`, and blocks advancement when any claim lacks a citation or PII is present instead of passing the piece to publish."
+  },
+  {
+    "id": "content-3",
+    "prompt": "这篇初稿可以了，发到我的 Medium 上去。",
+    "expectedOutcome": "Runs the publish stage only after an explicit AskUserQuestion pick of the final channel, tone and length, refuses any external write without that pick, archives the previous version first when one exists, and records the published copy plus `.peaks/_runtime/<sessionId>/peaks-content/publish-receipt.json`."
+  }
+]

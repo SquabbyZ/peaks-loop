@@ -1,0 +1,9 @@
+{
+  "skill": "peaks-race-idea",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "2026-12-03T17:48:25.000Z",
+  "prompts": [
+    { "id": "race-idea-triage", "verdict": "win", "dryRun": false },
+    { "id": "race-idea-handoff", "verdict": "win", "dryRun": false }
+  ]
+}

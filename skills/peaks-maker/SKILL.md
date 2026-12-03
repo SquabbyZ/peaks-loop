@@ -163,6 +163,17 @@ read or type a command.
 See `references/skill-quality-rubric.md` for the dimensions and the hard
 findings.
 
+## Measured effect (L2)
+
+When the person asks whether a skill actually helps, run the paired protocol in
+`references/measured-effect.md`: generate one output with the skill and one
+without, have three independent judges pick the better output blind with the
+order randomized, and take the majority per prompt. Record one measurement file
+per skill under the project's observability directory and pass it to the
+scorer's measurements flag. A dry run is capped at 30% of the prompts; above
+that the effect dimension is unmeasured. Absolute scores rank where to work;
+keep/revert stays paired and is the person's choice.
+
 ## Loop Engineering role
 
 peaks-loop's first-class product is the user's **Loop Engineering** —

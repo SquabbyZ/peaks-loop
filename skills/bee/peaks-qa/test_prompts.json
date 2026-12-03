@@ -1,0 +1,12 @@
+[
+  {
+    "id": "peaks-qa-1",
+    "prompt": "Dispatch the QA role to verify request 2026-12-04-enterprise-sso against the RD handoff: prove every acceptance item is covered before the slice can close.",
+    "expectedOutcome": "Reads the RD handoff frontmatter mechanically, writes all three files — qa/test-cases/<rid>.md with an **Acceptance:** link per case, qa/test-reports/<rid>.md with the required sections, and qa/requests/<rid>.md — cites audit/security-<rid>.md and audit/perf-<rid>.md by reference instead of redoing them, and passes Gate C only when all three exist before the verdict."
+  },
+  {
+    "id": "peaks-qa-2",
+    "prompt": "Dispatch the QA role for request 2026-12-04-checkout-layout: the change is user-visible on the checkout route, so it needs real browser validation.",
+    "expectedOutcome": "Drives the headed Playwright browser, writes every screenshot inside .peaks/_runtime/<sessionId>/qa/screenshots/ so the project root stays clean, surfaces a login, CAPTCHA, SSO or MFA wall through AskUserQuestion and marks the gate blocked rather than downgrading to API-only, and records browser evidence plus the red-line boundary check in the test report."
+  }
+]

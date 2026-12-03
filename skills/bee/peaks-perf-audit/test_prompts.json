@@ -1,0 +1,12 @@
+[
+  {
+    "id": "perf-audit-1",
+    "prompt": "编排者把 rid search-hotpath 分派给你：这次把搜索改成内存内前缀树并调整了批量分配，需要一次独立的性能审计。",
+    "expectedOutcome": "先跑 `peaks perf-audit detect` 确认 handoff 与 perf-template 就绪，按模板 6 个维度逐一判定 EMPIRICAL/STATIC/N/A，再以信封运行 `peaks perf-audit run`，把含 Baseline reference、Measurement result、Threshold check 和 Verdict 的产物写到 `.peaks/_runtime/<sid>/audit/perf-search-hotpath.md`，且不改动 handoff。"
+  },
+  {
+    "id": "perf-audit-2",
+    "prompt": "编排者问：rid docs-typo 只改了 README 和注释，还需要跑性能审计吗？",
+    "expectedOutcome": "判定为非性能形态切片，`peaks perf-audit run` 以 AUDIT_NOT_REQUIRED 退出，不写审计产物，也不凭空合成性能 baseline。"
+  }
+]

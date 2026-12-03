@@ -1,0 +1,12 @@
+[
+  {
+    "id": "status-1",
+    "prompt": "现在做到哪一步了？刚才那个需求好像改到一半，我有点记不清了。",
+    "expectedOutcome": "Reads the bound session, skill presence, and project dashboard through the peaks_status tool or its bash fallback, renders the one-screen status table with the in-flight role states, and writes nothing to .peaks/_runtime/<sessionId>/."
+  },
+  {
+    "id": "status-2",
+    "prompt": "帮我看下现在的状态，要是还没做完，就接着上次那一关往下走。",
+    "expectedOutcome": "Renders the status table, presents the three next-step options through AskUserQuestion, and on a continue pick re-asserts peaks-code presence at the matching gate before yielding control instead of auto-progressing the workflow."
+  }
+]

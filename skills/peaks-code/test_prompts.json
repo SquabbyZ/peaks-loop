@@ -1,0 +1,17 @@
+[
+  {
+    "id": "code-1",
+    "prompt": "我们下个版本要做会员积分体系，产品文档已经写好了，帮我把这件事从需求一路做到测试通过。",
+    "expectedOutcome": "Runs the mandatory startup sequence and Step 0.8 job-shape detection, dispatches peaks-prd/rd/qa through `peaks sub-agent dispatch` while the orchestrator never edits `src/**` itself, drives the RD→QA repair loop, and closes with `peaks workflow verify-pipeline --rid <rid>`, the spec-locked → implemented → qa-handoff → handed-off transitions, and at least one memory sediment under `.peaks/memory/`."
+  },
+  {
+    "id": "code-2",
+    "prompt": "订单模块这段代码太乱了，帮我重构一下，但行为一定不能变。",
+    "expectedOutcome": "Enters refactor mode from `references/refactor-mode.md`, holds the ≥95% unit-test-coverage and behavior-preservation red lines, delegates every source edit to a `peaks sub-agent dispatch rd` instead of touching `src/**` in the orchestrator context, and completes the request transitions plus memory sediment before reporting done."
+  },
+  {
+    "id": "code-3",
+    "prompt": "这周有一批相关的小需求，我把清单给你，你按顺序一个个做完，中间别停。",
+    "expectedOutcome": "Recognises the job shape through `peaks code detect-job` and persists `job-shape.json`, initialises the ordered slice list with `peaks job init` and tracks it in `progress.json` via `peaks job checkpoint`, keeps the mandatory RD→QA loop per slice, and refuses `peaks code emit-handoff` while any slice remains unless the user explicitly approves `--force-under-job`."
+  }
+]

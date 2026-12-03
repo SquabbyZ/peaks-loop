@@ -1,0 +1,17 @@
+[
+  {
+    "id": "ide-1",
+    "prompt": "帮我给现在这个编辑器把 peaks 的钩子和状态栏都配上。",
+    "expectedOutcome": "Detects the IDE from the `.claude/`/`.trae/` marker and `peaks project dashboard --json`, prints the exact `peaks hooks install` + `peaks statusline install` plan, waits for the user's Proceed confirmation before any side effect, then records one line in `.peaks/_runtime/<sid>/ide-onboard.log`."
+  },
+  {
+    "id": "ide-2",
+    "prompt": "我原来在 Claude Code 里装了 peaks，以后改用 Trae 了，帮我挪过去。",
+    "expectedOutcome": "Reads the existing install through `peaks hooks status` and `peaks statusline status`, confirms the destructive switch in the single AskUserQuestion, then transactionally uninstalls from Claude Code and installs for Trae, reporting the partial state instead of auto-rolling back and appending the switch to `.peaks/_runtime/<sid>/ide-onboard.log`."
+  },
+  {
+    "id": "ide-3",
+    "prompt": "peaks 到底在我的编辑器里装了些什么东西？",
+    "expectedOutcome": "Builds the 1-2 sentence state summary from `peaks project dashboard --json`, `peaks hooks status` and `peaks statusline status` and reports it as the default Show current status intent with no side effects and no artifact written."
+  }
+]

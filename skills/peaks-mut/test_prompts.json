@@ -1,0 +1,17 @@
+[
+  {
+    "id": "mut-1",
+    "prompt": "我们覆盖率数字挺好看的，但我怀疑有些测试根本没验证任何东西，帮我查查是不是假绿。",
+    "expectedOutcome": "Runs `peaks mut run` with the explicit test files, mutation scope and upstream TACT.sig, writes `.peaks/_runtime/<sessionId>/mut/mut-report.json` with MUT.sig chained to that inputSig, and reports `thresholds.passed` exactly as the CLI computed it — a false verdict surfaced as a failure, never softened."
+  },
+  {
+    "id": "mut-2",
+    "prompt": "先别真跑变异，就帮我扫一下测试里那些等于没断言的写法。",
+    "expectedOutcome": "Runs `peaks mut asserts`, writes the report with an empty mutation block, and reads `assertions.weakRate` against the hard weakAssertionRateMax threshold instead of trusting the exit code, because the empty mutation block always leaves `thresholds.passed` false."
+  },
+  {
+    "id": "mut-3",
+    "prompt": "我只想看有没有活下来的变异体，断言扫描先跳过。",
+    "expectedOutcome": "Runs `peaks mut mutants`, writes `.peaks/_runtime/<sessionId>/mut/mut-report.json` with an empty assertions block, and must not claim the suite passed while the assertion scan was skipped — the report's `thresholds.passed` and `followups` are consumed as-is."
+  }
+]

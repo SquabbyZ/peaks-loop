@@ -1,0 +1,9 @@
+{
+  "skill": "peaks-doctor",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "2026-12-03T18:01:55.000Z",
+  "prompts": [
+    { "id": "doctor-from-finding", "verdict": "win", "dryRun": false },
+    { "id": "doctor-only-audit", "verdict": "win", "dryRun": false }
+  ]
+}

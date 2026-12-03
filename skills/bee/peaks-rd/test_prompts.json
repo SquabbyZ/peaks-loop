@@ -1,0 +1,17 @@
+[
+  {
+    "id": "peaks-rd-1",
+    "prompt": "Dispatch the RD role for request 2026-12-04-enterprise-sso behind the immutable PRD handoff: produce the engineering plan, implement it, and hand off to QA.",
+    "expectedOutcome": "Reads the PRD handoff with peaks request show, writes rd/requests/<rid>.md with a Red-line scope section, runs the 3-way review fan-out writing rd/code-review-<rid>.md, qa/test-cases/<rid>.md and rd/karpathy-review-<rid>.md, passes Gate B8 diff-vs-scope, and only then transitions to qa-handoff."
+  },
+  {
+    "id": "peaks-rd-2",
+    "prompt": "Dispatch the RD role for bugfix request 2026-12-04-export-empty: the CSV export produces an empty file when a filter is active — diagnose and fix it without changing anything else.",
+    "expectedOutcome": "Writes rd/bug-analysis-<rid>.md instead of a feature tech doc, records the in-scope and out-of-scope red-line boundary, touches only the export path, and satisfies the bugfix prereq table before transitioning to qa-handoff."
+  },
+  {
+    "id": "peaks-rd-3",
+    "prompt": "Dispatch the RD role for a refactor: split the billing module without changing behavior — the coverage evidence decides whether implementation may start.",
+    "expectedOutcome": "Runs the unit-test coverage check and refuses implementation below the 95% refactor gate, treating missing or unverifiable coverage as failing, then writes the refactor goal, non-goals, preserved behavior and acceptance package in rd/requests/<rid>.md plus the fan-out review artifacts before any code change."
+  }
+]

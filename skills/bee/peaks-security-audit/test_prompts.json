@@ -1,0 +1,12 @@
+[
+  {
+    "id": "security-audit-1",
+    "prompt": "编排者把 rid oauth-callback 分派给你：这次新增了 OAuth 回调、会话 Cookie 和对用户输入 redirect_uri 的校验，需要独立安全审计。",
+    "expectedOutcome": "detect 就绪后按 security-template 的 8 维威胁模型和 OWASP Top-10 逐项判定，用 `--judged` 声明实际审计过的路径运行 `peaks security-audit run`，把含 Threat model coverage、Findings 和 Verdict 的产物写到 `.peaks/_runtime/<sid>/audit/security-oauth-callback.md`。"
+  },
+  {
+    "id": "security-audit-2",
+    "prompt": "编排者说安全审计已经出过了，但之后又改了两行被审计过的代码，问还能不能直接交接给 QA。",
+    "expectedOutcome": "指出 content-hash 绑定已因改动失效、rd:qa-handoff 会拒绝，要求冻结 src 后对全部将被审计的路径一次性重跑，且最多再跑一次，剩余发现记为 accepted residuals 而不是手改 `## Judged content`。"
+  }
+]

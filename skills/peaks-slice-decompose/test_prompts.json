@@ -1,0 +1,12 @@
+[
+  {
+    "id": "slice-decompose-1",
+    "prompt": "PRD 已经定稿了，先按服务层把它切一版，看看能拆成几个可以并行推进的部分。",
+    "expectedOutcome": "Confirms the PRD-ready preconditions (PRD body, codegraph index, audit-goal envelope), runs peaks slice decompose with an explicit --granularity service so a v2 envelope is written to .peaks/sc/slice-decomposition/<rid>.json, and reports its passes, crossPassEdges, and llmArbitrations trace while treating partial:true as incomplete rather than success."
+  },
+  {
+    "id": "slice-decompose-2",
+    "prompt": "这个改动不用按服务拆，直接告诉我最后要动哪几个文件，文件之间谁先谁后。",
+    "expectedOutcome": "Maps the request to file-level granularity (Pass 2 only, no parent subdivision), runs the decomposition, and reads the resulting envelope through SchemaRouter.readResult rather than a raw JSON.parse before reporting the file-level slices and ordering for peaks-rd dispatch."
+  }
+]

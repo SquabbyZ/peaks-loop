@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ui-1",
+    "prompt": "编排者把 rid add-settings-page 的界面工作分派给你：要在现有后台里新增一个账户设置页，既没有 Figma 也没有产品截图，需要你来定风格方向。",
+    "expectedOutcome": "走全自动视觉质量路径确定风格方向与设计拨盘，写出 `.peaks/_runtime/<sessionId>/ui/design-draft.md`（含 `## Layout (ASCII wireframe)` 围栏块）和 `.peaks/_runtime/<sessionId>/ui/requests/<rid>.md`，通过 Gate A 与 Gate B 后才交接给 RD。"
+  },
+  {
+    "id": "ui-2",
+    "prompt": "编排者把 rid import-wizard 分派给你：产品文档附了 Figma 截图，希望照着实现一个三步导入向导。",
+    "expectedOutcome": "按原型保真规则复刻 Figma 的布局、颜色和组件选择而不自行发明风格，把与组件库默认值的偏差记为 implementation note，同样写出 design-draft 与 requests 两份产物并通过 Gate A/Gate B。"
+  }
+]

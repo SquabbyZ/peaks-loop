@@ -1,0 +1,17 @@
+[
+  {
+    "id": "peaks-race-design-1",
+    "prompt": "这个登录页第一屏看着很挤，标题和按钮都抢注意力，帮我把它调顺眼。",
+    "expectedOutcome": "Runs the slop audit and the five moves, picks one page-kind reference and states why, lets the person choose among three directions unless one is already settled, edits only that page, re-screenshots desktop and phone each round, and finishes on peaks design check when the repo has a design/ contract — treating blocked as an environment problem, never a pass."
+  },
+  {
+    "id": "peaks-race-design-2",
+    "prompt": "这个页面全是渐变、发光和大阴影，帮我按红线的过法把花活儿删掉，别重设计。",
+    "expectedOutcome": "Runs the slop audit as ordered single-axis passes (spacing, colour, icons, copy, type, layout, details, motion), deletes tells first, preserves aria-label, alt, visible labels and real state, and leaves a screen with nothing to cut untouched after checking the rendered screenshot."
+  },
+  {
+    "id": "peaks-race-design-3",
+    "prompt": "页面和它跳转之后的那个页面风格对不上，两个一起查一下再改。",
+    "expectedOutcome": "Splits the audit into one read-only reader per route, marks a failed reader ERROR rather than a pass, merges the route verdicts before any page edit, keeps every write single-threaded in this window, and runs the delivery gate for both routes when design/ exists."
+  }
+]

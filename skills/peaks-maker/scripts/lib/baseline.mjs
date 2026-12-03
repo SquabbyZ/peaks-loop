@@ -18,11 +18,20 @@ export const SCORE_TOLERANCE = 0.05;
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** `effect` / `composite` are optional (older baselines) but must be numbers or null. */
+function isValidOptionalNumber(value) {
+  return (
+    value === undefined || value === null || (typeof value === 'number' && Number.isFinite(value))
+  );
+}
+
 function isValidEntry(entry) {
   return (
     isObject(entry) &&
     typeof entry.score === 'number' &&
     Number.isFinite(entry.score) &&
+    isValidOptionalNumber(entry.effect) &&
+    isValidOptionalNumber(entry.composite) &&
     Array.isArray(entry.hardFindings) &&
     entry.hardFindings.every((finding) => typeof finding === 'string')
   );
@@ -63,18 +72,25 @@ export function readBaseline(path) {
   return parsed;
 }
 
+/** Effect and composite are recorded evidence; the ratchet below never reads them. */
 function baselineFor(skills) {
   const table = {};
   for (const skill of skills) {
     table[skill.key] = {
       score: skill.score,
+      effect: typeof skill.effectScore === 'number' ? skill.effectScore : null,
+      composite: typeof skill.composite === 'number' ? skill.composite : null,
       hardFindings: [...new Set(skill.hardFindings)].sort()
     };
   }
   return table;
 }
 
-/** Compare the measured skills with the baseline; returns human-readable failures. */
+/**
+ * Compare the measured skills with the baseline; returns human-readable
+ * failures. Only the L1 score and hard findings gate: `effect` / `composite`
+ * are recorded evidence, so a measurement can never move the ratchet.
+ */
 export function checkAgainstBaseline(skills, baseline) {
   const failures = [];
   if (baseline.rubricVersion !== RUBRIC_VERSION) {

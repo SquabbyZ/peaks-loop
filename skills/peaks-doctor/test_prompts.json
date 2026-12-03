@@ -7,7 +7,7 @@
   {
     "id": "doctor-from-finding",
     "prompt": "peaks doctor flagged L3:l3-memory-health. Generate an OpenSpec change record from it.",
-    "expectedOutcome": "Calls peaks openspec from-doctor --check-id L3:l3-memory-health; verifies the proposal.md was written; suggests next step (peaks-rd)."
+    "expectedOutcome": "Calls peaks openspec from-doctor --check-id L3:l3-memory-health. If the check already passes, reports CHECK_ALREADY_PASSING and refuses to fabricate a proposal; otherwise verifies proposal.md was written and suggests next step (peaks-rd)."
   },
   {
     "id": "doctor-only-audit",

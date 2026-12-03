@@ -4,17 +4,20 @@
  *
  * Usage:
  *   node skills/peaks-maker/scripts/score.mjs <skill-dir> [--json]
+ *     [--measurements <file-or-dir>]
  *   node skills/peaks-maker/scripts/score.mjs --all <skills-root> [--json]
- *     [--check | --update] [--baseline <path>] [--force]
+ *     [--check | --update] [--baseline <path>] [--measurements <dir>] [--force]
  *
- * Exit codes: 0 success, 1 check/argument failure, 2 unexpected error.
+ * Exit codes: 0 success, 1 check/argument/measurement failure, 2 unexpected error.
  *
- * The scorer is static by construction: no LLM, no network, no judge. The
- * baseline ratchet records existing debt and refuses new debt; it never decides
- * keep/revert (that is L2, paired evaluation, a later slice).
+ * The L1 scorer is static by construction: no LLM, no network, no judge.
+ * `--measurements` adds the measured-effect dimension (d8) from evidence the
+ * caller supplies; it never moves the L1 `score` or the ratchet. The baseline
+ * ratchet records existing debt and refuses new debt; it never decides
+ * keep/revert (that is L2, paired evaluation).
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
 import {
@@ -25,13 +28,15 @@ import {
   writeBaseline
 } from './lib/baseline.mjs';
 import { RUBRIC_VERSION, scoreSkill } from './lib/dimensions.mjs';
+import { MeasurementError, applyMeasurement, readMeasurementFile } from './lib/measure.mjs';
 import { findSkillDirectories, discoverSkillsRoot } from './lib/resources.mjs';
 import { formatAll, formatCheck, formatSingle, formatUpdate } from './lib/report.mjs';
 
 const USAGE = `Usage:
   node skills/peaks-maker/scripts/score.mjs <skill-dir> [--json]
+    [--measurements <file-or-dir>]
   node skills/peaks-maker/scripts/score.mjs --all <skills-root> [--json]
-    [--check | --update] [--baseline <path>] [--force]`;
+    [--check | --update] [--baseline <path>] [--measurements <dir>] [--force]`;
 
 class ArgumentError extends Error {}
 
@@ -48,13 +53,14 @@ const BOOLEAN_FLAGS = new Map([
 function argumentKind(arg) {
   if (BOOLEAN_FLAGS.has(arg)) return 'flag';
   if (arg === '--baseline') return 'baseline';
+  if (arg === '--measurements') return 'measurements';
   if (arg.startsWith('--')) return 'unknown';
   return 'positional';
 }
 
-function requireBaselinePath(argv, index) {
+function requirePathValue(argv, index, flag) {
   const value = argv[index];
-  if (value === undefined) throw new ArgumentError('--baseline requires a path');
+  if (value === undefined) throw new ArgumentError(`${flag} requires a path`);
   return value;
 }
 
@@ -79,6 +85,7 @@ function parseArgs(argv) {
     force: false,
     help: false,
     baseline: null,
+    measurements: null,
     target: null
   };
   const positionals = [];
@@ -86,8 +93,8 @@ function parseArgs(argv) {
     const arg = argv[index] ?? '';
     const kind = argumentKind(arg);
     if (kind === 'flag') options[BOOLEAN_FLAGS.get(arg)] = true;
-    else if (kind === 'baseline') {
-      options.baseline = requireBaselinePath(argv, index + 1);
+    else if (kind === 'baseline' || kind === 'measurements') {
+      options[kind] = requirePathValue(argv, index + 1, `--${kind}`);
       index += 1;
     } else if (kind === 'unknown') throw new ArgumentError(`unknown option: ${arg}`);
     else positionals.push(arg);
@@ -104,28 +111,71 @@ function readSkillText(skillDir) {
   return readFileSync(skillMd, 'utf8');
 }
 
-function scoreAll(root) {
-  const directories = findSkillDirectories(root);
-  if (directories.length === 0) throw new ArgumentError(`no SKILL.md found under ${root}`);
-  return directories.map(({ key, dir }) => ({
-    key,
-    ...scoreSkill({ skillDir: dir, skillsRoot: root, text: readSkillText(dir) })
-  }));
+/** Attach d8 when a measurement file exists; a null or missing file stays L1-only. */
+function measuredSkill(skill, file) {
+  if (file === null || !existsSync(file)) return skill;
+  return applyMeasurement(skill, readMeasurementFile(file, { expectedSkill: skill.key }));
 }
 
-function scoreOne(skillDir) {
-  const result = scoreSkill({
-    skillDir,
-    skillsRoot: discoverSkillsRoot(skillDir),
-    text: readSkillText(skillDir)
+/** The `--all` measurement root. A per-skill file may be absent; the root may not. */
+function resolveMeasurementDirectory(path) {
+  const directory = resolve(path);
+  if (!existsSync(directory)) {
+    throw new MeasurementError(`measurements directory not found: ${directory}`);
+  }
+  if (!statSync(directory).isDirectory()) {
+    throw new MeasurementError(`--all needs a measurements directory, not a file: ${directory}`);
+  }
+  return directory;
+}
+
+/** Single-skill measurement: the file itself, or `<dir>/<basename>.json`. */
+function resolveSingleMeasurementFile(path, skillDir) {
+  const target = resolve(path);
+  if (!existsSync(target)) throw new MeasurementError(`measurements not found: ${target}`);
+  if (!statSync(target).isDirectory()) return target;
+  const file = join(target, `${basename(skillDir)}.json`);
+  if (!existsSync(file)) throw new MeasurementError(`measurement not found: ${file}`);
+  return file;
+}
+
+function scoreAll(root, measurementsDir = null) {
+  const directories = findSkillDirectories(root);
+  if (directories.length === 0) throw new ArgumentError(`no SKILL.md found under ${root}`);
+  return directories.map(({ key, dir }) => {
+    const skill = {
+      key,
+      ...scoreSkill({ skillDir: dir, skillsRoot: root, text: readSkillText(dir) })
+    };
+    const file = measurementsDir === null ? null : join(measurementsDir, `${key}.json`);
+    return measuredSkill(skill, file);
   });
-  return { key: basename(skillDir), ...result };
+}
+
+function scoreOne(skillDir, measurementFile = null) {
+  const skill = {
+    key: basename(skillDir),
+    ...scoreSkill({
+      skillDir,
+      skillsRoot: discoverSkillsRoot(skillDir),
+      text: readSkillText(skillDir)
+    })
+  };
+  return measuredSkill(skill, measurementFile);
+}
+
+/** True when at least one skill carried a usable measurement. */
+function anyMeasured(skills) {
+  return skills.some((skill) => skill.effectMeasured === true);
 }
 
 function jsonSkills(skills) {
   return skills.map((skill) => ({
     key: skill.key,
     score: skill.score,
+    effectScore: skill.effectScore ?? null,
+    effectMeasured: skill.effectMeasured === true,
+    composite: skill.composite ?? null,
     dimensions: skill.dimensions,
     findings: skill.findings,
     hardFindings: skill.hardFindings,
@@ -159,7 +209,7 @@ function runCheck(options, skills) {
     printJson({
       ok: failures.length === 0,
       rubricVersion: RUBRIC_VERSION,
-      effectMeasured: false,
+      effectMeasured: anyMeasured(skills),
       skills: jsonSkills(skills),
       check: { baseline: path, failures }
     });
@@ -193,7 +243,7 @@ function runUpdate(options, skills) {
     printJson({
       ok: true,
       rubricVersion: RUBRIC_VERSION,
-      effectMeasured: false,
+      effectMeasured: anyMeasured(skills),
       skills: jsonSkills(skills),
       update: { baseline: path, forced: options.force, violations }
     });
@@ -211,14 +261,16 @@ function run(argv) {
   }
   if (!existsSync(options.target)) throw new ArgumentError(`not found: ${options.target}`);
   if (options.all) {
-    const skills = scoreAll(options.target);
+    const measurementsDir =
+      options.measurements === null ? null : resolveMeasurementDirectory(options.measurements);
+    const skills = scoreAll(options.target, measurementsDir);
     if (options.check) return runCheck(options, skills);
     if (options.update) return runUpdate(options, skills);
     if (options.json) {
       printJson({
         ok: true,
         rubricVersion: RUBRIC_VERSION,
-        effectMeasured: false,
+        effectMeasured: anyMeasured(skills),
         skills: jsonSkills(skills)
       });
     } else {
@@ -226,12 +278,16 @@ function run(argv) {
     }
     return 0;
   }
-  const skill = scoreOne(options.target);
+  const measurementFile =
+    options.measurements === null
+      ? null
+      : resolveSingleMeasurementFile(options.measurements, options.target);
+  const skill = scoreOne(options.target, measurementFile);
   if (options.json) {
     printJson({
       ok: true,
       rubricVersion: RUBRIC_VERSION,
-      effectMeasured: false,
+      effectMeasured: anyMeasured([skill]),
       skills: jsonSkills([skill])
     });
   } else {
@@ -245,6 +301,9 @@ try {
 } catch (error) {
   if (error instanceof ArgumentError) {
     process.stderr.write(`score: ${error.message}\n${USAGE}\n`);
+    process.exitCode = 1;
+  } else if (error instanceof MeasurementError) {
+    process.stderr.write(`score: ${error.message}\n`);
     process.exitCode = 1;
   } else {
     process.stderr.write(`score: unexpected error: ${error?.stack ?? String(error)}\n`);

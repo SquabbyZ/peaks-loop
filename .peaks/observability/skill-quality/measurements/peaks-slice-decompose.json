@@ -1,0 +1,9 @@
+{
+  "skill": "peaks-slice-decompose",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "2026-12-03T17:56:37.000Z",
+  "prompts": [
+    { "id": "slice-decompose-1", "verdict": "win", "dryRun": false },
+    { "id": "slice-decompose-2", "verdict": "win", "dryRun": false }
+  ]
+}

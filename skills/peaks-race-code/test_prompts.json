@@ -1,0 +1,17 @@
+[
+  {
+    "id": "peaks-race-code-1",
+    "prompt": "登录页勾了『记住我』，刷新后又被登出了，帮我把这个小问题直接修掉。",
+    "expectedOutcome": "Runs the lane probe first, edits the source directly in this window when mustHandoff is false (handing off to peaks-code when it is true), runs the scoped test plus the shared acceptance-gate check, and writes .peaks/_runtime/<sessionId>/race/<rid>.md with the four proofs and one revertible commit."
+  },
+  {
+    "id": "peaks-race-code-2",
+    "prompt": "顺手把这三个互不相干的小毛病一起处理了：导出按钮点了没反应、列表里的日期显示成 UTC、设置页保存后没有提示。",
+    "expectedOutcome": "Recognises the batch trigger, spawns one read-only diagnosis per item, derives disjoint file sets for topology, fixes each item with its own scoped test, and runs the single shared acceptance gate once before writing the unified record under .peaks/_runtime/<sessionId>/race/."
+  },
+  {
+    "id": "peaks-race-code-3",
+    "prompt": "有四五个文件各有一处文案错别字，彼此不挨着，能不能并行改完？",
+    "expectedOutcome": "Requires the probe's mustHandoff to be false, dispatches nodes with declared files[] on the fast lane (refusing FAST_LANE_FILES_REQUIRED or FAST_LANE_FILES_OVERLAP before any work), proves with peaks sub-agent verify-files that no write escaped, and makes one commit from this window only."
+  }
+]

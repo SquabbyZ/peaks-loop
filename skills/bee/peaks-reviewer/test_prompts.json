@@ -1,0 +1,12 @@
+[
+  {
+    "id": "reviewer-1",
+    "prompt": "编排者要在 rd 实现完成后给 rid add-webhook 加一道独立的第三方评审，用来抵消单一模型自评的盲点。",
+    "expectedOutcome": "先跑 `peaks reviewer status` 确认已配置至少两个不同 modelFamily 的 provider，再跑 `peaks reviewer run --rid add-webhook --write`，把 schema 校验通过的 ReviewerEnvelope 写到 `.peaks/_runtime/<sessionId>/rd/third-party-review-add-webhook.json` 和同名 .md。"
+  },
+  {
+    "id": "reviewer-2",
+    "prompt": "编排者想要第二意见，但本机还没配 reviewer provider，让你先把这道评审跑起来。",
+    "expectedOutcome": "`peaks reviewer status` 报告 no-section 或 insufficient-providers 并在 nextActions 给出修复命令，LLM 代用户运行 `peaks reviewer config` 配好至少两个 provider；配置完成前跳过结果必须以 passed:false + gateAction:'warn' 呈现，绝不报成 pass。"
+  }
+]

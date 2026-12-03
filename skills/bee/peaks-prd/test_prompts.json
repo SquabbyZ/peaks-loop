@@ -1,0 +1,12 @@
+[
+  {
+    "id": "peaks-prd-1",
+    "prompt": "Dispatch the PRD role for request 2026-12-04-enterprise-sso: enterprise tenants need to sign in through their own identity provider, and RD needs a product baseline before planning.",
+    "expectedOutcome": "Anchors presence, runs the project knowledge and project-scan gate, writes .peaks/_runtime/<sessionId>/prd/requests/<rid>.md with all seven required sections plus the four calibration blocks, and after user confirmation writes the sha256-locked prd/handoff-<rid>.md; handoff waits on Gate A and Gate B's state: confirmed-by-user."
+  },
+  {
+    "id": "peaks-prd-2",
+    "prompt": "Dispatch the PRD role for request 2026-12-04-checkout-revamp from this Feishu document — the product team keeps the requirement there, and the link needs a tenant login.",
+    "expectedOutcome": "Uses peaks feishu doc read or the headed Playwright browser, writes every source snapshot under .peaks/_runtime/<sessionId>/prd/source/ and never the project root, surfaces a login, CAPTCHA, SSO or MFA wall through AskUserQuestion instead of silently skipping, then writes the request artifact and the immutable handoff."
+  }
+]

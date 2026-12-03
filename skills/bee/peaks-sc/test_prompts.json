@@ -1,0 +1,12 @@
+[
+  {
+    "id": "sc-1",
+    "prompt": "编排者把 rid billing-refactor 的变更控制交给你：openspec/changes/billing-refactor/tasks.md 已经存在，实现和 QA 都做完了，需要划提交边界并留下可追溯证据。",
+    "expectedOutcome": "用 `peaks openspec to-rd` 从 tasks.md 推导每个标题一个提交边界，记录 impact/retention/validate/boundary 并写出 `.peaks/_runtime/<sessionId>/sc/change-control/<rid>.md`，Gate A 确认文件存在且 Gate B 看到引用该 change-id 的提交后才声明完成。"
+  },
+  {
+    "id": "sc-2",
+    "prompt": "编排者把 rid cli-flags 的变更控制交给你：这个仓库没有 openspec/ 目录，但改动已经做完了，还需要提交边界和回滚依据。",
+    "expectedOutcome": "走 git diff 回退路径按模块或功能分组推导提交边界，在 change-control 记录里注明边界来自 git diff 而非 OpenSpec，且未经明确授权不做 git push 或外部 artifact 同步。"
+  }
+]

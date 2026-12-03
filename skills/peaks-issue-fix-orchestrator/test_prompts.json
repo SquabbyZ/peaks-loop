@@ -1,0 +1,17 @@
+[
+  {
+    "id": "issue-fix-orchestrator-1",
+    "prompt": "帮我对 NousResearch/hermes-agent 做个 dogfood，修 30 个 open issue，然后准备好 PR。",
+    "expectedOutcome": "Surveys three pages of open issues into 01-issue-survey.md with the rubric skip list, mines merged reference PRs into 02-reference-pr-summary.md, fixes each candidate on its own fix/<N>-<slug> branch with the Repository and AI-modified commit body, and writes one prs/<N>.md per issue plus push-all-prs.sh without running it or pushing."
+  },
+  {
+    "id": "issue-fix-orchestrator-2",
+    "prompt": "先别动代码，我只想看看这个仓库哪些 issue 适合练手、哪些必须跳过。",
+    "expectedOutcome": "Takes the survey-only form, producing 01-issue-survey.md with the difficulty classification and the explicitly-skipped rubric list and no commits, branches, PR bodies, or submit script."
+  },
+  {
+    "id": "issue-fix-orchestrator-3",
+    "prompt": "这个仓库的 issue 太多了，我想按简单、中等、困难分三批来修，你帮我定个批次方案。",
+    "expectedOutcome": "Presents the bucket-size choices through AskUserQuestion, maps the pick to simple, medium, and hard batches, and drives the per-batch fix on per-issue branches with the AI-modified declaration while keeping main at upstream HEAD (RL-8)."
+  }
+]

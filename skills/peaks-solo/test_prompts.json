@@ -1,0 +1,12 @@
+[
+  {
+    "id": "solo-1",
+    "prompt": "我想做个能自动整理会议记录的小工具，你帮我看看这事该怎么弄。",
+    "expectedOutcome": "Judges the request semantically as product-discovery work, cross-checks it with `peaks skill search`, and routes it to the peaks-idea lane (or peaks-race-idea when it is a single need) through a plain-language handoff, leaving all implementation to that leaf and writing no files itself."
+  },
+  {
+    "id": "solo-2",
+    "prompt": "Bun 和 Node 现在到底该怎么选，帮我调研一下。",
+    "expectedOutcome": "Finds no dedicated leaf, treats the ask as research through the three-way first-step pick, runs the read-only self-planned fallback with WebSearch, then offers the four-option sediment AskUserQuestion — writing nothing except a `peaks memory extract` the user explicitly picks."
+  }
+]

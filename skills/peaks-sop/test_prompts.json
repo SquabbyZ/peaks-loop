@@ -1,0 +1,17 @@
+[
+  {
+    "id": "sop-1",
+    "prompt": "我每周发公众号有一套固定流程：先写完稿，编辑看一遍提意见，改完才能发布，中间哪一步都不能跳。帮我把这套流程做成能卡住我的那种规范。",
+    "expectedOutcome": "Interviews the user for ordered phases, reduces each guard condition to a file-exists, grep, or command gate, scaffolds with peaks sop init, and writes the phases and gates into the sop.json manifest plus registrable SKILL.md under .peaks/sops/<sop-id>/, registering only after peaks sop lint returns ok:true."
+  },
+  {
+    "id": "sop-2",
+    "prompt": "这个流程光写下来没用，我要的是就算我顺口让它跳过，它也真的过不去。",
+    "expectedOutcome": "Declares guards in sop.json binding the irreversible action to its guarded phase, explains the command-gate --allow-commands posture, and offers the opt-in peaks hooks install so the PreToolUse hook denies that action while the gate fails, without writing settings.json itself."
+  },
+  {
+    "id": "sop-3",
+    "prompt": "之前建的那个发布流程出问题了，明明该放行的时候它一直拦着，帮我看看是门禁配错了还是文件没对上。",
+    "expectedOutcome": "Re-lints the existing manifest to separate a fail from a blocked verdict, re-checks the named gate against the project with peaks sop check, and fixes sop.json before re-running peaks sop lint rather than declaring the SOP works from memory."
+  }
+]

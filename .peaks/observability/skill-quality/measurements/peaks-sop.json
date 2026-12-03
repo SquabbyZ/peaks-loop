@@ -1,0 +1,9 @@
+{
+  "skill": "peaks-sop",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "2026-12-03T17:59:26.000Z",
+  "prompts": [
+    { "id": "sop-1", "verdict": "win", "dryRun": false },
+    { "id": "sop-2", "verdict": "win", "dryRun": false }
+  ]
+}

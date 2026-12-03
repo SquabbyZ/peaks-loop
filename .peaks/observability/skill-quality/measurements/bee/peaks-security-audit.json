@@ -1,0 +1,9 @@
+{
+  "skill": "bee/peaks-security-audit",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "2026-12-03T17:59:33.000Z",
+  "prompts": [
+    { "id": "security-audit-1", "verdict": "win", "dryRun": false },
+    { "id": "security-audit-2", "verdict": "win", "dryRun": false }
+  ]
+}
