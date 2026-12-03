@@ -1,7 +1,7 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-03",
-  "generatedAt": "2026-12-03T18:01:55.753Z",
+  "generatedAt": "2026-12-03T18:29:59.027Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 82.9,
@@ -22,16 +22,16 @@
     },
     "bee/peaks-qa": {
       "score": 92.2,
-      "effect": null,
-      "composite": null,
+      "effect": 10,
+      "composite": 94,
       "hardFindings": [
         "cli-verb-bypass: line 287 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --source access-repo --json` and `--source mcp-server --json` before recommending browser or val) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)"
       ]
     },
     "bee/peaks-rd": {
       "score": 87.5,
-      "effect": null,
-      "composite": null,
+      "effect": 10,
+      "composite": 90.4,
       "hardFindings": []
     },
     "bee/peaks-reviewer": {
@@ -54,8 +54,8 @@
     },
     "bee/peaks-txt": {
       "score": 87.5,
-      "effect": null,
-      "composite": null,
+      "effect": 10,
+      "composite": 90.4,
       "hardFindings": [
         "cli-verb-bypass: line 245 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --json` before recommending memory or context-management resources.) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)"
       ]
@@ -110,8 +110,8 @@
     },
     "peaks-final-review": {
       "score": 92.2,
-      "effect": null,
-      "composite": null,
+      "effect": 10,
+      "composite": 94,
       "hardFindings": []
     },
     "peaks-ide": {
@@ -148,8 +148,8 @@
     },
     "peaks-race-code": {
       "score": 92.2,
-      "effect": null,
-      "composite": null,
+      "effect": 10,
+      "composite": 94,
       "hardFindings": []
     },
     "peaks-race-design": {

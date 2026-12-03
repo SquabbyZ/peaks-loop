@@ -1,0 +1,8 @@
+{
+  "skill": "bee/peaks-txt",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "2026-12-03T18:27:59.000Z",
+  "prompts": [
+    { "id": "txt-1", "verdict": "win", "dryRun": false }
+  ]
+}
