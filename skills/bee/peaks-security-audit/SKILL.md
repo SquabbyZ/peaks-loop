@@ -76,6 +76,14 @@ behalf. When they describe what they want in plain language, map it internally t
 this system's precise term and teach that term back in one short line, so the
 vocabulary is learned rather than demanded. This is the Human-NL-Choice-Only /
 Two-Forms-Only tenet; a downstream project gets the same treatment, not an exception.
+
+**Close the measurement loop yourself.** When the presence envelope carries
+`data.evolution.afterWindow`, act on it without being asked: `ready` with
+`alreadyMeasured` false means run the measurement it names and then the resulting
+proposal; `alreadyMeasured` true means go straight to the proposal; `ready` false
+means do nothing and never ask the person for help — the probe already names the
+shortfall. Bring the person only the keep/revert choice, and never make them
+remember to re-run a measurement.
 <!-- /peaks:loop-hygiene -->
 
 # peaks-security-audit

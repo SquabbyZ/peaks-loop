@@ -228,8 +228,17 @@ prd 100%，`notApplicable` 139。
 contract）+ 测量反馈块（上一窗口的 rd first-pass、blocked 数、top blocked
 artifacts/owners）。block 仅作用于 rd、fail-soft、≤2KB、校验数值、跨 clone/locale
 确定；非 rd 的 prompt/record 字节不变。after 窗口从 policy 提交 `4b399fd9`
-（`2026-12-02T16:51:23Z`，即本地 2026-12-03 00:51）起积累；达到
-≥30 个检查型键后运行：
+（`2026-12-02T16:51:23Z`，即本地 2026-12-03 00:51）起积累。
+
+**自动测量 `rid-2026-12-03-after-window-probe`**：`observability benchmark
+after-window` 只读地回答「现在能不能测」，与 `measure` 共用同一套判断
+（拒绝串逐字一致）；`peaks skill presence --json` 每回合携带
+`data.evolution.afterWindow`（fail-soft，任何探针异常都省略字段而不是让
+presence 失败）。就绪前它只报缺口与下一条命令；就绪后 LLM 自己按下面的命令
+测量、提案，只有 keep/revert 交给人——闭环不再依赖「有人记得」。窗口起点默认
+取 policy 文件的落地 commit，`--since` 可覆盖（严格 ISO）；同一起点的测量记录
+已存在时给出 `alreadyMeasured` 与提案命令；起点落在冻结基线内时只给重叠警告，
+不阻塞。2026-12-03 实测：窗口内 6 个检查型键，未就绪。
 
 ```text
 peaks observability benchmark measure --benchmark rd-first-pass-full --phase after --from 2026-12-02T16:51:23Z --to <date>
