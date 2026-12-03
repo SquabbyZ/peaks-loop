@@ -36,8 +36,9 @@ For each prompt in the skill's `test_prompts.json` (2–3 of them):
 
 ## Record
 
-Write one JSON file per skill, keyed by the skill's tree-relative name
-(`peaks-code`, `bee/peaks-rd`), under the project's observability directory:
+Write one JSON file per skill, keyed by the skill's tree-relative name (for
+example peaks-code or bee/peaks-rd), under the project's observability
+directory:
 
 ```json
 {
