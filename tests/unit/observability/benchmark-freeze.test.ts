@@ -27,6 +27,11 @@ import {
   BENCHMARK_SAMPLING_RULE,
   BENCHMARK_SCHEMA_VERSION
 } from '~/src/services/observability/benchmark-spec.js';
+import {
+  roleRowsOf,
+  round2,
+  splitKeysByTime
+} from '~/src/services/observability/benchmark-split.js';
 import { BenchmarkError, type BenchmarkKey } from '~/src/services/observability/benchmark-types.js';
 import { declareDimensions } from '../_setup/4dim-template.js';
 import { check, cleanupRoots, makeRoot, seedStream, streamOf } from './first-pass-fixture.js';
@@ -50,6 +55,10 @@ declareDimensions(
 
 function keyId(key: BenchmarkKey): string {
   return `${key.rid}\u0000${key.state}`;
+}
+
+function keyOf(rid: string, firstPass: boolean, role = 'rd'): BenchmarkKey {
+  return { rid, state: 'qa-handoff', role, firstPass, at: '2026-11-01T00:00:00.000Z' };
 }
 
 /** The code a typed benchmark failure carries, or a test failure if none raised. */
@@ -382,5 +391,73 @@ describe('Scenario: integration — the artifact is tracked and reread by id', (
 
     expect(artifact.baseline.measured.keys).toBe(40);
     expect(artifact.window).toEqual({ from: null, to: null });
+  });
+});
+
+describe('Scenario: behavior — the summary helpers the benchmark is scored with', () => {
+  it('when a rate has a third decimal, should round it to two decimals', () => {
+    // given: values on both sides of one half-hundredth
+    // when:  round2 scales and rounds each
+    // then:  the result carries at most two decimals
+    expect(round2(0.125)).toBe(0.13);
+    expect(round2(0.124)).toBe(0.12);
+  });
+
+  it('when no keys are supplied, should report zero rates rather than NaN', () => {
+    // given: an empty key set
+    // when:  the split summarizes it
+    // then:  every count, rate and score is a zero number
+    const { evaluation, holdout } = splitKeysByTime([]);
+    expect(evaluation).toEqual({
+      keys: [],
+      keysCount: 0,
+      firstPass: 0,
+      blocked: 0,
+      firstPassRate: 0,
+      score: 0
+    });
+    expect(holdout).toEqual({
+      keys: [],
+      keysCount: 0,
+      firstPass: 0,
+      blocked: 0,
+      firstPassRate: 0,
+      score: 0
+    });
+  });
+
+  it('when some keys are blocked, should count only the passing ones', () => {
+    // given: five keys with one blocked, in an order that puts it in evaluation
+    // when:  the split summarizes them
+    // then:  the first-pass, blocked and score fields follow the keys
+    const keys = [
+      keyOf('a', true),
+      keyOf('b', true),
+      keyOf('c', false),
+      keyOf('d', true),
+      keyOf('e', true)
+    ];
+    const { evaluation, holdout } = splitKeysByTime(keys);
+    expect(evaluation.keysCount).toBe(4);
+    expect(evaluation.firstPass).toBe(3);
+    expect(evaluation.blocked).toBe(1);
+    expect(evaluation.firstPassRate).toBe(0.75);
+    expect(evaluation.score).toBe(7.5);
+    expect(holdout.keysCount).toBe(1);
+  });
+
+  it('when role key counts tie, should order roles by name rather than first sight', () => {
+    // given: two qa keys seen first and two prd keys seen later
+    // when:  the role rows are derived
+    // then:  descending keys leave a tie that the role name decides
+    const rows = roleRowsOf([
+      keyOf('qa-1', true, 'qa'),
+      keyOf('qa-2', false, 'qa'),
+      keyOf('prd-1', true, 'prd'),
+      keyOf('prd-2', true, 'prd')
+    ]);
+    expect(rows.map((row) => row.role)).toEqual(['prd', 'qa']);
+    expect(rows[0]).toEqual({ role: 'prd', keys: 2, firstPass: 2, blocked: 0, firstPassRate: 1 });
+    expect(rows[1]).toEqual({ role: 'qa', keys: 2, firstPass: 1, blocked: 1, firstPassRate: 0.5 });
   });
 });

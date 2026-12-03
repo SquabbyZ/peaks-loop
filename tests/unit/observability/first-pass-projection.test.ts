@@ -412,6 +412,42 @@ describe('Scenario: integration — the recorded streams classify without loss',
   });
 });
 
+describe('Scenario: behavior — role rows order by key count and then by name', () => {
+  it('when role key counts tie, should order roles by name rather than first sight', () => {
+    // given: a qa key seen first and a prd key seen later, with one key each
+    // when:  the projection builds the role rows
+    // then:  the name decides the order, not the stream order
+    const artifact = project([
+      streamOf([
+        check('rid-qa', 'qa-handoff', true, { role: 'qa', ts: '2026-12-02T00:00:00.000Z' }),
+        check('rid-prd', 'qa-handoff', true, { role: 'prd', ts: '2026-12-02T00:00:01.000Z' })
+      ])
+    ]);
+
+    expect(artifact.roles.map((row) => row.role)).toEqual(['prd', 'qa']);
+  });
+});
+
+describe('Scenario: behavior — the unmeasured share sums both key-level reasons', () => {
+  it('when both key reasons are present, should count their sum for the verdict', () => {
+    // given: thirty measured keys, eight move-only keys and one session-ended block
+    // when:  the projection computes the unmeasured share
+    // then:  the sum of both reasons pushes the verdict to insufficient-data
+    const events = passingKeys('rd', 30, 30);
+    for (let i = 0; i < 8; i += 1) {
+      events.push(move(`move-only-${String(i)}`, 'implemented', stamp(40 + i)));
+    }
+    events.push(check('rid-ended', 'qa-handoff', false, { ts: stamp(60) }));
+    const artifact = project([streamOf(events)]);
+
+    expect(artifact.unmeasured.keys).toEqual([
+      { reason: 'prereq-not-evaluated', count: 8 },
+      { reason: 'session-ended', count: 1 }
+    ]);
+    expect(artifact.verdict).toBe('insufficient-data');
+  });
+});
+
 function stamp(index: number): string {
   return new Date(Date.UTC(2026, 11, 1, 0, 0, index)).toISOString();
 }
