@@ -18,7 +18,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { freezeBenchmark } from '~/src/services/observability/benchmark-artifact.js';
 import { hashWithoutField } from '~/src/services/observability/benchmark-hash.js';
-import { measureBenchmark } from '~/src/services/observability/benchmark-measurement.js';
+import {
+  evaluateBenchmarkWindow,
+  measureBenchmark
+} from '~/src/services/observability/benchmark-measurement.js';
 import {
   readMeasurementRecord,
   verifyMeasurement
@@ -207,6 +210,33 @@ describe('Scenario: behavior — the after window is rescored under the frozen r
     } catch (error) {
       expect((error as BenchmarkError).code).toBe('BENCHMARK_NOT_FOUND');
     }
+  });
+});
+
+describe('Scenario: behavior — measure and the after-window probe share one evaluation', () => {
+  it('when the window is insufficient, should hand back the exact refusal measure raises', () => {
+    // given: a frozen benchmark and a twenty-key stream
+    // when:  the shared evaluation runs and measure consumes the same stream
+    // then:  the evaluation's message is byte-identical to measure's error
+    const root = makeRoot();
+    frozen(root);
+    const streams = [benchmarkStream({ count: 20, startMs: DEC_START_MS })];
+    const evaluation = evaluateBenchmarkWindow(streams);
+    let thrown = '';
+    try {
+      measureBenchmark(root, {
+        benchmarkId: BENCHMARK_ID,
+        phase: 'after',
+        from: DEC_FROM,
+        to: DEC_TO,
+        streams
+      });
+    } catch (error) {
+      thrown = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(evaluation.refusal).toBe('measured keys 20 < 30');
+    expect(evaluation.refusalMessage).toBe(thrown);
   });
 });
 

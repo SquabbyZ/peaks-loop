@@ -13,6 +13,7 @@ import {
 } from '../../../services/skills/presence-lease-resolver.js';
 import type { PresenceInactiveDiagnostic } from '../../../services/skills/presence-lease-selection.js';
 import { findProjectRoot } from '../../../services/config/config-safety.js';
+import { probePresenceAfterWindow } from '../../../services/observability/after-window-probe.js';
 import { ok } from 'peaks-loop-shared/result';
 
 import { addJsonOption, printResult, type ProgramIO } from '../../cli-helpers.js';
@@ -116,12 +117,25 @@ function presenceInactiveData(
   };
 }
 
+/**
+ * The optional after-window readiness field, on the ACTIVE envelope only. Any
+ * probe failure omits it, so the per-turn read can never fail because a
+ * benchmark is unreadable or git is unavailable.
+ */
+function afterWindowField(projectRoot: string): Record<string, unknown> {
+  try {
+    const afterWindow = probePresenceAfterWindow(projectRoot);
+    return afterWindow === null ? {} : { evolution: { afterWindow } };
+  } catch {
+    return {};
+  }
+}
+
 function runSkillPresence(options: PresenceOptions, io: ProgramIO): void {
   const projectOption = canonicalizeProjectOption(options.project);
   const verdictRoot = projectOption ?? process.cwd();
-  const generatedConfig = generatedConfigNotice(
-    projectOption ?? findProjectRoot(process.cwd()) ?? process.cwd()
-  );
+  const projectRoot = projectOption ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const generatedConfig = generatedConfigNotice(projectRoot);
   const presence = getSkillPresence(projectOption);
   if (presence === null) {
     // Inactive is a diagnostic, not an optimistic default: the anchor fields
@@ -144,14 +158,16 @@ function runSkillPresence(options: PresenceOptions, io: ProgramIO): void {
   const parts = { verdict, generatedConfig };
   // `--check-stale` gives both pieces of info in one invocation; the
   // presence itself is returned UNCHANGED — it is a read-only flag.
-  const data =
-    options.checkStale === true
+  const data = {
+    ...(options.checkStale === true
       ? presenceStaleData(
           presence,
           checkStalePresence({ projectRootOverride: projectOption }),
           parts
         )
-      : presenceActiveData(presence, parts);
+      : presenceActiveData(presence, parts)),
+    ...afterWindowField(projectRoot)
+  };
   printResult(
     io,
     ok('skill.presence', data, generatedConfig.warnings, verdict.nextActions),

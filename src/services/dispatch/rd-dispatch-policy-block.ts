@@ -73,7 +73,7 @@ function benchmarkDirectory(projectRoot: string): string {
  * when the directory has none. Name order — not mtime — is the selection rule,
  * so a fresh clone and a long-lived checkout pick the same artifact.
  */
-function selectedBenchmarkPath(directory: string): string | null {
+export function selectedBenchmarkPath(directory: string): string | null {
   let names: string[] = [];
   try {
     names = readdirSync(directory);

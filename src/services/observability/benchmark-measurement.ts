@@ -43,7 +43,10 @@ const MEASUREMENT_RELATIVE_DIR = 'observability/measurements';
 
 const SHARE_SCALE = 10000;
 
-function benchmarkMeasurementPath(args: {
+/** The runtime tree a record lands in when no canonical session is bound. */
+export const UNKNOWN_SESSION_ID = 'unknown-sid';
+
+export function benchmarkMeasurementPath(args: {
   projectRoot: string;
   sessionId: string;
   benchmarkId: string;
@@ -102,6 +105,37 @@ export function buildMeasurementBody(args: {
   };
 }
 
+export type BenchmarkWindowEvaluation = {
+  /** The scan every reader of this window shares. */
+  readonly scan: BenchmarkWindowScan;
+  /** Why the window is insufficient-data, or null when it is measurable. */
+  readonly refusal: string | null;
+  /** The exact message `measureBenchmark` raises for `refusal`, or null. */
+  readonly refusalMessage: string | null;
+};
+
+/**
+ * Scan a supply of streams under the frozen rule and ask the first-pass spec
+ * whether the window is measurable. Read-only by construction: it takes the
+ * streams it was handed and returns a verdict. The measure writer and the
+ * after-window probe both call this, so the two cannot disagree on readiness.
+ */
+export function evaluateBenchmarkWindow(
+  streams: readonly FirstPassStream[]
+): BenchmarkWindowEvaluation {
+  const scan = scanBenchmarkWindow(streams);
+  const refusal = insufficientDataReason({
+    measuredKeys: scan.measured.length,
+    unmeasuredKeys: scan.unmeasuredKeys,
+    spec: FIRST_PASS_SPEC
+  });
+  return {
+    scan,
+    refusal,
+    refusalMessage: refusal === null ? null : `measurement window is insufficient-data: ${refusal}`
+  };
+}
+
 function assertPhase(phase: BenchmarkPhase): void {
   if (phase !== 'before' && phase !== 'after') {
     throw new BenchmarkError(
@@ -126,27 +160,19 @@ export function measureBenchmark(
       ...(from !== null ? { from } : {}),
       ...(to !== null ? { to } : {})
     });
-  const scan = scanBenchmarkWindow(streams);
-  const refusal = insufficientDataReason({
-    measuredKeys: scan.measured.length,
-    unmeasuredKeys: scan.unmeasuredKeys,
-    spec: FIRST_PASS_SPEC
-  });
-  if (refusal !== null) {
-    throw new BenchmarkError(
-      'BENCHMARK_INSUFFICIENT_DATA',
-      `measurement window is insufficient-data: ${refusal}`
-    );
+  const evaluation = evaluateBenchmarkWindow(streams);
+  if (evaluation.refusalMessage !== null) {
+    throw new BenchmarkError('BENCHMARK_INSUFFICIENT_DATA', evaluation.refusalMessage);
   }
   const body = buildMeasurementBody({
     benchmarkId: options.benchmarkId,
     phase: options.phase,
     from,
     to,
-    scan
+    scan: evaluation.scan
   });
   const measurement: BenchmarkMeasurement = { ...body, contentHash: stableContentHash(body) };
-  const sessionId = getSessionIdCanonical(projectRoot) ?? 'unknown-sid';
+  const sessionId = getSessionIdCanonical(projectRoot) ?? UNKNOWN_SESSION_ID;
   const measurementPath = benchmarkMeasurementPath({
     projectRoot,
     sessionId,

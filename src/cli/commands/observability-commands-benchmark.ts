@@ -3,9 +3,11 @@
  *
  * `peaks observability benchmark freeze` writes the tracked benchmark artifact
  * under `.peaks/observability/benchmarks/`; `peaks observability benchmark
- * measure` writes a runtime measurement record under the session tree. The two
- * commands share the benchmark services so the split and scoring rule cannot
- * drift between the frozen baseline and its after-window rescore.
+ * measure` writes a runtime measurement record under the session tree; and
+ * `peaks observability benchmark after-window` reports whether that record can
+ * be taken now without writing anything. The commands share the benchmark
+ * services so the split and scoring rule cannot drift between the frozen
+ * baseline and its after-window rescore.
  */
 
 import type { Command } from 'commander';
@@ -22,6 +24,12 @@ import {
   type BenchmarkMeasureResult
 } from '../../services/observability/benchmark-measurement.js';
 import { BenchmarkError } from '../../services/observability/benchmark-types.js';
+import {
+  AFTER_WINDOW_POLICY_RELATIVE_PATH,
+  AfterWindowProbeError,
+  probeAfterWindow,
+  type AfterWindowProbeResult
+} from '../../services/observability/after-window-probe.js';
 import { resolveProjectRoot } from './observability-commands-queries.js';
 
 type FreezeOptions = {
@@ -37,6 +45,14 @@ type MeasureOptions = {
   phase: string;
   from?: string;
   to?: string;
+  project?: string;
+  json?: boolean;
+};
+
+type AfterWindowOptions = {
+  benchmark: string;
+  since?: string;
+  policy?: string;
   project?: string;
   json?: boolean;
 };
@@ -127,6 +143,42 @@ function runMeasure(io: ProgramIO, options: MeasureOptions): void {
   }
 }
 
+function runAfterWindow(io: ProgramIO, options: AfterWindowOptions): void {
+  const projectRoot = resolveProjectRoot(options.project);
+  try {
+    const result: AfterWindowProbeResult = probeAfterWindow({
+      projectRoot,
+      benchmarkId: options.benchmark,
+      ...(options.since !== undefined ? { since: options.since } : {}),
+      ...(options.policy !== undefined ? { policy: options.policy } : {})
+    });
+    // The readiness verdict, its refusal, the overlap warning and the next
+    // command all travel inside `data`, so one `--json` read is self-contained.
+    printResult(io, ok('observability.benchmark.after-window', result), options.json);
+  } catch (error) {
+    const code =
+      error instanceof BenchmarkError || error instanceof AfterWindowProbeError
+        ? error.code
+        : 'BENCHMARK_COMMAND_FAILED';
+    const nextActions =
+      code === 'AFTER_WINDOW_POLICY_NOT_COMMITTED' || code === 'AFTER_WINDOW_INVALID_SINCE'
+        ? ['Pass --since <iso> with the UTC instant the policy landed.']
+        : ['Verify the benchmark id and the policy path.'];
+    printResult(
+      io,
+      fail(
+        'observability.benchmark.after-window',
+        code,
+        getErrorMessage(error),
+        { projectRoot },
+        nextActions
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+  }
+}
+
 export function registerBenchmarkCommands(observability: Command, io: ProgramIO): void {
   const benchmark = observability
     .command('benchmark')
@@ -158,4 +210,19 @@ export function registerBenchmarkCommands(observability: Command, io: ProgramIO)
       .option('--to <iso>', 'inclusive upper bound; defaults to the benchmark window')
       .option('--project <path>', 'target project root (defaults to git root or cwd)')
   ).action((options: MeasureOptions) => runMeasure(io, options));
+
+  addJsonOption(
+    benchmark
+      .command('after-window')
+      .description(
+        "Report whether the after window can be measured now. The window starts at the policy file's landing commit (override with --since) and ends at the current UTC instant; the window is rescanned through the same rule as `measure` and nothing is written. Reports readiness, the exact refusal `measure` would raise, whether this window already has a record, and any overlap with the frozen baseline."
+      )
+      .requiredOption('--benchmark <id>', 'benchmark id written by `benchmark freeze`')
+      .option('--since <iso>', "window start; defaults to the policy file's landing commit")
+      .option(
+        '--policy <path>',
+        `tracked policy file whose landing commit starts the window (default ${AFTER_WINDOW_POLICY_RELATIVE_PATH})`
+      )
+      .option('--project <path>', 'target project root (defaults to git root or cwd)')
+  ).action((options: AfterWindowOptions) => runAfterWindow(io, options));
 }

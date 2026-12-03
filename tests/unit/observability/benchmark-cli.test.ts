@@ -193,3 +193,65 @@ describe('Scenario: a11y — an insufficient window says why', () => {
     expect(String(run.envelope['message'])).toContain('30');
   });
 });
+
+describe('Scenario: behavior — after-window reports readiness without writing', () => {
+  it('when the window is insufficient, should put the verdict and next command in data', async () => {
+    // given: a benchmark frozen over fifty November keys with a December end
+    // when:  after-window runs with an explicit December --since
+    // then:  its data names the shortfall, the overlap warning and the measure command
+    seedStream(root, keyEvents({ count: 50 }));
+    await runBenchmark([
+      'freeze',
+      '--id',
+      'bench-after-cli',
+      '--to',
+      '2026-12-05',
+      '--project',
+      root,
+      '--json'
+    ]);
+
+    const run = await runBenchmark([
+      'after-window',
+      '--benchmark',
+      'bench-after-cli',
+      '--since',
+      '2026-12-01T00:00:00Z',
+      '--project',
+      root,
+      '--json'
+    ]);
+    const data = dataOf(run.envelope);
+    const counts = data['counts'] as Record<string, unknown>;
+
+    expect(run.code).toBe(0);
+    expect(run.envelope['command']).toBe('observability.benchmark.after-window');
+    expect(data['ready']).toBe(false);
+    expect(counts['measuredKeys']).toBe(0);
+    expect(String(data['refusal'])).toContain('measured keys 0 < 30');
+    expect(data['overlapWithBaseline']).toBe(true);
+    expect(String((data['nextActions'] as string[])[0])).toContain('--project .');
+  });
+
+  it('when --since is malformed, should fail non-zero with the named code', async () => {
+    // given: a benchmark frozen over fifty keys
+    // when:  after-window receives a non-ISO --since
+    // then:  it exits non-zero with the since error code
+    seedStream(root, keyEvents({ count: 50 }));
+    await runBenchmark(['freeze', '--id', 'bench-after-bad', '--project', root, '--json']);
+
+    const run = await runBenchmark([
+      'after-window',
+      '--benchmark',
+      'bench-after-bad',
+      '--since',
+      '12/01/2026',
+      '--project',
+      root,
+      '--json'
+    ]);
+
+    expect(run.code).toBe(1);
+    expect(run.envelope['code']).toBe('AFTER_WINDOW_INVALID_SINCE');
+  });
+});
