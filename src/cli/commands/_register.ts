@@ -29,6 +29,7 @@ import { registerEccCommands } from './ecc-commands.js';
 import { registerEvolutionCommands } from './evolution-commands.js';
 import { registerEvidenceCommands } from './evidence-commands.js';
 import { registerFeedbackCommands } from './feedback-commands.js';
+import { registerFeishuCommands } from './feishu-commands.js';
 import { registerFinalReviewCommands } from './final-review-commands.js';
 import { registerFixtureCommands } from './fixture-commands.js';
 import { registerForkCommands } from './fork-commands.js';
@@ -135,6 +136,7 @@ const REGISTRATIONS: readonly Registration[] = [
   ['slice-commands', registerSliceCommands],
   ['sop-commands', registerSopCommands],
   ['feedback-commands', registerFeedbackCommands],
+  ['feishu-commands', registerFeishuCommands],
   ['fork-commands', registerForkCommands],
   ['impact-commands', registerImpactCommands],
   ['smoke-commands', registerSmokeCommands],
