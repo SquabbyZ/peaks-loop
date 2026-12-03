@@ -159,17 +159,15 @@ describe('Scenario: behavior — the installer enumerates both distributed skill
     expect(outside).toEqual([]);
   });
 
+  // The expected population is WALKED FROM THE TREE, never pinned as a
+  // literal: a pinned count or name list is a claim about a population that
+  // moves, and a stale one is exactly how a shipped skill goes unseen. The
+  // walk is independent of the enumeration under test, so comparing the two
+  // still has force.
   it('when the enumeration is counted, should hold the whole shipped skill set', () => {
     // given: the enumeration the installer would reconcile
     // when: it is compared with the documents on disk
-    // then: it holds every SKILL.md under the tree — no document is invisible
-    //       to the installer, and no candidate is a phantom
-    //
-    // The expected population is WALKED FROM THE TREE, never pinned as a
-    // literal: a pinned count or name list is a claim about a population that
-    // moves, and a stale one is exactly how a shipped skill goes unseen. The
-    // walk is independent of the enumeration under test, so comparing the two
-    // still has force.
+    // then: it holds every SKILL.md under the tree, and no candidate is a phantom
     const candidates = collectSkillCandidates(SKILLS_ROOT);
     const enumerated = candidates.map((candidate) => candidate.skillName).sort();
     const onDisk = skillNamesOnDisk(SKILLS_ROOT);

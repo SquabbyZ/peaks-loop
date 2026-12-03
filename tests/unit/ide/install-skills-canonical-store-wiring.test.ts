@@ -16,7 +16,7 @@
 //     and that does NOT drift when the package version changes;
 //   - the canonical entry is a REAL COPY (a directory, not a link) byte-equal to the
 //     package source — so the IDE links never need rebuilding on upgrade;
-//   - all 27 bundled skills arrive (18 top-level + 9 bee-level), FLAT in both
+//   - all bundled skills arrive (top-level and bee-level), FLAT in both
 //     locations (`skills/bee/peaks-rd` → `skills/peaks-rd`);
 //   - a second run rewrites nothing (no mtime moves) and reports the same set;
 //   - a REAL directory the user authored is left alone — the negative control that
@@ -48,7 +48,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
@@ -127,6 +127,26 @@ function candidatesIn(root: string): Candidate[] {
 }
 
 const SKILLS_ROOT = join(PACKAGE_ROOT, 'skills');
+
+/**
+ * Every skill under `root`, named by the parent directory of each `SKILL.md`.
+ *
+ * Walked from `fs` rather than pinned as a literal: the shipped skill set
+ * moves, and a stale count silently skips the skills added after it.
+ */
+function skillNamesOnDisk(root: string): string[] {
+  const names: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === 'SKILL.md') names.push(basename(dirname(full)));
+    }
+  };
+  walk(root);
+  return names.sort();
+}
+
 const TOP_LEVEL_CANDIDATES = candidatesIn(SKILLS_ROOT).filter(
   (candidate) => candidate.name !== 'bee'
 );
@@ -173,13 +193,15 @@ describe('Scenario: behavior — the installer points IDE entries at the canonic
     );
   });
 
-  it('when the installer runs against the real package, should place all 27 skills flat in both locations', () => {
-    // given: the bundled package ships 18 top-level skills and 9 bee-level skills
+  it('when the installer runs against the real package, should place all bundled skills flat in both locations', () => {
+    // given: the bundled package and the skill directories it ships
     // when: the installer links them into an IDE skills directory
     // then: every skill is present under its FLAT name in the store and in the IDE dir
-    expect(TOP_LEVEL_CANDIDATES).toHaveLength(18);
-    expect(BEE_CANDIDATES).toHaveLength(9);
-    expect(ALL_CANDIDATES).toHaveLength(27);
+    const onDisk = skillNamesOnDisk(SKILLS_ROOT);
+    expect(onDisk.length).toBeGreaterThan(0);
+    expect(TOP_LEVEL_CANDIDATES.length).toBeGreaterThan(0);
+    expect(BEE_CANDIDATES.length).toBeGreaterThan(0);
+    expect(ALL_CANDIDATES.map((candidate) => candidate.name).sort()).toEqual(onDisk);
 
     const result = mod.installBundledSkills({ targetRoot: IDE_SKILLS_DIR });
 
@@ -238,7 +260,7 @@ describe('Scenario: behavior — the installer points IDE entries at the canonic
     expect(result.skipped).toEqual(['peaks-code']);
     expect(lstatSync(userSkill).isSymbolicLink()).toBe(false);
     expect(readFileSync(join(userSkill, 'SKILL.md'), 'utf8')).toBe('# my own peaks-code\n');
-    expect(result.installed).toHaveLength(26);
+    expect(result.installed).toHaveLength(ALL_CANDIDATES.length - 1);
   });
 
   it('when the installer imports a sibling module, should ship that module in the tarball', () => {

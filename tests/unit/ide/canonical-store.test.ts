@@ -39,7 +39,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
@@ -67,6 +67,25 @@ const mod = (await import('../../../scripts/canonical-store.mjs')) as unknown as
 };
 
 const PACKAGE_ROOT = resolve(__dirname, '..', '..', '..');
+
+/**
+ * Every skill under `root`, named by the parent directory of each `SKILL.md`.
+ *
+ * Walked from `fs` rather than pinned as a literal: the shipped skill set
+ * moves, and a stale count silently skips the skills added after it.
+ */
+function skillNamesOnDisk(root: string): string[] {
+  const names: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === 'SKILL.md') names.push(basename(dirname(full)));
+    }
+  };
+  walk(root);
+  return names.sort();
+}
 
 /** One throwaway root for the whole file; nothing below it is the real home. */
 const FIXTURE_ROOT = mkdtempSync(join(tmpdir(), 'peaks-canonical-store-'));
@@ -299,10 +318,10 @@ describe('Scenario: behavior — link identity is decided by realpath, not by st
 });
 
 describe('Scenario: integration — the real shipped package', () => {
-  it('when every shipped skill is stored, should reproduce all 27 byte-identically', () => {
-    // given: the real package tree — 18 top-level skills and 9 bee-level ones
+  it('when every shipped skill is stored, should reproduce them all byte-identically', () => {
+    // given: the real package tree and the skill directories it ships
     // when: each one is stored canonically
-    // then: all 27 canonical copies exist and are byte-equal to the package source
+    // then: every canonical copy exists and is byte-equal to the package source
     const skillsRoot = join(PACKAGE_ROOT, 'skills');
     const sources: Array<{ name: string; sourcePath: string }> = [];
     for (const name of readdirSync(skillsRoot)) {
@@ -317,8 +336,10 @@ describe('Scenario: integration — the real shipped package', () => {
       sourcePath,
       ...mod.ensureCanonicalCopy({ kind: 'skills', name, sourcePath })
     }));
-    expect(sources).toHaveLength(27);
-    expect(stored).toHaveLength(27);
+    // The expected population is walked from the tree, never pinned as a
+    // literal, so a skill added later cannot be silently skipped.
+    expect(sources.map(({ name }) => name).sort()).toEqual(skillNamesOnDisk(skillsRoot));
+    expect(stored).toHaveLength(sources.length);
     for (const entry of stored) {
       const from = join(entry.sourcePath, 'SKILL.md');
       const to = join(entry.canonicalPath, 'SKILL.md');
