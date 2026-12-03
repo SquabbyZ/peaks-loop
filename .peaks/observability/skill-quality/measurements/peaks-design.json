@@ -1,8 +1,8 @@
 {
   "skill": "peaks-design",
   "rubricVersion": "2026-12-04",
-  "measuredAt": "2026-12-03T18:35:52.000Z",
+  "measuredAt": "2026-12-03T21:55:40.000Z",
   "prompts": [
-    { "id": "design-audit", "verdict": "loss", "dryRun": false }
+    { "id": "design-audit", "verdict": "win", "dryRun": false }
   ]
 }

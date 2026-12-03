@@ -1,7 +1,7 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-03",
-  "generatedAt": "2026-12-03T18:36:09.000Z",
+  "generatedAt": "2026-12-03T21:55:40.464Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 82.9,
@@ -91,9 +91,9 @@
       "hardFindings": []
     },
     "peaks-design": {
-      "score": 86.8,
-      "effect": 0,
-      "composite": 66.8,
+      "score": 93,
+      "effect": 10,
+      "composite": 94.6,
       "hardFindings": []
     },
     "peaks-doctor": {
@@ -180,8 +180,8 @@
     },
     "peaks-solo": {
       "score": 83.6,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 64.4,
       "hardFindings": []
     },
     "peaks-sop": {

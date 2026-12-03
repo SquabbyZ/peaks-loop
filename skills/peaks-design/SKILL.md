@@ -147,8 +147,13 @@ Delegated, and never done here:
 2. The LLM runs `peaks design status --project .` to decide whether the project is integrated.
 3. Not integrated: walk design init (the three user choices at spec §6.6), then let the user
    confirm the contract.
-4. Design audit: the LLM invokes `peaks design check` on the user's behalf. A `blocked` result
-   is handled by its reason — never skipped, never turned into a pass.
+4. Design audit: **the first action is `peaks design check`**, before any manual page
+   inspection — the LLM invokes it on the user's behalf. Report its three outcomes
+   distinctly: `not-applicable` (the project is not a UI project) is **not** `blocked`;
+   `blocked` means the engine, browser, URL trust or change set is missing and is handled by
+   its reason — never skipped, never turned into a pass; an empty `findings` list with null
+   drift is **not measured**, never "clean". A manual opinion never substitutes for the
+   command's verdict.
 5. Code change needed: dispatch `peaks sub-agent dispatch rd` with the contract, the paved
    road and the findings as hard constraints, then dispatch `peaks-qa` for verification.
 6. Delivery: `peaks design check --gate` writes the conformance evidence. Use
@@ -284,6 +289,12 @@ checklist.
 
 - Never return `pass` when the engine, the browser, URL trust or the change set is missing.
   `blocked` is not a pass.
+- **An audit always starts with `peaks design check`.** Do not inspect pages, reason about
+  drift or draft findings before that command has run; if it cannot run, say why and report
+  the reason. A manual audit is not a substitute for the engine's verdict.
+- **Do not conflate the engine's outcomes.** `not-applicable` (not a UI project) is not
+  `blocked`; `blocked` is reserved for a missing engine, browser, URL trust or change set;
+  empty `findings` with null drift is "not measured", never "clean".
 - Never write an observed outlier into the contract automatically.
 - Never require the user to type a CLI verb or hand-author evidence: the user picks or
   describes in natural language, and the LLM runs the CLI on the user's behalf.
