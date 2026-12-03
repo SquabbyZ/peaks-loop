@@ -1,7 +1,7 @@
 ---
 name: peaks-solo
 description: |
-  Dispatcher (分诊员) for the Peaks-Loop skill family. Use when the person describes a task in plain words and has no clear peaks-* skill in mind. peaks-solo reads the live pool with `peaks skill search` and routes to the matching lane — product discovery (peaks-idea / peaks-race-idea), design (peaks-design / peaks-race-design), code (peaks-code / peaks-race-code), content, project health, issue sweeps, skill capture (peaks-maker) — or falls back to self-planned read-only work when no lane fits, then offers to sediment the result. The person only speaks or picks; the LLM runs every command.
+  Dispatcher (分诊员) for the Peaks-Loop skill family. Use when the person describes a task in plain words and has no clear peaks-* skill in mind. peaks-solo routes by the request's meaning and the lane table, cross-checks the live pool with `peaks skill search`, and falls back to self-planned read-only work when no lane fits, then offers to sediment the result. The person only speaks or picks; the LLM runs every command.
 
   Triggers: 自然语言描述诉求且无明确 peaks-* skill 选择 / "帮我处理这个" / "我不知道该用哪个" / "随便都行" / "我想做点东西".
 
@@ -114,7 +114,7 @@ the work moves to another skill, hand the state over; never reset it.
 | **dispatcher** (peaks-solo,本 skill) | 看用户 NL → 查 skill 池 → 转交 / 自规划 → 问沉淀 | **不持有**(只调度,不实现) |
 | **orchestrator** (peaks-code / peaks-idea / peaks-design / peaks-content / peaks-doctor) | 看用户 NL → 走自己的跑道 runbook → 直接调 prd/rd/qa/ui/sc/txt 蜂群 → 沉淀 | **持有**(通过子蜂群间接持有) |
 
-**核心区分(HC-11 锁死):** peaks-solo 能看、能查、能转交、能跑通用工具(deep-search / WebSearch / Bash / Edit markdown)、能提议沉淀;**不能**写代码、**不能**写 PRD、**不能**跑发现或设计跑道、**不能**跑 vitest、**不能**改 Loop Engineering 资产(那是用户主权)。
+**核心区分(HC-11 锁死):** peaks-solo 能看、能查、能转交、能跑只读工具(deep-search / WebSearch / WebFetch / 只读 Bash)、能提议沉淀;**不能**写文件、**不能**写代码、**不能**写 PRD、**不能**跑发现或设计跑道、**不能**跑 vitest、**不能**改 Loop Engineering 资产(那是用户主权)。
 
 **与 peaks-* leaf 的关系:** peaks-solo 是新加的第三条入口,不替代任何 leaf。3.x / 4.x 老用户继续 `/peaks-code` / `/peaks-content` / `/peaks-doctor` 等,**老入口 0 改动**(HC-10)。
 
@@ -144,6 +144,16 @@ LLM 自身启动循环(如 Claude Code 启动新会话、resume 检测、auto-de
 
 用户 NL 表述是开放性、跨域、或者 LLM 无法判定属于哪个 peaks-* 域时(例如"帮我看下 GitHub trending top 10"),LLM 自己判断"这事没有专属 leaf",走 peaks-solo 兜底。
 
+### 2.4 入口边界(收窄)
+
+peaks-solo 只在三种情况接管:
+
+1. 用户不知道用哪个 skill;
+2. 请求跨域,或没有专属 leaf;
+3. 用户想连续跑(24h),但没指定跑道。
+
+用户已点名 skill、或请求明显属于单一跑道 → 直接进 leaf,不进 peaks-solo。这条边界防止 dispatcher 变成所有请求的默认门面。
+
 ---
 
 ## 3. Triage 决策流
@@ -152,22 +162,26 @@ peaks-solo 的 triage 流严格按以下伪代码执行:
 
 ```
 1. user NL → peaks-solo 触发
-2. 先扫 §3.3 快速映射表(产品 / 设计 / 代码 / 内容 / 健康 / 技能沉淀 …)
-3. peaks-solo 跑 peaks skill search --query "<NL>" → 拿到 candidates []
-4. if candidates.length == 0:
-     → 走自规划兜底(§4)
-5. if candidates.length == 1:
+2. LLM 语义判断:先判断请求的域(产品 / 设计 / 代码 / 内容 / 健康 / 技能 / 研究)
+   与粒度(完整跑道 or 快车道),从 §3.3 得到 1–3 个候选
+3. 抽 1–3 个短关键词(不是整句)跑 peaks skill search 做交叉验证
+   - search 的 top 命中与语义判断一致 → 采用
+   - 不一致或为空 → 以语义判断为准,并用一句话说明原因
+     (search 是 v1 整串 substring:整句 NL、中文、internal skill 都会漏)
+4. if 候选 == 0:
+     → 先问一次 §3.4 的三选一(产品想法 / 改代码 / 只是查资料)
+     → 用户选后进入对应 leaf,或走 §4 自规划
+5. if 候选 == 1:
      → 直接 Skill tool 调起该 skill(转交,无感)
-6. if candidates.length >= 2:
-     → 按命中强度取前 3 个 + "都不对" = 至多 4 个选项
-       (AskUserQuestion 每问最多 4 个选项,多出来的候选不进选项)
+6. if 候选 >= 2:
+     → 取前 3 个 + "都不对" = 至多 4 个选项(§3.1)
      → 用户选 → Skill tool 调起
-     → 用户选 "都不对,你直接帮我做" → 自规划兜底(§4)
+     → 选 "都不对,你直接帮我做" → 自规划兜底(§4)
 7. leaf 跑完 → leaf 内部自己处理 sediment(不重复问;HC-9)
 8. 自规划跑完 → 走 §5 沉淀提议
 ```
 
-**产品 / 设计请求先认跑道。** 出现"想法 / 需求 / 值不值得做 / 怎么设计 / 页面不对"一类词时,先判断是完整跑道还是快车道(§3.3),再进上面的 search;不要先搜成一个"代码任务"。
+**语义判断是路由权威,search 只是交叉验证。** 出现"想法 / 需求 / 值不值得做 / 怎么设计 / 页面不对"一类词时,先判断是完整跑道还是快车道(§3.3);整句 NL 不要直接交给 search——v1 的整串 substring 匹配对整句、中文和 internal skill 都会漏。
 
 ### 3.1 多候选 AskUserQuestion 模板(HC-9 锁死)
 
@@ -192,36 +206,45 @@ LLM **bail out**(返回控制权给用户,不调任何 leaf,不进自规划兜�
 
 ### 3.3 关键词 → leaf skill 快速映射
 
-完整关键词表见 `references/triage-decision-table.md`。下面是一屏常用映射:
+`references/triage-decision-table.md` 是**唯一全量来源**(含快车道、peaks-maker、peaks-audit 等)。下面 5 行是与之**逐字一致**的高频摘要,一条测试守着两边不漂移:
 
-| keyword | → leaf skill |
-|---|---|
-| code / 改 bug / 写功能 / 全流程 / 端到端 / 改 src | `/peaks-code` |
-| 小而清晰的改动 / "直接改,别走全流程" / 一个文件 | `/peaks-race-code` |
-| 产品想法 / 需求分析 / 需求梳理 / PRD 之前想清楚 / 多个需求 | `/peaks-idea` |
-| 单个需求值不值得做 / 怎么做 / 一句话需求 | `/peaks-race-idea` |
-| 设计治理 / UI 治理 / 设计系统 / 页面风格不一致 | `/peaks-design` |
-| 单个页面 / 组件快速改 UI / 这个页面看着不对 | `/peaks-race-design` |
-| 文档 / article / 内容 / 写稿 | `/peaks-content` |
-| 健康 / 体检 / audit 报告 | `/peaks-doctor` |
-| issue / 批量修 / sweep | `/peaks-issue-fix-orchestrator` |
-| SOP / 流程 / 工作流 | `/peaks-sop` |
-| 沉淀 skill / 导出 / 导入 / 克隆 / 技能包 | `/peaks-maker` |
-| 目标审计 / 6 维审计 / 先审目标再开工 | `/peaks-audit` |
-| 状态 / 进度 / 现在到哪 | `/peaks-status` |
-| 恢复 / 继续上次 | `/peaks-resume` |
-| 跑测试 / 测试覆盖 | `/peaks-test` |
-| IDE 配置 / hooks / 状态栏 | `/peaks-ide` |
+| keyword | → | leaf skill |
+|---|---|---|
+| code / 代码 / 改 bug / 写功能 / 全流程 / 端到端 / PR / 改 src | → | /peaks-code |
+| 产品想法 / 需求分析 / 需求梳理 / PRD 之前 / 多个需求 / 需求文档 | → | /peaks-idea |
+| 设计治理 / UI 治理 / 设计系统 / 页面风格不一致 | → | /peaks-design |
+| 文档 / article / blog / 内容 / 写稿 / 内容工作流 / 公众号 / 长文 | → | /peaks-content |
+| 健康 / health / 体检 / audit / 报告 / doctor report / 项目诊断 | → | /peaks-doctor |
+
+**internal skill 也在路由表里。** `peaks-doctor` 与 `peaks-ide` 是 `visibility: internal`,不在 search 的默认池里;表仍路由它们,这是有意的——分诊看的是"这件事该由谁做",不是"search 能不能搜到"。
 
 **飞书链接不是一条跑道。** 用户贴文档链接时,按链接内容的性质路由(产品需求 → idea 跑道,文章 → content 跑道),由该跑道通过 `peaks-feishu` 能力去读;peaks-solo 自己不去抓取。读不到时按该跑道的回退规则说明原因。
 
 **24h / 通宵一类词不改变路由。** 它们是 session 级状态(§5.3),不是 leaf 的参数。
 
+### 3.4 空结果先问一次(三选一)
+
+语义判断和 search 都给不出候选时,不要直接自规划——先确认请求的性质:
+
+```
+question: "这件事你更想先做哪一步?"
+options:
+  - "把产品想法想清楚(需求 / 范围 / 值不值得做)"
+  - "改代码或修一个问题"
+  - "只是查点资料 / 调研一下"
+  - "都不是,你直接帮我做"
+multiSelect: false
+```
+
+选第 1 项 → `/peaks-idea`(完整)或 `/peaks-race-idea`(单需求);选第 2 项 → `/peaks-code` 或 `/peaks-race-code`;选第 3 项 → 只读自规划(§4);选第 4 项 → 只读自规划(§4),但先说明你打算怎么做。
+
+**为什么问:** 零基础用户说不清 skill 名,但能判断"这是产品 / 代码 / 查资料";不问就会把产品请求送进只读自规划,和 §6 的 no-discovery 冲突。
+
 ---
 
 ## 4. 自规划兜底
 
-当 `peaks skill search` 返回 0 个候选,或用户选"都不对,你直接帮我做",LLM 走自规划:用通用工具(deep-search / WebSearch / Bash / Edit markdown)完成用户诉求。
+当语义判断与 search 都给不出 lane,且 §3.4 的用户选择是"查资料"时,LLM 走自规划:用只读工具(deep-search / WebSearch / WebFetch / 只读 Bash)完成研究。自规划**不写文件**;需要留下文档 → 转交 `/peaks-content`,需要变成可复用资产 → 转交 `/peaks-maker`。
 
 ### 4.1 允许工具清单
 
@@ -229,9 +252,10 @@ LLM **bail out**(返回控制权给用户,不调任何 leaf,不进自规划兜�
 |---|---|---|
 | `deep-search` skill | 信息查询 / 研究类(若已装) | 不主动 install |
 | `WebSearch` / `WebFetch` | 实时性高的查询(超过训练数据) | 内置工具 |
-| `Bash` | 数值计算 / 系统命令 / git 操作 | **不写 src/** 业务代码(那是 peaks-code 域) |
-| `Edit` / `Write` | 改 markdown / 改 yaml / 改 `.peaks/memory/` 文件 | **不改 `src/**` 业务代码**;**不改 `tests/**`**;**不改 `skills/**`** 任何 skill 文件(用户主权) |
-| `peaks memory extract` | 跑完提议沉淀 | 走现成 CLI,不重写 |
+| `Bash` | 数值计算 / 系统命令 / git 只读查询 | **只读**;不写文件、不改仓库 |
+| `peaks memory extract` | 用户选 (a) 沉淀时 | 走现成 CLI,不重写;这是自规划里唯一会写 `.peaks/memory` 的动作 |
+
+**自规划不写文件。** `src/**`、`tests/**`、`skills/**`、`docs/**` 与 `.peaks/**` 的内容文件都不由分诊员写;唯一例外是用户选了 (a) 之后的 `peaks memory extract`。
 
 完整 allowed + blocked 清单见 `references/fallback-tool-inventory.md`。
 
@@ -251,15 +275,15 @@ LLM **bail out**(返回控制权给用户,不调任何 leaf,不进自规划兜�
 question: "这次的结果要留下来吗?"
 options:
   - "记成一条经验,以后遇到类似情况自动参考(推荐)"
-  - "升级成团队规范 / 可复用资产,影响以后所有同类工作"
+  - "升级成团队规范 / 可复用资产(交给 peaks-maker)"
   - "先说说范围,再决定怎么记"
   - "不记了,这次结果用完就算"
 multiSelect: false
 ```
 
-**默认推荐 = 第一条**(普通 lesson / convention),LLM 必须给一段 NL 解释为什么推荐第一条或第二条,**不**允许默认推荐"不记了"。
+**默认推荐 = (a)**(普通 lesson / convention),LLM 必须给一段 NL 解释为什么推荐 (a) 或 (b),**不**允许默认推荐 (d)。
 
-**选项里不出现命令。** 用户看到的是结果的去向;真正的 `peaks memory extract --apply` / `peaks asset crystallize` 由 LLM 在用户选定后代跑(§5.2)。
+**选项里不出现命令。** 用户看到的是结果的去向;真正的 `peaks memory extract --apply` 由 LLM 在用户选定后代跑(§5.2)。
 
 完整 4-option 模板 + 触发条件矩阵见 `references/sediment-prompt-template.md`。
 
@@ -272,6 +296,8 @@ multiSelect: false
 | 用户主动说"沉淀这个" | **立即问** | `user_explicit` |
 | LLM 识别 ≥ 2 个 reuse signals | **附带 4-section brief 问** | `llm_suggested` |
 
+**(b) 的执行不在本 skill。** 用户选 (b) 后，分诊员把结果与上下文交给 `/peaks-maker`，由它走 SkillHub / 沉淀确认；分诊员不直接调 `peaks asset crystallize`。
+
 ### 5.3 24h 关键词:说明意图,不决定路由(rid-020b, updated 2026-12-03)
 
 24h 现在是 **session 级状态**,不是某个 leaf 的参数,也不改变分诊结果。`24h / 通宵 / 夜跑 / 通宵跑 / 夜机 / 不计成本 / 不停机` 只说明"想连续跑",任务本身照 §3.3 路由。
@@ -280,25 +306,26 @@ multiSelect: false
 
 | 状态 | peaks-solo 的动作 |
 |---|---|
-| 未激活 | 不主动进入。用户明确说 24h 时,用一次 AskUserQuestion 确认是否进入;选是,由 LLM 记录状态,用户不碰任何命令 |
-| 已激活,peaks-solo 是 driver | 继续分诊,正常转交;不重复征求已获得的许可 |
+| 未激活 | **不在分诊层问**。正常路由到 leaf,由 leaf 在自己的入口决定是否进入 24h;分诊员只把"用户想连续跑"随转交说明 |
+| 已激活,peaks-solo 是 driver | 不会发生(分诊员从不成为 24h driver);若遇到,移交时把 driver 交给 leaf |
 | 已激活,另一个 skill 是 driver | **不新开模式、不重置状态**。转交前由 LLM 运行 `peaks session 24h-mode claim --skill <目标 skill> --take-over`,把同一个状态交给 leaf,只改 driver 与 driverSince |
 
-**永远不要让用户"加一个 flag"或"在 leaf 入口加参数"。** 用户只说目标;24h 的开、关、移交都由 LLM 在 session 状态上代跑。分诊完成后由 leaf 按自己的规则继续,peaks-solo 不保留并行模式。
+**永远不要让用户"加一个 flag"或"在 leaf 入口加参数"。** 用户只说目标;24h 的开关与移交都由 LLM 在 session 状态上代跑。一个模式一个所有者:是否进入 24h 由 leaf 问,分诊员只负责把状态带过去。
 
 ---
 
 ## 6. Out of scope (HC-11 锁死)
 
-peaks-solo 是 dispatcher,**不**是 orchestrator,**不**是 implementer。下面四类操作**禁止**直接在 peaks-solo 内部执行:
+peaks-solo 是 dispatcher,**不**是 orchestrator,**不**是 implementer。下面几类操作**禁止**直接在 peaks-solo 内部执行:
 
 - **no code** — 不写 / 不改 / 不重构 `src/**` 业务代码,也不调 peaks-rd / peaks-qa / peaks-ui / peaks-sc 子蜂群(那是 peaks-code 的 implementation surface)。遇到 code-domain 需求必须转交 `/peaks-code` 或建议用户自己跑。
 - **no PRD** — 不写产品需求文档(那是 peaks-code → peaks-prd 的范围,或 peaks-idea 交接后的 peaks-prd)。peaks-solo 自己不持有 PRD 的生成 surface。
 - **no discovery / no design** — 不自己跑 peaks-idea 的六步需求梳理,也不自己定设计方向。产品想法转交 `/peaks-idea`(完整)或 `/peaks-race-idea`(单需求快判);设计转交 `/peaks-design` 或 `/peaks-race-design`。分诊员只选跑道,不替跑道做决定。
+- **no file writes** — 自规划只读;文档交 `/peaks-content`,可复用资产交 `/peaks-maker`。分诊员不写 `docs/**`、`skills/**`、`.peaks/**` 的内容文件。
 - **no vitest** — 不跑测试,也不写 `tests/**` 业务测试。遇到测试需求必须转交 `/peaks-test` 或 `/peaks-code`。
 - **no Loop Engineering Asset mutation** — 不调 `peaks asset crystallize` 改 Loop Engineering 资产,也不写 `.peaks/standards/` / `.peaks/memory/` 之外的 peaks-loop 内部资产(那是用户主权,peak-* 技能层没有改动权)。
 
-**唯一例外:** 沉淀提议模板里 **选项 (b)** 提到 `peaks asset crystallize` 是给用户看的,不是 peaks-solo 自动执行;真正执行由用户在 AskUserQuestion 选中后由 LLM 代跑该 CLI。
+**唯一例外:** 沉淀选项 **(a)** 由 LLM 代跑 `peaks memory extract --apply`;选项 **(b)** 转交 `/peaks-maker`,由它执行 `peaks skill sediment …` / SkillHub 确认——分诊员不直接调 `peaks asset crystallize`。
 
 ### 6.1 边角 case
 
