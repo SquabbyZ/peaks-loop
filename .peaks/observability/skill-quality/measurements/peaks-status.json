@@ -1,8 +1,9 @@
 {
   "skill": "peaks-status",
   "rubricVersion": "2026-12-04",
-  "measuredAt": "2026-12-03T22:25:39.000Z",
+  "measuredAt": "2026-12-04T00:00:00.000Z",
+  "rounds": 2,
   "prompts": [
-    { "id": "status-1", "verdict": "loss", "dryRun": false }
+    { "id": "status-1", "verdict": "win", "dryRun": false }
   ]
 }

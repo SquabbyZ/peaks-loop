@@ -101,6 +101,20 @@ peaks skill presence:set peaks-status --project <repo> --mode <mode> --gate star
 peaks project memories --project <repo> --json  # load durable memory
 ```
 
+## Hard gate — all three reads, or no table
+
+A status answer is invalid unless **all three** reads ran and are cited with
+their command and result:
+
+1. skill presence (`peaks skill presence --json`),
+2. the bound session's state (`peaks session info "$sid" --json`),
+3. `peaks project dashboard --project <repo> --json`.
+
+The MCP `peaks_status` call does **not** include the dashboard; if it was used,
+the dashboard read is still required via Bash. If a read fails, say which one
+failed and why — never render a table from a subset, and never present a stale
+request's roles as the in-flight state.
+
 ## Step 1: Read the current state
 
 Use only existing primitives (no new commands). **Important contract note**: `peaks session list` does NOT support `--project` (verified by dogfood 2026-06-04); it returns all sessions globally. To scope to the current project, read `.peaks/.session.json` for the bound `sessionId`, then use `peaks session info <sid>` for the bound session's full state, and filter `peaks session list` output by `projectRoot` to find other sessions in the same project.
