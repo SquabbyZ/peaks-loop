@@ -29,6 +29,8 @@ metadata:
 退休的是「接受」，不是把窗口本身升级成硬失败。`rd/third-party-review-<rid>.md` 那条接受**保留**
 （原因是「没配 reviewer」，与本次无关）。
 
-**没放宽的**：阈值 `mutationKillRateMin=0.80` / `weakAssertionRateMax=0.05` 一个都没动。
+**没放宽的**：阈值 `mutationKillRateMin=0.89`（`packages/peaks-loop-mut/src/services/mut/thresholds.ts`
+的 `DEFAULT_THRESHOLDS`；本条早先写的 0.80 是旧值）/ `weakAssertionRateMax=0.05` 一个都没动。
 若找不到能同时满足两个阈值的窄范围 → 报告 **BLOCKED** 并附实测数字，
-**不伪造报告、不改阈值**。
+**不伪造报告、不改阈值**。（2026-12-03 再次确认：退休的是过期「接受」，**要求本身仍在**；
+本会话的真实报告 67.3% < 89% 因此 BLOCKED，按用户决定补测试，不降低阈值。）
