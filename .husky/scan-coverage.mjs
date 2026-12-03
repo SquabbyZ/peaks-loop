@@ -79,6 +79,12 @@ export const SCAN_COVERAGE = Object.freeze([
     scan: 'the file-size hooks rows (fileSizeHooksOverCap / fileSizeHooksExcessLines), measured from the same census run as the main rows'
   },
   {
+    at: 'skills',
+    files: 7,
+    uncovered:
+      'the shipped peaks-maker skill-quality scorer (score.mjs plus its six lib/*.mjs modules). Its unit tests under tests/unit/skills/ exercise it, but these seven files sit outside the lint scope (`/skills/` is ignored), the format globs and MEASURED_DIRS, so nothing statically scans or counts them — this row ratchets their population'
+  },
+  {
     at: 'benchmarks',
     files: 2,
     uncovered:

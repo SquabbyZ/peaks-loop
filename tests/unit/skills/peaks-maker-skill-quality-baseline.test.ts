@@ -58,7 +58,8 @@ function runCheck(): CheckOutcome {
     const stdout = execFileSync(process.execPath, [SCRIPT, '--all', 'skills', '--check'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'] as const
+      stdio: ['ignore', 'pipe', 'pipe'] as const,
+      windowsHide: true
     });
     return { status: 0, stdout, stderr: '' };
   } catch (error) {

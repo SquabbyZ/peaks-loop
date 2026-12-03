@@ -67,7 +67,8 @@ function runCli(args: string[]): CliResult {
   try {
     const stdout = execFileSync(process.execPath, [SCRIPT, ...args], {
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'] as const
+      stdio: ['ignore', 'pipe', 'pipe'] as const,
+      windowsHide: true
     });
     return { status: 0, stdout, stderr: '' };
   } catch (error) {

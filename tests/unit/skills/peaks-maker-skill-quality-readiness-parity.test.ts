@@ -74,7 +74,7 @@ function runDetector(dirs: string[], texts: string[]): DetectorOutput {
   const stdout = execFileSync(
     process.execPath,
     ['--input-type=module', '-e', PROBE, DETECTOR, JSON.stringify(dirs), JSON.stringify(texts)],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] as const }
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] as const, windowsHide: true }
   );
   return JSON.parse(stdout) as DetectorOutput;
 }
