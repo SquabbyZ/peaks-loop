@@ -250,7 +250,7 @@ const CREDENTIAL_DETAIL_PATTERNS: readonly RegExp[] = [
 ];
 
 /** Remove credential-shaped material from a lark-cli detail string. */
-function redactCredentialDetail(text: string): string {
+export function redactCredentialDetail(text: string): string {
   const scrubbed = CREDENTIAL_DETAIL_PATTERNS.reduce(
     (out, pattern) => out.replace(pattern, '[redacted]'),
     text

@@ -150,6 +150,47 @@ describe('Scenario: (a11y) — resume reports only a verified connection', () =>
     }
   });
 
+  it('when the resume exits non-zero but auth status reports a user, should report connected with a warning', async () => {
+    // given: a scope warning on the resume while the user identity is valid
+    // when: connect runs with the device code
+    // then: the connection is reported and the warning is redacted
+    const keys = {
+      'auth login --device-code dc-1 --json': runResult({
+        ok: false,
+        exitCode: 1,
+        stderr: 'missing scope task:task:write access_token=supersecret123'
+      }),
+      'auth status --json': runResult({ stdout: '{"identity":"user"}' })
+    };
+    const result = await connectFeishu({ deviceCode: 'dc-1' }, depsFor(installedResolver, keys));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.state).toBe('connected');
+      expect(result.warnings.join(' ')).toContain('did not complete successfully');
+      expect(result.warnings.join(' ')).not.toContain('supersecret123');
+    }
+  });
+
+  it('when the resume exits non-zero and no identity is reported, should return the mapped error', async () => {
+    // given: a failed resume and a status that still has no identity
+    // when: connect runs with the device code
+    // then: the mapped CLI error is returned
+    const keys = {
+      'auth login --device-code dc-1 --json': runResult({
+        ok: false,
+        exitCode: 1,
+        stderr: JSON.stringify({
+          ok: false,
+          error: { type: 'authorization', subtype: 'missing_scope', message: 'missing scope' }
+        })
+      }),
+      'auth status --json': runResult({ stdout: '{"identity":"none"}' })
+    };
+    const result = await connectFeishu({ deviceCode: 'dc-1' }, depsFor(installedResolver, keys));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe('FEISHU_NOT_AUTHENTICATED');
+  });
+
   it('when the status re-check fails, should return the mapped CLI error', async () => {
     // given: a successful resume followed by a failing status call
     // when: connect runs with the device code

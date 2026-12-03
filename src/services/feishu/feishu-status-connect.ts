@@ -10,7 +10,8 @@ import {
   readAuthStatusView,
   readConnectNoWaitOutput
 } from './feishu-auth-output.js';
-import { failure, success, type FeishuResult } from './feishu-errors.js';
+import { failure, redactCredentialDetail, success, type FeishuResult } from './feishu-errors.js';
+import type { RunLarkCliResult } from './lark-cli-run.js';
 import {
   invoke,
   invokeWithTimeout,
@@ -94,6 +95,22 @@ async function alreadyAuthenticated(deps: FeishuDeps, executablePath: string): P
 // eslint-disable-next-line no-magic-numbers -- 10 minutes in milliseconds
 const RESUME_LOGIN_TIMEOUT_MS = 10 * 60 * 1000;
 
+// eslint-disable-next-line no-magic-numbers -- keep the warning readable
+const MAX_RESUME_WARNING_DETAIL = 300;
+
+const RESUME_CONNECTED_DATA = {
+  url: null,
+  instruction: 'Authorization completed. Run `peaks feishu status` to confirm.',
+  state: 'connected'
+} as const;
+
+function resumeWarning(resume: RunLarkCliResult): string {
+  const raw = resume.stderr.trim() || resume.stdout.trim();
+  const detail = redactCredentialDetail(raw.slice(0, MAX_RESUME_WARNING_DETAIL));
+  const suffix = detail.length > 0 ? `: ${detail}` : '.';
+  return `The resume command did not complete successfully, but auth status reports an authenticated user${suffix}`;
+}
+
 async function resumeLogin(
   deps: FeishuDeps,
   executablePath: string,
@@ -105,18 +122,14 @@ async function resumeLogin(
     ['auth', 'login', '--device-code', deviceCode, '--json'],
     deps.timeoutMs ?? RESUME_LOGIN_TIMEOUT_MS
   );
-  if (!resume.ok) return mapped(resume, executablePath);
-
   const status = await invoke(deps, executablePath, ['auth', 'status', '--json']);
-  if (!status.ok) return mapped(status, executablePath);
-  const view = readAuthStatusView(status.stdout);
+  const view = status.ok ? readAuthStatusView(status.stdout) : undefined;
+
   if (view?.authenticated === true) {
-    return success({
-      url: null,
-      instruction: 'Authorization completed. Run `peaks feishu status` to confirm.',
-      state: 'connected'
-    });
+    return success(RESUME_CONNECTED_DATA, resume.ok ? [] : [resumeWarning(resume)]);
   }
+  if (!resume.ok) return mapped(resume, executablePath);
+  if (!status.ok) return mapped(status, executablePath);
   if (view === undefined) {
     return failure(
       'FEISHU_CLI_ERROR',
