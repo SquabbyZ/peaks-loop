@@ -1,11 +1,11 @@
 ---
 name: peaks-solo
 description: |
-  Dispatcher (分诊员) for the Peaks-Loop skill family. Use when the user describes a task in natural language and does NOT know which peaks-* skill fits. peaks-solo reads the live skill pool via `peaks skill search`, dispatches to a matching leaf (peaks-code / peaks-content / peaks-doctor / peaks-issue-fix-orchestrator / etc.) or falls back to self-planned execution (deep-search / WebSearch / Bash / Edit markdown) if no leaf matches, and then asks the user whether to sediment the result.
+  Dispatcher (分诊员) for the Peaks-Loop skill family. Use when the person describes a task in plain words and has no clear peaks-* skill in mind. peaks-solo reads the live pool with `peaks skill search` and routes to the matching lane — product discovery (peaks-idea / peaks-race-idea), design (peaks-design / peaks-race-design), code (peaks-code / peaks-race-code), content, project health, issue sweeps, skill capture (peaks-maker) — or falls back to self-planned read-only work when no lane fits, then offers to sediment the result. The person only speaks or picks; the LLM runs every command.
 
-  Triggers: 自然语言描述诉求且无明确 peaks-* skill 选择 / "帮我处理这个" / "我不知道该用哪个" / "随便都行".
+  Triggers: 自然语言描述诉求且无明确 peaks-* skill 选择 / "帮我处理这个" / "我不知道该用哪个" / "随便都行" / "我想做点东西".
 
-  NOT for: code-specific work (use /peaks-code) / content-specific work (use /peaks-content) / project health check (use /peaks-doctor) / issue sweep (use /peaks-issue-fix-orchestrator) / SOP authoring (use /peaks-sop).
+  NOT for: code work with a known lane (use /peaks-code or /peaks-race-code) / product discovery (use /peaks-idea or /peaks-race-idea) / design governance (use /peaks-design or /peaks-race-design) / content workflow (use /peaks-content) / project health check (use /peaks-doctor) / issue sweep (use /peaks-issue-fix-orchestrator) / skill capture or sediment (use /peaks-maker) / SOP authoring (use /peaks-sop).
 metadata:
   type: dispatcher
   domain: triage
@@ -112,9 +112,9 @@ the work moves to another skill, hand the state over; never reset it.
 | 角色 | 工作 | 是否持有 implementation surface |
 |---|---|---|
 | **dispatcher** (peaks-solo,本 skill) | 看用户 NL → 查 skill 池 → 转交 / 自规划 → 问沉淀 | **不持有**(只调度,不实现) |
-| **orchestrator** (peaks-code / peaks-content / peaks-doctor) | 看用户 NL → 走 11 步 runbook → 直接调 prd/rd/qa/ui/sc/txt 蜂群 → 沉淀 | **持有**(通过子蜂群间接持有) |
+| **orchestrator** (peaks-code / peaks-idea / peaks-design / peaks-content / peaks-doctor) | 看用户 NL → 走自己的跑道 runbook → 直接调 prd/rd/qa/ui/sc/txt 蜂群 → 沉淀 | **持有**(通过子蜂群间接持有) |
 
-**核心区分(HC-11 锁死):** peaks-solo 能看、能查、能转交、能跑通用工具(deep-search / WebSearch / Bash / Edit markdown)、能提议沉淀;**不能**写代码、**不能**写 PRD、**不能**跑 vitest、**不能**改 Loop Engineering 资产(那是用户主权)。
+**核心区分(HC-11 锁死):** peaks-solo 能看、能查、能转交、能跑通用工具(deep-search / WebSearch / Bash / Edit markdown)、能提议沉淀;**不能**写代码、**不能**写 PRD、**不能**跑发现或设计跑道、**不能**跑 vitest、**不能**改 Loop Engineering 资产(那是用户主权)。
 
 **与 peaks-* leaf 的关系:** peaks-solo 是新加的第三条入口,不替代任何 leaf。3.x / 4.x 老用户继续 `/peaks-code` / `/peaks-content` / `/peaks-doctor` 等,**老入口 0 改动**(HC-10)。
 
@@ -152,32 +152,39 @@ peaks-solo 的 triage 流严格按以下伪代码执行:
 
 ```
 1. user NL → peaks-solo 触发
-2. peaks-solo 跑 peaks skill search --query "<NL>" → 拿到 candidates []
-3. if candidates.length == 0:
+2. 先扫 §3.3 快速映射表(产品 / 设计 / 代码 / 内容 / 健康 / 技能沉淀 …)
+3. peaks-solo 跑 peaks skill search --query "<NL>" → 拿到 candidates []
+4. if candidates.length == 0:
      → 走自规划兜底(§4)
-4. if candidates.length == 1:
+5. if candidates.length == 1:
      → 直接 Skill tool 调起该 skill(转交,无感)
-5. if candidates.length >= 2:
-     → 走 AskUserQuestion 多选("NL 描述匹配到 N 个 peaks-* skill,请选一个:")
+6. if candidates.length >= 2:
+     → 按命中强度取前 3 个 + "都不对" = 至多 4 个选项
+       (AskUserQuestion 每问最多 4 个选项,多出来的候选不进选项)
      → 用户选 → Skill tool 调起
-     → 用户选 "(e) 都不对" → 自规划兜底(§4)
-6. leaf 跑完 → leaf 内部自己处理 sediment(不重复问;HC-9)
-7. 自规划跑完 → 走 §5 沉淀提议
+     → 用户选 "都不对,你直接帮我做" → 自规划兜底(§4)
+7. leaf 跑完 → leaf 内部自己处理 sediment(不重复问;HC-9)
+8. 自规划跑完 → 走 §5 沉淀提议
 ```
+
+**产品 / 设计请求先认跑道。** 出现"想法 / 需求 / 值不值得做 / 怎么设计 / 页面不对"一类词时,先判断是完整跑道还是快车道(§3.3),再进上面的 search;不要先搜成一个"代码任务"。
 
 ### 3.1 多候选 AskUserQuestion 模板(HC-9 锁死)
 
 ```
-question: "这个诉求匹配到以下 peaks-* skill,请选一个:"
+question: "这件事更像下面哪一类?"
 options:
-  - (a) <name + 一句话功能 + 适用场景>
-  - (b) <name + 一句话功能 + 适用场景>
-  - ...
-  - (e) 都不对,我自己跑
+  - "<一句话说清结果>(<skill 名>,<什么时候用>)"
+  - "<一句话说清结果>(<skill 名>,<什么时候用>)"
+  - "<一句话说清结果>(<skill 名>,<什么时候用>)"
+  - "都不对,你直接帮我做"
 multiSelect: false
 ```
 
-**关键约束:** 必须是 AskUserQuestion,**不**允许让用户自由文本输入 skill 名(HC-9 Human-NL-Choice-Only)。
+**关键约束:**
+- 必须是 AskUserQuestion,**不**允许让用户自由文本输入 skill 名(HC-9 Human-NL-Choice-Only)。
+- **至多 4 个选项**(3 个候选 + "都不对");候选更多时取命中强度前 3,并在提问前用一句话说明为什么是这 3 个。
+- **先说结果,再说名字。** 选项以用户能判断的结果开头,skill 名放在括号里,让词汇被顺带学会,而不是被要求。
 
 ### 3.2 用户主动说"我自己来" / "不用分诊"
 
@@ -185,21 +192,36 @@ LLM **bail out**(返回控制权给用户,不调任何 leaf,不进自规划兜�
 
 ### 3.3 关键词 → leaf skill 快速映射
 
-完整 ≥ 10 行关键词表见 `references/triage-decision-table.md`。下面只列最常见的 5 类:
+完整关键词表见 `references/triage-decision-table.md`。下面是一屏常用映射:
 
 | keyword | → leaf skill |
 |---|---|
-| code / 改 bug / 全流程 / 端到端 | `/peaks-code` |
+| code / 改 bug / 写功能 / 全流程 / 端到端 / 改 src | `/peaks-code` |
+| 小而清晰的改动 / "直接改,别走全流程" / 一个文件 | `/peaks-race-code` |
+| 产品想法 / 需求分析 / 需求梳理 / PRD 之前想清楚 / 多个需求 | `/peaks-idea` |
+| 单个需求值不值得做 / 怎么做 / 一句话需求 | `/peaks-race-idea` |
+| 设计治理 / UI 治理 / 设计系统 / 页面风格不一致 | `/peaks-design` |
+| 单个页面 / 组件快速改 UI / 这个页面看着不对 | `/peaks-race-design` |
 | 文档 / article / 内容 / 写稿 | `/peaks-content` |
 | 健康 / 体检 / audit 报告 | `/peaks-doctor` |
 | issue / 批量修 / sweep | `/peaks-issue-fix-orchestrator` |
 | SOP / 流程 / 工作流 | `/peaks-sop` |
+| 沉淀 skill / 导出 / 导入 / 克隆 / 技能包 | `/peaks-maker` |
+| 目标审计 / 6 维审计 / 先审目标再开工 | `/peaks-audit` |
+| 状态 / 进度 / 现在到哪 | `/peaks-status` |
+| 恢复 / 继续上次 | `/peaks-resume` |
+| 跑测试 / 测试覆盖 | `/peaks-test` |
+| IDE 配置 / hooks / 状态栏 | `/peaks-ide` |
+
+**飞书链接不是一条跑道。** 用户贴文档链接时,按链接内容的性质路由(产品需求 → idea 跑道,文章 → content 跑道),由该跑道通过 `peaks-feishu` 能力去读;peaks-solo 自己不去抓取。读不到时按该跑道的回退规则说明原因。
+
+**24h / 通宵一类词不改变路由。** 它们是 session 级状态(§5.3),不是 leaf 的参数。
 
 ---
 
 ## 4. 自规划兜底
 
-当 `peaks skill search` 返回 0 个候选,或用户选"(e) 都不对",LLM 走自规划:用通用工具(deep-search / WebSearch / Bash / Edit markdown)完成用户诉求。
+当 `peaks skill search` 返回 0 个候选,或用户选"都不对,你直接帮我做",LLM 走自规划:用通用工具(deep-search / WebSearch / Bash / Edit markdown)完成用户诉求。
 
 ### 4.1 允许工具清单
 
@@ -208,7 +230,7 @@ LLM **bail out**(返回控制权给用户,不调任何 leaf,不进自规划兜�
 | `deep-search` skill | 信息查询 / 研究类(若已装) | 不主动 install |
 | `WebSearch` / `WebFetch` | 实时性高的查询(超过训练数据) | 内置工具 |
 | `Bash` | 数值计算 / 系统命令 / git 操作 | **不写 src/** 业务代码(那是 peaks-code 域) |
-| `Edit` / `Write` | 改 markdown / 改 yaml / 改 `.peaks/memory/` 文件 | **不改 src/** 业务代码;**不改 `skills/peaks-{code,content,doctor,...}/`** 任何 leaf skill 文件 |
+| `Edit` / `Write` | 改 markdown / 改 yaml / 改 `.peaks/memory/` 文件 | **不改 `src/**` 业务代码**;**不改 `tests/**`**;**不改 `skills/**`** 任何 skill 文件(用户主权) |
 | `peaks memory extract` | 跑完提议沉淀 | 走现成 CLI,不重写 |
 
 完整 allowed + blocked 清单见 `references/fallback-tool-inventory.md`。
@@ -226,16 +248,18 @@ LLM **bail out**(返回控制权给用户,不调任何 leaf,不进自规划兜�
 ### 5.1 AskUserQuestion 模板(HC-9 锁死)
 
 ```
-question: "本次结果是否沉淀?"
+question: "这次的结果要留下来吗?"
 options:
-  - (a) 沉淀为普通 lesson / convention → peaks memory extract --apply
-  - (b) 沉淀为 Loop Engineering 资产 → peaks asset crystallize
-  - (c) 改 scope 再沉淀(LLM 继续追问)
-  - (d) 不沉淀(单次性,丢弃)
+  - "记成一条经验,以后遇到类似情况自动参考(推荐)"
+  - "升级成团队规范 / 可复用资产,影响以后所有同类工作"
+  - "先说说范围,再决定怎么记"
+  - "不记了,这次结果用完就算"
 multiSelect: false
 ```
 
-**默认推荐 = (a)**(普通 lesson / convention),LLM 必须给一段 NL 解释为什么推荐 (a) 或 (b),**不**允许默认推荐 (d)。
+**默认推荐 = 第一条**(普通 lesson / convention),LLM 必须给一段 NL 解释为什么推荐第一条或第二条,**不**允许默认推荐"不记了"。
+
+**选项里不出现命令。** 用户看到的是结果的去向;真正的 `peaks memory extract --apply` / `peaks asset crystallize` 由 LLM 在用户选定后代跑(§5.2)。
 
 完整 4-option 模板 + 触发条件矩阵见 `references/sediment-prompt-template.md`。
 
@@ -248,26 +272,19 @@ multiSelect: false
 | 用户主动说"沉淀这个" | **立即问** | `user_explicit` |
 | LLM 识别 ≥ 2 个 reuse signals | **附带 4-section brief 问** | `llm_suggested` |
 
-### 5.3 4-level precedence for keyword triage (rid-020b)
+### 5.3 24h 关键词:说明意图,不决定路由(rid-020b, updated 2026-12-03)
 
-When the user's NL description contains a 24h-mode keyword (`24h` / `通宵` / `夜跑` / `通宵跑` / `夜机` / `不计成本` / `不停机`) AND a code-domain keyword, apply the 4-level precedence table to pick the leaf:
+24h 现在是 **session 级状态**,不是某个 leaf 的参数,也不改变分诊结果。`24h / 通宵 / 夜跑 / 通宵跑 / 夜机 / 不计成本 / 不停机` 只说明"想连续跑",任务本身照 §3.3 路由。
 
-| # | Precedence | If matched | Routes to |
-|---|---|---|---|
-| 1 | peaks-* skill name (highest) | user names `/peaks-code` or `/peaks-content` or `/peaks-doctor` explicitly | named leaf, regardless of 24h keyword |
-| 2 | keyword match | `24h` / `通宵` / `夜跑` etc. present | add `code-domain-evidence` column to triage table; default to `/peaks-code` for code work |
-| 3 | code-domain evidence | change-id / src path / `peaks-code` mention in NL | `/peaks-code` (with `--24h` flag passed via `peaks code run --24h`) |
-| 4 | default (lowest) | none of the above | peaks-solo self-planning fallback (§4) |
+读 `peaks skill presence --json` 的 `data.session24h`(`state` / `active` / `driver` / `driverSince`),按三种情况处理:
 
-### 5.4 24h keyword sub-section (special cases)
+| 状态 | peaks-solo 的动作 |
+|---|---|
+| 未激活 | 不主动进入。用户明确说 24h 时,用一次 AskUserQuestion 确认是否进入;选是,由 LLM 记录状态,用户不碰任何命令 |
+| 已激活,peaks-solo 是 driver | 继续分诊,正常转交;不重复征求已获得的许可 |
+| 已激活,另一个 skill 是 driver | **不新开模式、不重置状态**。转交前由 LLM 运行 `peaks session 24h-mode claim --skill <目标 skill> --take-over`,把同一个状态交给 leaf,只改 driver 与 driverSince |
 
-Three explicit edge cases — peaks-solo still routes to the named leaf, but the LLM MUST add the 24h flag at the right invocation:
-
-| 24h keyword NL snippet | Default leaf | 24h flag injection |
-|---|---|---|
-| `24h 跑 dispatcher` / `24h triage` | /peaks-solo (self) | — (peaks-solo has no 24h flag; record sediment) |
-| `24h 内容` / `24h 公众号` / `24h 博客` | /peaks-content | peaks-solo surfaces `AskUserQuestion` asking the user to add the 24h flag at the leaf dispatch |
-| `24h 体检` / `24h doctor` / `24h health` | /peaks-doctor | peaks-solo surfaces `AskUserQuestion` asking the user to add the 24h flag at the leaf dispatch |
+**永远不要让用户"加一个 flag"或"在 leaf 入口加参数"。** 用户只说目标;24h 的开、关、移交都由 LLM 在 session 状态上代跑。分诊完成后由 leaf 按自己的规则继续,peaks-solo 不保留并行模式。
 
 ---
 
@@ -276,7 +293,8 @@ Three explicit edge cases — peaks-solo still routes to the named leaf, but the
 peaks-solo 是 dispatcher,**不**是 orchestrator,**不**是 implementer。下面四类操作**禁止**直接在 peaks-solo 内部执行:
 
 - **no code** — 不写 / 不改 / 不重构 `src/**` 业务代码,也不调 peaks-rd / peaks-qa / peaks-ui / peaks-sc 子蜂群(那是 peaks-code 的 implementation surface)。遇到 code-domain 需求必须转交 `/peaks-code` 或建议用户自己跑。
-- **no PRD** — 不写产品需求文档(那是 peaks-code → peaks-prd 的范围)。peaks-solo 自己不持有 PRD 的生成 surface。
+- **no PRD** — 不写产品需求文档(那是 peaks-code → peaks-prd 的范围,或 peaks-idea 交接后的 peaks-prd)。peaks-solo 自己不持有 PRD 的生成 surface。
+- **no discovery / no design** — 不自己跑 peaks-idea 的六步需求梳理,也不自己定设计方向。产品想法转交 `/peaks-idea`(完整)或 `/peaks-race-idea`(单需求快判);设计转交 `/peaks-design` 或 `/peaks-race-design`。分诊员只选跑道,不替跑道做决定。
 - **no vitest** — 不跑测试,也不写 `tests/**` 业务测试。遇到测试需求必须转交 `/peaks-test` 或 `/peaks-code`。
 - **no Loop Engineering Asset mutation** — 不调 `peaks asset crystallize` 改 Loop Engineering 资产,也不写 `.peaks/standards/` / `.peaks/memory/` 之外的 peaks-loop 内部资产(那是用户主权,peak-* 技能层没有改动权)。
 
