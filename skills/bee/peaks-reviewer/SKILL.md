@@ -76,6 +76,17 @@ proposal; `alreadyMeasured` true means go straight to the proposal; `ready` fals
 means do nothing and never ask the person for help — the probe already names the
 shortfall. Bring the person only the keep/revert choice, and never make them
 remember to re-run a measurement.
+
+**24h mode is one session-wide state, not a skill's own mode.** The probe carries
+`data.session24h` (`state`, `active`, `driver`, `driverSince`) to every skill.
+When it is active and you are the driver, keep working without asking again for
+permission you already have; pause only where the choice is genuinely the
+person's (keep/revert, destructive or outward-facing actions, a visual
+direction). When it is active and another skill is the driver, do not start a
+parallel mode and never rewrite the state: keep helping under that driver, or
+take the handoff — `peaks session 24h-mode claim` with your own skill name and
+`--take-over` — which moves the same state to you and changes nothing else. When
+the work moves to another skill, hand the state over; never reset it.
 <!-- /peaks:loop-hygiene -->
 
 ## Single-scope-axis naming convention

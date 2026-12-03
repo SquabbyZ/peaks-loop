@@ -14,6 +14,8 @@ import {
 import type { PresenceInactiveDiagnostic } from '../../../services/skills/presence-lease-selection.js';
 import { findProjectRoot } from '../../../services/config/config-safety.js';
 import { probePresenceAfterWindow } from '../../../services/observability/after-window-probe.js';
+import { isEngaged } from '../../../services/24h-mode/driver.js';
+import { read24hState, stateFileExists } from '../../../services/24h-mode/store.js';
 import { ok } from 'peaks-loop-shared/result';
 
 import { addJsonOption, printResult, type ProgramIO } from '../../cli-helpers.js';
@@ -131,6 +133,30 @@ function afterWindowField(projectRoot: string): Record<string, unknown> {
   }
 }
 
+/**
+ * The shared 24h state, REPORTED on the ACTIVE envelope and never written.
+ * `stateFileExists` keeps "no run yet" distinguishable from an IDLE snapshot;
+ * any read failure omits the field, so the per-turn read cannot fail because
+ * the state file is missing or corrupt.
+ */
+function session24hField(projectRoot: string, sessionId: unknown): Record<string, unknown> {
+  try {
+    if (typeof sessionId !== 'string' || sessionId.length === 0) return {};
+    if (!stateFileExists(projectRoot, sessionId)) return {};
+    const snapshot = read24hState(projectRoot, sessionId);
+    return {
+      session24h: {
+        state: snapshot.state,
+        active: isEngaged(snapshot),
+        driver: snapshot.driver,
+        driverSince: snapshot.driverSince
+      }
+    };
+  } catch {
+    return {};
+  }
+}
+
 function runSkillPresence(options: PresenceOptions, io: ProgramIO): void {
   const projectOption = canonicalizeProjectOption(options.project);
   const verdictRoot = projectOption ?? process.cwd();
@@ -166,7 +192,8 @@ function runSkillPresence(options: PresenceOptions, io: ProgramIO): void {
           parts
         )
       : presenceActiveData(presence, parts)),
-    ...afterWindowField(projectRoot)
+    ...afterWindowField(projectRoot),
+    ...session24hField(projectRoot, presence.sessionId)
   };
   printResult(
     io,

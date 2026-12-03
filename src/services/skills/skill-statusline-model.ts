@@ -85,7 +85,9 @@ export type StatusLineModel = {
    * the existing `<baseMode>` token in the ACTIVE state only.
    *
    * Always present (never undefined). `null` means "no overlay" —
-   * the renderer skips the suffix without re-reading disk.
+   * the renderer skips the suffix without re-reading disk. A state file
+   * that reads `IDLE` also yields `null`: an IDLE file is not an engaged
+   * 24h run.
    */
   twentyFourHourState: TwentyFourHourOverlay | null;
 };

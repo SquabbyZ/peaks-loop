@@ -254,8 +254,14 @@ export function buildStatusLineModel(
   // (per PRD §Non-goals.6 — "不在 idle / stale / invalid-presence
   // 状态下 overlay 24h suffix"). When projectRoot or sessionId is
   // missing, return null without re-reading disk.
+  //
+  // A state file can already exist at IDLE (for example after a reset, or a
+  // file written before the run engaged), so its existence is not an engaged
+  // 24h run: only a non-IDLE state renders the suffix. Every other persisted
+  // state still rides the overlay.
+  const overlay = state === 'active' ? read24hOverlay(projectRoot, sessionId ?? '') : null;
   const twentyFourHourState: TwentyFourHourOverlay | null =
-    state === 'active' ? read24hOverlay(projectRoot, sessionId ?? '') : null;
+    overlay !== null && overlay.state !== 'IDLE' ? overlay : null;
 
   return {
     state,

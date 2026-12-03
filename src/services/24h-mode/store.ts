@@ -23,6 +23,14 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+/**
+ * A driver id is a non-blank string. An empty or whitespace-only value written
+ * by an older reader reads as "no driver", so it cannot deadlock state changes.
+ */
+function nonBlankString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
 function coerceSnapshot(raw: unknown): State24hSnapshot {
   if (!isPlainObject(raw)) {
     throw new Error('24H_STATE_INVALID: root must be an object');
@@ -62,6 +70,16 @@ function coerceSnapshot(raw: unknown): State24hSnapshot {
   if (raw['exitCondition'] !== null && typeof raw['exitCondition'] !== 'string') {
     throw new Error('24H_STATE_INVALID: exitCondition must be string or null');
   }
+  if (raw['driver'] !== undefined && raw['driver'] !== null && typeof raw['driver'] !== 'string') {
+    throw new Error('24H_STATE_INVALID: driver must be string or null');
+  }
+  if (
+    raw['driverSince'] !== undefined &&
+    raw['driverSince'] !== null &&
+    typeof raw['driverSince'] !== 'string'
+  ) {
+    throw new Error('24H_STATE_INVALID: driverSince must be ISO string or null');
+  }
   const rawAttempts = raw['attempts'];
   if (!isPlainObject(rawAttempts)) {
     throw new Error('24H_STATE_INVALID: attempts must be an object');
@@ -76,7 +94,12 @@ function coerceSnapshot(raw: unknown): State24hSnapshot {
     }
     attempts[k] = v;
   }
+  // `...raw` first, so a field this version does not know is carried through a
+  // read/rewrite instead of being silently dropped. The known fields below are
+  // the validated/coerced values and always win. The runtime checks above are
+  // what make the asserted output shape safe.
   return {
+    ...raw,
     state: raw['state'],
     enteredAt: raw['enteredAt'],
     enteredFrom: raw['enteredFrom'],
@@ -86,7 +109,9 @@ function coerceSnapshot(raw: unknown): State24hSnapshot {
     checkpoints: raw['checkpoints'],
     lastCheckpointAt: raw['lastCheckpointAt'],
     attempts,
-    exitCondition: raw['exitCondition']
+    exitCondition: raw['exitCondition'],
+    driver: nonBlankString(raw['driver']),
+    driverSince: nonBlankString(raw['driverSince'])
   };
 }
 
@@ -101,8 +126,20 @@ export function emptySnapshot(now: Date = new Date()): State24hSnapshot {
     checkpoints: 0,
     lastCheckpointAt: null,
     attempts: emptyAttempts(),
-    exitCondition: null
+    exitCondition: null,
+    driver: null,
+    driverSince: null
   };
+}
+
+/**
+ * Whether a snapshot file exists for this session. `read24hState` answers an
+ * absent file with an empty snapshot (so the state machine has a starting
+ * point); a report that must distinguish "no run yet" from "IDLE" reads this
+ * first.
+ */
+export function stateFileExists(projectRoot: string, sessionId: string): boolean {
+  return existsSync(statePath(projectRoot, sessionId));
 }
 
 export function read24hState(projectRoot: string, sessionId: string): State24hSnapshot {

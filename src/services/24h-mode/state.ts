@@ -62,6 +62,15 @@ export interface State24hSnapshot {
   lastCheckpointAt: string | null;
   attempts: Record<DecisionKey, number>;
   exitCondition: string | null;
+  /**
+   * The skill that currently owns this session's 24h run, or `null` when no
+   * owner has claimed it. The driver is persisted in the SAME state file so
+   * every skill reads one ownership record; a snapshot written before the
+   * field existed reads as `null`.
+   */
+  driver: string | null;
+  /** ISO timestamp of the claim that made `driver` the owner; `null` when no driver. */
+  driverSince: string | null;
 }
 
 export function isState(value: string): value is State {

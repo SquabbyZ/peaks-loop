@@ -9,6 +9,7 @@
  * Sub-actions (all accept --json for machine-readable envelopes):
  *   - `peaks session 24h-mode state`        — read snapshot
  *   - `peaks session 24h-mode transition`   — move to a new state
+ *   - `peaks session 24h-mode claim`        — hand the driver to a skill
  *   - `peaks session 24h-mode attempts`     — read attempts map
  *   - `peaks session 24h-mode reset`        — wipe the snapshot
  *
@@ -23,29 +24,37 @@ import { getErrorMessage, type ProgramIO } from '../cli-helpers.js';
 import {
   HANDOFF_EXIT_CONDITIONS,
   STATES,
+  driverConflict,
   emptySnapshot,
   isHandoffExitCondition,
   isState,
   read24hState,
+  recordCallerOnEnter,
+  resolveDriverCaller,
   write24hState
 } from '../../services/24h-mode/index.js';
 import {
   applyAutoEngagePresenceMode,
   presenceModeAdvisory
 } from '../../services/24h-mode/auto-engage.js';
+import { registerClaimCommand } from './session-24h-mode-driver.js';
+import {
+  printDriverConflict,
+  printError,
+  printJson,
+  resolveSessionIdAsync,
+  type Session24hParentOptions
+} from './session-24h-mode-support.js';
 
-type ParentOptions = {
-  json?: boolean;
-  project?: string;
-  sessionId?: string;
-};
-
-type TransitionOptions = ParentOptions & {
+type TransitionOptions = Session24hParentOptions & {
   state?: string;
   reason?: string;
   exitCondition?: string;
   activeSlices?: string;
+  skill?: string;
 };
+
+type ResetOptions = Session24hParentOptions & { skill?: string };
 
 type SubActionOptions = {
   json?: boolean;
@@ -59,45 +68,11 @@ function splitList(value: string | undefined): string[] {
     .filter((s) => s.length > 0);
 }
 
-function printJson(io: ProgramIO, payload: unknown, options: { json?: boolean }): void {
-  if (options.json === true) {
-    io.stdout(JSON.stringify(payload) + '\n');
-  } else {
-    io.stdout(JSON.stringify(payload, null, 2) + '\n');
-  }
-}
-
-function printError(
-  io: ProgramIO,
-  code: string,
-  message: string,
-  options: { json?: boolean }
-): void {
-  if (options.json === true) {
-    io.stderr(JSON.stringify({ ok: false, code, error: message }) + '\n');
-  } else {
-    io.stderr(`${code}: ${message}\n`);
-  }
-}
-
-/**
- * Resolve the session id from the parent options; falls back to the
- * canonical session-manager binding if `--session-id` is not set.
- * The dynamic import keeps the static dependency graph clean (no
- * top-level cycle with `session-manager.ts`).
- */
-async function resolveSessionIdAsync(opts: ParentOptions): Promise<string | null> {
-  if (opts.sessionId) return opts.sessionId;
-  const projectRoot = resolveCanonicalProjectRoot(opts.project ?? process.cwd());
-  const { getSessionIdCanonical } = await import('../../services/session/session-manager.js');
-  return getSessionIdCanonical(projectRoot);
-}
-
 export function registerSession24hModeCommand(session: Command, io: ProgramIO): void {
   const cmd = session
     .command('24h-mode')
     .description(
-      '24h mode state machine (rid-020a). Sub-actions: state, transition, attempts, reset. ' +
+      '24h mode state machine (rid-020a). Sub-actions: state, transition, claim, attempts, reset. ' +
         'persists to .peaks/_runtime/<sessionId>/24h-state.json.'
     )
     .option('--json', 'emit machine-readable JSON envelope')
@@ -109,7 +84,7 @@ export function registerSession24hModeCommand(session: Command, io: ProgramIO): 
     .command('state')
     .description('Read the current 24h mode state snapshot')
     .action(async (subOpts: SubActionOptions) => {
-      const parentOpts = cmd.opts<ParentOptions>();
+      const parentOpts = cmd.opts<Session24hParentOptions>();
       const merged = { ...parentOpts, ...subOpts };
       const projectRoot = resolveCanonicalProjectRoot(merged.project ?? process.cwd());
       const sid = await resolveSessionIdAsync(merged);
@@ -138,8 +113,9 @@ export function registerSession24hModeCommand(session: Command, io: ProgramIO): 
       `HANDOFF exit condition (one of: ${HANDOFF_EXIT_CONDITIONS.join(', ')})`
     )
     .option('--active-slices <list>', 'comma-separated active slice ids (e.g. "rid-020a,rid-020b")')
+    .option('--skill <name>', 'skill making the change (defaults to the active presence skill)')
     .action(async (subOpts: TransitionOptions) => {
-      const parentOpts = cmd.opts<ParentOptions>();
+      const parentOpts = cmd.opts<Session24hParentOptions>();
       const merged: TransitionOptions = { ...parentOpts, ...subOpts };
       const projectRoot = resolveCanonicalProjectRoot(merged.project ?? process.cwd());
       const sid = await resolveSessionIdAsync(merged);
@@ -181,8 +157,16 @@ export function registerSession24hModeCommand(session: Command, io: ProgramIO): 
       }
       try {
         const current = read24hState(projectRoot, sid);
+        const caller = await resolveDriverCaller(merged.skill, projectRoot);
+        const conflict = driverConflict(current, caller);
+        if (conflict !== null) {
+          printDriverConflict(io, conflict, merged);
+          process.exitCode = 1;
+          return;
+        }
         const now = new Date().toISOString();
         const sliceList = splitList(merged.activeSlices);
+        const owner = recordCallerOnEnter({ snapshot: current, target, caller, now });
         const next = {
           ...current,
           state: target,
@@ -190,7 +174,8 @@ export function registerSession24hModeCommand(session: Command, io: ProgramIO): 
           enteredFrom: current.state,
           activeSlices: sliceList.length > 0 ? sliceList : current.activeSlices,
           exitCondition:
-            target === 'HANDOFF' ? (merged.exitCondition ?? null) : current.exitCondition
+            target === 'HANDOFF' ? (merged.exitCondition ?? null) : current.exitCondition,
+          ...owner
         };
         const result = write24hState(projectRoot, sid, next);
         // is an auto-engage of the `24h` mode. Stamp it onto the presence
@@ -225,12 +210,15 @@ export function registerSession24hModeCommand(session: Command, io: ProgramIO): 
       }
     });
 
+  // sub-action: claim (hand the driver to a skill)
+  registerClaimCommand(cmd, io);
+
   // sub-action: attempts (read attempts map)
   cmd
     .command('attempts')
     .description('Read the B3 attempts map (per-key retry counts)')
     .action(async (subOpts: SubActionOptions) => {
-      const parentOpts = cmd.opts<ParentOptions>();
+      const parentOpts = cmd.opts<Session24hParentOptions>();
       const merged = { ...parentOpts, ...subOpts };
       const projectRoot = resolveCanonicalProjectRoot(merged.project ?? process.cwd());
       const sid = await resolveSessionIdAsync(merged);
@@ -256,9 +244,10 @@ export function registerSession24hModeCommand(session: Command, io: ProgramIO): 
   cmd
     .command('reset')
     .description('Reset the 24h state snapshot to IDLE (fresh start)')
-    .action(async (subOpts: SubActionOptions) => {
-      const parentOpts = cmd.opts<ParentOptions>();
-      const merged = { ...parentOpts, ...subOpts };
+    .option('--skill <name>', 'skill making the change (defaults to the active presence skill)')
+    .action(async (subOpts: ResetOptions) => {
+      const parentOpts = cmd.opts<Session24hParentOptions>();
+      const merged: ResetOptions = { ...parentOpts, ...subOpts };
       const projectRoot = resolveCanonicalProjectRoot(merged.project ?? process.cwd());
       const sid = await resolveSessionIdAsync(merged);
       if (!sid) {
@@ -267,6 +256,14 @@ export function registerSession24hModeCommand(session: Command, io: ProgramIO): 
         return;
       }
       try {
+        const current = read24hState(projectRoot, sid);
+        const caller = await resolveDriverCaller(merged.skill, projectRoot);
+        const conflict = driverConflict(current, caller);
+        if (conflict !== null) {
+          printDriverConflict(io, conflict, merged);
+          process.exitCode = 1;
+          return;
+        }
         const fresh = emptySnapshot();
         const result = write24hState(projectRoot, sid, fresh);
         printJson(io, { ok: true, data: { ...fresh, path: result.path } }, merged);

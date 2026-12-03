@@ -1,6 +1,13 @@
 import type { Command } from 'commander';
 import { resolveCanonicalProjectRoot } from '../../services/config/config-service.js';
-import { read24hState, write24hState, type State } from '../../services/24h-mode/index.js';
+import {
+  driverConflict,
+  read24hState,
+  recordCallerOnEnter,
+  resolveDriverCaller,
+  write24hState,
+  type State
+} from '../../services/24h-mode/index.js';
 import {
   applyAutoEngagePresenceMode,
   presenceModeAdvisory
@@ -93,12 +100,35 @@ export function registerCodeRunCommand(code: Command, io: ProgramIO): void {
           return;
         }
         const nextState: State = '24H_ACTIVE';
+        // The same ownership guard the session CLI applies: a run already
+        // driven by another skill is not moved by this bridge, and a caller
+        // that enters from IDLE becomes the driver.
+        const caller = await resolveDriverCaller(undefined, projectRoot);
+        const conflict = driverConflict(current, caller);
+        if (conflict !== null) {
+          emit(
+            io,
+            {
+              ok: false,
+              code: conflict.code,
+              error: conflict.message,
+              nextActions: [conflict.nextAction],
+              sessionId: sid
+            },
+            options.json
+          );
+          process.exitCode = 1;
+          return;
+        }
+        const now = new Date().toISOString();
+        const owner = recordCallerOnEnter({ snapshot: current, target: nextState, caller, now });
         const next = write24hState(projectRoot, sid, {
           ...current,
           state: nextState,
-          enteredAt: new Date().toISOString(),
+          enteredAt: now,
           enteredFrom: current.state,
-          exitCondition: null
+          exitCondition: null,
+          ...owner
         });
         // ONLY path allowed to set a mode without a user pick, and `24h` is
         // the only mode it may set. Stamp it onto the in-flight presence

@@ -18,7 +18,26 @@ export {
   type State24hSnapshot
 } from './state.js';
 
-export { STATE_STORE_CONSTANTS, emptySnapshot, read24hState, write24hState } from './store.js';
+export {
+  STATE_STORE_CONSTANTS,
+  emptySnapshot,
+  read24hState,
+  stateFileExists,
+  write24hState
+} from './store.js';
+
+export {
+  DRIVER_CONFLICT_CODE,
+  DRIVER_INVALID_CODE,
+  driverConflict,
+  isEngaged,
+  recordCallerOnEnter,
+  resolveDriverCaller,
+  type DriverCaller,
+  type DriverConflict
+} from './driver.js';
+
+export { claimDriver, type ClaimInput, type ClaimResult } from './claim.js';
 
 export {
   AUTO_ENGAGE_TRIGGERS,

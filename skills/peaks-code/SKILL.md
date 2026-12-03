@@ -75,6 +75,17 @@ proposal; `alreadyMeasured` true means go straight to the proposal; `ready` fals
 means do nothing and never ask the person for help — the probe already names the
 shortfall. Bring the person only the keep/revert choice, and never make them
 remember to re-run a measurement.
+
+**24h mode is one session-wide state, not a skill's own mode.** The probe carries
+`data.session24h` (`state`, `active`, `driver`, `driverSince`) to every skill.
+When it is active and you are the driver, keep working without asking again for
+permission you already have; pause only where the choice is genuinely the
+person's (keep/revert, destructive or outward-facing actions, a visual
+direction). When it is active and another skill is the driver, do not start a
+parallel mode and never rewrite the state: keep helping under that driver, or
+take the handoff — `peaks session 24h-mode claim` with your own skill name and
+`--take-over` — which moves the same state to you and changes nothing else. When
+the work moves to another skill, hand the state over; never reset it.
 <!-- /peaks:loop-hygiene -->
 
 > **Detached sub-agent mode (Phase A, slice 2026-08-10).** When the orchestrator requires true parallelism with isolated context windows and survives orchestrator session exit, dispatch sub-agents with `--mode detached --vendor <claude|codex|copilot>`. The CLI spawns a real OS process via `ProcessSupervisor` (Windows `DETACHED_PROCESS` + `CREATE_NEW_PROCESS_GROUP`, POSIX `setsid` + `nohup`); the child vendor LLM receives a 5–8KB minimum prompt slice (no orchestrator session history) and, via the `<peaks-auto-compact>` marker, is told to persist durable state to `.peaks/_runtime/<sid>/detached/<rid>/compact/<n>.json` before its own harness compacts the session (G8, corrected 2026-09-13 rid `2026-09-13-defects-e`: the child cannot compact itself and nothing is spliced back into its prompt; peaks runtime simply has no token-cost throttle, which is not the same as a granted budget). Orchestrator MUST emit one line of prose before every detached dispatch: `⏳ Spawning detached sub-agent via <vendor>: rid=<rid> (ETA ~60s)`. Status is read from `.peaks/_runtime/<sid>/detached/<rid>/status.json`; `LifecycleOwner` enforces 100% cleanup of `pid` / `log.txt` / `status.json` / `owner-session` on every exit path. `--no-throttle --max-concurrent <N>` bypasses `ResourceBudgetGuard` (user accepts risk; default max=8). See `references/sub-agent-dispatch.md` §"Detached Mode" for the full contract. Default mode remains `in-process` for backward compat (existing 106+ dispatch tests untouched).
