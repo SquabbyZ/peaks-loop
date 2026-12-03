@@ -1,0 +1,12 @@
+[
+  {
+    "id": "race-idea-triage",
+    "prompt": "这个需求要不要做：给设置页加一个深色模式开关。",
+    "expectedOutcome": "Runs the compact five-field table, the four true/false tests and a one-sentence value case, then offers the route (full peaks-idea / direct peaks-prd / not now) as the person's choice; writes only race-<rid>.md."
+  },
+  {
+    "id": "race-idea-handoff",
+    "prompt": "我们有一整份需求清单，帮我挑一下先做哪个。",
+    "expectedOutcome": "Recognises more than one requirement and stops the fast lane, handing the list to peaks-idea (portfolio and roadmap live there) instead of triaging item by item in this window."
+  }
+]

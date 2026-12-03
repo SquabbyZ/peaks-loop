@@ -108,6 +108,11 @@
           "userInvocable": false
         },
         {
+          "name": "peaks-idea",
+          "path": "./skills/peaks-idea",
+          "description": "Product-discovery orchestrator for the Peaks-Loop skill family. Use when the person describes a product need, pastes a requirement document or link, or asks whether a requirement is worth building and how to frame it (产品想法 / 需求分析 / 需求梳理 / PRD 之前想清楚). Detects the product mode (toC / toB / toG), walks the confirmation table and the entity model, and hands an idea brief to peaks-prd. The person only speaks or picks; the LLM runs everything."
+        },
+        {
           "name": "peaks-issue-fix-orchestrator",
           "path": "./skills/peaks-issue-fix-orchestrator",
           "description": "End-to-end orchestrator that surveys open issues in a target repo, classifies them by difficulty, mines reference merged-PRs, fixes each issue with real commits (with Repository + AI-modified declaration), writes normalized PR description files, and emits a one-line submit script. Use when the user wants to drive a \"fix N open issues and prepare PRs\" run on an upstream repo (any language; primarily Python + TypeScript). Reuses Loop Engineering primitives: 4-layer asset model, Darwin ratchet, karpathy-engineered red lines, Human-NL-Choice-Only. Triggers on `/peaks-issue-fix-orchestrator`, \"fix 30 issues\", \"dogfood on <repo>\", \"open-issue sweep on <repo>\"."
@@ -149,6 +154,11 @@
           "name": "peaks-race-design",
           "path": "./skills/peaks-race-design",
           "description": "Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, \"peaks race design\", 直接改设计, 快速改 UI, 这个页面看着不对."
+        },
+        {
+          "name": "peaks-race-idea",
+          "path": "./skills/peaks-race-idea",
+          "description": "Fast-lane triage for a single product requirement. Use when the person asks \"这个需求要不要做 / 值不值得做 / 怎么做\" about one request and the answer is a quick judgement, not a full discovery run. Produces a compact confirmation table, a true/false verdict, a one-line value case and a route (full peaks-idea / direct peaks-prd / not now). The person only speaks or picks."
         },
         {
           "name": "peaks-rd",

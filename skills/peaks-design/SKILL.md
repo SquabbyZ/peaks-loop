@@ -3,7 +3,7 @@ name: peaks-design
 description: Design-governance orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, or bring a page back to the business style in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, "设计治理", "UI 治理", "设计系统", "页面风格不一致".
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 28. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -237,6 +237,12 @@ references (read them; do not install or execute them without the user's approva
 
 Name the possible directions before committing to one. Methods: `references/directions.md`
 (cards A–L) and `references/token-families.md` (three token families).
+
+**Read the idea brief's five-state list when one exists.** A confirmed idea brief under
+`.peaks/_runtime/<sessionId>/idea/` carries the page states the requirement must show — empty,
+loading, error, no permission, over-limit — plus the "not doing" scope. Treat those as design
+inputs: every state needs a screen or a designed absence, and nothing outside the not-doing
+list gets built.
 
 - **Propose six named directions** (three in the fast lane), each with a metaphor, its main
   interaction, and the product shape it suits. Draw the vocabulary from what the style does to

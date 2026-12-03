@@ -54,8 +54,8 @@
 // Run with: node node_modules/vitest/vitest.mjs run tests/unit/skills/distributed-skills-enumeration.test.ts
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
 
@@ -122,6 +122,25 @@ function packedFilePaths(): string[] {
   return (parsed[0]?.files ?? []).map((file) => file.path ?? '');
 }
 
+/**
+ * Every skill the tree on disk holds: the directory name of each `SKILL.md`.
+ *
+ * A walk from `fs`, not a pinned literal — the population moves as skills are
+ * added, and a stale count stays green while a document goes unseen.
+ */
+function skillNamesOnDisk(root: string): string[] {
+  const names: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === 'SKILL.md') names.push(basename(dirname(full)));
+    }
+  };
+  walk(root);
+  return names.sort();
+}
+
 describe('Scenario: behavior — the installer enumerates both distributed skills', () => {
   it('when the installer enumerates the package skill tree, should name peaks-mut and peaks-maker', () => {
     // given: the root `skills/` tree — the one directory the installer reads
@@ -142,40 +161,22 @@ describe('Scenario: behavior — the installer enumerates both distributed skill
 
   it('when the enumeration is counted, should hold the whole shipped skill set', () => {
     // given: the enumeration the installer would reconcile
-    // when: it is counted and compared with the documents on disk
+    // when: it is compared with the documents on disk
     // then: it holds every SKILL.md under the tree — no document is invisible
     //       to the installer, and no candidate is a phantom
+    //
+    // The expected population is WALKED FROM THE TREE, never pinned as a
+    // literal: a pinned count or name list is a claim about a population that
+    // moves, and a stale one is exactly how a shipped skill goes unseen. The
+    // walk is independent of the enumeration under test, so comparing the two
+    // still has force.
     const candidates = collectSkillCandidates(SKILLS_ROOT);
-    expect(candidates).toHaveLength(27);
-    expect(candidates.map((candidate) => candidate.skillName).sort()).toEqual([
-      'peaks-audit',
-      'peaks-code',
-      'peaks-content',
-      'peaks-design',
-      'peaks-doctor',
-      'peaks-final-review',
-      'peaks-ide',
-      'peaks-issue-fix-orchestrator',
-      'peaks-maker',
-      'peaks-mut',
-      'peaks-perf-audit',
-      'peaks-prd',
-      'peaks-qa',
-      'peaks-race-code',
-      'peaks-race-design',
-      'peaks-rd',
-      'peaks-resume',
-      'peaks-reviewer',
-      'peaks-sc',
-      'peaks-security-audit',
-      'peaks-slice-decompose',
-      'peaks-solo',
-      'peaks-sop',
-      'peaks-status',
-      'peaks-test',
-      'peaks-txt',
-      'peaks-ui'
-    ]);
+    const enumerated = candidates.map((candidate) => candidate.skillName).sort();
+    const onDisk = skillNamesOnDisk(SKILLS_ROOT);
+    // The population has to be non-empty, or "every document is enumerated"
+    // is true of a tree that was never read.
+    expect(onDisk.length).toBeGreaterThan(0);
+    expect(enumerated).toEqual(onDisk);
   });
 });
 

@@ -45,7 +45,15 @@ export const ORCHESTRATOR_ROLE_SKILLS: readonly string[] = [
   // The always-loaded entry that writes the skill pool and the local SkillHub:
   // the user reaches it by describing what they want, and it is never
   // dispatched by another skill.
-  'peaks-maker'
+  'peaks-maker',
+  // An optional Feishu read capability: user-facing, and never dispatched by
+  // another skill.
+  'peaks-feishu',
+  // The product-discovery sibling lane: user-facing, and it may be dispatched
+  // by peaks-code.
+  'peaks-idea',
+  // The idea fast lane: user-facing, never dispatched by peaks-code.
+  'peaks-race-idea'
 ];
 
 /** The 1-level sub-roles an orchestrator dispatches. */

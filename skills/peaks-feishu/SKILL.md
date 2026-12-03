@@ -3,7 +3,7 @@ name: peaks-feishu
 description: Feishu/Lark integration for the Peaks-Loop skill family. Use when the person pastes a Feishu doc, wiki or task link, or asks to read a requirement document or task list from Feishu. Reads through the official lark-cli (optional, read-only in this slice); the person only pastes a link or approves an authorization link — never types a command.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 28. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

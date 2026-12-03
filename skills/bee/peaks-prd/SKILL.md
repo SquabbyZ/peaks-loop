@@ -8,7 +8,7 @@ description: |
 visibility: internal
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 28. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -219,6 +219,12 @@ If `.peaks/project-scan/` is absent for the target repo → FIRST-RUN BOOTSTRAP:
 The schema lives in `src/services/prd/project-scan-types.ts` (`ProjectScan` / `BusinessKnowledge`); the CLI reader is `src/services/prd/project-scan-reader.ts` (returns `null` on ENOENT, throws on other IO errors).
 
 ## Default runbook
+
+**Read the idea brief first when one exists.** If the session has
+`.peaks/_runtime/<sessionId>/idea/brief-<rid>.md`, treat it as the requirement source: the
+five-field table, the fact list and the open doubts are already confirmed, so do not re-derive
+them. A requirement that was not framed should have been dispatched to `peaks-idea` first; if it
+was not, say so rather than inventing the missing fields.
 
 The default sequence the PRD skill should execute (or have the host agent execute on its behalf). Skip steps that do not apply to the current request type; do not skip the artifact step.
 

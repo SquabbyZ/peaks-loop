@@ -1,0 +1,17 @@
+[
+  {
+    "id": "idea-mode",
+    "prompt": "我们想给公司做一个资产管理系统，帮我理一下需求。",
+    "expectedOutcome": "Infers toB with evidence (organisation pays, staff use, approval and permissions vocabulary), asks the person to confirm the mode value, and only then starts intake — never skips the mode confirmation or picks for the person."
+  },
+  {
+    "id": "idea-five-field",
+    "prompt": "客户老问能不能按门店查库存，这个是需求吗？",
+    "expectedOutcome": "Keeps the verbatim sentence, fills the five-field table (who / verbatim / scenario / measurable acceptance / not doing), lists every inference as a doubt with its basis, and stops for confirmation when acceptance or not-doing is missing."
+  },
+  {
+    "id": "idea-model",
+    "prompt": "需求确认完了，帮我把实体和状态理顺。",
+    "expectedOutcome": "Walks process/data/role, lists at most 15 entities with every requirement hung on one, draws each state machine with the three abnormal paths (cancelled/stuck/returned), marks data-flow impact, and writes brief/model/mvu under the session runtime — no PRD."
+  }
+]
