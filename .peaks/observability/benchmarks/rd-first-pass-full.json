@@ -2,9 +2,10 @@
   "schemaVersion": 1,
   "benchmarkId": "rd-first-pass-full",
   "benchmarkSpecVersion": 1,
+  "frozenAt": "2026-12-03T06:04:30Z",
   "window": {
-    "from": "2026-10-01",
-    "to": "2026-12-03"
+    "from": "2026-10-01T00:00:00Z",
+    "to": "2026-12-02T16:51:23Z"
   },
   "sampling": {
     "rule": "slice-transition-first-measurable-80-20",
@@ -1003,16 +1004,7 @@
         "role": "qa",
         "firstPass": true,
         "at": "2026-11-30T19:30:45.236Z"
-      }
-    ],
-    "keysCount": 140,
-    "firstPass": 123,
-    "blocked": 17,
-    "firstPassRate": 0.8786,
-    "score": 8.79
-  },
-  "holdout": {
-    "keys": [
+      },
       {
         "rid": "rid-533",
         "state": "qa-handoff",
@@ -1047,7 +1039,16 @@
         "role": "qa",
         "firstPass": true,
         "at": "2026-12-01T00:38:48.648Z"
-      },
+      }
+    ],
+    "keysCount": 145,
+    "firstPass": 128,
+    "blocked": 17,
+    "firstPassRate": 0.8828,
+    "score": 8.83
+  },
+  "holdout": {
+    "keys": [
       {
         "rid": "rid-535",
         "state": "verdict-issued",
@@ -1257,20 +1258,62 @@
         "role": "qa",
         "firstPass": true,
         "at": "2026-12-02T14:55:16.896Z"
+      },
+      {
+        "rid": "rid-2026-12-02-benchmark-population",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-02T15:30:32.550Z"
+      },
+      {
+        "rid": "rid-2026-12-02-benchmark-population",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-02T15:37:21.975Z"
+      },
+      {
+        "rid": "rid-2026-12-02-benchmark-population",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-02T15:38:25.494Z"
+      },
+      {
+        "rid": "rid-2026-12-02-rd-policy-block",
+        "state": "qa-handoff",
+        "role": "rd",
+        "firstPass": true,
+        "at": "2026-12-02T16:31:31.769Z"
+      },
+      {
+        "rid": "rid-2026-12-02-rd-policy-block",
+        "state": "running",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-02T16:40:42.173Z"
+      },
+      {
+        "rid": "rid-2026-12-02-rd-policy-block",
+        "state": "verdict-issued",
+        "role": "qa",
+        "firstPass": true,
+        "at": "2026-12-02T16:40:47.342Z"
       }
     ],
-    "keysCount": 35,
-    "firstPass": 33,
+    "keysCount": 36,
+    "firstPass": 34,
     "blocked": 2,
-    "firstPassRate": 0.9429,
-    "score": 9.43
+    "firstPassRate": 0.9444,
+    "score": 9.44
   },
   "baseline": {
-    "score": 8.79,
-    "holdoutScore": 9.43,
+    "score": 8.83,
+    "holdoutScore": 9.44,
     "measured": {
-      "keys": 175,
-      "events": 219
+      "keys": 181,
+      "events": 226
     },
     "unmeasured": {
       "keys": 0,
@@ -1283,17 +1326,17 @@
     "roles": [
       {
         "role": "qa",
-        "keys": 83,
-        "firstPass": 81,
+        "keys": 86,
+        "firstPass": 84,
         "blocked": 2,
-        "firstPassRate": 0.9759
+        "firstPassRate": 0.9767
       },
       {
         "role": "rd",
-        "keys": 49,
-        "firstPass": 34,
+        "keys": 51,
+        "firstPass": 36,
         "blocked": 15,
-        "firstPassRate": 0.6939
+        "firstPassRate": 0.7059
       },
       {
         "role": "prd",
@@ -1304,5 +1347,5 @@
       }
     ]
   },
-  "contentHash": "1e927b4331d91e6edef860bb966b9804f08ced364a183568329af4ebfe3d1a3d"
+  "contentHash": "970e587f1daab843053492031760607b241411e26109a332d35887d50fdcc083"
 }

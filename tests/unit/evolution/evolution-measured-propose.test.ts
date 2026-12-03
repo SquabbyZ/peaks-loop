@@ -182,6 +182,7 @@ describe('Scenario: behavior — an invalid measurement is refused', () => {
       id: 'bench-b',
       from: DEC_FROM,
       to: DEC_TO,
+      now: '2027-01-01T00:00:00Z',
       streams: [benchmarkStream({ count: 50, startMs: DEC_START_MS })]
     });
     const other = measureBenchmark(setup.root, {

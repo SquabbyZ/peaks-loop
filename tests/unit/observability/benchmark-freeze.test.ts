@@ -236,8 +236,8 @@ describe('Scenario: render — the artifact carries the frozen rule and a stable
     expect(artifact.schemaVersion).toBe(BENCHMARK_SCHEMA_VERSION);
     expect(artifact.benchmarkId).toBe('bench-shape');
     expect(artifact.window).toEqual({
-      from: '2026-11-01T00:00:00.000Z',
-      to: '2026-11-30T00:00:00.000Z'
+      from: '2026-11-01T00:00:00Z',
+      to: '2026-11-30T00:00:00Z'
     });
     expect(artifact.sampling.rule).toBe(BENCHMARK_SAMPLING_RULE);
     expect(artifact.sampling.evaluationShare).toBe(0.8);
@@ -250,13 +250,18 @@ describe('Scenario: render — the artifact carries the frozen rule and a stable
 
   it('when the same window is frozen twice, should produce byte-identical artifacts', () => {
     // given: a mixed stream of passing and blocked measured keys
-    // when:  the benchmark freezes the same window twice
+    // when:  the benchmark freezes the same window twice at the same instant
     // then:  the two files are byte-identical
     const root = makeRoot();
     const events = benchmarkStream({ count: 50, failing: [3, 7, 11] });
-    const first = freezeBenchmark(root, { id: 'bench-stable', streams: [events] });
+    const options = {
+      id: 'bench-stable',
+      now: '2026-12-02T12:00:00Z',
+      streams: [events]
+    } as const;
+    const first = freezeBenchmark(root, options);
     const firstBytes = readFileSync(first.artifactPath, 'utf8');
-    freezeBenchmark(root, { id: 'bench-stable', streams: [events] });
+    freezeBenchmark(root, options);
     const secondBytes = readFileSync(first.artifactPath, 'utf8');
 
     expect(firstBytes).toBe(secondBytes);

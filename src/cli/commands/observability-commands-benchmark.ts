@@ -25,6 +25,10 @@ import {
 } from '../../services/observability/benchmark-measurement.js';
 import { BenchmarkError } from '../../services/observability/benchmark-types.js';
 import {
+  PolicyCommitError,
+  policyCommitInstant
+} from '../../services/observability/policy-commit-instant.js';
+import {
   AFTER_WINDOW_POLICY_RELATIVE_PATH,
   AfterWindowProbeError,
   probeAfterWindow,
@@ -36,6 +40,7 @@ type FreezeOptions = {
   id: string;
   from?: string;
   to?: string;
+  toPolicy?: string;
   project?: string;
   json?: boolean;
 };
@@ -57,29 +62,81 @@ type AfterWindowOptions = {
   json?: boolean;
 };
 
+const DEFAULT_NEXT_ACTIONS = [
+  'Verify the benchmark id, the window bounds and the measurement paths.'
+];
+
+function nextActionsFor(error: unknown): string[] {
+  if (!(error instanceof BenchmarkError)) return DEFAULT_NEXT_ACTIONS;
+  switch (error.code) {
+    case 'BENCHMARK_INSUFFICIENT_DATA':
+      return [
+        'Widen the window until at least 30 check-bearing keys are measurable and no more than 20% are unmeasured.',
+        'Move-only keys are recorded as notApplicable and excluded from the share, so check that the transitions in this window recorded a prerequisite check event.'
+      ];
+    case 'BENCHMARK_WINDOW_IN_FUTURE':
+      return [
+        'Pass a --to at or before the current instant; a date-only --to reads as UTC midnight.',
+        'Freeze the window again once the wall clock has reached the window end.'
+      ];
+    case 'BENCHMARK_WINDOW_BOUNDS_CONFLICT':
+      return ['Pass either --to <iso> or --to-policy <path>, not both.'];
+    case 'BENCHMARK_INVALID_WINDOW_BOUND':
+      return [
+        'Pass --from/--to as ISO 8601; a date-only bound reads as UTC midnight and a date-time needs Z or an offset.',
+        'Or pass --to-policy <path> with a committed policy file.'
+      ];
+    case 'BENCHMARK_POLICY_NOT_COMMITTED':
+      return ['Pass --to <iso> with the window end, or commit the policy file first.'];
+    default:
+      return DEFAULT_NEXT_ACTIONS;
+  }
+}
+
 function benchmarkFailure(
   command: string,
   error: unknown,
   projectRoot: string
 ): ResultEnvelope<{ projectRoot: string }> {
   const code = error instanceof BenchmarkError ? error.code : 'BENCHMARK_COMMAND_FAILED';
-  const nextActions =
-    error instanceof BenchmarkError && error.code === 'BENCHMARK_INSUFFICIENT_DATA'
-      ? [
-          'Widen the window until at least 30 check-bearing keys are measurable and no more than 20% are unmeasured.',
-          'Move-only keys are recorded as notApplicable and excluded from the share, so check that the transitions in this window recorded a prerequisite check event.'
-        ]
-      : ['Verify the benchmark id, the window bounds and the measurement paths.'];
-  return fail(command, code, getErrorMessage(error), { projectRoot }, nextActions);
+  return fail(command, code, getErrorMessage(error), { projectRoot }, nextActionsFor(error));
+}
+
+/** The freeze window end: `--to`, or the policy file's landing commit. */
+function resolveFreezeTo(projectRoot: string, options: FreezeOptions): string | undefined {
+  if (options.to !== undefined && options.toPolicy !== undefined) {
+    throw new BenchmarkError(
+      'BENCHMARK_WINDOW_BOUNDS_CONFLICT',
+      '--to and --to-policy both name the window end; pass exactly one'
+    );
+  }
+  if (options.toPolicy === undefined) return options.to;
+  let instant: string | null;
+  try {
+    instant = policyCommitInstant(projectRoot, options.toPolicy);
+  } catch (error) {
+    if (error instanceof PolicyCommitError) {
+      throw new BenchmarkError('BENCHMARK_INVALID_WINDOW_BOUND', error.message);
+    }
+    throw error;
+  }
+  if (instant === null) {
+    throw new BenchmarkError(
+      'BENCHMARK_POLICY_NOT_COMMITTED',
+      `no commit records a change to ${options.toPolicy}; pass --to <iso> instead`
+    );
+  }
+  return instant;
 }
 
 function runFreeze(io: ProgramIO, options: FreezeOptions): void {
   const projectRoot = resolveProjectRoot(options.project);
   try {
+    const to = resolveFreezeTo(projectRoot, options);
     const result: BenchmarkFreezeResult = freezeBenchmark(projectRoot, {
       id: options.id,
       ...(options.from !== undefined ? { from: options.from } : {}),
-      ...(options.to !== undefined ? { to: options.to } : {})
+      ...(to !== undefined ? { to } : {})
     });
     printResult(
       io,
@@ -190,11 +247,12 @@ export function registerBenchmarkCommands(observability: Command, io: ProgramIO)
     benchmark
       .command('freeze')
       .description(
-        `Freeze a benchmark over a window: every measured slice-transition key is ordered by time, the first 80% is the evaluation split and the last 20% is the holdout. Only check-bearing keys enter the population; move-only keys are recorded as notApplicable. Refuses insufficient-data windows. Writes ${BENCHMARK_RELATIVE_DIR}/<id>.json.`
+        `Freeze a benchmark over a window: every measured slice-transition key is ordered by time, the first 80% is the evaluation split and the last 20% is the holdout. Only check-bearing keys enter the population; move-only keys are recorded as notApplicable. Refuses insufficient-data windows and a window end later than the freeze instant. Writes ${BENCHMARK_RELATIVE_DIR}/<id>.json.`
       )
       .requiredOption('--id <benchmarkId>', 'stable benchmark id; becomes the artifact filename')
       .option('--from <iso>', 'inclusive lower bound on event timestamps (ISO 8601)')
-      .option('--to <iso>', 'inclusive upper bound on event timestamps (ISO 8601)')
+      .option('--to <iso>', 'inclusive upper bound (ISO 8601); not later than now')
+      .option('--to-policy <path>', 'policy file landing commit ends the window; not with --to')
       .option('--project <path>', 'target project root (defaults to git root or cwd)')
   ).action((options: FreezeOptions) => runFreeze(io, options));
 

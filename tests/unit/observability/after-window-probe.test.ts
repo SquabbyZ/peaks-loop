@@ -40,11 +40,12 @@ const NOW = '2026-12-02T12:00:00Z';
 const EARLIER_TO = '2026-12-01T23:00:00Z';
 
 /** Freeze a benchmark whose window ends after SINCE, so overlap is in play. */
-function frozen(root: string, to = '2026-12-05'): void {
+function frozen(root: string, to = '2026-12-02'): void {
   freezeBenchmark(root, {
     id: BENCHMARK_ID,
     from: '2026-11-01',
     to,
+    now: '2026-12-02T12:00:00Z',
     streams: [benchmarkStream({ count: 50 })]
   });
 }
@@ -299,7 +300,7 @@ describe('Scenario: render — the result is one self-contained readiness report
 
     expect(result.overlapWithBaseline).toBe(true);
     expect(result.warnings[0]).toContain(SINCE);
-    expect(result.warnings[0]).toContain('2026-12-05');
+    expect(result.warnings[0]).toContain('2026-12-02');
     expect(result.ready).toBe(true);
   });
 });

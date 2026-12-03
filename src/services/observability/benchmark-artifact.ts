@@ -3,9 +3,10 @@
  *
  * The tracked half of the longitudinal benchmark: the path, the reader that
  * verifies a stored artifact's content hash, and the freeze runner that writes
- * `.peaks/observability/benchmarks/<id>.json`. The artifact is deterministic —
- * no wall clock enters it — so freezing the same window twice produces the
- * same bytes.
+ * `.peaks/observability/benchmarks/<id>.json`. The body is deterministic given
+ * the same window and freeze instant: `frozenAt` is the only clock value, and
+ * it is recorded once, so re-freezing the same window at the same instant
+ * produces the same bytes.
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,6 +29,7 @@ import {
   type BenchmarkBaseline,
   type BenchmarkSampling
 } from './benchmark-types.js';
+import { PolicyCommitError, toUtcSeconds } from './policy-commit-instant.js';
 import { FIRST_PASS_SPEC } from './first-pass-spec.js';
 import type { FirstPassStream } from './first-pass-projection.js';
 import { readFirstPassStreams } from './first-pass-source.js';
@@ -44,6 +46,8 @@ export type BenchmarkFreezeOptions = {
   readonly id: string;
   readonly from?: string | null;
   readonly to?: string | null;
+  /** Test seam: the freeze instant; the wall clock is read when omitted. */
+  readonly now?: string;
   /** The test seam: project streams are read when omitted. */
   readonly streams?: readonly FirstPassStream[];
 };
@@ -175,10 +179,34 @@ function samplingOf(): BenchmarkSampling {
   };
 }
 
+/** A window bound as normalised UTC seconds, or a named error when malformed. */
+function normaliseBound(value: string | null, label: string): string | null {
+  if (value === null) return null;
+  try {
+    return toUtcSeconds(value, label);
+  } catch (error) {
+    if (error instanceof PolicyCommitError) {
+      throw new BenchmarkError('BENCHMARK_INVALID_WINDOW_BOUND', error.message);
+    }
+    throw error;
+  }
+}
+
+/** A window end cannot claim an instant the freeze has not reached yet. */
+function assertWindowEndReached(to: string | null, freezeMs: number, frozenAt: string): void {
+  if (to === null) return;
+  if (Date.parse(to) <= freezeMs) return;
+  throw new BenchmarkError(
+    'BENCHMARK_WINDOW_IN_FUTURE',
+    `window end ${to} is later than the freeze instant ${frozenAt}; freeze the window again at or after ${to}`
+  );
+}
+
 function buildBenchmarkBody(args: {
   id: string;
   from: string | null;
   to: string | null;
+  frozenAt: string;
   scan: BenchmarkWindowScan;
 }): Omit<BenchmarkArtifact, 'contentHash'> {
   const { evaluation, holdout } = splitKeysByTime(args.scan.measured);
@@ -198,6 +226,7 @@ function buildBenchmarkBody(args: {
     schemaVersion: BENCHMARK_SCHEMA_VERSION,
     benchmarkId: args.id,
     benchmarkSpecVersion: BENCHMARK_SPEC.specVersion,
+    frozenAt: args.frozenAt,
     window: { from: args.from, to: args.to },
     sampling: samplingOf(),
     spec: FIRST_PASS_SPEC,
@@ -217,8 +246,13 @@ export function freezeBenchmark(
   options: BenchmarkFreezeOptions
 ): BenchmarkFreezeResult {
   assertSafeId(options.id);
-  const from = options.from ?? null;
-  const to = options.to ?? null;
+  // Both bounds and the freeze instant share one strict ISO rule, and the
+  // stored labels are the normalised UTC form, so a label can never read as an
+  // instant the data does not cover. "Now" is read exactly once.
+  const from = normaliseBound(options.from ?? null, '--from');
+  const to = normaliseBound(options.to ?? null, '--to');
+  const frozenAt = toUtcSeconds(options.now ?? new Date().toISOString(), 'the freeze instant');
+  assertWindowEndReached(to, Date.parse(frozenAt), frozenAt);
   const streams =
     options.streams ??
     readFirstPassStreams(projectRoot, {
@@ -237,7 +271,7 @@ export function freezeBenchmark(
       `benchmark window is insufficient-data: ${refusal}`
     );
   }
-  const body = buildBenchmarkBody({ id: options.id, from, to, scan });
+  const body = buildBenchmarkBody({ id: options.id, from, to, frozenAt, scan });
   const artifact: BenchmarkArtifact = { ...body, contentHash: stableContentHash(body) };
   const artifactPath = benchmarkArtifactPath(projectRoot, options.id);
   mkdirSync(dirname(artifactPath), { recursive: true });

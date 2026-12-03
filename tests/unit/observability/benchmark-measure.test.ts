@@ -97,7 +97,10 @@ describe('Scenario: behavior — the after window is rescored under the frozen r
       streams: [benchmarkStream({ count: 50 })]
     });
 
-    expect(measurement.window).toEqual({ from: NOV_FROM, to: NOV_TO });
+    expect(measurement.window).toEqual({
+      from: '2026-11-01T00:00:00Z',
+      to: '2026-11-30T23:59:59Z'
+    });
     expect(measurement.evaluation.keysCount).toBe(40);
     expect(measurement.holdout.keysCount).toBe(10);
     expect(measurement.evaluation.score).toBe(10);

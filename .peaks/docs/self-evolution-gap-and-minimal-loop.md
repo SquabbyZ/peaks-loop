@@ -220,9 +220,17 @@ LLM 读这个 envelope 就能直接改，不需要再算一遍。
 
 **population 修正 `e531fbe3`**：benchmark 只统计检查型键；纯 move 键记
 `notApplicable`，不进分母。冻结基线 `rd-first-pass-full`
-（2026-10-01..2026-12-03）：175 个检查型键（140 evaluation + 35 holdout），
-score 8.79，holdout 9.43，rd 69.4%（49 键，15 blocked），qa 97.6%，
-prd 100%，`notApplicable` 139。
+（2026-10-01..2026-12-02T16:51:23Z，即 policy 落地前一刻）：**181 个检查型键
+（145 evaluation + 36 holdout），score 8.83，holdout 9.44，rd 70.6%（51 键，
+15 blocked），qa 97.7%，prd 100%，`notApplicable` 139**。
+
+**窗口口径修正 `rid-2026-12-03-benchmark-window-guard`**：旧工件声称窗口截止
+`2026-12-03`，实际在 12-02 15:39Z 就冻结了（最新键 14:55Z），标签比数据晚约
+8 小时，少算 policy 前 2 小时的 6 个键，并让探针报假的重叠警告。现在
+`benchmark freeze` 拒绝晚于冻结时刻的窗口终点，记录 `frozenAt`，并对
+`--from/--to` 做严格 ISO 归一化（date-only → `T00:00:00Z`，偏移 → `Z`）——
+标签与扫描的数据不可能再分叉。基线已按 `--to-policy` 重新冻结到 policy 时刻，
+探针的重叠警告随之消失。
 
 **首个 policy `4b399fd9`**：rd dispatch 注入 handoff 契约（指向已生成的 artifact
 contract）+ 测量反馈块（上一窗口的 rd first-pass、blocked 数、top blocked

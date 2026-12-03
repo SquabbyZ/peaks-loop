@@ -363,6 +363,7 @@ describe('Scenario: integration — the guard refuses an unusable record', () =>
       id: 'bench-b',
       from: DEC_FROM,
       to: DEC_TO,
+      now: '2027-01-01T00:00:00Z',
       streams: [benchmarkStream({ count: 50, startMs: DEC_START_MS })]
     });
     const other = measureBenchmark(setup.root, {
@@ -408,6 +409,7 @@ describe('Scenario: integration — recorded benchmark evidence is bound', () =>
       id: setup.benchmarkId,
       from: DEC_FROM,
       to: DEC_TO,
+      now: '2027-01-01T00:00:00Z',
       streams: [benchmarkStream({ count: 50, startMs: DEC_START_MS })]
     });
 

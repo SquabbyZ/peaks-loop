@@ -5,12 +5,12 @@
  * presence` runs the fail-soft wrapper so a broken probe never fails the read.
  */
 
-import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import { selectedBenchmarkPath } from '../dispatch/rd-dispatch-policy-block.js';
 import { getSessionIdCanonical } from '../session/session-manager.js';
+import { PolicyCommitError, policyCommitInstant, toUtcSeconds } from './policy-commit-instant.js';
 import { BENCHMARK_RELATIVE_DIR, readBenchmarkArtifact } from './benchmark-artifact.js';
 import {
   UNKNOWN_SESSION_ID,
@@ -30,10 +30,6 @@ const AFTER_WINDOW_PHASE = 'after' as const;
 const PROJECT_FLAG = '--project .';
 const PROPOSE_DIMENSION = 'first-pass';
 const PROPOSE_AUTHOR = 'peaks-rd';
-/** A date-only bound is UTC midnight; a date-time must carry `Z` or an offset. */
-const ISO_DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)$/;
-const ISO_DATE_LENGTH = 10;
 
 export type AfterWindowProbeErrorCode =
   'AFTER_WINDOW_INVALID_SINCE' | 'AFTER_WINDOW_POLICY_NOT_COMMITTED';
@@ -95,50 +91,36 @@ function attempt<T>(action: () => T): Attempt<T> {
   }
 }
 
-function isIsoInstant(value: string): boolean {
-  if (!ISO_DATE_ONLY.test(value) && !ISO_DATETIME.test(value)) return false;
-  const [year, month, day] = value.slice(0, ISO_DATE_LENGTH).split('-');
-  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-  return date.toISOString().slice(0, ISO_DATE_LENGTH) === value.slice(0, ISO_DATE_LENGTH);
-}
-
-/** Normalise an ISO instant to UTC at whole-second precision. */
-function utcSeconds(value: string, label: string): string {
-  if (!isIsoInstant(value)) {
-    throw new AfterWindowProbeError(
-      'AFTER_WINDOW_INVALID_SINCE',
-      `${label} must be an ISO 8601 instant (YYYY-MM-DD, or a date-time with Z or a numeric offset), received "${value}"`
-    );
+/** A malformed instant, raised with the probe's own named code. */
+function sinceInstant(value: string, label: string): string {
+  try {
+    return toUtcSeconds(value, label);
+  } catch (error) {
+    if (error instanceof PolicyCommitError) {
+      throw new AfterWindowProbeError('AFTER_WINDOW_INVALID_SINCE', error.message);
+    }
+    throw error;
   }
-  const ms = Date.parse(value.replace(/(T\d{2}:\d{2}:\d{2}(?:\.\d+)?[+-]\d{2})$/, '$1:00'));
-  if (!Number.isFinite(ms)) {
-    throw new AfterWindowProbeError(
-      'AFTER_WINDOW_INVALID_SINCE',
-      `${label} must be a real ISO 8601 instant, received "${value}"`
-    );
-  }
-  return new Date(Math.floor(ms / 1000) * 1000).toISOString().replace(/\.000Z$/, 'Z');
 }
 
 /** The landing commit of the policy file, or a named refusal when there is none. */
-function policyCommitSince(projectRoot: string, policy: string): string {
-  const git = attempt(() =>
-    execFileSync('git', ['log', '-1', '--format=%cI', '--', policy], {
-      cwd: projectRoot,
-      stdio: ['ignore', 'pipe', 'ignore'],
-      windowsHide: true
-    })
-      .toString('utf8')
-      .trim()
-  );
-  const raw = git.ok ? git.value : '';
-  if (raw.length === 0) {
+function policySince(projectRoot: string, policy: string): string {
+  let instant: string | null;
+  try {
+    instant = policyCommitInstant(projectRoot, policy);
+  } catch (error) {
+    if (error instanceof PolicyCommitError) {
+      throw new AfterWindowProbeError('AFTER_WINDOW_INVALID_SINCE', error.message);
+    }
+    throw error;
+  }
+  if (instant === null) {
     throw new AfterWindowProbeError(
       'AFTER_WINDOW_POLICY_NOT_COMMITTED',
       `no commit records a change to ${policy}; pass --since <iso>`
     );
   }
-  return utcSeconds(raw, 'the policy commit time');
+  return instant;
 }
 
 /** The greatest benchmark filename, through the helper the dispatch line uses. */
@@ -249,9 +231,9 @@ export function probeAfterWindow(options: AfterWindowProbeOptions): AfterWindowP
   const policy = options.policy ?? AFTER_WINDOW_POLICY_RELATIVE_PATH;
   const from =
     options.since === undefined
-      ? policyCommitSince(projectRoot, policy)
-      : utcSeconds(options.since, '--since');
-  const to = utcSeconds(options.now ?? new Date().toISOString(), 'the current instant');
+      ? policySince(projectRoot, policy)
+      : sinceInstant(options.since, '--since');
+  const to = sinceInstant(options.now ?? new Date().toISOString(), 'the current instant');
   const streams = options.streams ?? readFirstPassStreams(projectRoot, { from, to });
   const evaluation = evaluateBenchmarkWindow(streams);
   const directPath = benchmarkMeasurementPath({

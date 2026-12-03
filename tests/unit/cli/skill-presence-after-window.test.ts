@@ -89,6 +89,7 @@ function seedBenchmark(root: string): void {
     id: BENCHMARK_ID,
     from: '2026-11-01',
     to: '2026-12-05',
+    now: '2026-12-06T00:00:00Z',
     streams: [{ streamId: 'seed', events: keyEvents({ count: 50 }) }]
   });
 }

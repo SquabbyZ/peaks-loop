@@ -73,6 +73,8 @@ export type BenchmarkArtifact = {
   readonly schemaVersion: 1;
   readonly benchmarkId: string;
   readonly benchmarkSpecVersion: number;
+  /** When the freeze ran (UTC, whole seconds); absent on older artifacts. */
+  readonly frozenAt?: string;
   readonly window: BenchmarkWindow;
   readonly sampling: BenchmarkSampling;
   readonly spec: FirstPassSpec;
@@ -115,7 +117,11 @@ export type BenchmarkErrorCode =
   | 'BENCHMARK_HASH_MISMATCH'
   | 'BENCHMARK_INVALID_PHASE'
   | 'BENCHMARK_MEASUREMENT_NOT_FOUND'
-  | 'BENCHMARK_INVALID_MEASUREMENT';
+  | 'BENCHMARK_INVALID_MEASUREMENT'
+  | 'BENCHMARK_WINDOW_IN_FUTURE'
+  | 'BENCHMARK_INVALID_WINDOW_BOUND'
+  | 'BENCHMARK_WINDOW_BOUNDS_CONFLICT'
+  | 'BENCHMARK_POLICY_NOT_COMMITTED';
 
 export class BenchmarkError extends Error {
   readonly code: BenchmarkErrorCode;

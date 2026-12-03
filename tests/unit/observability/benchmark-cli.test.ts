@@ -12,7 +12,8 @@
 //   - render:      the envelope carries the artifact and measurement
 //   - a11y:        the insufficient-data refusal explains the window
 
-import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -126,6 +127,113 @@ describe('Scenario: behavior — freeze and measure run over a real project', ()
   });
 });
 
+describe('Scenario: behavior — the freeze window end cannot claim the future', () => {
+  it('when --to is in the future, should refuse with the named code', async () => {
+    // given: a seeded stream and a window ending in the far future
+    // when:  freeze runs
+    // then:  it exits non-zero with the future code
+    seedStream(root, keyEvents({ count: 50 }));
+
+    const run = await runBenchmark([
+      'freeze',
+      '--id',
+      'bench-future',
+      '--to',
+      '2999-01-01',
+      '--project',
+      root,
+      '--json'
+    ]);
+
+    expect(run.code).toBe(1);
+    expect(run.envelope['code']).toBe('BENCHMARK_WINDOW_IN_FUTURE');
+  });
+
+  it('when --to and --to-policy are both passed, should refuse the conflict', async () => {
+    // given: both flags naming the window end
+    // when:  freeze runs
+    // then:  it exits non-zero with the conflict code before resolving either
+    const run = await runBenchmark([
+      'freeze',
+      '--id',
+      'bench-conflict',
+      '--to',
+      '2026-11-30',
+      '--to-policy',
+      '.peaks/policy/rd-dispatch.md',
+      '--project',
+      root,
+      '--json'
+    ]);
+
+    expect(run.code).toBe(1);
+    expect(run.envelope['code']).toBe('BENCHMARK_WINDOW_BOUNDS_CONFLICT');
+  });
+
+  it('when --to-policy names a file with no commit, should refuse and point at --to', async () => {
+    // given: a project that is not a repository
+    // when:  freeze resolves the window end from a policy file
+    // then:  it exits non-zero with the policy code
+    seedStream(root, keyEvents({ count: 50 }));
+
+    const run = await runBenchmark([
+      'freeze',
+      '--id',
+      'bench-no-policy',
+      '--to-policy',
+      '.peaks/policy/rd-dispatch.md',
+      '--project',
+      root,
+      '--json'
+    ]);
+
+    expect(run.code).toBe(1);
+    expect(run.envelope['code']).toBe('BENCHMARK_POLICY_NOT_COMMITTED');
+  });
+
+  it('when --to-policy names a committed file, should end the window at its landing commit', async () => {
+    // given: a repository whose policy file has one commit
+    // when:  freeze resolves the window end from that file
+    // then:  the artifact window end equals the commit's UTC instant
+    seedStream(root, keyEvents({ count: 50 }));
+    const policy = '.peaks/policy/rd-dispatch.md';
+    mkdirSync(join(root, '.peaks', 'policy'), { recursive: true });
+    writeFileSync(join(root, policy), '# policy\n', 'utf8');
+    execFileSync('git', ['init'], { cwd: root, stdio: 'ignore', windowsHide: true });
+    execFileSync('git', ['add', policy], { cwd: root, stdio: 'ignore', windowsHide: true });
+    execFileSync(
+      'git',
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'policy'],
+      { cwd: root, stdio: 'ignore', windowsHide: true }
+    );
+    const commitIso = execFileSync('git', ['log', '-1', '--format=%cI', '--', policy], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true
+    })
+      .toString('utf8')
+      .trim();
+    const expected = new Date(commitIso).toISOString().replace(/\.000Z$/, 'Z');
+
+    const run = await runBenchmark([
+      'freeze',
+      '--id',
+      'bench-policy',
+      '--to-policy',
+      policy,
+      '--project',
+      root,
+      '--json'
+    ]);
+    const benchmark = dataOf(run.envelope)['benchmark'] as Record<string, unknown>;
+    const window = benchmark['window'] as Record<string, unknown>;
+
+    expect(run.code).toBe(0);
+    expect(window['to']).toBe(expected);
+    expect(String(benchmark['frozenAt'])).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  });
+});
+
 describe('Scenario: integration — the two write paths stay separated', () => {
   it('when freeze and measure both run, should write the artifact under .peaks/observability and the record under .peaks/_runtime', async () => {
     // given: a session stream with fifty measured keys
@@ -205,7 +313,7 @@ describe('Scenario: behavior — after-window reports readiness without writing'
       '--id',
       'bench-after-cli',
       '--to',
-      '2026-12-05',
+      '2026-12-02',
       '--project',
       root,
       '--json'
