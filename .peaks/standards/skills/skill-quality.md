@@ -67,10 +67,12 @@ debt is snapshotted, new debt is refused.
 
 ## Baseline and gate
 
-- Scorer: bundled with the skill-quality capability; in this repository it is
-  `scripts/skill-quality/score.mjs` and `tests/unit/scripts/` covers it.
-- Baseline: `.peaks/lint/skill-quality-baseline.json` for this repository's 30
-  skills. A downstream project gets its own baseline on first run.
+- Scorer: bundled with the skill-quality capability. In this repository the
+  implementation lives under the peaks-maker skill, with its unit tests beside
+  the other skill tests.
+- Baseline: a skill-quality-baseline.json file under `.peaks/lint/` for this
+  repository's 30 skills. A downstream project gets its own baseline on first
+  run.
 - `--check` refuses when any skill's normalized score is below its baseline, or
   when it has a hard finding absent from the baseline.
 - `--update` rewrites the baseline; it is a deliberate action, reviewed in the
