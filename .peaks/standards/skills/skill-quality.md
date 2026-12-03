@@ -57,8 +57,13 @@ design.
 - A line that tells the **user** to type a `peaks` verb (zero-basis rule). Reuse
   the existing `loop-engineering-readiness` lint rather than reimplementing it;
   if a reimplementation is unavoidable, add a parity test against the original.
-- A missing or foreign `peaks:loop-hygiene` block.
 - A `skills/*/SKILL.md` with no baseline entry.
+
+The shared `peaks:loop-hygiene` block is **optional in the general scorer**:
+downstream skills may not have one. In this repository its presence and
+byte-identity are enforced separately by the loop-hygiene-block test, not by
+the scorer; the scorer strips the block when present so its text never changes
+a score.
 
 Hard findings are recorded in the baseline as a set. The gate fails when a
 finding appears that the baseline did not already record; removing findings is

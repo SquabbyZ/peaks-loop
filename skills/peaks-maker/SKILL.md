@@ -1,7 +1,7 @@
 ---
 name: peaks-maker
 description: |
-  Sediment and SkillHub author. Use when the user describes — in natural language — intent to (a) capture a workflow as a reusable skill, (b) refine or clone an existing bee, (c) export / import a skill bundle, (d) retain a release for the local SkillHub, or (e) dispose a previous release. Intent-based, never keyword-based: "调一下", "改改", "下次复用" all map to the same concrete `peaks skill sediment …` verb. User never types CLI; peaks-maker runs it on the user's behalf.
+  Sediment and SkillHub author. Use when the user describes — in natural language — intent to (a) capture a workflow as a reusable skill, (b) refine or clone an existing bee, (c) export / import a skill bundle, (d) retain a release for the local SkillHub, (e) dispose a previous release, or (f) score a skill's quality / ask why it underperforms (评估 skill / skill 打分 / 这个 skill 怎么改). Intent-based, never keyword-based: "调一下", "改改", "下次复用" all map to the same concrete `peaks skill sediment …` verb. Quality scoring is deterministic and runs at the sediment gate. User never types CLI; peaks-maker runs it on the user's behalf.
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
@@ -137,6 +137,29 @@ An imported bee lands as **candidate**; promotion requires an
 **Quality.** The deterministic skill-quality score is recorded at the sediment
 gate and shown with the promotion choice; it does not hard-block yet. The
 person confirms keep/promote.
+
+## Skill quality (deterministic L1)
+
+The person can ask "给我的 skill 打个分 / 这个 skill 哪里不好 / 帮我优化它".
+The LLM runs the bundled scorer on the skill directory; the person only sees
+the outcome and the weakest dimensions.
+
+- one skill: the scorer under this skill's own scripts directory, pointed at
+  the skill directory;
+- a tree: the same script with its whole-tree flag;
+- a ratchet: its check mode refuses a lower score or a new hard finding; its
+  update mode rewrites the baseline and refuses to lower a score without an
+  explicit force flag;
+- the score covers the static dimensions only; measured effect is a later
+  slice; the absolute score is triage, never a keep/revert verdict.
+
+**Sediment gate.** Before a bee is retained or promoted, run the scorer on the
+bee body, show the person the score and the weakest dimension, and ask whether
+to keep, refine, or stop. The choice is recorded; the score does not
+hard-block yet. Never make the person read or type a command.
+
+See `references/skill-quality-rubric.md` for the dimensions and the hard
+findings.
 
 ## Loop Engineering role
 

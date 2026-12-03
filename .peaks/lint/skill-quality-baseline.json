@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "rubricVersion": "2026-12-03",
+  "generatedAt": "2026-12-03T16:25:22.811Z",
+  "skills": {
+    "bee/peaks-perf-audit": {
+      "score": 82.9,
+      "hardFindings": []
+    },
+    "bee/peaks-prd": {
+      "score": 83.6,
+      "hardFindings": [
+        "cli-verb-bypass: line 407 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --source mcp-server --json` before recommending product or workflow methodology resources.) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)",
+        "dead-reference: ./feishu-doc-snapshot-2.md (line 397)",
+        "dead-reference: ./feishu-doc-snapshot.md (line 396)",
+        "dead-reference: ./screenshots/ (line 399)"
+      ]
+    },
+    "bee/peaks-qa": {
+      "score": 92.2,
+      "hardFindings": [
+        "cli-verb-bypass: line 287 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --source access-repo --json` and `--source mcp-server --json` before recommending browser or val) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)"
+      ]
+    },
+    "bee/peaks-rd": {
+      "score": 87.5,
+      "hardFindings": []
+    },
+    "bee/peaks-reviewer": {
+      "score": 79.5,
+      "hardFindings": []
+    },
+    "bee/peaks-sc": {
+      "score": 86,
+      "hardFindings": []
+    },
+    "bee/peaks-security-audit": {
+      "score": 78.2,
+      "hardFindings": []
+    },
+    "bee/peaks-txt": {
+      "score": 87.5,
+      "hardFindings": [
+        "cli-verb-bypass: line 245 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --json` before recommending memory or context-management resources.) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)"
+      ]
+    },
+    "bee/peaks-ui": {
+      "score": 87.5,
+      "hardFindings": [
+        "cli-verb-bypass: line 413 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --source access-repo --json` and `--source mcp-server --json` before recommending design resourc) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)"
+      ]
+    },
+    "peaks-audit": {
+      "score": 80.3,
+      "hardFindings": []
+    },
+    "peaks-code": {
+      "score": 82.9,
+      "hardFindings": [
+        "dead-reference: scripts/ (line 152)",
+        "dead-reference: scripts/ (line 173)",
+        "dead-reference: scripts/release-pack.mjs (line 152)"
+      ]
+    },
+    "peaks-content": {
+      "score": 81.3,
+      "hardFindings": []
+    },
+    "peaks-design": {
+      "score": 86.8,
+      "hardFindings": []
+    },
+    "peaks-doctor": {
+      "score": 77.4,
+      "hardFindings": []
+    },
+    "peaks-feishu": {
+      "score": 82.9,
+      "hardFindings": []
+    },
+    "peaks-final-review": {
+      "score": 92.2,
+      "hardFindings": []
+    },
+    "peaks-ide": {
+      "score": 79.7,
+      "hardFindings": [
+        "dead-reference: scripts/peaks-ide-audit-log.mjs (line 199)"
+      ]
+    },
+    "peaks-idea": {
+      "score": 86,
+      "hardFindings": []
+    },
+    "peaks-issue-fix-orchestrator": {
+      "score": 84.4,
+      "hardFindings": []
+    },
+    "peaks-maker": {
+      "score": 81.3,
+      "hardFindings": []
+    },
+    "peaks-mut": {
+      "score": 81.3,
+      "hardFindings": []
+    },
+    "peaks-race-code": {
+      "score": 92.2,
+      "hardFindings": []
+    },
+    "peaks-race-design": {
+      "score": 81.3,
+      "hardFindings": []
+    },
+    "peaks-race-idea": {
+      "score": 71.2,
+      "hardFindings": []
+    },
+    "peaks-resume": {
+      "score": 80.5,
+      "hardFindings": []
+    },
+    "peaks-slice-decompose": {
+      "score": 74.3,
+      "hardFindings": [
+        "dead-reference: scripts/install-skills.mjs (line 214)"
+      ]
+    },
+    "peaks-solo": {
+      "score": 83.6,
+      "hardFindings": []
+    },
+    "peaks-sop": {
+      "score": 75.1,
+      "hardFindings": []
+    },
+    "peaks-status": {
+      "score": 92.2,
+      "hardFindings": []
+    },
+    "peaks-test": {
+      "score": 92.2,
+      "hardFindings": []
+    }
+  }
+}
