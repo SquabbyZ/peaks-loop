@@ -256,10 +256,12 @@ applies to it. Batch mode is an addition to this lane, never a substitute for it
 
 1. **Parallel read-only diagnosis.** The trigger is the batch trigger: **two or more
    mutually independent items** — separate files, separate assumptions, or separate
-   failure points with no shared fix. Spawn one read-only reader per item. Each reader
-   reports the root cause, the files it expects to touch, and whether it hit a risk
-   surface. An item that needs another item's result is not independent; pull it out
-   into the serial path.
+   failure points with no shared fix. Spawn one read-only reader per item — and the same
+   turn may also fetch a referenced document (Feishu, a wiki page, a pasted link): hand
+   the fetch to its own read-only reader so a slow or failing external read never holds
+   the fan-out. Each reader reports the root cause, the files it expects to touch, and
+   whether it hit a risk surface. An item that needs another item's result is not
+   independent; pull it out into the serial path.
 2. **Topology.** The measured file sets decide what may run together: items whose file
    sets are disjoint may proceed together, and an item that collides with another is
    deferred behind it.
