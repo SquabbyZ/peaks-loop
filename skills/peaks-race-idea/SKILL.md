@@ -132,16 +132,22 @@ That is a routing decision, not a failure.
    - **direct** — clear enough to write → hand to `peaks-prd`;
    - **not now** — say what would change the answer.
 
-## One interview round, then the gate
+## Diverge once, then one round, then the gate
 
-**Ask once, in a round.** After the four moves, put the open questions that actually change the
-verdict in one round, each with your recommended answer so "yes" works, and wait. That is the
-`grilling` discipline in miniature — frontier questions, a recommendation per question — not a
-questionnaire. Do not ask what the material already answers.
+**Diverge before you ask.** Name 2–3 readings of the request (what it could actually mean), the
+one example that would make each true, and the edge cases that would break it: empty or duplicate
+input, who else shares the data, permission boundaries, retry and volume. A reading that survives
+the edge cases is the candidate; the others are written down with the test that killed them.
 
-**The family is reference, not a runner.** `superpowers:brainstorming` and
-`superpowers:writing-plans` inform how the session is run and how a plan is shaped; this lane
-never hands off to them, and `mattpocock-skills:grilling` is the model for the round above.
+**Ask once, in a round.** Put the open questions that actually change the verdict in one round,
+each with your recommended answer so "yes" works, and wait. That is the grilling discipline in
+miniature — frontier questions, a recommendation per question — not a questionnaire. Do not ask
+what the material already answers.
+
+**No plugin is required.** The round above is the behaviour. A grilling plugin (the
+`mattpocock-skills` family) or a brainstorming / plan-shaping plugin (`superpowers:brainstorming`,
+`superpowers:writing-plans`), when installed, is a technique reference — never a runner, and never
+the source of the note. Without them this lane behaves identically from this file alone.
 
 **A "full" verdict runs the audit gate.** When the route is `peaks-idea`, say that the full run
 begins with the six-dimension audit in `peaks-audit` and an accepted goal before any PRD work;

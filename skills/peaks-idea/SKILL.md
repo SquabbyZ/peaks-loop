@@ -150,18 +150,29 @@ the requirement clear enough that those steps have something true to work from.
    doubt may cross the handoff only when the person explicitly accepts it; the acceptance is
    recorded in the handoff section, never left implicit.
 
-## Interview and the gate to PRD
+## Brainstorm, grill, shape — the native loop (no plugin required)
 
-**Ask in rounds, with a recommendation attached.** Discovery is an interview, not a form: ask the
-questions whose prerequisites are already settled (one round at a time), give your recommended
-answer for each so "yes" is a valid reply, then wait for the person before the next round. Do not
-front-load every question at once, and do not ask for a fact the repository already records.
+This loop is the behaviour, written here so a machine with only peaks-loop gets the full result.
+A grilling plugin (`mattpocock-skills`), `superpowers:brainstorming` or
+`superpowers:writing-plans`, when installed, may enrich a phase — never run the session, never
+replace the brief.
 
-**The wider skill family is technique, never an auto-runner.** `superpowers:brainstorming` and
-`superpowers:writing-plans` are references for *how* to run a session and shape a plan; this skill
-does not hand the work to them, and their output is never the brief. `mattpocock-skills:grilling`
-is the model for the round discipline above — frontier questions, one recommendation per question,
-recompute the frontier after each answer.
+1. **Diverge — brainstorm before questions.** Write 3–5 candidate directions or solutions. Each
+   carries: who it serves, the one thing it does best, what it costs, and the assumption it would
+   die on. Add **prior art**: 2–3 comparable products, standards or public post-mortems, and the
+   one thing worth taking from each — every borrowed idea is labelled with its source and is
+   never pasted wholesale. Add an **edge-case catalogue**: other people who touch the same data,
+   empty / duplicate / late / revoked input, permission and tenancy boundaries, offline and retry,
+   volume ×100, abuse and quota, and what the person sees at each.
+2. **Converge — grill in rounds.** Ask the questions whose prerequisites are settled, one round at
+   a time; attach your recommended answer to each so "yes" is a valid reply; wait for the person,
+   then recompute. Kill a candidate on a named test (`does not help the goal`, `already solved`,
+   `the person does not want it`), never on taste. Do not front-load every question, and never ask
+   for a fact the repository already records.
+3. **Shape — the plan the brief carries.** The chosen direction and why; the rejected alternatives
+   with the test that killed them; the milestone slices from the MVU step; acceptance per slice;
+   risks and open questions with who answers them. This is the plan shape a plan-writing plugin
+   advises, produced here from the file.
 
 **The gate before PRD is `peaks-audit`.** Before the brief is handed off, run the six-dimension
 audit and record the accepted goal: the audit goal, its acceptance criteria and the person's
