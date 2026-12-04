@@ -88,6 +88,15 @@ take the handoff — `peaks session 24h-mode claim` with your own skill name and
 the work moves to another skill, hand the state over; never reset it.
 <!-- /peaks:loop-hygiene -->
 
+## Concurrency — parallel by default, serial only on a dependency
+
+- **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.
+- **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.
+- **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.
+- **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.
+- **Check the machine before adding a worker.** When the probe reports memory pressure or an active budget guard, lower concurrency instead of queueing more.
+- **Writes fan out only over disjoint files.** Parallel units are read-only unless the task says otherwise.
+
 # peaks-content
 
 `peaks-content` is the **content-domain** orchestrator for peaks-loop. It drives an end-to-end content-production loop — draft, edit, publish, archive — through LLM-mediated sub-agents (the "bees") so a non-technical user can produce a polished, channel-ready piece of writing by speaking natural language and picking from multi-choice options. The user never types a CLI verb; the user never hand-authors markdown or JSON; the LLM runs every structured operation on the user's behalf.

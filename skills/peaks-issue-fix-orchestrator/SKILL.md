@@ -88,6 +88,15 @@ take the handoff — `peaks session 24h-mode claim` with your own skill name and
 the work moves to another skill, hand the state over; never reset it.
 <!-- /peaks:loop-hygiene -->
 
+## Concurrency — parallel by default, serial only on a dependency
+
+- **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.
+- **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.
+- **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.
+- **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.
+- **Check the machine before adding a worker.** When the probe reports memory pressure or an active budget guard, lower concurrency instead of queueing more.
+- **Writes fan out only over disjoint files.** Parallel units are read-only unless the task says otherwise.
+
 # peaks-issue-fix-orchestrator
 
 peaks-issue-fix-orchestrator is the **user-facing skill** that turns a natural-language "dogfood on this repo, fix 30 open issues" request into a reproducible batch fix run. The LLM orchestrates the survey, classification, reference-PR mining, per-batch fix+commit, per-branch relocation, normalized PR body authoring, and submit-script emission. The user only describes a target and picks among a few multi-choice options.
