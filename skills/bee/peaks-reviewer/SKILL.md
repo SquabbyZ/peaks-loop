@@ -1,7 +1,7 @@
 ---
 name: peaks-reviewer
 visibility: internal
-description: Third-party independent code-review skill for Peaks. Use as a parallel reviewer to karpathy-reviewer when a workflow needs an out-of-band (non-RD-model) review pass to mitigate single-LLM self-dogfood blind spots. Emits a schema-validated ReviewerEnvelope (no free-form LLM JSON). v2.14.0 G4.
+description: Third-party independent code-review skill for Peaks. Use when a workflow needs an out-of-band (non-RD-model) review pass that runs parallel to karpathy-reviewer, to mitigate single-LLM self-dogfood blind spots. Emits a schema-validated ReviewerEnvelope (no free-form LLM JSON). v2.14.0 G4.
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
@@ -93,7 +93,7 @@ the work moves to another skill, hand the state over; never reset it.
 
 > **Read once at the top of this file; the rest of the skill is written against it.**
 
-The `.peaks/` workspace is partitioned by a **single scope axis** (session-id, at `.peaks/_runtime/<sessionId>/...`) with a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` placeholders (NEVER bare `<sid>`). The peaks-loop change-id axis was removed in slice `2026-06-29-change-id-root-removal`; reviewable artifacts now live under `.peaks/_runtime/<sessionId>/<role>/...` only. OpenSpec's independent `openspec/changes/<change-id>/` vocabulary (L4) is preserved untouched. CLI mapping: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) an axis label on every runtime path, and (c) this callout's presence was deleted in `457b9a87`. Comply by convention.
+The `.peaks/` workspace is partitioned by a **single scope axis** (session-id, at `.peaks/_runtime/<sessionId>/...`) with a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` placeholders (NEVER bare `<sid>`). The peaks-loop change-id axis was retired in slice `2026-06-29-change-id-root-removal`; reviewable artifacts now live under `.peaks/_runtime/<sessionId>/<role>/...` only. OpenSpec's independent `openspec/changes/<change-id>/` vocabulary (L4) is preserved untouched. CLI mapping: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) an axis label on every runtime path, and (c) this callout's presence was retired in `457b9a87`. Comply by convention.
 
 ## peaks-context auto-build (v3.0)
 
@@ -132,6 +132,10 @@ peaks reviewer status [--json]
 runs it on the user's behalf; nobody hand-authors JSON. It refuses a section
 with fewer than two dispatchable providers (`ollama` / `anthropic` / `openai`).
 
+When every configured provider fails, fall back to the skip envelope — `passed: false`,
+`gateAction: 'warn'`, with the failure named in `reason` — and hand the verdict back; never
+convert a failed reviewer into a pass.
+
 `run --write` produces `rd/third-party-review-<rid>.json` (the validated envelope)
 and the human-readable `rd/third-party-review-<rid>.md` under
 `.peaks/_runtime/<sessionId>/rd/`. It writes **nothing** on a skip and
@@ -140,6 +144,12 @@ reports why: a skip is `passed: false` + `gateAction: 'warn'`, never a pass.
 `status` reports one of three states — `no-section`, `insufficient-providers`
 (naming the count and the >=2 requirement), or `configured` — and carries the
 fix command in `nextActions`.
+
+## Checkpoints
+
+- **AskUserQuestion — provider choice.** Before `peaks reviewer config`, ask the person which two providers to use; the LLM runs the command on their behalf.
+- **STOP — distinctness.** Stop if fewer than two distinct model families are available; report `status: insufficient-providers` and do not hand-author the config.
+- **STOP — skip envelope.** Stop if a run produced no envelope; report the skip as `passed: false`, never retell it as a pass.
 
 ## Configuration (`~/.peaks/config.json`)
 
@@ -163,7 +173,7 @@ fix command in `nextActions`.
 Missing section: reviewer is skipped. The skip envelope records
 `passed: false` + `gateAction: 'warn'` plus `skipped: no-reviewer-config` in
 `reason` — it is never reported as a pass. Per A4.1, the CLI flag
-`--reviewer-model` is REMOVED; configuration goes through
+`--reviewer-model` is no longer accepted; configuration goes through
 `peaks reviewer config`.
 
 **Read the file before diagnosing it.** `~/.peaks/config.json` usually exists
@@ -173,7 +183,7 @@ returned, the provider count against the >=2 requirement, and the env vars the
 provider would read (its Anthropic provider reads `ANTHROPIC_API_KEY` only, not
 `ANTHROPIC_AUTH_TOKEN`).
 
-## Hard prohibitions
+## Hard prohibitions — do not
 
 - DO NOT modify karpathy-reviewer (NG4). peaks-reviewer is a parallel addition.
 - DO NOT claim the config file is missing without reading it; a missing section and a missing file are different diagnoses.
@@ -187,7 +197,7 @@ When this skill runs as a sub-agent dispatched by peaks-code, the sub-agent rece
 
 ## L2 surface reference (post rid-l2-extended)
 
-For slices that touch the L2 surface, the canonical CLIs are:
+For slices that touch the L2 surface, run these only after the slice is authorized — **gate** each one:
 - `peaks worktree {spawn,renew,list,gc,lease-status,release}` — lease lifecycle (Part 1-2)
 - `peaks sub-agent dispatch --isolation worktree|container` — auto-spawns a lease (Part 2.C + Part 8 contract)
 - `peaks container {spawn,release}` — L4 container runtime (Part 12, docker)
@@ -200,3 +210,5 @@ Verify the surface (no need to re-derive):
 1. `peaks audit red-lines --project .` reports `proseOnly: 0` for any shipped L2 surface.
 2. `peaks lease-metrics --rate` after a clean run reports `estimatedLeaked: 0`.
 3. `peaks worktree list` returns 0 active leases after a clean run.
+
+Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.

@@ -107,19 +107,30 @@ That is a routing decision, not a failure.
 
 ## The triage (four moves)
 
-1. **Mode, quickly.** Infer `toC` / `toB` / `toG` from the words and confirm it as one choice.
-   The mode changes the questions and the compliance weight, nothing else.
-2. **Five fields, compact.** Who raised it; the verbatim words; one concrete scenario; one
-   measurable acceptance; what this version will not do. Anything the material does not say is
-   marked unmentioned, and every inference is listed as a doubt.
+1. **Mode, quickly.** Infer `toC` / `toB` / `toG` from the input words and confirm it as one
+   choice. Record it as the `mode` line of the race note. The mode changes the questions and
+   the compliance weight, nothing else.
+2. **Five fields, compact.** From the person's material, fill: who raised it; the verbatim
+   words; one concrete scenario; one measurable acceptance; what this version will not do.
+   The output is the compact table that opens the race note. Anything the input material does
+   not say is marked unmentioned, and every inference is listed as a doubt.
 3. **True or false.** A pseudo-requirement is one that does not help the goal, has no common
-   need, already has a solution, or the person does not actually want to solve. Say which test
-   failed and why.
+   need, already has a solution, or the person does not actually want to solve. The output is
+   the verdict line plus the name of the test that failed and why.
 4. **Value in one sentence + a route.** Name the value for the user and the business in one
-   sentence, then pick the route:
+   sentence, then write the route into the note and pick it:
    - **full** — worth a discovery run → hand to `peaks-idea` with the compact table;
    - **direct** — clear enough to write → hand to `peaks-prd`;
    - **not now** — say what would change the answer.
+
+## Failure handling (ask, do not guess)
+
+If the material cannot be read -> say so in the note, name the reason, and ask the person to
+paste the text; do not infer its contents. If `references/quick.md` is missing -> fall back to
+the four moves above and state that the reference table was unavailable. If the mode is invalid
+or the person contradicts an earlier answer -> AskUserQuestion once with the competing modes,
+record the answer, and mark the old value as superseded. A verdict with no named test is invalid
+and must be re-done before the note is written; never ship a verdict you cannot defend.
 
 ## Record
 
@@ -133,13 +144,16 @@ command or fills a table the LLM could read.
 
 ## Hard rules
 
-- No fabrication: quotes, frequencies and claims must come from the material or be doubts.
-- A link that cannot be read is said out loud, with the reason; ask the person to paste the
-  text rather than guessing at the contents.
-- The route is the person's choice; the LLM recommends and explains.
-- No entity modeling here — that is the full lane's job.
-- No PRD here — that is `peaks-prd`'s job.
+STOP — the lane is read-only; confirm with the person before any outward action.
+
+- Never push, publish or delete anything from this lane; it produces a note, nothing else.
+- Never fabricate: quotes, frequencies and claims must come from the material or be doubts.
+- Never guess at a link's contents; if it cannot be read, say so and ask for the paste.
+- Do not do entity modeling here — that is the full lane's job.
+- Do not write a PRD here — that is `peaks-prd`'s job.
+- The route is the person's choice; the LLM recommends and explains, never decides alone.
 
 ## Reference
 
 - `references/quick.md` — the compact table, the true/false tests and the route matrix.
+- `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this lane follows.

@@ -115,7 +115,7 @@ Concrete triggers:
 - "What stage is `<draft>` in?" (inspect-pipeline-state run).
 - "Save this draft → edit → publish loop as a Loop Engineering asset" (crystallization request — routed to `peaks asset crystallize`).
 
-## When NOT to use
+## NOT for — when peaks-content must refuse
 
 The rubric-banned surfaces — `peaks-content` MUST refuse these targets:
 
@@ -189,6 +189,16 @@ A separate publish bee runs. The gate fires between edit and publish: the user (
 ### 6. Archive stage — `bee-content-archive`
 
 The previous version of the piece (if any) is moved to `.peaks/content/archive/<channel>/<slug>-<version>.md`. A `crystallization_event` is recorded for the full run only if the user picked option D in the inputs (and even then, the crystallization itself is owned by `peaks-maker` via `peaks asset crystallize`).
+
+## Failure branches
+
+The runbook above is the happy path. Each branch below is a **STOP** point — resolve it before the next stage runs.
+
+- **If the draft bee fails to produce `.peaks/content/drafts/<slug>.md`** → stop the pipeline and report the missing path; do not run the edit bee against a missing file.
+- **If the edit bee's PII scan finds a match** → refuse to advance and hand the person the exact line numbers; the run stays at the draft stage.
+- **If the publish pick is dismissed or `AskUserQuestion` returns no selection** → do not publish; keep the draft at `.peaks/content/drafts/` and stop before the archive stage.
+- **If the channel adapter is unavailable** → fall back to writing the payload at `.peaks/content/published/<channel>/<slug>-<version>.md` and give the person that file to post manually; record the run as `publish-pending`.
+- **If the archive step fails** → keep the new version in the drafts directory and stop; do not overwrite the previous version, and never publish without an archived predecessor.
 
 ## Sub-agents (the bees)
 

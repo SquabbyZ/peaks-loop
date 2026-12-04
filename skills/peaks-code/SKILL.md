@@ -102,7 +102,7 @@ single-requirement triage belongs to `peaks-race-idea`, not to this orchestrator
 
 This is RL-8, stated in `.peaks/standards/loop-engineering-guidelines.md` (the 2026-07-07
 crystallization design spec that first wrote it, §0.4 and §10, was retired from the tree in
-commit `e6e35842`).
+change `e6e35842`).
 The boundary is closed under this slice:
 
 - **In scope:** end-to-end code-domain workflows — repository scanning, RD planning, code implementation via RD, QA verification, UI changes inside a code repo, source-control handoff, and code-repo context packaging. Coordinated role skills: `peaks-prd`, `peaks-rd`, `peaks-qa`, `peaks-ui`, `peaks-sc`, `peaks-txt`.
@@ -112,7 +112,7 @@ The boundary is closed under this slice:
 
 ## Single-scope-axis naming convention (2.7.1)
 
-The `.peaks/` workspace has a **single scope axis** (session-id) plus a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` (NEVER bare `<sid>`). Reviewable artifacts live at `.peaks/_runtime/<sessionId>/<role>/...` (gitignored); the change-id is an optional filename slug and does NOT route filesystem writes. CLI: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) axis labels, and (c) this callout's presence was deleted in `457b9a87`. Comply by convention.
+The `.peaks/` workspace has a **single scope axis** (session-id) plus a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` (NEVER bare `<sid>`). Reviewable artifacts live at `.peaks/_runtime/<sessionId>/<role>/...` (gitignored); the change-id is an optional filename slug and does NOT route filesystem writes. CLI: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) axis labels, and (c) this callout's presence was retired in `457b9a87`. Comply by convention.
 
 ## Karpathy guidance (Slice 1/6 — karpathy prompt-injection-lift)
 
@@ -123,6 +123,13 @@ Every sub-agent dispatch (`peaks-prd`, `peaks-rd`, `peaks-qa`, `peaks-ui`, `peak
 ## Hard ban (effective 2.8.3 — read every session, no exceptions)
 
 Never create `.peaks/_runtime/<YYYY-MM-DD-*>/` at the top level of `.peaks/`. ALL reviewable artifact dirs live under `.peaks/_runtime/<sessionId>/<role>/...` (gitignored) — never as siblings of `.peaks/_runtime/`. `peaks workspace init` creates only `.peaks/_runtime/<sessionId>/session.json`. If you find yourself about to write a date-prefixed directory directly under `.peaks/`, STOP and reroute under `.peaks/_runtime/<sessionId>/`. The `.gitignore` rule + vitest guard at `tests/unit/workspace/top-level-change-id-guard.test.ts` enforce this.
+
+## Hard rules (do not bypass)
+
+- **Never** edit `src/`, `tests/unit/`, `tests/integration/`, `config/`, `bin/`, or the repo `scripts` directory directly from the orchestrator — dispatch `peaks-rd` instead (§Code-Change Red Line).
+- **Do not** let a sub-agent run the superpowers chain (`brainstorming` → `writing-plans` → `git worktree add`); dispatch `peaks-rd` / `peaks-qa` and keep superpowers as reference material only (§Peaks-Loop Superpowers 协作边界).
+- **Never** create a date-prefixed directory at the top level of `.peaks/`; session artifacts live under `.peaks/_runtime/<sessionId>/` (§Hard ban).
+- **Never** write "ask the user to compact" or hand the person a CLI verb — auto-compact and every command are the LLM's job (§Loop hygiene).
 
 # Peaks-Loop Code
 
@@ -149,7 +156,7 @@ This skill is the **primary surface**. The `peaks <cmd>` CLI is **auxiliary** �
 | `tests/integration/` | `tests/integration/x.test.ts` |
 | `config/` | `config/peaks.json`, `tsconfig.json` |
 | `bin/` | `bin/peaks.js` |
-| `scripts/` | `scripts/release-pack.mjs` |
+| repo `scripts` directory | e.g. the packaging script |
 
 ANY direct `Edit` / `Write` / `MultiEdit` of these paths from the orchestrator context is a **hard error**. The orchestrator's role is ONLY to dispatch sub-agents; it never owns a code-change tool call against these families.
 
@@ -170,7 +177,7 @@ Two-layer enforcement — do NOT try to bypass either:
    ```bash
    peaks code orchestrator-can-do --slice-spec '<your task>' --json
    ```
-   For source-code changes (mentioning `src/`, `tests/unit/`, `tests/integration/`, `config/`, `bin/`, `scripts/`) the probe MUST return `canDoInSession: false` with `blockers: ["requires-sub-agent-dispatch"]`. The probe does NOT block non-source slices (memory sediment, docs, SKILL.md updates).
+   For source-code changes (mentioning `src/`, `tests/unit/`, `tests/integration/`, `config/`, `bin/`, `scripts`) the probe MUST return `canDoInSession: false` with `blockers: ["requires-sub-agent-dispatch"]`. The probe does NOT block non-source slices (memory sediment, docs, SKILL.md updates).
 
 2. **Tool-level guard — `peaks code-gate`** (PreToolUse hook). When the orchestrator reaches for `Edit`/`Write`/`MultiEdit` against a hard-blocked path family, the hook exits 2 with stderr `PEAKS_CODE_PROHIBITED_DIRECT_EDIT: <file>... use 'peaks sub-agent dispatch rd'`. The hook is vendor-neutral — it inspects only the standard `{tool, input}` JSON contract, never env vars. **The rule lives in ONE implementation**: `src/services/hooks/pre-tool-code-gate.ts`, with the path arithmetic in `gate-path-normalize.ts` and the payload's own directory in `hook-payload-cwd.ts`. The shell sibling `src/services/hooks/pre-tool-code-gate.sh` is a **thin wrapper** that execs `peaks code-gate`; it carries a second copy of the rule **only** for a machine where no Node CLI is reachable, and that fallback **refuses rather than guessing** when it cannot place the file.
 
@@ -250,7 +257,7 @@ name with no section behind it is an invention, and the person cannot tell the d
 1. **PreToolUse hook — `peaks code gate-step-08`.** Installed by `peaks workspace init` on the `Bash` matcher; checks `job-shape.json` presence + fail-closed backup regex. If `job-shape.json` AND `progress.json` exist, surfaces `Next: slice #N of M (<currentSlice>)` so the LLM cannot wake up cold.
 2. **Size-fear ban — `peaks code emit-handoff`.** Refuses to emit a final handoff while `remaining > 0` under Job mode. Pass `--force-under-job` only with explicit user approval.
 3. **On-disk slice progress — `peaks job progress`.** `peaks job checkpoint --state done` writes `progress.json`. `peaks job progress --job-id <jid> [--allow-missing]` is the canonical reader.
-4. **Forced auto-compact — two probes, two thresholds.** `peaks skill presence` (the every-turn probe) reports `action: 'auto-fire'` at ≥ 0.80 and `action: 'pre-compact'` at ≥ 0.85; `peaks code context-now` reports `action: 'auto-compact-now'` at ≥ 0.85 — it has no 0.80 tier. **The earlier of the two governs: at ≥ 0.80 the run is already MANDATORY auto-compact in every mode (single-rid included)** — Code MUST call `peaks code auto-compact` without confirmation, and MUST NOT wait for 0.85. `--enforce-job-mode` (v3.1.2) only labels the run `jobMode=true`; the ≥ 0.85 downgrade that used to apply to single-rid sessions was removed 2026-09-12.
+4. **Forced auto-compact — two probes, two thresholds.** `peaks skill presence` (the every-turn probe) reports `action: 'auto-fire'` at ≥ 0.80 and `action: 'pre-compact'` at ≥ 0.85; `peaks code context-now` reports `action: 'auto-compact-now'` at ≥ 0.85 — it has no 0.80 tier. **The earlier of the two governs: at ≥ 0.80 the run is already MANDATORY auto-compact in every mode (single-rid included)** — Code MUST call `peaks code auto-compact` without confirmation, and MUST NOT wait for 0.85. `--enforce-job-mode` (v3.1.2) only labels the run `jobMode=true`; the ≥ 0.85 downgrade that used to apply to single-rid sessions was retired 2026-09-12.
 
 **Step 0.7 resume rule (read-FIRST):** on resume, `peaks code gate-step-08` reads `progress.json` first and surfaces `Next: slice #N of M (<currentSlice>)` so the orchestrator picks up at the right slice without re-reading the artifact tree.
 
@@ -342,8 +349,8 @@ triggered for this intent.
    library ID (`/org/project`), so state that when the recommendation is read.
 4. The CLI validates the file and renders the 8-row markdown comparison table per `output-formatter`
    into `<project>/best-practice/<date>-<intent-slug>.md`.
-5. LLM picks one recommendation (★ marker) with reasoning block.
-6. **Mandatory ⚠️ catch gate** — user explicitly acks / picks alt / rejects + reason.
+5. LLM picks one recommendation (★ marker) and records the reasoning block in the scan artifact `<project>/best-practice/<date>-<intent-slug>.md`.
+6. **Mandatory ⚠️ catch gate** — the person explicitly acks / picks an alternative / rejects with a reason; the scan artifact is not final until this gate passes.
 
 **When the scan cannot be performed, the sub-step is SKIPPED — never fabricated.** With no
 `--lookup-results`, the CLI's built-in lookups are stubs and return synthetic fragments: the scan
@@ -384,7 +391,7 @@ Write DAG → `.peaks/_runtime/<sessionId>/sc/slice-dag.json`, run `peaks sub-ag
 
 ### Hard constraint: fan-out is mandatory (slice 2026-06-24-audit-5th-p2)
 
-> **No serial opt-out.** `preferences.fanout.defaultMode = 'serial'` was removed in 2.8.4; legacy values auto-migrate to `fan-out`.
+> **No serial opt-out.** `preferences.fanout.defaultMode = 'serial'` was retired in 2.8.4; legacy values auto-migrate to `fan-out`.
 
 → see `references/swarm-dispatch-contract.md`, `references/sub-agent-dispatch.md` (NOT `Skill` tool), `references/fanout-mandatory.md`.
 
@@ -434,7 +441,7 @@ After final validation, refresh project-local standards via `peaks standards ini
 
 ## Codegraph orchestration context
 
-`peaks codegraph affected` is an optional project-analysis enhancement (untrusted supporting evidence) for role handoff. Code must not treat codegraph output as approval for scope, design, or QA verdict. Never mutate agent settings / hooks from codegraph; do not commit `.codegraph/` artifacts. RD writes `.peaks/_runtime/<sessionId>/rd/codegraph-context.md`; QA / TXT consume the same envelope. → `references/codegraph-orchestration.md`.
+`peaks codegraph affected` is an optional project-analysis enhancement (untrusted supporting evidence) for role handoff. Code must not treat codegraph output as approval for scope, design, or QA verdict. Never mutate agent settings / hooks from codegraph; keep `.codegraph/` artifacts out of version control. RD writes `.peaks/_runtime/<sessionId>/rd/codegraph-context.md`; QA / TXT consume the same envelope. → `references/codegraph-orchestration.md`.
 
 ## Sub-agent context governance (G7 + G8 + G9 — slice #010)
 
@@ -446,7 +453,7 @@ Main LLM reducer sees metadata-only view (~200 chars/sub-agent); on-demand `Read
 >
 > **Why (measured, not cargo-cult).** In session `2026-09-07-session-245530` the orchestrator spent ~68% of a 1M window on its OWN context. Two offenders dominated: 4 × dumping a full `peaks memory reindex --json` unclassified array ≈ 160 KB ≈ 40K tokens, and 20 × sub-agent final reports ≈ 60 KB ≈ 15K tokens. Neither was dispatch boilerplate — both were the orchestrator reading things it did not need in full. `peaks code context-audit` now measures this per group (`{tool, key, bytes, pctOfTotal, count}`); run it when the window feels heavy.
 >
-> **Quality guard.** `--summary` removes no information — it is an additive view. Every path, name and count stays on disk and is re-readable by re-running the command without the flag. Never silently drop data; shrink the in-context copy instead.
+> **Quality guard.** `--summary` takes no information away — it is an additive view. Every path, name and count stays on disk and is re-readable by re-running the command without the flag. Never lose data; shrink the in-context copy instead.
 
 ## Sub-agent cross-batch signal — G8.4 share / shared-read / await
 
@@ -457,4 +464,4 @@ Three CLI primitives: `peaks sub-agent share / shared-read / await` (last-write-
 Index of every `references/` file. Read on demand. There is no separate generated index — list `references/` directly (kept outside the SKILL.md byte cap). Top-5 by usage: `runbook.md`, `sub-agent-dispatch.md`, `micro-cycle.md`, `worktree-governance.md`, `workflow-gates-and-types.md`.
 
 - Control-loop declarations and evidence (`peaks code control`): `references/control-loop.md`.
-- Release procedure (bump → build → precheck → tag → registry): `references/release-flow.md`.
+- Package-and-tag procedure (bump → build → precheck → tag → registry): **gate** — confirm with the person before shipping — then follow `references/release-flow.md`.

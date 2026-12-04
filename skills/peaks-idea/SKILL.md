@@ -120,17 +120,18 @@ the requirement clear enough that those steps have something true to work from.
    cannot read it (not installed, or a cross-tenant document), fall back to the browser capture
    path in `peaks-prd`; only when both fail, ask the person to paste the text — and say which
    step failed rather than pretending the document was read.
-3. **Confirm the requirement.** Fill the five-field table: who raised it (requester and business
+3. **Confirm the requirement.** Fill the five-field table in `brief-<rid>.md`: who raised it (requester and business
    owner), the verbatim words, one concrete scenario (who, when, stuck where), a measurable
    acceptance condition, and what this version will **not** do. The person confirms the
    acceptance column and the not-doing column before anything else moves.
-4. **Model.** Three perspectives first — process, data, role — then the entities (at most 15;
+4. **Model.** Write `model-<rid>.md`: three perspectives first — process, data, role — then the entities (at most 15;
    every requirement hangs on exactly one), each entity's state machine with the three abnormal
    paths (cancelled, stuck, returned), the data-flow impact (mark every box a change touches;
    more than two boxes means it is not a small requirement), and the four rule classes
    (validation, flow, business logic, exception).
 5. **Slice and rank.** Cut **at least one** minimum value unit (independently shippable + a
-   complete value experience + the smallest feature set); a requirement that claims to be
+   complete value experience + the smallest feature set) and record each unit in
+   `mvu-<rid>.md`; a requirement that claims to be
    unsplittable is recorded as a risk with the reason, never silently shipped whole. Score
    priority on business value, compliance rigidity, cost and strategic fit (0–3 each; the LLM
    proposes scores with reasons, the person confirms the **order**, and may edit scores). The
@@ -140,9 +141,19 @@ the requirement clear enough that those steps have something true to work from.
    doubt may cross the handoff only when the person explicitly accepts it; the acceptance is
    recorded in the handoff section, never left implicit.
 
+## Failure branches
+
+- **If the Feishu read fails -> fall back** to the browser capture path in `peaks-prd`; if both fail -> ask the person to paste the text and name which step failed.
+- **If more than three doubts are open -> stop** at intake and ask for more material; never fill the gap in.
+- **If the five-field table is missing acceptance or not-doing -> stop** at the entry gate and say the requirement is not ready.
+- **If the person rejects the inferred mode -> re-infer** from their words and re-ask; do not pick one for them.
+- **If a reference cannot read a source -> say so** and record it as unmentioned; do not pretend the source was read.
+
 ## Artifacts
 
 Written under `.peaks/_runtime/<sessionId>/idea/` (runtime, gitignored):
+
+Flow: `brief-<rid>.md` → `model-<rid>.md` → `mvu-<rid>.md` → handoff inside `brief-<rid>.md` for `peaks-prd`.
 
 - `brief-<rid>.md` — fact list, doubts, five-field table, mode and its evidence.
 - `model-<rid>.md` — entities, state machines, data-flow impact, rule classes.
@@ -167,9 +178,11 @@ never fill a field the LLM could read from the material itself.
 - **No PRD here.** When the brief is ready, hand off; do not start writing the PRD in this skill.
 - **No page design here.** The five-state list is a requirement, not a visual direction.
 - **Mode is evidence-based.** A guess without evidence is a question, not a mode.
+- **STOP before any publish or push:** never commit the brief — it stays under `.peaks/_runtime/<sessionId>/idea/`, gitignored, so nothing from this skill lands in the repository.
 
 ## References
 
+- `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-0..RL-9) this skill is bound by.
 - `references/modes.md` — the toC / toB / toG question sets and compliance emphases.
 - `references/methods.md` — the method cards behind each step (intake, confirmation, modeling,
   MVU, ranking, change control, research).

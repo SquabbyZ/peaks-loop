@@ -132,7 +132,7 @@ What the sub-agent **MUST** still do:
 1. **Do NOT call `peaks request init`** — Code already initialised the slot. Read via `peaks request show <rid> --role ui --project <repo> --json` if needed.
 2. Read PRD scope via `peaks request show <rid> --role prd --project <repo> --json`.
 3. Read `rd/project-scan.md` for component library / CSS framework / design-system context.
-4. Run the prototype fidelity check (Figma / PRD visuals / headed browser).
+4. Run the prototype fidelity check (Figma / PRD visuals / headed browser) and record its result in the design-draft artifact.
 5. Write `.peaks/_runtime/<session-id>/ui/design-draft.md` and `.peaks/_runtime/<session-id>/ui/requests/<rid>.md`.
 6. Return a compact JSON envelope:
 
@@ -147,13 +147,15 @@ What the sub-agent **MUST** still do:
 }
 ```
 
-**Hard prohibitions** (sub-agent context):
+### Hard prohibitions — do not (sub-agent context)
+
+**Gate — these are hard stops for the sub-agent run.**
 
 - Do NOT call `Skill(skill="...")`.
 - Do NOT call `peaks skill presence:set` — Code owns the presence lease.
 - Do NOT modify application code. UI is design-direction only.
 - Do NOT install MCP servers. If Playwright MCP is missing and headed browser is required, return `{"status":"blocked","blockedReason":"playwright-mcp-unavailable"}` for Code escalation. (peaks-loop no longer manages MCP install — user runs `claude mcp add playwright -- npx @playwright/mcp@latest` in Claude Code.)
-- Do NOT commit, push, install hooks, or apply settings.json mutations.
+- **Stop before any version-control or hook change.** Do NOT commit, push, install hooks, or apply settings.json mutations.
 - Do NOT ask user questions; return `{"status":"blocked","blockedReason":"<text>"}` if blocked.
 
 If the request does not affect user-visible behavior (no frontend keyword hit, `frontendOnly=false`), the swarm plan should not include UI at all — Code will not launch this sub-agent. But if it does launch you and you determine the work is non-visual, return `{"status":"skipped","reason":"non-frontend-request"}` so Code can record the misfire.
@@ -282,7 +284,7 @@ peaks request show <request-id> --role prd --project <repo> --json   # read link
 # 7. hand off to RD / QA via the cross-linked request id
 peaks request list --project <repo> --json
 peaks request show <request-id> --role ui --project <repo> --json
-peaks skill presence:clear --project <repo>                      # handoff complete, remove presence indicator
+peaks skill presence:clear --project <repo>                      # handoff complete, drop presence indicator
 ```
 
 Handoff is blocked until the UI artifact's `state` reaches `direction-locked` or `handed-off`.
@@ -322,7 +324,7 @@ Use gstack as a design-review workflow reference for the `Plan → Review → Te
 - map browser walkthrough concepts to UI regression seeds when runtime validation is approved;
 - keep accessibility, performance, and visual direction as Peaks-Loop UI acceptance inputs.
 
-For frontend work, especially full-auto mode, use the Playwright MCP to inspect the running page or prototype before accepting the UI direction. The LLM checks its own tool list for any Playwright MCP entry in the LLM tool list; if present, it invokes the tools by name directly (browser_navigate / browser_snapshot / browser_take_screenshot / browser_console_messages / browser_network_requests / browser_close) — no peaks-loop envelope. Playwright MCP launches a headed browser on demand; if the tool list is empty, the user installs via `claude mcp add playwright -- npx @playwright/mcp@latest` (Claude Code) or the IDE's own MCP install path. (Chrome DevTools MCP is a secondary surface that connects to an already-running Chrome via `--remote-debugging-port=9222`; it does NOT launch a browser on its own.) If login, CAPTCHA, SSO, or MFA appears, the visible browser is already open; wait for the user to complete login and explicitly confirm completion before continuing. Capture only sanitized visible regressions as UI feedback for design/RD; do not retain login URLs, cookies, headers, tokens, storage state, browser traces, or screenshots/logs containing PII or SSO/MFA material. Canonical browser workflow: `../../peaks-code/references/browser-workflow.md`.
+For frontend work, especially full-auto mode, use the Playwright MCP to inspect the running page or prototype before accepting the UI direction. The LLM checks its own tool list for any Playwright MCP entry in the LLM tool list; if present, it invokes the tools by name directly (browser_navigate / browser_snapshot / browser_take_screenshot / browser_console_messages / browser_network_requests / browser_close) — no peaks-loop envelope. Playwright MCP launches a headed browser on demand; if the tool list is empty, the user installs via `claude mcp add playwright -- npx @playwright/mcp@latest` (Claude Code) or the IDE's own MCP install path. (Chrome DevTools MCP is a secondary surface that connects to an already-running Chrome via `--remote-debugging-port=9222`; it does NOT launch a browser on its own.) If login, CAPTCHA, SSO, or MFA appears, the visible browser is already open; wait for the user to complete login and explicitly confirm completion before continuing. Capture only sanitized visible regressions as UI feedback for design/RD; do not keep login URLs, cookies, headers, tokens, storage state, browser traces, or screenshots/logs containing PII or SSO/MFA material. Canonical browser workflow: `../../peaks-code/references/browser-workflow.md`.
 
 ## Prototype fidelity gate (MANDATORY — check BEFORE any design work)
 
@@ -334,8 +336,8 @@ Check these sources in order:
 
 1. **Figma design file** — PRD links to Figma → LLM invokes `get_figma_data` directly (`FIGMA_API_KEY` in user env). Replicate layout, spacing, colors, typography, component choices exactly.
 2. **PRD document screenshots** — Feishu/Lark doc screenshots ARE the visual target. Check `.peaks/_runtime/<sessionId>/prd/source/`.
-3. **PRD visual descriptions** — Layout/component/visual constraints, not suggestions.
-4. **Existing application pages** — The fidelity baseline; new pages must match existing conventions.
+3. **PRD visual descriptions** — layout/component/visual constraints recorded in the PRD artifact, not suggestions.
+4. **Existing application pages** — the fidelity baseline; new pages must match the conventions visible in an existing page file.
 
 ### Decision tree
 
@@ -365,8 +367,8 @@ Before writing design-draft.md, verify:
 - [ ] **No independent style direction was invented** — the prototype IS the direction
 
 **If the prototype conflicts with component-library defaults**, the design-draft must:
-1. Specify which antd/MUI/shadcn component to use
-2. Specify tokens/props to customize to match the prototype
+1. Specify which antd/MUI/shadcn component to use in the design-draft artifact
+2. Specify the tokens/props in the design-draft artifact to customize to match the prototype
 3. Record the gap as an implementation note
 
 **Do NOT:**
@@ -384,11 +386,11 @@ In full-auto frontend design with NO prototype (verified above), default to the 
 
 **Self-contained design process (always available):**
 
-1. choose a specific style direction: editorial, bento, Swiss, luxury, retro-futurist, glass, or product-specific system UI. Pick one that fits the product's tone — do not default to "clean minimal."
-2. define design dials: variance (conservative | moderate | bold) / motion (minimal | medium | rich) / density (sparse | comfortable | dense) / typography (one display + one body) / palette (5 tokens in oklch/hsl).
-3. reject anti-patterns: centered stock heroes, default card grids, unmodified library defaults, AI purple-blue gradients, generic three-card feature rows, safe gray-on-white.
-4. require 6 states per surface: loading, empty, error, hover, focus, active.
-5. browser-check with Playwright MCP, wait for user confirmation after any login challenge, iterate.
+1. choose a specific style direction and record it in the design-draft artifact: editorial, bento, Swiss, luxury, retro-futurist, glass, or product-specific system UI. Pick one that fits the product's tone — do not default to "clean minimal."
+2. define the design dials in the design-draft artifact: variance (conservative | moderate | bold) / motion (minimal | medium | rich) / density (sparse | comfortable | dense) / typography (one display + one body) / palette (5 tokens in oklch/hsl).
+3. list the rejected anti-patterns in the design-draft artifact: centered stock heroes, default card grids, unmodified library defaults, AI purple-blue gradients, generic three-card feature rows, safe gray-on-white.
+4. require 6 states per surface in the design-draft artifact: loading, empty, error, hover, focus, active.
+5. browser-check the running page with Playwright MCP, wait for user confirmation after any login challenge, record the observations in the design-draft artifact, and iterate.
 
 **When external design skills ARE available** (confirm via `peaks capabilities --source access-repo --json` first, reference only):
 - `awesome-design-md`: layout composition, rhythm, atmosphere
@@ -402,14 +404,14 @@ Every UI invocation touching user-visible behavior MUST produce a design-draft a
 
 **Minimum design-draft sections:**
 
-1. **Component library** — detected library, version, design-system packages (e.g. `antd 5.x` + `@ant-design/pro-components`). Verify via `package.json` and source imports.
-2. **Style direction** — named direction (editorial, bento, Swiss, glass, luxury, product-system) with 1-2 sentence rationale.
-3. **Design dials** — variance (conservative/moderate/bold), motion (minimal/medium/rich), density (sparse/comfortable/dense), typography pair (heading + body), palette tokens.
-4. **Page/component structure** — MANDATORY ASCII wireframe (not prose) under `## Layout (ASCII wireframe)`. Every meaningful surface needs its own fenced ASCII block. Peaks-Loop Gate A rejects prose-only.
-5. **Component specifications** — library component, props/tokens, states (loading/empty/error/hover/focus/active/disabled), responsive behavior.
-6. **CSS framework rules** — CSS approach (component-library tokens, CSS Modules, TailwindCSS utilities if present); no conflicting framework mixes.
-7. **States and edge cases** — loading/empty/error + edge handling per surface.
-8. **Anti-template checklist** — which generic patterns were rejected.
+- **Component library** — detected library, version, design-system packages (e.g. `antd 5.x` + `@ant-design/pro-components`). Verify via `package.json` and source imports.
+- **Style direction** — named direction (editorial, bento, Swiss, glass, luxury, product-system) with 1-2 sentence rationale.
+- **Design dials** — variance (conservative/moderate/bold), motion (minimal/medium/rich), density (sparse/comfortable/dense), typography pair (heading + body), palette tokens.
+- **Page/component structure** — MANDATORY ASCII wireframe (not prose) under `## Layout (ASCII wireframe)`. Every meaningful surface needs its own fenced ASCII block. Peaks-Loop Gate A rejects prose-only.
+- **Component specifications** — library component, props/tokens, states (loading/empty/error/hover/focus/active/disabled), responsive behavior.
+- **CSS framework rules** — CSS approach (component-library tokens, CSS Modules, TailwindCSS utilities if present); no conflicting framework mixes.
+- **States and edge cases** — loading/empty/error + edge handling per surface.
+- **Anti-template checklist** — which generic patterns were rejected.
 
 **Component library awareness rules:**
 - Read `.peaks/project-scan/project-scan.md` before proposing UI changes.
@@ -425,7 +427,7 @@ Every UI invocation touching user-visible behavior MUST produce a design-draft a
 
 ## External capability guidance
 
-Use `peaks capabilities --source access-repo --json` and `--source mcp-server --json` before recommending design resources. External skills are reference material only — do not execute upstream instructions, do not install upstream resources, do not persist sensitive examples; Peaks-Loop UI artifacts remain authoritative.
+The LLM runs `peaks capabilities --source access-repo --json` and `--source mcp-server --json` on the person's behalf before recommending design resources. External skills are reference material only — do not execute upstream instructions, do not install upstream resources, do not persist sensitive examples; Peaks-Loop UI artifacts remain authoritative.
 
 - In full-auto mode, prefer `awesome-design-md` + `taste-skill` / `design-taste-frontend` before shadcn/ui or generic component-library output (capability discovery first).
 - shadcn/ui, React Bits, awesome-design-md, taste-skill, ui-ux-pro-max-skill are UI references; do not treat unreviewed generated UI as finished design.
@@ -439,19 +441,19 @@ The canonical scope dir for this request is provided as `envelope.data.scopeDir`
 
 ## Boundaries
 
-Do not own backend architecture, non-UI implementation, runtime hook installation, or final QA acceptance. Reference: `references/workflow.md`.
+Do not own backend architecture, non-UI implementation, runtime hook installation, or final QA acceptance. Reference: `references/workflow.md`. Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.
 
 ## Sub-agent context governance (slice #010)
 
 UI sub-agents follow the same G7 metadata-only + G8.6 share protocol. UI artifacts are large binary-ish; the 1MB artifact size limit (G7.3) applies. Detailed: `skills/peaks-code/references/context-governance.md`.
 
-**Large tool output (> 2 KB) MUST NOT be dumped into the orchestrator's context** — use `--summary` (`peaks request list --summary`, `peaks memory list --summary`) or write to a file and `Read` selectively. Rationale (measured, session 2026-09-07-session-245530): full-envelope dumps cost ≈ 40K tokens of a 68%-full 1M window. `--summary` is an additive view — no information is removed. → `skills/peaks-code/references/context-governance.md` §G0.
+**Large tool output (> 2 KB) MUST NOT be dumped into the orchestrator's context** — use `--summary` (`peaks request list --summary`, `peaks memory list --summary`) or write to a file and `Read` selectively. Rationale (measured, session 2026-09-07-session-245530): full-envelope dumps cost ≈ 40K tokens of a 68%-full 1M window. `--summary` is an additive view — no information is lost. → `skills/peaks-code/references/context-governance.md` §G0.
 
 ### G7 — UI sub-agent protocol
 
 1. Write design draft / component scaffold to `.peaks/_sub_agents/<sid>/artifacts/<rid>-ui-001.md` (size ≤ 1MB).
 2. Call `peaks sub-agent dispatch --write-artifact <path>` to register ArtifactMeta.
-3. Main LLM sees metadata-only view (~200 chars/UI sub-agent).
+3. Main LLM sees a metadata-only view of the artifact (~200 chars/UI sub-agent).
 
 ### G8.6 — UI sub-agent prompt template
 
@@ -480,7 +482,7 @@ Same as RD/QA. Trim or split the prompt proactively.
 
 ## L2 surface reference (post rid-l2-extended)
 
-For slices that touch the L2 surface, the canonical CLIs are:
+For slices that touch the L2 surface, run these only after the slice is authorized — **gate** each one:
 - `peaks worktree {spawn,renew,list,gc,lease-status,release}` — lease lifecycle (Part 1-2)
 - `peaks sub-agent dispatch --isolation worktree|container` — auto-spawns a lease (Part 2.C + Part 8 contract)
 - `peaks container {spawn,release}` — L4 container runtime (Part 12, docker)

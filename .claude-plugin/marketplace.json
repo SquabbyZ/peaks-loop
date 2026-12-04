@@ -68,7 +68,7 @@
         {
           "name": "peaks-audit",
           "path": "./skills/peaks-audit",
-          "description": "Gate autonomous LLM work on a 6-dimension audit + user-accepted goal. Use IMMEDIATELY after a need is expressed, BEFORE any PRD/RD/QA work starts."
+          "description": "Gate autonomous LLM work on a 6-dimension audit + user-accepted goal. Use when a need is first expressed, or when an earlier audit was rejected or has drifted — run IMMEDIATELY, BEFORE any PRD/RD/QA work starts."
         },
         {
           "name": "peaks-code",
@@ -120,7 +120,7 @@
         {
           "name": "peaks-maker",
           "path": "./skills/peaks-maker",
-          "description": "Sediment and SkillHub author. Use when the user describes — in natural language — intent to (a) capture a workflow as a reusable skill, (b) refine or clone an existing bee, (c) export / import a skill bundle, (d) retain a release for the local SkillHub, (e) dispose a previous release, or (f) score a skill's quality / ask why it underperforms (评估 skill / skill 打分 / 这个 skill 怎么改). Intent-based, never keyword-based: \"调一下\", \"改改\", \"下次复用\" all map to the same concrete `peaks skill sediment …` verb. Quality scoring is deterministic and runs at the sediment gate. User never types CLI; peaks-maker runs it on the user's behalf."
+          "description": "Sediment and SkillHub author. Quality scoring is deterministic and runs at the sediment gate. Use when the user describes — in natural language — intent to (a) capture a workflow as a reusable skill, (b) refine or clone an existing bee, (c) export / import a skill bundle, (d) retain a release for the local SkillHub, (e) dispose a previous release, or (f) score a skill's quality / ask why it underperforms (评估 skill / skill 打分 / 这个 skill 怎么改). Intent-based, never keyword-based: \"调一下\", \"改改\", \"下次复用\" all map to the same concrete `peaks skill sediment …` verb. User never types CLI; peaks-maker runs it on the user's behalf."
         },
         {
           "name": "peaks-mut",
@@ -174,7 +174,7 @@
         {
           "name": "peaks-reviewer",
           "path": "./skills/bee/peaks-reviewer",
-          "description": "Third-party independent code-review skill for Peaks. Use as a parallel reviewer to karpathy-reviewer when a workflow needs an out-of-band (non-RD-model) review pass to mitigate single-LLM self-dogfood blind spots. Emits a schema-validated ReviewerEnvelope (no free-form LLM JSON). v2.14.0 G4.",
+          "description": "Third-party independent code-review skill for Peaks. Use when a workflow needs an out-of-band (non-RD-model) review pass that runs parallel to karpathy-reviewer, to mitigate single-LLM self-dogfood blind spots. Emits a schema-validated ReviewerEnvelope (no free-form LLM JSON). v2.14.0 G4.",
           "userInvocable": false
         },
         {
@@ -202,7 +202,7 @@
         {
           "name": "peaks-sop",
           "path": "./skills/peaks-sop",
-          "description": "Authoring skill for user-defined SOPs (standard operating procedures) in Peaks. Use when a user wants to create, edit, debug, or register their own gated workflow — ordered phases plus gates that block advancement until conditions are met — by describing it in natural language instead of hand-writing JSON or memorizing CLI commands. DOMAIN-AGNOSTIC: not just software/release flows — equally for content publishing, compliance and approval checklists, data pipelines, onboarding, ops runbooks, or any personal repeatable procedure, wherever \"don''t enter the next stage until X is true\" applies and X is checkable via a file, file content, or a command."
+          "description": "Authoring skill for user-defined SOPs (standard operating procedures) in Peaks. Use when a user wants to create, edit, debug, or register their own gated workflow — ordered phases plus gates that block advancement until conditions are met — by describing it in natural language instead of hand-writing JSON or memorizing CLI commands. DOMAIN-AGNOSTIC: not just software or delivery flows — equally for content production, compliance and approval checklists, data pipelines, onboarding, ops runbooks, or any personal repeatable procedure, wherever \"don''t enter the next stage until X is true\" applies and X is checkable via a file, file content, or a command."
         },
         {
           "name": "peaks-status",

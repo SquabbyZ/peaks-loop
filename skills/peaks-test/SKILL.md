@@ -94,6 +94,10 @@ Peaks-Loop Code Test is a thin wrapper that runs the project's test suite on the
 
 **This is a transparent wrapper.** The user does not stay in this skill — the test command runs, the result is summarized, and control hands off (back to the user, or to `peaks-code` if the user wants to act on the result).
 
+## Sequence
+
+`package.json` (input) → detect the project command → `pnpm vitest run > suite.log` → read `EXIT` + `suite.log` → summarize → `AskUserQuestion` → hand off to `peaks-code`
+
 ## Skill presence (MANDATORY first action)
 
 ```bash
@@ -101,7 +105,7 @@ peaks skill presence:set peaks-test --project <repo> --mode <mode> --gate startu
 peaks project memories --project <repo> --json  # load durable memory
 ```
 
-## Step 1: Detect the project's test command
+## Step 1: Detect the project's test command (input: `package.json`)
 
 The Peaks-Loop project standard is `pnpm vitest run` (per `vitest.config.ts` + `package.json` scripts). For other project types, check the package.json scripts first. If the user explicitly named a different command (e.g. "跑 `pnpm test` not vitest"), use that.
 
@@ -112,7 +116,7 @@ pnpm vitest run
 
 For non-vitest projects (jest, mocha, pytest, etc.), the wrapper respects the project's existing test command. If the user says "run jest" or "run pytest", use that. Do NOT silently default to vitest.
 
-## Step 2: Run the test suite
+## Step 2: Run the test suite -> `suite.log` + `EXIT`
 
 ```bash
 # Run with a reasonable timeout (5 min default; override for slow suites),
@@ -124,7 +128,7 @@ Capture both stdout and stderr — `suite.log` holds them. `EXIT=0` means the ru
 
 **Do NOT pipe the run into a filter or pager** (`pnpm vitest run | tail -100`). After a pipeline `$?` is the LAST command's status, so the number you read is `tail`'s, not the suite's — and a `tail`-terminated command reads 0 whether the suite passed or not. Wrapping the runner does not help either: `timeout 300 pnpm vitest run 2>&1 | tail -100` still reports `tail`'s status. Note that the Peaks-Loop `PreToolUse` hook refuses the unwrapped piped form outright; the wrapped form it cannot see, which is why the redirect above is the form this skill prescribes rather than relying on the hook.
 
-## Step 3: Summarize the result
+## Step 3: Summarize the result -> output table
 
 Render a compact summary:
 
@@ -141,7 +145,7 @@ Then ask the user what they want to do next via `AskUserQuestion`:
 | Open a slice to fix the failures | Hand off to `peaks-code` with the failing tests as the slice's "acceptance criteria" |
 | Just summarize and exit | No further action; the user will decide later |
 
-## Step 4: Hand off (if user picked option 2)
+## Step 4: Hand off (output: `peaks-code` presence)
 
 Re-assert `peaks-code` presence so the status header reads correctly for the rest of the run:
 
@@ -157,6 +161,7 @@ Then yield control. The user's next message will land in `peaks-code` (in QA val
 - **Never modify source code in this skill.** This is a wrapper. The actual fix (if the user wants one) is `peaks-code`'s job.
 - **Never add a new `peaks <cmd>`.** Use only existing primitives: `peaks skill presence:set`, `peaks project memories`, `peaks workspace init` (for the handoff), `peaks request transition` (if going to QA-validation). The actual test command is the project's existing test runner, not a `peaks <cmd>`.
 - **Never trust the test runner's exit code as the only signal.** Some failures print partial success (e.g. 100 passed + 1 failed); the wrapper must show the failures, not just say "exit 0".
+- **STOP before any commit or push.** This wrapper never commits or pushes the user's change; the actual fix belongs to `peaks-code` under its own gate.
 
 ## Anti-patterns (do NOT do)
 
@@ -167,6 +172,7 @@ Then yield control. The user's next message will land in `peaks-code` (in QA val
 
 ## Cross-references
 
+- The shared Loop Engineering guidelines at `.peaks/standards/loop-engineering-guidelines.md` govern the parent workflow this wrapper serves (RL-0..RL-9).
 - The "drives a CLI on the user's behalf" pattern (mirror of `peaks-sop`) is the closest existing precedent.
 - `peaks-resume` (sibling wrapper, P2.1) is the workflow-state introspection variant; `peaks-test` is the test-execution variant.
 - The "harness a project-native test runner" pattern is intentionally minimal — the wrapper should NOT add a new CLI for running tests (would violate the dev-preference.md "default-no on new CLI" rule + the user's explicit ask for "skill-first, CLI-auxiliary").

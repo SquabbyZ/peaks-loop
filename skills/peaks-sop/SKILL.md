@@ -1,6 +1,6 @@
 ---
 name: peaks-sop
-description: 'Authoring skill for user-defined SOPs (standard operating procedures) in Peaks. Use when a user wants to create, edit, debug, or register their own gated workflow — ordered phases plus gates that block advancement until conditions are met — by describing it in natural language instead of hand-writing JSON or memorizing CLI commands. DOMAIN-AGNOSTIC: not just software/release flows — equally for content publishing, compliance and approval checklists, data pipelines, onboarding, ops runbooks, or any personal repeatable procedure, wherever "don''t enter the next stage until X is true" applies and X is checkable via a file, file content, or a command.'
+description: 'Authoring skill for user-defined SOPs (standard operating procedures) in Peaks. Use when a user wants to create, edit, debug, or register their own gated workflow — ordered phases plus gates that block advancement until conditions are met — by describing it in natural language instead of hand-writing JSON or memorizing CLI commands. DOMAIN-AGNOSTIC: not just software or delivery flows — equally for content production, compliance and approval checklists, data pipelines, onboarding, ops runbooks, or any personal repeatable procedure, wherever "don''t enter the next stage until X is true" applies and X is checkable via a file, file content, or a command.'
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
@@ -98,8 +98,8 @@ Peaks-Loop SOP turns a natural-language workflow description into a validated, r
 
 This skill helps you create, test, and enforce a repeatable workflow (a "SOP")
 with gates that physically block advancement until conditions are met. It works
-for ANY domain — content publishing, compliance, onboarding, data pipelines,
-software releases, personal procedures.
+for ANY domain — content production, compliance, onboarding, data pipelines,
+software delivery, personal procedures.
 
 Before you run `peaks skill presence:set` or any other setup command, tell the
 user (in your own words, one or two sentences):
@@ -162,9 +162,9 @@ Prefer **`grep` with `absent: true`** for any "must not contain X" gate (no left
 
 A SOP *definition* (manifest + SKILL.md) can live in two layers:
 - **Global** `~/.peaks/sops/<sop-id>/` — your personal SOPs, reusable across every project. `init` / `lint` / `register` default here (no `--project`).
-- **Project** `<project>/.peaks/sops/<sop-id>/` — **committed into the repo**, so a teammate who clones it gets the SOP (and, with the hook installed, is enforced). Pass `--project <repo>` to `init` / `lint` / `register` to use this layer.
+- **Project** `<project>/.peaks/sops/<sop-id>/` — **checked into the repo**, so a teammate who clones it gets the SOP (and, with the hook installed, is enforced). Pass `--project <repo>` to `init` / `lint` / `register` to use this layer.
 
-The **project layer takes precedence** over global for the same id. Execution reads see the merged view (project wins). A SOP's *run-state* (current phase, history) is always **per-project**: `<project>/.peaks/sop-state/<sop-id>/`. `check` / `advance` take `--project` (default: current directory) to say which project the gates evaluate against, whose progress advances, and which definition layer wins.
+The **project layer takes precedence** over global for the same id. Execution reads see the combined view (project wins). A SOP's *run-state* (current phase, history) is always **per-project**: `<project>/.peaks/sop-state/<sop-id>/`. `check` / `advance` take `--project` (default: current directory) to say which project the gates evaluate against, whose progress advances, and which definition layer wins.
 
 `advance` also enforces **phase order**: you may re-enter the current phase, step back, or move to the immediately-next phase, but not skip ahead — a forward jump returns `SOP_PHASE_SKIP` (bypassable, like a gate, with `--allow-incomplete --reason`).
 
@@ -212,7 +212,7 @@ Meaning: running a Bash command matching `git +push` IS entering the publish pha
 peaks hooks install --project <repo>     # explicit, opt-in; writes one PreToolUse entry
 ```
 
-Now when the agent tries `git push` while the publish gate fails, Claude Code receives `permissionDecision: "deny"` and the command is blocked **before any permission check — it holds even under `--dangerously-skip-permissions`**. CI only blocks at merge; CLAUDE.md instructions are advisory; this blocks in-conversation and cannot be skipped.
+Now, while the publish gate is failing, if the agent tries `git push`, Claude Code receives `permissionDecision: "deny"` and the command is blocked **before any permission check — it holds even under `--dangerously-skip-permissions`**. CI only blocks at merge; CLAUDE.md instructions are advisory; this blocks in-conversation and cannot be skipped.
 
 - `bash` is a **JS regex inside JSON** — escape backslashes (`"git\\s+push"`) or just use `"git +push"`. `peaks sop lint` rejects an invalid regex (`GUARD_INVALID_PATTERN`).
 - Emergency override: `peaks gate bypass --sop <id> --phase <phase> --reason "<why>"` records a **one-shot** token consumed by the next blocked command (capped per project per SOP, reason audited).
@@ -220,6 +220,46 @@ Now when the agent tries `git push` while the publish gate fails, Claude Code re
 - `peaks hooks status` / `peaks hooks uninstall` manage the hook.
 
 > Team enforcement: register the SOP into the **project layer** (`peaks sop init/register --project <repo>`) so the definition is committed in the repo. A teammate who clones it — even with an empty global `~/.peaks` — is enforced by the same gates once they install the hook. (A SOP that lives only in your global `~/.peaks` enforces only on your machine.)
+
+## Procedure (what this skill does, in order)
+
+1. **Interview the person.** Input: their natural-language description of the stages. Output:
+   interview notes naming each phase and the condition that must be true before entering it.
+2. **Scaffold the definition.** Run `peaks sop init` for them; the artifact is the new
+   `sop.json` plus its registrable `SKILL.md` under `.peaks/sops/<sop-id>/`.
+3. **Write the phases and gates.** Translate the interview notes into `file-exists` / `grep` /
+   `command` checks; the CLI writes `sop.json`, the person never touches JSON.
+4. **Lint until clean.** Run `peaks sop lint`, read the findings artifact, fix each finding,
+   then re-lint until the report is clean.
+5. **Check every gate.** Run `peaks sop check` per gate and record each verdict (pass / fail /
+   blocked) against a real project.
+6. **Dry-run the flow.** Run `peaks sop advance --dry-run` and confirm the output blocks and
+   allows exactly the phases the person described.
+7. **Register and hand off.** Run `peaks sop register`; the artifact is the registry entry that
+   joins presence and statusline, then clear presence.
+
+Sequence: interview → scaffold → write → lint → check → dry-run → register.
+
+## Failure handling
+
+If `peaks sop lint` fails -> stop, fix every reported finding, and re-lint; never register a SOP
+that does not lint clean. If `peaks sop check` fails with a `blocked` verdict -> read the
+evaluation error (path escaped the project, unreadable file, command refused) and resolve it
+before advancing; otherwise a `fail` verdict is the gate working, not a bug. If the person's
+description is incomplete or contradictory -> AskUserQuestion once, record the answer, and note
+the gap in the interview notes. An invalid gate type, a duplicate gate id, or a malformed guard
+pattern is rejected by `peaks sop lint` (`GUARD_INVALID_PATTERN`) and must be corrected, never
+bypassed.
+
+## Hard rules
+
+STOP — confirm with AskUserQuestion before any action that leaves this machine.
+
+- Never push, publish or delete a project-layer SOP without the person's explicit confirmation.
+- Do not hand the person a CLI verb: this skill runs every `peaks sop` command on their behalf.
+- Do not install the PreToolUse hook without asking; it is explicit, opt-in, and writes one settings entry.
+- Never register a SOP whose lint report is not clean.
+- Do not invent a gate type: only `file-exists`, `grep` and `command` exist.
 
 ## Default runbook
 
@@ -238,8 +278,8 @@ peaks skill runbook peaks-sop --json
 peaks sop init --id <sop-id> --name "<human name>" --json
 peaks sop init --id <sop-id> --name "<human name>" --apply --json
 
-# 3. write the phases/gates from the interview into ~/.peaks/sops/<sop-id>/sop.json
-#    (edit the manifest directly — the user described it in natural language)
+# 3. this skill writes the phases and gates exactly as the person described them —
+#    the person never sees or types the JSON
 
 # 4. DEBUG LOOP: lint, fix the reported findings, re-lint until clean
 peaks sop lint --id <sop-id> --json
@@ -288,6 +328,7 @@ peaks sop check --id <sop-id> --gate <gate-id> --project <repo> --json
 When `sop lint` reports findings, fix them in `sop.json` and re-lint — common findings: duplicate gate id, gate bound to an undefined phase, missing check fields, or a command gate without `--allow-commands`. When `sop check` returns `blocked`, the check could not be evaluated (path escaped the project, target file unreadable, command not permitted or failed to spawn) — distinct from `fail` (evaluated, condition not met). Use `sop advance --dry-run` to confirm the blocking behaves before any real advance.
 
 Concrete manifest reference, gate cookbook, and the debug loop: `references/sop-authoring.md`.
+Shared rules this skill follows: `.peaks/standards/loop-engineering-guidelines.md`.
 
 ## Boundaries
 

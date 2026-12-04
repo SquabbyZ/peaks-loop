@@ -111,15 +111,19 @@ the LLM runs everything and the person at most opens an authorization link and a
 ## First run
 
 1. `peaks feishu status` — if the CLI is missing, it returns the install hint and a next action.
-   Ask the person once before installing; never install on your own.
+   Surface that hint as an `AskUserQuestion` and install only if the person picks install; never
+   install on your own.
 2. `peaks feishu connect` — returns a Feishu authorization URL. Show it to the person as a link
    ("打开这个链接并批准"), never auto-open it, never ask them to run anything. When they say they
    approved, run `peaks feishu status` again.
-3. Then read documents and tasks normally.
+3. Then read documents and tasks normally; every link passes Gate A (§URL trust) first.
+
+If `lark-cli` is unavailable → hand the request back with the install hint; the fallback is to
+leave the link unread, never to scrape the page with another tool.
 
 ## URL trust
 
-Accept only `https:` links on `*.feishu.cn`, `*.larksuite.com`, `*.larksuite.com.cn` (or the
+**Gate A — URL trust.** Accept only `https:` links on `*.feishu.cn`, `*.larksuite.com`, `*.larksuite.com.cn` (or the
 tenant domain a project configures). Refuse `http:`, `file:`, `data:`, localhost, link-local,
 raw IP hosts, and `/page/<token>` (that is a Spark app, not a cloud document). The capability
 enforces this; state the reason when it refuses.
@@ -137,18 +141,26 @@ the check passed, the read failed with its real error.
   session's runtime artifacts. **The answer states this explicitly** — "no body was written to
   the repo" — because the person cannot see the tool calls.
 
+## Confirmation gate (before any outbound action)
+
+Every outbound action — send, create, update or delete — is a `STOP` point: run it only after the
+person approves it in their own words or via `AskUserQuestion`. If they do not approve, hand the
+action back unexecuted; never queue it for later.
+
 ## Other Feishu domains
 
 The CLI ships its own agent skills (calendar, IM, sheets, base, mail, meetings, approval, OKR…).
 When a request goes beyond reading, use those skills directly — the CLI is already the adapter —
-but every outbound action (send, create, update, delete) needs the person's explicit approval
-first. Never wrap those domains into a second command family here.
+but **STOP** before every outbound action (send, create, update, delete): it needs the person's
+explicit approval first. Never wrap those domains into a second command family here.
 
 ## Hard rules
 
 - Never store credentials; authentication belongs to `lark-cli` (OS keychain).
 - Never auto-install, never auto-open an authorization URL, never claim "connected" before
   `status` says so.
-- Read-only in this slice: no document writes, no message sends, no task creation.
-- No shell strings: the adapter passes argument arrays; a `.cmd`-only situation is reported as
-  not executable, not routed through a shell.
+- Read-only in this slice: never write a document, send a message or create a task.
+- Never build a shell string: the adapter passes argument arrays; a `.cmd`-only situation is
+  reported as not executable, not routed through a shell.
+
+Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.

@@ -260,6 +260,16 @@ Append each PR URL to `<repo>/.peaks/_runtime/<sessionId>/peaks-issue-fix-orches
 
 ---
 
+## Failure branches
+
+Each branch is a **STOP** point; resolve it before the run advances.
+
+- **If `gh auth status` fails** → stop before writing the submit script; keep the per-issue branches local and write nothing outward.
+- **If the survey API returns a rate-limit error** → fall back to the cached `raw/page-*.json` pages, record the cache timestamp in `01-issue-survey.md`, and never re-hit the limit blindly.
+- **If a sub-agent fails to return commit SHAs** → stop that batch and re-dispatch only the failed issues; do not mark them fixed.
+- **If reference-PR search finds no merged PR** → the candidate is out of scope (RL-4); skip it with a reason in `01-issue-survey.md`, never invent a pattern.
+- **If the test run fails** → the issue is not fixed; keep the commit off the per-issue branch and return the failing output in the PR body draft.
+
 ## Red lines (karpathy 4-section form)
 
 Each red line is written in the karpathy 4-section form (Failure modes / Rewrite / Self-check / Out-of-scope). The skill refuses to advance past any red line violation.
@@ -346,18 +356,18 @@ Each red line is written in the karpathy 4-section form (Failure modes / Rewrite
 
 ---
 
-## Boundaries
+## Hard rules — what this skill MUST NOT do
 
-What this skill MUST NOT do:
+Every bullet is a hard block; an exception needs an explicit `AskUserQuestion` confirmation from the person.
 
-- **Push without explicit user confirmation** — the submit script is written but not run by default.
-- **Force-push** (`git push --force`, `git push --force-with-lease`) to any branch.
-- **Edit upstream history** (no interactive rebase, no `git filter-branch`, no commit signing on someone else's behalf).
-- **Write to security-critical paths** (OAuth, secrets, agent loop, model router, prompt cache — see RL-2).
-- **Change the user identity** in git (no `git config user.name "Claude"`, no `git -c user.email=...` override).
-- **Add `Co-Authored-By: <AI>` trailers** — AGENTS.md red rule (the repo's root constitution file; `CLAUDE.md` is only the `@AGENTS.md` pointer).
-- **Hand-author JSON or SKILL.md on the user's behalf** when the user is just describing a target.
-- **Create a `loop_release` / `bee_release` / `crystallization_event`** in peaks-loop's own SkillHub (this is a non-crystallizing orchestrator; see "Loop Engineering role").
+- **Never push without explicit user confirmation** — the submit script is written but not run by default.
+- **Never force-push** (`git push --force`, `git push --force-with-lease`) to any branch.
+- **Do not edit upstream history** (no interactive rebase, no `git filter-branch`, no commit signing on someone else's behalf).
+- **Do not write to security-critical paths** (OAuth, secrets, agent loop, model router, prompt cache — see RL-2).
+- **Never change the user identity** in git (no `git config user.name "Claude"`, no `git -c user.email=...` override).
+- **Never add `Co-Authored-By: <AI>` trailers** — AGENTS.md red rule (the repo's root constitution file; `CLAUDE.md` is only the `@AGENTS.md` pointer).
+- **Do not hand-author JSON or SKILL.md on the user's behalf** when the user is just describing a target.
+- **Never create a `loop_release` / `bee_release` / `crystallization_event`** in peaks-loop's own SkillHub (this is a non-crystallizing orchestrator; see "Loop Engineering role").
 
 ---
 

@@ -172,7 +172,7 @@ Project `.peaks/memory` is the primary source for durable project memory. At app
 - Default to one commit per heading. Each commit message references the change-id and the section heading.
 - If implementation produces diffs outside any todo, surface that as out-of-scope before closing SC.
 
-**Fallback — OpenSpec missing:** When `openspec/` does not exist or `peaks openspec to-rd` fails:
+**Fallback — OpenSpec missing:** If `peaks openspec to-rd` fails → fall back to the git-diff grouping below; never leave the slice without a boundary record.
 
 - derive commit boundaries from the RD request artifact's slice spec and the current `git diff --stat`;
 - group changed files by module or feature area, one commit per group;
@@ -250,11 +250,17 @@ git log --oneline -5
 # No matching commit → STOP, the boundary was not recorded. Re-run steps 3-6.
 ```
 
-## Boundaries
+## Hard rules — what SC must not do
 
-Do not implement code or test logic. Do not create GitHub repositories directly from the skill body. Use the Peaks-Loop CLI artifact commands.
+Each bullet is a hard block and a **STOP** signal: if it applies, stop and ask the person to confirm before acting.
 
-Reference: `references/artifact-retention.md`.
+- **Never implement code or test logic**; SC records boundary evidence only and hands code work to the owning role.
+- **Do not create GitHub repositories directly** from the skill body; the person creates them, or an already-authorized CLI profile does.
+- **Never commit, push, merge, or deploy** without explicit user authorization; the default is a local boundary under `.peaks/_runtime/<session-id>/`.
+- **Do not edit another role's artifact**; link to it in the change-control record instead.
+- **STOP** — never delete a retention artifact to save space; retention evidence is the point of the record.
+
+Reference: `references/artifact-retention.md`. Shared Loop Engineering red lines: `.peaks/standards/loop-engineering-guidelines.md` (RL-1 Human-NL-Choice-Only, RL-8 domain boundary).
 
 ## L2 surface reference (post rid-l2-extended)
 

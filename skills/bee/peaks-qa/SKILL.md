@@ -284,7 +284,7 @@ QA may use `peaks codegraph affected --project <path> <changed-files...> --json`
 
 ## External capability guidance
 
-Use `peaks capabilities --source access-repo --json` and `--source mcp-server --json` before recommending browser or validation tooling. Playwright MCP is the required path for controlled headed browser and E2E validation. Chrome DevTools MCP is an optional secondary surface for CDP inspection only. Agent Browser can support browser walkthroughs, but never submit forms, purchase, delete, or mutate authenticated state without explicit confirmation.
+The LLM runs `peaks capabilities --source access-repo --json` and `--source mcp-server --json` on the person's behalf before recommending browser or validation tooling. Playwright MCP is the required path for controlled headed browser and E2E validation. Chrome DevTools MCP is an optional secondary surface for CDP inspection only. Agent Browser can support browser walkthroughs, but never submit forms, purchase, delete, or mutate authenticated state without explicit confirmation.
 
 → see `references/external-capability-guidance.md` for the full inventory.
 

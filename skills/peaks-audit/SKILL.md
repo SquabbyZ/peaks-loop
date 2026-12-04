@@ -1,6 +1,6 @@
 ---
 name: peaks-audit
-description: Gate autonomous LLM work on a 6-dimension audit + user-accepted goal. Use IMMEDIATELY after a need is expressed, BEFORE any PRD/RD/QA work starts.
+description: Gate autonomous LLM work on a 6-dimension audit + user-accepted goal. Use when a need is first expressed, or when an earlier audit was rejected or has drifted — run IMMEDIATELY, BEFORE any PRD/RD/QA work starts.
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
@@ -92,7 +92,7 @@ the work moves to another skill, hand the state over; never reset it.
 
 > **Read once at the top of this file; the rest of the skill is written against it.**
 
-The `.peaks/` workspace is partitioned by a **single scope axis** (session-id, at `.peaks/_runtime/<sessionId>/...`) with a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` placeholders (NEVER bare `<sid>`). The peaks-loop change-id axis was removed in slice `2026-06-29-change-id-root-removal`; reviewable artifacts now live under `.peaks/_runtime/<sessionId>/<role>/...` only. OpenSpec's independent `openspec/changes/<change-id>/` vocabulary (L4) is preserved untouched. CLI mapping: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) an axis label on every runtime path, and (c) this callout's presence was deleted in `457b9a87`. Comply by convention.
+The `.peaks/` workspace is partitioned by a **single scope axis** (session-id, at `.peaks/_runtime/<sessionId>/...`) with a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` placeholders (NEVER bare `<sid>`). The peaks-loop change-id axis was dropped in slice `2026-06-29-change-id-root-removal`; reviewable artifacts now live under `.peaks/_runtime/<sessionId>/<role>/...` only. OpenSpec's independent `openspec/changes/<change-id>/` vocabulary (L4) is preserved untouched. CLI mapping: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) an axis label on every runtime path, and (c) this callout's presence was cleared in `457b9a87`. Comply by convention.
 
 # Peaks-Loop Audit
 
@@ -143,6 +143,13 @@ need expressed  →  peaks audit goal  →  (user accepts goal)  →  peaks-prd 
 
 Do not start PRD, RD, or QA work on an unaudited need. The audit is what makes the downstream skill boundaries verifiable.
 
+## Sequence — first contact to handoff
+
+1. **Input** — take the raw human need (a sentence, ticket summary, voice note, or vague "I want X") as the audit input; write nothing yet.
+2. **Audit** — call `auditGoal({ need }, llmRunner)`; it returns the validated `AuditGoalOutput` object (all 6 dimensions).
+3. **Persist** — write the approved object to the artifact at `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json`; this file is the handoff surface.
+4. **Hand off** — pass that artifact path to `peaks-prd`; downstream roles read the same file rather than a chat transcript.
+
 ## Trigger conditions
 
 Invoke `peaks-audit` when **any** of these are true:
@@ -152,7 +159,7 @@ Invoke `peaks-audit` when **any** of these are true:
 - A drift detector (peaks-doctor, peaks-code) flagged that an in-flight slice lost its goal binding.
 - The user typed `/peaks-audit` or said "audit this", "scope this", "what would this take", "is this a good idea".
 
-Do NOT invoke peaks-audit when the user is asking for a code review, a test run, or a deployment — those are downstream skills.
+Do NOT invoke peaks-audit when the user is asking for a code review, a test run, or an operational go-live — those are downstream skills.
 
 ## Invocation
 
@@ -239,26 +246,31 @@ If the audit comes back vague, the LLM was lazy. Re-prompt the LLM with the orig
 
 `auditGoal()` is the **unit of validation**. It rejects any LLM response that:
 
-1. Is not valid JSON.
-2. Is missing any of the top-level fields (`summary`, `audit`, `proposedGoal`, `successCriteria`, `roughEffort`, `confidence`, `rationale`).
-3. Has an `audit` array that does not cover all 6 dimensions (`correctness`, `completeness`, `scope`, `risks`, `alternatives`, `constraints`).
+- Is not valid JSON.
+- Is missing any of the top-level fields (`summary`, `audit`, `proposedGoal`, `successCriteria`, `roughEffort`, `confidence`, `rationale`).
+- Has an `audit` array that does not cover all 6 dimensions (`correctness`, `completeness`, `scope`, `risks`, `alternatives`, `constraints`).
 
 When any of these triggers, the service throws `IncompleteAuditError` with `code === 'INCOMPLETE_AUDIT'`. The error is the gate signal. Autonomous work MUST NOT proceed on a partial audit. The contract is:
 
 - **Caller obligation** — if you catch `IncompleteAuditError`, return the error to the human (or the parent skill). Do not retry silently. Do not fill in the missing dimension yourself.
+- **Runner unavailable — fallback.** If `auditGoal()` fails because the LLM runner is unavailable → stop and fall back to asking the person for a one-sentence goal; record the result with `confidence: 'low'` and never invent a missing dimension.
 - **Downstream obligation** — `peaks-prd`, `peaks-rd`, `peaks-qa` MUST check that an accepted `AuditGoalOutput` exists in the artifact workspace before they start. If absent, they refuse to start and route back to `peaks-audit`.
 
 This is the only validation contract the primitive enforces. It is intentionally narrow so the LLM has room to be creative, but the missing-dimension check is non-negotiable.
 
-## When NOT to use peaks-audit
+## NOT for — when to skip peaks-audit
 
-- **The user has already accepted a goal.** Re-auditing is wasteful; route to `peaks-prd` or `peaks-rd` directly.
-- **The need is a refactor with no behavior change.** `peaks-rd` can run its own regression matrix without a full 6-dim audit; route there with a `refactor-only` flag.
-- **The need is operational (deploy, rollback, rotate secret).** Route to `peaks-doctor` or a runbook skill, not the audit primitive.
-- **You are mid-slice and the goal drifted.** Trigger `peaks-audit` again to re-bind the goal, then continue. Do not silently update the goal in place.
+Each bullet is a **STOP** signal. Do not delete or rewrite an accepted goal artifact in place: a replacement goal needs a fresh acceptance pick from the person.
+
+- **The user has already accepted a goal.** Do not re-audit; route to `peaks-prd` or `peaks-rd` directly.
+- **The need is a refactor with no behavior change.** Do not run a full 6-dim audit; route to `peaks-rd` with a `refactor-only` flag.
+- **The need is operational (go-live, rollback, rotate secret).** Do not use the audit primitive; route to `peaks-doctor` or a runbook skill.
+- **You are mid-slice and the goal drifted.** Re-trigger `peaks-audit` to re-bind the goal, then continue; never update the goal in place silently.
 
 ## References
 
 | File | Coverage |
 |---|---|
 | `references/6-dimensions.md` | Per-dimension definition, severity rules, examples. |
+
+Standards: this skill participates in Loop Engineering; the shared red lines it honors (RL-1 Human-NL-Choice-Only, RL-8 domain boundary) live at `.peaks/standards/loop-engineering-guidelines.md`.

@@ -94,6 +94,21 @@ Peaks-Loop Code Resume is a thin wrapper that handles the **most common high-fre
 
 **This is a transparent wrapper.** The user does not stay in this skill — once the resume option is confirmed, control hands off to `peaks-code`. The wrapper exists only to (a) detect the in-flight slice without the LLM re-reading 3-5 artifact files, and (b) surface the resume option as a `AskUserQuestion` before the main loop skips ahead.
 
+## Sequence
+
+The wrapper runs four steps, each feeding the next: classify → confirm → hand off → resume.
+
+1. **Read the session binding** — input `.peaks/_runtime/<sessionId>/session.json` or the live presence lease; output the `sessionId`.
+2. **Classify** — run the detection script with that id; output one label (`fresh` / `complete` / `resume:<gate>` / `in-flight:<state>`).
+3. **Confirm** — put the detection-derived contract into an `AskUserQuestion`; output the person's pick.
+4. **Hand off** — re-assert the matching `peaks-code` presence lease and yield; output the resume point (§Step 3).
+
+## Failure branches
+
+- If the detection script is missing or exits non-zero → stop and report the path `tests/fixtures/skill-resume-mode-detect.sh` as unavailable; do not classify from memory.
+- If the script prints a label outside the four known ones → treat it as `in-flight` and surface one confirm option only; otherwise hand the raw label back verbatim.
+- If the session id cannot be read → ask the person to start a normal `peaks-code` run; never fabricate an id.
+
 ## Skill presence (MANDATORY first action)
 
 ```bash
@@ -153,7 +168,7 @@ Then tell the user: "Resuming from `<gate>`. The main peaks-code skill will take
 ## Hard rules (do NOT skip)
 
 - **Never silently auto-resume.** Always use `AskUserQuestion` first. The detection is a discovery; the user's confirmation is the gate.
-- **The header reports the lease, not the skill.** When the run is read-only and `presence:set` was not executed, the status header must show the marker actually on disk. Never print `Peaks-Loop Skill: peaks-resume` while the lease still names another skill — say which marker is live and why it was left alone.
+- **The header reports the lease, not the skill.** When the run is read-only and `presence:set` was not executed, the status header must show the marker actually on disk. Never name this skill as the driver while the lease still names another one — say which marker is live and why it was left alone.
 - **Never auto-resume mid-implementation.** For `in-flight:<state>`, the only valid option is "Confirm and resume from `<state>`" — never "Start a fresh slice" or "Abandon" without the user's explicit choice.
 - **Never write code or modify files in this skill.** This is a wrapper. The actual work (PRD, RD, QA, SC, TXT) is the main `peaks-code` skill's job.
 - **Never add a new `peaks <cmd>`.** Use the existing CLI primitives: `peaks workspace init`, `peaks project dashboard`, `peaks session list`, `peaks skill runbook`, `peaks skill doctor`, `peaks scan archetype`, `peaks request transition`. The detection script (`tests/fixtures/skill-resume-mode-detect.sh`) is the only executable this skill invokes.
@@ -167,6 +182,8 @@ Then tell the user: "Resuming from `<gate>`. The main peaks-code skill will take
 
 ## Cross-references
 
-- The detection logic is canonical at `tests/fixtures/skill-resume-mode-detect.sh` (added in slice 003). Nothing covers the classification outcomes in unit tests today — the 8-case suite was deleted in `f17aa377`.
+- The detection logic is canonical at `tests/fixtures/skill-resume-mode-detect.sh` (added in slice 003). Nothing covers the classification outcomes in unit tests today — the 8-case suite was retired in `f17aa377`.
 - The SKILL.md prose at `skills/peaks-code/SKILL.md` Step 0.7 (added in slice 003) is the same logic, written for LLM consumption. This wrapper reuses the same script — there is no parallel implementation.
 - The "drives a CLI on the user's behalf" pattern (mirror of `peaks-sop`) is the closest existing precedent for this wrapper.
+
+Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.

@@ -1,7 +1,7 @@
 ---
 name: peaks-maker
 description: |
-  Sediment and SkillHub author. Use when the user describes — in natural language — intent to (a) capture a workflow as a reusable skill, (b) refine or clone an existing bee, (c) export / import a skill bundle, (d) retain a release for the local SkillHub, (e) dispose a previous release, or (f) score a skill's quality / ask why it underperforms (评估 skill / skill 打分 / 这个 skill 怎么改). Intent-based, never keyword-based: "调一下", "改改", "下次复用" all map to the same concrete `peaks skill sediment …` verb. Quality scoring is deterministic and runs at the sediment gate. User never types CLI; peaks-maker runs it on the user's behalf.
+  Sediment and SkillHub author. Quality scoring is deterministic and runs at the sediment gate. Use when the user describes — in natural language — intent to (a) capture a workflow as a reusable skill, (b) refine or clone an existing bee, (c) export / import a skill bundle, (d) retain a release for the local SkillHub, (e) dispose a previous release, or (f) score a skill's quality / ask why it underperforms (评估 skill / skill 打分 / 这个 skill 怎么改). Intent-based, never keyword-based: "调一下", "改改", "下次复用" all map to the same concrete `peaks skill sediment …` verb. User never types CLI; peaks-maker runs it on the user's behalf.
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
@@ -98,7 +98,18 @@ peaks-maker is the user-facing skill that turns natural-language intent into `pe
 1. Reads the user's intent (NL — never a CLI verb list).
 2. Disambiguates only when genuinely ambiguous (via `AskUserQuestion` multi-choice).
 3. Runs the right `peaks skill sediment …` subcommand on the user's behalf.
-4. Reports back in NL.
+4. Reports back in NL — the release id, the score, and the `SKILL.md` path it wrote.
+
+## Sequence
+
+`intent (NL)` → `AskUserQuestion` only when ambiguous → `peaks skill sediment <verb>` → release record + score → report back in NL
+
+## Failure branches
+
+- **If a sediment command fails -> do not retry blindly:** read the error code, fix the input, and re-run once; if it still fails -> report the raw error to the person and stop.
+- **If a name does not start with `bee-` or `peaks-` -> refuse** the write and explain the naming rule; never rename behind the person's back.
+- **If the source tree contains a symlink -> reject** the import and name the link; the pool never follows links out of the tree.
+- **If the intent is still ambiguous after one `AskUserQuestion` -> fall back** to the read-only `show` / `search` verb and report what was found; do not guess a write.
 
 ## What peaks-maker must NOT do
 
@@ -123,6 +134,8 @@ refused by the manifest schema.
 accepts the same `--from`. A source `manifest.json` is ignored — the pool's
 generated manifest is authoritative — and symlinks in the source tree are
 refused.
+
+**Checkpoint.** STOP before a retain, a dispose or a promote: present the release, its diff and its score; the LLM never acts on its own.
 
 **Retain.** `dispose <name> --decision retain [--version <v>]` archives the
 bee directory as the release body when `--scratch` is omitted; an explicit
@@ -226,12 +239,12 @@ peaks skill lint --category loop-engineering-readiness --path <skill-dir>
 The lint asserts three things (see
 `src/services/standards/loop-engineering-readiness-lint.ts`):
 
-1. the SKILL.md references
+1. the `SKILL.md` references
    `.peaks/standards/loop-engineering-guidelines.md`;
-2. the SKILL.md does not introduce a CLI verb the user is meant to
+2. the `SKILL.md` does not introduce a CLI verb the user is meant to
    type (only LLM-coordinated verbs from the sediment / asset /
    evolution surface are allowed; RL-1);
-3. the SKILL.md does not introduce a JSON / manifest
+3. the `SKILL.md` does not introduce a JSON / manifest
    hand-authoring surface (RL-1).
 
 peaks-maker itself passes this lint today; the linter is what stops

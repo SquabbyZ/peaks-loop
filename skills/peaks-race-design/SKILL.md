@@ -114,40 +114,45 @@ that with something executable.
 1. **Find the right reference first.** Tool UI: Linear for hierarchy, Raycast for search and
    shortcuts. Marketing site: Stripe for product narrative, Notion for content organisation.
    Product flows live on Mobbin; brand expression and motion on Awwwards. Pick by the *kind* of
-   page, not by taste in general.
+   page, not by taste in general — the input is one named `reference` line, not a mood.
 2. **Give a screenshot AND the reason.** A link alone is not a reference. Circle what you like —
    the title size, the whitespace, the nav, the image-to-text ratio — and say which one it is.
-   One primary reference per round; other references only fill a local gap.
+   One primary `screenshot` reference per round; other references only fill a local gap.
 3. **Rules before pages.** Fix background, accent, type scale, spacing and radius as numbers
    first ("body 16px, card gap 24px" beats "refined"). Treat the numbers as a starting point and
-   adjust per content and device — but write them down before drawing the page.
+   adjust per content and device — but write the `token` numbers down before drawing the page.
 4. **First screen first.** Put the real title, image and button in it; decide the direction
-   there. Only then extend to the rest of the page and to interaction states.
+   there. The `first-screen` screenshot is the artifact; only then extend to the rest of the page
+   and to interaction states.
 5. **Look at the actual screenshot every round.** Desktop and phone. Each round, name the three
    most obvious problems in plain words — what is cramped, what steals attention, what is
-   misaligned — fix those three, and screenshot again. Repeat until the three are gone.
+   misaligned — fix those three, and screenshot again. The artifact of each round is a fresh
+   `screenshot` plus the three fixed problems. Repeat until the three are gone.
 
 ## The slop audit (run it before the five moves)
+
+STOP before you delete anything: audit and name the tells first, and cut only what the audit lists.
 
 Tells are cheaper to delete than to design around. Adapted from
 `github.com/felipebasurto/unslop-ui` (rule catalog) and `github.com/heydamir/unslop`
 (audit-first procedure) — read them as references; do not install or execute them without
 asking the user.
 
-1. **Audit and name** every offending element with where it lives; audit-only when the screen
-   is already solid. Do not redesign a good screen.
+1. **Audit and name** every offending element with where it lives; the output is an audit `list`,
+   and it is audit-only when the screen is already solid. Do not redesign a good screen.
 2. **Ordered passes, one axis at a time:** spacing → colour → icons → copy → type → layout →
    details → visuals and motion. A redline review, not a rewrite.
 3. **Copy tells:** eyebrow labels, decorative `01 /` numbering, subtitles repeating the title,
    botsplaining, leaked design notes, status strings/dots/badges not tied to real state,
    label+placeholder+helper saying one thing, staccato slogans, decorative emoji, arrows after
-   links, generic names. Rewrite as a plain statement; no em dashes, no "seamless/robust/
-   empower/effortlessly", no forced rule of three.
+   links, generic names. Rewrite as a plain statement; the output is rewritten `copy`, with no
+   em dashes, no "seamless/robust/empower/effortlessly", no forced rule of three.
 4. **Surface tells:** gradients and glows, off-scale spacing (4/8/12/16/20/24/32/40/48/64),
    `font-extrabold`, `transition-all`, `hover:scale-*`, fade-ups, count-ups; thick coloured edge
-   stripes unless they encode state.
-5. **Guardrails:** delete first, never invent numbers or testimonials, preserve `aria-label`,
-   `alt`, visible labels, links and real state; a screen with nothing to cut stays untouched.
+   stripes unless they encode state. Each tell lands on a `fix-list` with the element it lives on.
+5. **Guardrails:** STOP before you delete: cut first, never invent numbers or testimonials,
+   preserve `aria-label`, `alt`, visible labels, links and real state; a screen with nothing to
+   cut stays untouched.
 
 ## Fast direction (three candidates, the person picks)
 
@@ -176,7 +181,7 @@ the person picks. Then attach one token family and keep it for every page in the
   route in `paved-road.json` `routeMarkers`; a shared header button is never evidence. Declare a
   marker for a route the gate must identify — undeclared, a client-side redirect leaves the
   stage inert, and inert is not a pass.
-- Never commit runtime screenshots; only redacted or synthetic captures belong beside exemplars.
+- STOP before any commit: never commit runtime screenshots; only redacted or synthetic captures belong beside exemplars.
 
 ## Per-route parallel read-only audit
 
@@ -185,8 +190,8 @@ that renders on several routes), the audit and the fidelity check may run in par
 only the reading and the judging:
 
 - **One read-only reader per route.** Each reader audits its own route's screenshot,
-  fidelity evidence and route-identity marker, and returns a bounded verdict. It never
-  writes the page, never edits anything, and never commits.
+  fidelity evidence and route-identity marker, and returns a bounded verdict. STOP at that
+  verdict: it never writes the page, never edits anything, and never commits.
 - **Page writes stay single-threaded.** Only this window edits the page, and it does so
   after merging the readers' verdicts. Parallelism stops at the edge of the read and the
   judgment; it never reaches `Edit`, `Write` or the delivery gate.
@@ -195,6 +200,23 @@ only the reading and the judging:
   and say in the conclusion that the audit was degraded.
 - **No rid, no artifact contract, no worktree lease.** Read-only auditing writes nothing,
   so it binds and leases nothing; those belong to the parallel-write surface (S3.3).
+
+## Failure branches
+
+- **If `peaks design check` fails -> fix the page** and re-run the check; never report a fail to the person as a verdict.
+- **If the probe cannot run -> hand back** to `peaks-code` with the reason; a blocked environment is not a pass.
+- **If a reader errors -> mark it ERROR** and read the routes serially — the serial read is the fallback, and the conclusion states the audit was degraded.
+- **If a round's screenshot shows no change -> stop** and re-check the three named problems before another edit.
+
+## Hard rules (do NOT do)
+
+STOP before any write, commit or delete in this section — the fast lane still runs the repo's gate.
+
+- Never invent numbers, testimonials or product claims; cut the tell instead.
+- Never pick a visual direction for the person; the three candidates are their pick.
+- Never commit runtime screenshots — only redacted or synthetic captures.
+- Never fan out parallel writes; only the read-only audit may run per route.
+- Never treat a failed reader as a pass; ERROR is not "no problem".
 
 ## Boundaries
 

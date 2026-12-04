@@ -118,7 +118,7 @@ structural problems:
    recurring patterns (e.g. "Node 22 fs.renameSync on Windows" or
    "vitest --changed mode") are not accumulated.
 
-v2.12.0 promotes performance review to:
+v2.12.0 raises performance review to:
 
 1. **Project-level** — the perf template lives at
    `.peaks/project-scan/perf-template.md` (git-tracked, reviewable
@@ -140,6 +140,13 @@ the slice MUST NOT invoke this skill — the `perf-audit run` CLI
 exits with `AUDIT_NOT_REQUIRED` (per AC-3.6).
 
 ## Workflow (5 steps)
+
+The order is fixed: `detect` → `read inputs` → `audit` → `write artifact` → `hand off`; see Gate 1 before the first step.
+
+## Checkpoints
+
+- **Gate 1 — inputs.** Before auditing, stop if the handoff hash does not match its recorded sha256, or the template has no `schemaVersion`; write no artifact until both are satisfied.
+- **Gate 2 — envelope.** Stop if `isPerfAuditEnvelope()` rejects the value; never hand-shape an envelope to get past the validator.
 
 ### Step 1 — Detect
 
@@ -216,20 +223,20 @@ The `peaks-rd` aggregator picks up the artifact from
 (verdict precedence `block > warn > pass`; CRITICAL counts summed;
 required fixes deduped by `(file, line, hint)`).
 
-## Hard contracts (BLOCKING)
+## Hard contracts — do not bypass (BLOCKING)
 
 - **Answer the question that was asked.** When the verified outcome is
   `not-applicable`, the answer ends at the verdict, its evidence, and the stub
   to write. Unrelated type-enforcement, CLI-defect or process findings stay out
   — a one-line note only if they would change the verdict.
-- **No fall-back to inline template** — the skill never synthesizes
+- **Never fall back to an inline template** — the skill never synthesizes
   a perf baseline from scratch. If the template is missing, the CLI
   exits with `AUDIT_TEMPLATE_MISSING` (per AC-3.5).
-- **No edits to the handoff** — the skill reads the handoff as
+- **Do not edit the handoff** — the skill reads the handoff as
   immutable.
-- **No self-deception** — the skill is invoked **after** `peaks-rd`
+- **Do not accept self-deception** — the skill is invoked **after** `peaks-rd`
   implementation, not during. The 5-way fan-out's
-  `perf-baseline-reviewer` slot is removed in v2.12.0 (Group B
+  `perf-baseline-reviewer` slot was retired in v2.12.0 (Group B
   Tier 4).
 
 ## Cross-references
@@ -239,7 +246,7 @@ required fixes deduped by `(file, line, hint)`).
 - Schema: `.peaks/project-scan/audit-output-schema.md`
 - Service: `src/services/audit-independent/perf-audit-service.ts`
 - CLI: `src/cli/commands/perf-audit-commands.ts`
-- Tests: none — the unit suite for the service was deleted in `f17aa377`.
+- Tests: none — the unit suite for the service was retired in `f17aa377`.
 - Companion: `skills/bee/peaks-security-audit/SKILL.md` (symmetric structure)
 
 ## Karpathy alignment
@@ -257,7 +264,7 @@ required fixes deduped by `(file, line, hint)`).
 
 ## L2 surface reference (post rid-l2-extended)
 
-For slices that touch the L2 surface, the canonical CLIs are:
+For slices that touch the L2 surface, run these only after the slice is authorized — **gate** each one:
 - `peaks worktree {spawn,renew,list,gc,lease-status,release}` — lease lifecycle (Part 1-2)
 - `peaks sub-agent dispatch --isolation worktree|container` — auto-spawns a lease (Part 2.C + Part 8 contract)
 - `peaks container {spawn,release}` — L4 container runtime (Part 12, docker)
@@ -270,3 +277,5 @@ Verify the surface (no need to re-derive):
 1. `peaks audit red-lines --project .` reports `proseOnly: 0` for any shipped L2 surface.
 2. `peaks lease-metrics --rate` after a clean run reports `estimatedLeaked: 0`.
 3. `peaks worktree list` returns 0 active leases after a clean run.
+
+Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.

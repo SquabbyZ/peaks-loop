@@ -92,7 +92,7 @@ the work moves to another skill, hand the state over; never reset it.
 
 > **Read once at the top of this file; the rest of the skill is written against it.**
 
-The `.peaks/` workspace is partitioned by a **single scope axis** (session-id, at `.peaks/_runtime/<sessionId>/...`) with a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` placeholders (NEVER bare `<sid>`). The peaks-loop change-id axis was removed in slice `2026-06-29-change-id-root-removal`; reviewable artifacts now live under `.peaks/_runtime/<sessionId>/<role>/...` only. OpenSpec's independent `openspec/changes/<change-id>/` vocabulary (L4) is preserved untouched. CLI mapping: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) an axis label on every runtime path, and (c) this callout's presence was deleted in `457b9a87`. Comply by convention.
+The `.peaks/` workspace is partitioned by a **single scope axis** (session-id, at `.peaks/_runtime/<sessionId>/...`) with a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` placeholders (NEVER bare `<sid>`). The peaks-loop change-id axis was retired in slice `2026-06-29-change-id-root-removal`; reviewable artifacts now live under `.peaks/_runtime/<sessionId>/<role>/...` only. OpenSpec's independent `openspec/changes/<change-id>/` vocabulary (L4) is preserved untouched. CLI mapping: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) an axis label on every runtime path, and (c) this callout's presence was dropped in `457b9a87`. Comply by convention.
 
 ## Read via `SchemaRouter.readResult()` — never parse the file directly
 
@@ -152,6 +152,33 @@ peaks slice decompose <rid> --granularity <service|file|both|auto> [--project <p
 
 Exit code is non-zero only on `SLICE_DECOMPOSE_FAILED` (PRD not found, codegraph not initialised, invalid granularity, etc.). A successful run always emits the v2 envelope on disk; partial failures set `partial: true` rather than failing.
 
+## Procedure (what this skill does, in order)
+
+1. **Confirm the input PRD.** Input: the PRD body for `<rid>` and its acceptance criteria.
+   Output: a go decision plus the `--granularity` value the caller needs.
+2. **Refresh the codegraph index.** Run `peaks codegraph index --project <repo>`; the artifact
+   is the refreshed codegraph status the orchestrator reads during both passes.
+3. **Run the decomposition.** Run `peaks slice decompose <rid> --granularity <mode>`; the
+   artifact is `.peaks/sc/slice-decomposition/<rid>.json`.
+4. **Read through the router.** Call `SchemaRouter.readResult(<path>)`; the output is a
+   narrowed `DecompositionResultV2` or `DecompositionResult`.
+5. **Check the arbitration trace.** Read `llmArbitrations`; the output is the `callId` list a
+   consumer must audit before trusting an LLM-inferred edge.
+6. **Hand the envelope to `peaks-rd`.** The output is the dispatch graph built from
+   `passes[*].slices` and `crossPassEdges`.
+
+Sequence: PRD → codegraph → decompose → router → arbitration → handoff.
+
+## Failure handling
+
+If `peaks slice decompose` fails -> surface `SLICE_DECOMPOSE_FAILED` with its cause (PRD not
+found, codegraph not initialised, invalid granularity) and stop; never emit the envelope by
+hand. If the codegraph status is stale -> re-run `peaks codegraph index` once and retry;
+otherwise report the stale index as blocked. If `schemaVersion` is unknown -> throw
+`UnknownSchemaVersionError` (`UNKNOWN_SCHEMA_VERSION`) and map it to a non-zero exit; only an
+absent discriminator may fall back to the v1 reader. A `--granularity` value outside the four
+allowed values is rejected before any I/O.
+
 ## Output
 
 ```text
@@ -194,6 +221,18 @@ This skill does NOT modify source code. It documents the v2 envelope produced by
 | `references/granularity-decision.md` | Decision tree for the 4 `--granularity` modes; `shouldSubdivide()` thresholds + tie-break semantics. |
 | `references/cross-pass-edge-interpretation.md` | The 4 edge kinds and how `peaks-rd` should use them for dispatch ordering; `LlmArbitration` trace reader. |
 
+Shared rules this skill follows: `.peaks/standards/loop-engineering-guidelines.md`.
+
+## Hard rules
+
+STOP — confirm the target and the granularity with the caller before any command that writes.
+
+- Never push, publish or delete a decomposition artifact outside `.peaks/sc/slice-decomposition/`.
+- Do not call `JSON.parse(readFileSync(...))` directly on the envelope; go through `SchemaRouter.readResult`.
+- Do not modify the PRD handoff — this skill reads it and never writes it.
+- Never re-derive the PRD here; that is `peaks-prd`'s job.
+- Do not hand a CLI command to the person; the LLM runs `peaks slice decompose` on their behalf.
+
 ---
 
 ## SC template hard rules (sediment 2026-07-09)
@@ -211,7 +250,7 @@ head -3 package.json | grep '"type"'
 - `"type": "module"` → ESM. Use `export const FOO = ...` for any constant that tests need to import. **Do NOT** write `if (typeof module !== 'undefined' && module.exports) { module.exports = { FOO }; }` — that pattern is CJS-only.
 - No `"type"` field (or `"type": "commonjs"`) → CJS. Use the `module.exports` guard.
 
-Why: RID-003 SC §3.5 originally specified the CJS guard for `scripts/install-skills.mjs`. The script is actually ESM (`"type": "module"`). The RD agent had to backtrack and the SC lost 5 minutes of spec clarity.
+Why: RID-003 SC §3.5 originally specified the CJS guard for the install-skills script. The script is actually ESM (`"type": "module"`). The RD agent had to backtrack and the SC lost 5 minutes of spec clarity.
 
 ### Rule 2 — Whitelist fixture sync is NOT collateral (D-009a)
 

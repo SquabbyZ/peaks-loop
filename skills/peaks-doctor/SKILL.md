@@ -134,13 +134,33 @@ If a doctor finding requires a code change, the workflow hands off to `peaks-rd`
 
 **Large tool output (> 2 KB) MUST NOT be dumped into the orchestrator's context.** `peaks doctor` returns ~69 checks — use `peaks doctor --summary` (counts + names-of-first-N, ≤ 2 KB) and re-run without the flag only for the specific check you need to read. Rationale (measured, session 2026-09-07-session-245530): full-envelope dumps cost ≈ 40K tokens of a 68%-full 1M window; `--summary` is an additive view, so no information is removed.
 
+## Failure handling
+
+If `peaks doctor` fails to run -> stop and report the failing primitive plus its exit code; do
+not emit a partial health report or infer the checks that were not evaluated. If a check id is
+absent from this install -> fall back to the audit report alone and name the checks that were
+not run. If `peaks audit red-lines` returns an invalid or unparsable envelope -> reject it,
+re-run once, and escalate to `peaks-rd` only if the envelope is still malformed. A handoff that
+cites a FAIL check without its check id is refused and re-triaged.
+
 ## Boundaries
 
 - The doctor is read-only. It does NOT modify code, fix bugs, or clean up sessions.
 - The doctor does NOT install any third-party tool. It just reports state.
 - The doctor does NOT generate change records automatically; it surfaces findings + the LLM calls `peaks openspec from-doctor` to generate them.
 
+## Hard rules
+
+STOP — confirm with AskUserQuestion before any action that changes the project.
+
+- Never push, publish or delete anything from the doctor workflow; it is read-only and only writes its report.
+- Do not modify application source code — findings hand off to `peaks-rd` or `peaks-code`.
+- Do not install a third-party tool to satisfy a check; report the gap instead.
+- Never generate change records without the person's confirmation.
+- Do not dump a large tool envelope into context; use `peaks doctor --summary`.
+
 ## References
 
 - `references/doctor-check-catalog.md` — every doctor check id + what it means
 - `references/from-doctor-flow.md` — the end-to-end "finding → proposal" path
+- `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this skill follows

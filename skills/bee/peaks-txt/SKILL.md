@@ -242,7 +242,7 @@ Summarize the relevant project relationships, affected areas, and uncertainty fr
 
 ## External capability guidance
 
-Use `peaks capabilities --json` before recommending memory or context-management resources.
+The LLM runs `peaks capabilities --json` on the person's behalf before recommending memory or context-management resources.
 
 - claude-mem and context-mode can inform reusable context workflows only when durable memory is explicitly approved.
 - mattpocock/skills can inform handoff, follow-up issue shaping, and reusable skill lessons only as inspected reference material.

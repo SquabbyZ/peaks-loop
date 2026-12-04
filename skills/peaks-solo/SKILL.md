@@ -138,7 +138,7 @@ LLM 自身启动循环(如 Claude Code 启动新会话、resume 检测、auto-de
 - "随便都行" / "你帮我决定"
 - "我有个事需要处理" / "我想做点东西"
 
-**反向:** 用户已明确指定 `/peaks-code` / `/peaks-content` / `/peaks-doctor` 等具体 skill → 不进 peaks-solo,直接 dispatch 到该 leaf(HC-10 老入口保留)。
+**反向:** 用户已明确指定 `/peaks-code` / `/peaks-content` / `/peaks-doctor` 等具体 skill → 不进 peaks-solo,直接 dispatch 到该 leaf(HC-10 旧入口照常可用)。
 
 ### 2.3 LLM-judge 触发
 
@@ -148,9 +148,9 @@ LLM 自身启动循环(如 Claude Code 启动新会话、resume 检测、auto-de
 
 peaks-solo 只在三种情况接管:
 
-1. 用户不知道用哪个 skill;
-2. 请求跨域,或没有专属 leaf;
-3. 用户想连续跑(24h),但没指定跑道。
+- 用户不知道用哪个 skill;
+- 请求跨域,或没有专属 leaf;
+- 用户想连续跑(24h),但没指定跑道。
 
 用户已点名 skill、或请求明显属于单一跑道 → 直接进 leaf,不进 peaks-solo。这条边界防止 dispatcher 变成所有请求的默认门面。
 
@@ -163,7 +163,7 @@ peaks-solo 的 triage 流严格按以下伪代码执行:
 ```
 1. user NL → peaks-solo 触发
 2. LLM 语义判断:先判断请求的域(产品 / 设计 / 代码 / 内容 / 健康 / 技能 / 研究)
-   与粒度(完整跑道 or 快车道),从 §3.3 得到 1–3 个候选
+   与粒度(完整跑道 or 快车道),从 §3.3 输出 1–3 个候选
 3. 抽 1–3 个短关键词(不是整句)跑 peaks skill search 做交叉验证
    - search 的 top 命中与语义判断一致 → 采用
    - 不一致或为空 → 以语义判断为准,并用一句话说明原因
@@ -181,7 +181,7 @@ peaks-solo 的 triage 流严格按以下伪代码执行:
 8. 自规划跑完 → 走 §5 沉淀提议
 ```
 
-**语义判断是路由权威,search 只是交叉验证。** 出现"想法 / 需求 / 值不值得做 / 怎么设计 / 页面不对"一类词时,先判断是完整跑道还是快车道(§3.3);整句 NL 不要直接交给 search——v1 的整串 substring 匹配对整句、中文和 internal skill 都会漏。
+**语义判断是路由权威,search 只是交叉验证。** 出现"想法 / 需求 / 值不值得做 / 怎么设计 / 页面不对"一类词时,先判断是完整跑道还是快车道(§3.3);整句 NL 不要直接交给 search——v1 的整串 substring 匹配对整句、中文和 internal skill 都会漏。如果 `peaks skill search` 报错或不可用 → 以语义判断为准,并用一句话告知用户当前限制。
 
 **语义清楚时直接路由,不要用菜单让用户替你做路由。**
 - 描述一个产品 / 工具想法的请求("我想做个能……的小工具")属于产品发现:先转
@@ -333,14 +333,14 @@ multiSelect: false
 
 ## 6. Out of scope (HC-11 锁死)
 
-peaks-solo 是 dispatcher,**不**是 orchestrator,**不**是 implementer。下面几类操作**禁止**直接在 peaks-solo 内部执行:
+peaks-solo 是 dispatcher,**不**是 orchestrator,**不**是 implementer。下面几类操作**禁止**直接在 peaks-solo 内部执行 — 每条都是一次 **STOP**:遇到就转交,不要自己动手。
 
-- **no code** — 不写 / 不改 / 不重构 `src/**` 业务代码,也不调 peaks-rd / peaks-qa / peaks-ui / peaks-sc 子蜂群(那是 peaks-code 的 implementation surface)。遇到 code-domain 需求必须转交 `/peaks-code` 或建议用户自己跑。
-- **no PRD** — 不写产品需求文档(那是 peaks-code → peaks-prd 的范围,或 peaks-idea 交接后的 peaks-prd)。peaks-solo 自己不持有 PRD 的生成 surface。
-- **no discovery / no design** — 不自己跑 peaks-idea 的六步需求梳理,也不自己定设计方向。产品想法转交 `/peaks-idea`(完整)或 `/peaks-race-idea`(单需求快判);设计转交 `/peaks-design` 或 `/peaks-race-design`。分诊员只选跑道,不替跑道做决定。
-- **no file writes** — 自规划只读;文档交 `/peaks-content`,可复用资产交 `/peaks-maker`。分诊员不写 `docs/**`、`skills/**`、`.peaks/**` 的内容文件。
-- **no vitest** — 不跑测试,也不写 `tests/**` 业务测试。遇到测试需求必须转交 `/peaks-test` 或 `/peaks-code`。
-- **no Loop Engineering Asset mutation** — 不调 `peaks asset crystallize` 改 Loop Engineering 资产,也不写 `.peaks/standards/` / `.peaks/memory/` 之外的 peaks-loop 内部资产(那是用户主权,peak-* 技能层没有改动权)。
+- **no code** — 禁止写 / 改 / 重构 `src/**` 业务代码,也不要调 peaks-rd / peaks-qa / peaks-ui / peaks-sc 子蜂群(那是 peaks-code 的 implementation surface)。遇到 code-domain 需求必须转交 `/peaks-code` 或建议用户自己跑。
+- **no PRD** — 不要写产品需求文档(那是 peaks-code → peaks-prd 的范围,或 peaks-idea 交接后的 peaks-prd)。peaks-solo 自己不持有 PRD 的生成 surface。
+- **no discovery / no design** — 不要自己跑 peaks-idea 的六步需求梳理,也不要自己定设计方向。产品想法转交 `/peaks-idea`(完整)或 `/peaks-race-idea`(单需求快判);设计转交 `/peaks-design` 或 `/peaks-race-design`。分诊员只选跑道,不替跑道做决定。
+- **no file writes** — 禁止写文件;自规划只读。文档交 `/peaks-content`,可复用资产交 `/peaks-maker`。分诊员不写 `docs/**`、`skills/**`、`.peaks/**` 的内容文件。
+- **no vitest** — 不要跑测试,也不要写 `tests/**` 业务测试。遇到测试需求必须转交 `/peaks-test` 或 `/peaks-code`。
+- **no Loop Engineering Asset mutation** — 禁止调 `peaks asset crystallize` 改 Loop Engineering 资产,也不要写 `.peaks/standards/` / `.peaks/memory/` 之外的 peaks-loop 内部资产(那是用户主权,peak-* 技能层没有改动权)。**STOP** — 分诊员不 commit、不 push、不删除任何文件。
 
 **唯一例外:** 沉淀选项 **(a)** 由 LLM 代跑 `peaks memory extract --apply`;选项 **(b)** 转交 `/peaks-maker`,由它执行 `peaks skill sediment …` / SkillHub 确认——分诊员不直接调 `peaks asset crystallize`。
 
@@ -357,6 +357,7 @@ peaks-solo 是 dispatcher,**不**是 orchestrator,**不**是 implementer。下�
 
 ## 相关引用
 
+- `.peaks/standards/loop-engineering-guidelines.md` — 共享 Loop Engineering 红线(RL-1 / RL-8)的唯一定义处;本 skill 参与并遵守。
 - `references/triage-decision-table.md` — 关键词 → leaf skill 完整映射表(≥ 10 行)
 - `references/fallback-tool-inventory.md` — 自规划允许 + 禁止工具清单
 - `references/sediment-prompt-template.md` — 4-option AskUserQuestion 沉淀模板

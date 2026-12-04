@@ -188,6 +188,14 @@ peaks statusline install --project <repo>
 
 For destructive paths (Switch, Uninstall), the skill uses a **transactional pattern**: it captures the current state, runs the destructive CLI, then runs the install CLI; if any step fails, it reports the partial state and lets the user decide.
 
+## Failure handling
+
+If detection finds no adapter directory -> ask one AskUserQuestion instead of guessing; otherwise
+fall back to "Show current status", which has no side effects. If a CLI call fails -> STOP,
+report the exit code and the partial state, and let the person decide; the skill never retries
+blindly or rolls back on its own. An invalid or unreadable `settings.json` is rejected and
+reported, never rewritten.
+
 ## Step 5: audit log
 
 Every successful execution writes one JSON line to `.peaks/_runtime/<sid>/ide-onboard.log`:
@@ -196,7 +204,7 @@ Every successful execution writes one JSON line to `.peaks/_runtime/<sid>/ide-on
 {"timestamp":"2026-06-06T19:55:00Z","intent":"first-time-install","detected_ide":"trae","cli_invocations":["peaks hooks install --project <repo>","peaks statusline install --project <repo>"],"outcome":"success","session_id":"2026-06-06-session-22f08c"}
 ```
 
-The audit log is **machine-readable** (so `peaks project dashboard` can read it and surface "you installed peaks for Trae on 2026-06-06") and **human-readable** (so the user can `cat` it to see the install history). The skill does NOT write the log file itself — it delegates to `peaks project dashboard` (the canonical log writer, per the dev-preference red line "skill-first for workflow, CLI-backed for gates / side effects"). The audit log writer is a CLI primitive, not a per-skill helper; the skill body MUST NOT introduce a new `peaks <cmd>` for the log writer. The thin helper that writes the log is `scripts/peaks-ide-audit-log.mjs`; see [audit-log-helper.md](references/audit-log-helper.md) for its CLI surface and contract.
+The audit log is **machine-readable** (so `peaks project dashboard` can read it and surface "you installed peaks for Trae on 2026-06-06") and **human-readable** (so the user can `cat` it to see the install history). The skill does NOT write the log file itself — it delegates to `peaks project dashboard` (the canonical log writer, per the dev-preference red line "skill-first for workflow, CLI-backed for gates / side effects"). The audit log writer is a CLI primitive, not a per-skill helper; the skill body MUST NOT introduce a new `peaks <cmd>` for the log writer. The thin helper that writes the log is the audit-log helper; see [audit-log-helper.md](references/audit-log-helper.md) for its CLI surface and contract.
 
 ## Boundaries
 
@@ -216,6 +224,16 @@ The audit log is **machine-readable** (so `peaks project dashboard` can read it 
 - run other peaks skills (peaks-code, peaks-qa, etc.) — those are separate skills with their own scopes
 - handle multi-IDE scenarios in slice #2 (e.g. "I use Claude at work and Trae at home" — the registry is single-IDE per session; a future slice could add multi-IDE)
 
+## Hard rules
+
+STOP — confirm with AskUserQuestion before any action that changes the person's IDE settings.
+
+- Never push, publish or delete project files from this skill; it only runs the peaks primitives.
+- Do not write `settings.json` directly — the CLI primitives own that file.
+- Do not introduce a new `peaks <cmd>` command for anything this skill does.
+- Never bypass the confirmation on a destructive path (Switch or Uninstall).
+- Do not run other peaks skills from here; they have their own scopes.
+
 ## Reference: the CLI primitives the skill composes
 
 - `peaks hooks install` / `peaks hooks uninstall` / `peaks hooks status` — adapter-driven; auto-detects IDE from env / stdin / cwd
@@ -223,6 +241,7 @@ The audit log is **machine-readable** (so `peaks project dashboard` can read it 
 - `peaks hook handle` — the runtime handler; not installed, just invoked
 - `peaks project dashboard --json` — surfaces the current state summary
 - `peaks skill runbook` — surfaces the peaks-ide skill body for inspection
+- `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this skill follows
 
 ## Next-step references
 
@@ -238,7 +257,7 @@ When the user types `/peaks-ide` (or "set up peaks for my IDE" / "switch peaks t
 
 1. **Skill presence (MANDATORY first action)**: `peaks skill presence:set peaks-ide --project <repo> --gate startup` and `peaks project memories --project <repo> --json` (load durable memory).
 2. **Detect current state** (Step 1 above): `peaks project dashboard --project <repo> --json` + `peaks hooks status --project <repo> --json` + `peaks statusline status --project <repo> --json` + `ls -la <repo>/.claude 2>/dev/null` + `ls -la <repo>/.trae 2>/dev/null`. Build a 1-2 sentence state summary.
-3. **AskUserQuestion** (Step 2 above, only if intent is ambiguous). Default option: "Show current status". Destructive paths (Switch, Uninstall) gate on user confirmation here.
+3. **AskUserQuestion** (Step 2 above, only if intent is ambiguous). Default option: "Show current status". Destructive paths (Switch, Uninstall) gate on user confirmation here. The output is the chosen intent, written into the audit-log line in Step 5.
 4. **Plan & preview** (Step 3 above): print the exact `peaks hooks install` / `peaks statusline install` invocations before running them. Wait for "Proceed? (Y/n)".
 5. **Execute** (Step 4 above): run the `peaks hooks install` / `peaks statusline install` (or uninstall / status) commands. Stop on non-zero exit. Do not auto-rollback.
 6. **Audit log** (Step 5 above): delegate the JSONL write to `peaks project dashboard` (the canonical log writer; per the dev-preference red line, the skill MUST NOT introduce a new CLI primitive for the log writer).

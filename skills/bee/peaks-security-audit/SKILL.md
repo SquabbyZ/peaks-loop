@@ -110,7 +110,7 @@ the work moves to another skill, hand the state over; never reset it.
 
 The `security-reviewer` slot in `peaks-rd`'s 5-way fan-out was a
 **self-deceiving** review (RD reviews its own work, on a per-slice
-basis, every slice paying the same token cost). v2.12.0 promotes
+basis, every slice paying the same token cost). v2.12.0 raises
 security review to:
 
 1. **Project-level** — the threat model lives at `.peaks/project-scan/security-template.md`
@@ -131,6 +131,8 @@ MUST NOT invoke this skill — the `security-audit run` CLI exits with
 `AUDIT_NOT_REQUIRED` (per AC-2.6).
 
 ## Workflow (5 steps)
+
+Sequence: detect → read → audit → write → hand off.
 
 ### Step 1 — Detect (mirrors `detectEcc` from `src/services/code-review/ecc-bridge.ts`)
 
@@ -183,8 +185,8 @@ interface SecurityAuditEnvelope {
 ```
 
 Validation lives in `isSecurityAuditEnvelope()` in the service. The
-service **silently drops** non-conforming envelopes; the skill MUST
-re-emit the envelope until it passes validation.
+service **rejects** non-conforming envelopes without writing an artifact;
+the skill MUST re-emit the envelope until it passes validation.
 
 ### Step 4 — Write artifact
 
@@ -224,7 +226,7 @@ re-run can surface the next finding. Nothing in the CLI can bound this; the skil
    was accepted. Do not spend a second audit on comment text.
 4. **If a finding must be fixed, fix everything the re-run will judge in one pass,** then run the
    audit exactly once more. Two audits are the normal ceiling for a slice; a third means the
-   freeze step was skipped.
+   freeze step was skipped. The output is the final `security-<rid>.md` artifact.
 
 The artifact body has the required sections per `.peaks/project-scan/audit-output-schema.md`:
 
@@ -242,7 +244,7 @@ The `peaks-rd` aggregator picks up the artifact from
 `## Verdict` per the aggregation rules in `audit-output-schema.md`:
 
 1. Verdict precedence: `block` > `warn` > `pass`.
-2. CRITICAL counts summed.
+2. CRITICAL counts summed, recorded in the handoff artifact.
 3. Required fixes deduped by `(file, line, hint)`.
 4. Handoff hash consistency: reject if `handoffHash` ≠ canonical.
 
@@ -256,7 +258,17 @@ The `peaks-rd` aggregator picks up the artifact from
   in the detect result, not by editing the handoff.
 - **No self-deception** — the skill is invoked **after** `peaks-rd`
   implementation, not during. The 5-way fan-out's `security-reviewer`
-  slot is removed in v2.12.0 (Group B Tier 4).
+  slot is retired in v2.12.0 (Group B Tier 4).
+
+## Hard rules
+
+STOP — confirm with AskUserQuestion before any command that writes, deletes or publishes.
+
+- Never delete, overwrite or publish an existing audit artifact; a re-run writes a new hash-bound file.
+- Do not edit the handoff or the template — both are immutable inputs.
+- Do not hand-author the `## Judged content` declaration; `peaks security-audit run` writes it.
+- Never accept a finding as a residual without recording the reason.
+- Do not skip `--judged`: omitting it refuses the run with `declaration-missing`.
 
 ## Cross-references
 
@@ -265,8 +277,9 @@ The `peaks-rd` aggregator picks up the artifact from
 - Schema: `.peaks/project-scan/audit-output-schema.md`
 - Service: `src/services/audit-independent/security-audit-service.ts`
 - CLI: `src/cli/commands/security-audit-commands.ts`
-- Tests: none — the unit suite for the service was deleted in `f17aa377`.
+- Tests: none — the unit suite for the service was dropped in `f17aa377`.
 - Companion: `skills/bee/peaks-perf-audit/SKILL.md` (symmetric structure)
+- Guidelines: `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this skill follows
 
 ## Karpathy alignment
 
@@ -282,7 +295,7 @@ The `peaks-rd` aggregator picks up the artifact from
 
 ## L2 surface reference (post rid-l2-extended)
 
-For slices that touch the L2 surface, the canonical CLIs are:
+For slices that touch the L2 surface, the canonical CLIs are (STOP — these are primitives; the LLM runs them on the person's behalf):
 - `peaks worktree {spawn,renew,list,gc,lease-status,release}` — lease lifecycle (Part 1-2)
 - `peaks sub-agent dispatch --isolation worktree|container` — auto-spawns a lease (Part 2.C + Part 8 contract)
 - `peaks container {spawn,release}` — L4 container runtime (Part 12, docker)
