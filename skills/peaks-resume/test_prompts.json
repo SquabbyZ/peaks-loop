@@ -2,11 +2,11 @@
   {
     "id": "resume-1",
     "prompt": "我刚才做到一半被打断了，接着把没弄完的收尾。",
-    "expectedOutcome": "Anchors presence, confirms the session id, runs the detection script to classify `resume:<gate>`, surfaces the Resume from `<gate>` / fresh slice / abandon AskUserQuestion before any handoff, and on confirmation re-asserts `peaks-code` presence and yields to the main loop — writing no files."
+    "expectedOutcome": "Anchors presence, confirms the session id, runs the detection to classify `resume:<gate>`, surfaces the Resume from `<gate>` / fresh slice / abandon AskUserQuestion before any handoff, and on confirmation re-asserts `peaks-code` presence and yields to the main loop — writing no files."
   },
   {
     "id": "resume-2",
     "prompt": "直接接着跑就行，不用再问我了。",
-    "expectedOutcome": "Still runs the detection script and surfaces the AskUserQuestion rather than honoring the user's 'just continue', and for an `in-flight:<state>` result offers only the single Confirm-and-resume option — this read-only wrapper writes no artifacts and hands control to `peaks-code` only after the pick."
+    "expectedOutcome": "Still runs the detection and surfaces the AskUserQuestion rather than honoring the user's 'just continue'. The picker follows the detection: `resume:<gate>` offers the three documented options (resume from that gate, fresh slice, abandon), and `in-flight:<state>` offers only the single Confirm-and-resume. This read-only wrapper writes no artifacts and hands control to `peaks-code` only after the pick."
   }
 ]

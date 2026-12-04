@@ -184,12 +184,20 @@ assert nothing, also report what the AST scanner cannot see, by hand:
 
 - `expect(<non-negative metric>).toBeGreaterThanOrEqual(0)` is a tautology; it can never fail.
 - A test whose only assertion sits inside an `if` branch passes vacuously on the other path.
+- **A guard-return before any assertion is a de-facto skip**: `if (!ready) { console.warn('skip'); return; }`
+  with no assertion above it reports green while asserting nothing. Check the four blocks in this
+  repository that do it: the precheck and version-parity gates, the IDE install dispatch, and the
+  no-magic-numbers config.
+- **A `continue` inside a loop can skip the assertion on every iteration** when the loop body is the
+  only place it lives — walk each `for`/`while` that contains an `expect` and say what guarantees an
+  iteration reaches it.
 - A self-comparison hit is a no-op only when the receiver really is the same value in the same
   assertion statement; the scanner already excludes `.not` matchers and receivers taken from a
   previous statement, so treat a reported hit as genuine.
 
 Report those classes separately from the scanner's `toBeDefined` / `toBeTruthy` counts — weak
-is not the same as "equal to no assertion", and the person asked for the latter.
+is not the same as "equal to no assertion", and the person asked for the latter. Counts come from
+the runner's own output; a file count you took from a glob is labelled as such.
 
 `--json` emits `{ ok, sha256, passed, path }` (run/mutants/asserts) or a structured summary object (report). Without `--json`, plain text is written to stdout. Failures from JSON parse / Zod validation go to stderr with `INVALID_JSON` / `INVALID` prefix.
 
