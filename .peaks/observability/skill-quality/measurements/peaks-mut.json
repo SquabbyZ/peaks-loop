@@ -1,0 +1,8 @@
+{
+  "skill": "peaks-mut",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "2026-12-04T00:00:00.000Z",
+  "prompts": [
+    { "id": "mut-2", "verdict": "loss", "dryRun": false }
+  ]
+}

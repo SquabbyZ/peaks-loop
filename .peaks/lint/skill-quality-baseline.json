@@ -1,18 +1,18 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-03",
-  "generatedAt": "2026-12-03T23:23:59.343Z",
+  "generatedAt": "2026-12-04T00:14:39.270Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 82.9,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 63.8,
       "hardFindings": []
     },
     "bee/peaks-prd": {
       "score": 83.6,
-      "effect": null,
-      "composite": null,
+      "effect": 10,
+      "composite": 87.4,
       "hardFindings": [
         "cli-verb-bypass: line 407 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --source mcp-server --json` before recommending product or workflow methodology resources.) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)",
         "dead-reference: ./feishu-doc-snapshot-2.md (line 397)",
@@ -36,14 +36,14 @@
     },
     "bee/peaks-reviewer": {
       "score": 79.5,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 61.2,
       "hardFindings": []
     },
     "bee/peaks-sc": {
       "score": 86,
-      "effect": null,
-      "composite": null,
+      "effect": 10,
+      "composite": 89.2,
       "hardFindings": []
     },
     "bee/peaks-security-audit": {
@@ -62,8 +62,8 @@
     },
     "bee/peaks-ui": {
       "score": 87.5,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 67.4,
       "hardFindings": [
         "cli-verb-bypass: line 413 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --source access-repo --json` and `--source mcp-server --json` before recommending design resourc) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)"
       ]
@@ -76,8 +76,8 @@
     },
     "peaks-code": {
       "score": 82.9,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 63.8,
       "hardFindings": [
         "dead-reference: scripts/ (line 152)",
         "dead-reference: scripts/ (line 173)",
@@ -104,8 +104,8 @@
     },
     "peaks-feishu": {
       "score": 82.9,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 63.8,
       "hardFindings": []
     },
     "peaks-final-review": {
@@ -116,8 +116,8 @@
     },
     "peaks-ide": {
       "score": 79.7,
-      "effect": null,
-      "composite": null,
+      "effect": 10,
+      "composite": 84.4,
       "hardFindings": [
         "dead-reference: scripts/peaks-ide-audit-log.mjs (line 199)"
       ]
@@ -130,8 +130,8 @@
     },
     "peaks-issue-fix-orchestrator": {
       "score": 84.4,
-      "effect": null,
-      "composite": null,
+      "effect": 10,
+      "composite": 88,
       "hardFindings": []
     },
     "peaks-maker": {
@@ -142,8 +142,8 @@
     },
     "peaks-mut": {
       "score": 81.3,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 62.6,
       "hardFindings": []
     },
     "peaks-race-code": {

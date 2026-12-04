@@ -1,0 +1,8 @@
+{
+  "skill": "peaks-ide",
+  "rubricVersion": "2026-12-04",
+  "measuredAt": "2026-12-04T00:00:00.000Z",
+  "prompts": [
+    { "id": "ide-3", "verdict": "win", "dryRun": false }
+  ]
+}
