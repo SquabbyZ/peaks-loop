@@ -10,6 +10,7 @@
  */
 
 import { join, dirname, basename } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { pathExists } from 'peaks-loop-shared/fs';
 
@@ -22,6 +23,25 @@ export function resolvePrerequisitePath(
   requestId: string
 ): string {
   return prerequisite.relativePath.replace('<rid>', requestId);
+}
+
+/**
+ * Synchronous form of the same tolerance, for a caller that cannot await (the
+ * resume classifier is a pure synchronous read). The canonical request-id
+ * filename is probed first; when it is absent, any numbered-prefix sibling the
+ * request writer produced is accepted, because both spellings name one
+ * artifact.
+ */
+export function artifactExistsByRequestId(
+  sessionDir: string,
+  relativeDir: string,
+  requestId: string
+): boolean {
+  const dir = join(sessionDir, relativeDir);
+  if (existsSync(join(dir, `${requestId}.md`))) return true;
+  if (!existsSync(dir)) return false;
+  const suffix = `-${requestId}.md`;
+  return readdirSync(dir).some((entry) => entry.endsWith(suffix));
 }
 
 /** The two session-root tiers the resolver probes: the canonical session home

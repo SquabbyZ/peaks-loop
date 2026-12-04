@@ -21,18 +21,19 @@ import { callOllama } from './providers/ollama.js';
 import { callAnthropic } from './providers/anthropic.js';
 import { callOpenAI } from './providers/openai.js';
 import {
-  loadReviewerConfig,
   resolveReviewerSchema,
   type ReviewerConfig,
-  type ReviewerConfigStatus,
   type ReviewerProviderConfig
 } from './reviewer-config.js';
+import { buildSkippedEnvelope, stampEnvelope } from './reviewer-envelopes.js';
+import { appendContextAbsences, evaluateDistinctness } from './reviewer-distinctness.js';
 import {
-  buildInvalidReplyEnvelope,
-  buildProviderErrorEnvelope,
-  buildSkippedEnvelope,
-  stampEnvelope
-} from './reviewer-envelopes.js';
+  invalidReplyOutput,
+  providerFailureOutput,
+  runExtras,
+  sameFamilyOutput,
+  unwrapConfig
+} from './reviewer-run-outcomes.js';
 import {
   type ReviewerViolation,
   type ReviewerEnvelope,
@@ -47,6 +48,7 @@ export type {
   ReviewerRunOutput
 } from './reviewer-types.js';
 export { REVIEWER_ID, buildSkippedEnvelope } from './reviewer-envelopes.js';
+export { distinctFromKarpathy } from './reviewer-distinctness.js';
 
 const VIOLATION_KINDS: ReadonlyArray<string> = [
   'karpathy-violation',
@@ -192,38 +194,29 @@ function dispatchProvider(
   });
 }
 
-function skipReason(status: Extract<ReviewerConfigStatus, { ok: false }>): string {
-  return status.reason === 'insufficient-providers'
-    ? `skipped: insufficient-providers (${status.providerCount} valid, >=${status.requiredProviders} required; fallbackOnError=skip)`
-    : 'skipped: no-reviewer-config (fallbackOnError=skip)';
-}
-
 /**
  * The refusal for an unresolvable schema. Presence/configuration check only:
  * the hand-rolled validator mirrors the schema, so this proves the deployment
  * ships the file it mirrors. The content of the resolved file is NOT read here
  * and does not drive validation — that stays `validateReviewerEnvelope`'s job.
  */
-function schemaMissingOutput(searched: string[]): Extract<ReviewerRunOutput, { ok: false }> {
+function schemaMissingOutput(
+  searched: string[],
+  input: ReviewerRunInput
+): Extract<ReviewerRunOutput, { ok: false }> {
   return {
     ok: false,
     reason: 'schema-missing',
     schemaCandidates: searched,
-    envelope: buildSkippedEnvelope(`refused: schema-missing (searched ${searched.join(', ')})`)
+    envelope: buildSkippedEnvelope(`refused: schema-missing (searched ${searched.join(', ')})`),
+    ...(input.contextMeta !== undefined ? { contextMeta: input.contextMeta } : {})
   };
 }
 
-export async function runReviewer(input: ReviewerRunInput): Promise<ReviewerRunOutput> {
-  const status = loadReviewerConfig(
-    input.configPath !== undefined ? { path: input.configPath } : {}
-  );
-  if (!status.ok) {
-    return { ok: false, reason: status.reason, envelope: buildSkippedEnvelope(skipReason(status)) };
-  }
-  const config: ReviewerConfig = status.config;
-  const projectRoot = input.projectRoot ?? process.cwd();
-  const schema = resolveReviewerSchema(projectRoot, config.schemaPath);
-  if (!schema.ok) return schemaMissingOutput(schema.searched);
+async function reviewWithProvider(
+  input: ReviewerRunInput,
+  config: ReviewerConfig
+): Promise<ReviewerRunOutput> {
   const { result, nextState } = selectByMode(
     config.selection,
     config.providers,
@@ -237,42 +230,44 @@ export async function runReviewer(input: ReviewerRunInput): Promise<ReviewerRunO
     ...(input.fetchImpl !== undefined ? { fetchImpl: input.fetchImpl } : {})
   });
   if (!callResult.ok) {
-    if (config.fallbackOnError === 'error') {
-      throw new Error(`peaks-reviewer: ${callResult.error}`);
-    }
-    return {
-      ok: true,
-      skipped: true,
-      envelope: buildProviderErrorEnvelope(result.provider, callResult.error),
+    return providerFailureOutput({
+      config,
+      input,
+      provider: result.provider,
+      error: callResult.error,
       nextState
-    };
+    });
   }
   const validated = validateReviewerEnvelope(extractFirstJsonObject(callResult.text));
   if (validated === null) {
-    return {
-      ok: true,
-      skipped: true,
-      envelope: buildInvalidReplyEnvelope(result.provider),
+    return invalidReplyOutput(input, result.provider, nextState);
+  }
+  const envelope = stampEnvelope(validated, result.provider);
+  const verdict = evaluateDistinctness(config, envelope.modelFamily, input);
+  if (verdict.status === 'same-family-refused') {
+    return sameFamilyOutput({
+      config,
+      input,
+      provider: result.provider,
+      envelope,
+      verdict,
       nextState
-    };
+    });
   }
   return {
     ok: true,
     skipped: false,
-    envelope: stampEnvelope(validated, result.provider),
-    nextState
+    envelope: appendContextAbsences(envelope, input.contextMeta),
+    nextState,
+    ...runExtras(input, verdict.status)
   };
 }
 
-/**
- * The `requireDistinctModelFamily` verdict, over three inputs per side: a
- * real family, an empty family, or a SKIP. Either side may be missing a
- * family, and "not comparable" must NOT be reported as "distinct" — that
- * would let a skip satisfy a distinctness gate. Returns true only when both
- * families are present and differ.
- */
-export function distinctFromKarpathy(thirdPartyFamily: string, karpathyFamily: string): boolean {
-  if (thirdPartyFamily === 'skipped' || thirdPartyFamily === '') return false;
-  if (karpathyFamily === 'skipped' || karpathyFamily === '') return false;
-  return thirdPartyFamily !== karpathyFamily;
+export async function runReviewer(input: ReviewerRunInput): Promise<ReviewerRunOutput> {
+  const config = unwrapConfig(input);
+  if ('ok' in config) return config;
+  const projectRoot = input.projectRoot ?? process.cwd();
+  const schema = resolveReviewerSchema(projectRoot, config.schemaPath);
+  if (!schema.ok) return schemaMissingOutput(schema.searched, input);
+  return reviewWithProvider(input, config);
 }

@@ -24,10 +24,34 @@ export type ReviewerEnvelope = {
   reason: string;
 };
 
+/** One source that had to be cut to fit the prompt's 8192-byte window. */
+export type ReviewerContextTruncation = {
+  source: string;
+  totalBytes: number;
+  includedBytes: number;
+};
+
+/**
+ * What the caller actually put in front of the model. `absent` is the list of
+ * sources the assembler could not read; the run records it in the envelope's
+ * reason instead of failing.
+ */
+export type ReviewerContextMeta = {
+  present: string[];
+  absent: string[];
+  truncated: ReviewerContextTruncation[];
+  karpathyFamily: string | null;
+};
+
+/** Whether the A4.4 distinct-family gate could be evaluated, and how it went. */
+export type ReviewerDistinctness = 'distinct' | 'same-family-refused' | 'not-checked';
+
 export type ReviewerRunInput = {
   rid: string;
   /** Slice context blob fed to the prompt. Plain text — no PII (A1.5). */
   context: string;
+  /** Provenance of `context`; absent sources are surfaced in the envelope. */
+  contextMeta?: ReviewerContextMeta;
   /** Optional override of the reviewer section path (`~/.peaks/config.json`). */
   configPath?: string;
   /** Project root the configured `schemaPath` resolves against (default `cwd`). */
@@ -47,6 +71,8 @@ export type ReviewerRunOutput =
       nextState: SelectionState;
       /** True when no review verdict was produced (skip, provider error, bad JSON). */
       skipped: boolean;
+      distinctness: ReviewerDistinctness;
+      contextMeta?: ReviewerContextMeta;
     }
   | {
       ok: false;
@@ -54,4 +80,5 @@ export type ReviewerRunOutput =
       envelope: ReviewerEnvelope;
       /** The paths searched, set when `reason === 'schema-missing'`. */
       schemaCandidates?: string[];
+      contextMeta?: ReviewerContextMeta;
     };

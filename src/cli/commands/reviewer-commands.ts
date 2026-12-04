@@ -1,6 +1,7 @@
 /**
  * `peaks reviewer run|status` — CLI surface for the G4 third-party reviewer.
- * `peaks reviewer config` lives in reviewer-config-commands.ts (file-size cap).
+ * `peaks reviewer config` lives in reviewer-config-commands.ts and the `run`
+ * producer lives in reviewer-run-commands.ts (file-size cap).
  *
  *   peaks reviewer run    --rid <rid> [--write] [--session-id <id>] [--project <path>] [--json]
  *   peaks reviewer status [--project <path>] [--json]
@@ -11,11 +12,6 @@
  */
 import type { Command } from 'commander';
 import {
-  runReviewer,
-  type ReviewerEnvelope,
-  type ReviewerRunOutput
-} from '../../services/reviewer/reviewer-service.js';
-import {
   defaultReviewerConfigPath,
   loadReviewerConfig,
   MIN_REVIEWER_PROVIDERS,
@@ -24,171 +20,13 @@ import {
   type ReviewerConfigStatus
 } from '../../services/reviewer/reviewer-config.js';
 import { DISPATCHABLE_PROVIDER_NAMES } from '../../services/reviewer/reviewer-config-write.js';
-import { writeReviewerArtifacts } from '../../services/reviewer/reviewer-artifacts.js';
 import { deriveModelFamily } from '../../services/reviewer/model-family.js';
 import { resolveCanonicalProjectRoot } from '../../services/config/config-service.js';
-import { readActiveSid } from './code-runtime-session.js';
 import { registerReviewerConfigCommand } from './reviewer-config-commands.js';
-import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
-import { fail, ok } from 'peaks-loop-shared/result';
-
-type ConfigPathOptions = { config?: string; json?: boolean; project?: string };
-type RunOptions = ConfigPathOptions & {
-  rid?: string;
-  write?: boolean;
-  sessionId?: string;
-};
-
-function isJson(options: ConfigPathOptions): boolean {
-  return options.json === true;
-}
-
-function printRunFailure(
-  io: ProgramIO,
-  options: ConfigPathOptions,
-  code: string,
-  message: string,
-  nextActions: string[]
-): void {
-  printResult(io, fail('reviewer.run', code, message, null, nextActions), isJson(options));
-}
-
-async function handleRun(options: RunOptions, io: ProgramIO): Promise<void> {
-  const rid = options.rid ?? '';
-  if (rid.length === 0) {
-    printRunFailure(io, options, 'MISSING_RID', '--rid is required', []);
-    process.exitCode = 2;
-    return;
-  }
-  const projectRoot = resolveCanonicalProjectRoot(options.project ?? process.cwd());
-  const result = await runReviewer({
-    rid,
-    context: `rid=${rid}`,
-    projectRoot,
-    ...(options.config !== undefined ? { configPath: options.config } : {})
-  });
-  if (!result.ok) {
-    if (result.reason === 'schema-missing') {
-      printRunFailure(
-        io,
-        options,
-        'SCHEMA_MISSING',
-        `Reviewer schema not found; searched: ${(result.schemaCandidates ?? []).join(', ')}`,
-        ['Fix the reviewer config schemaPath or place the schema at one of the searched paths.']
-      );
-      process.exitCode = 1;
-      return;
-    }
-    printConfigSkip(result, options, io);
-    return;
-  }
-  if (options.write !== true) {
-    printResult(io, ok('reviewer.run', { envelope: result.envelope }), isJson(options));
-    return;
-  }
-  if (result.skipped) {
-    printResult(
-      io,
-      ok('reviewer.run', {
-        envelope: result.envelope,
-        written: false,
-        writeSkippedReason: result.envelope.reason
-      }),
-      isJson(options)
-    );
-    return;
-  }
-  writeArtifacts(result.envelope, rid, { projectRoot, options }, io);
-}
-
-function printConfigSkip(
-  result: Extract<ReviewerRunOutput, { ok: false }>,
-  options: RunOptions,
-  io: ProgramIO
-): void {
-  const data =
-    options.write === true
-      ? {
-          envelope: result.envelope,
-          reason: result.reason,
-          written: false,
-          writeSkippedReason: result.envelope.reason
-        }
-      : { envelope: result.envelope, reason: result.reason };
-  printResult(
-    io,
-    ok(
-      'reviewer.run',
-      data,
-      [],
-      [
-        `Configure the reviewer with: peaks reviewer config --provider <name:model> --provider <name:model>`
-      ]
-    ),
-    isJson(options)
-  );
-}
-
-type WriteContext = { projectRoot: string; options: RunOptions };
-
-function writeArtifacts(
-  envelope: ReviewerEnvelope,
-  rid: string,
-  context: WriteContext,
-  io: ProgramIO
-): void {
-  const { projectRoot, options } = context;
-  const sessionId = options.sessionId ?? readActiveSid(projectRoot) ?? '';
-  if (sessionId.length === 0) {
-    printResult(
-      io,
-      fail(
-        'reviewer.run',
-        'MISSING_SESSION_ID',
-        '--write needs an active session id; pass --session-id <id>',
-        { envelope },
-        ['Re-run with --session-id <sessionId>']
-      ),
-      isJson(options)
-    );
-    process.exitCode = 1;
-    return;
-  }
-  try {
-    printResult(
-      io,
-      ok('reviewer.run', {
-        envelope,
-        written: true,
-        artifacts: writeReviewerArtifacts({ projectRoot, sessionId, rid, envelope })
-      }),
-      isJson(options)
-    );
-  } catch (error) {
-    printResult(
-      io,
-      fail('reviewer.run', 'ARTIFACT_WRITE_FAILED', getErrorMessage(error), { envelope }),
-      isJson(options)
-    );
-    process.exitCode = 1;
-  }
-}
-
-function registerRunCommand(reviewer: Command, io: ProgramIO): void {
-  addJsonOption(
-    reviewer
-      .command('run')
-      .description('Run the configured third-party reviewer on a slice.')
-      .option('--rid <rid>', 'request id (slice) to review')
-      .option('--write', 'write rd/third-party-review-<rid>.md + .json under the session runtime')
-      .option('--session-id <id>', 'session id for --write (defaults to the active session)')
-      .option(
-        '--project <path>',
-        'project root for schema resolution and --write (promotes to the git root)'
-      )
-      .option('--config <path>', 'reviewer config path (defaults to ~/.peaks/config.json)')
-  ).action((options: RunOptions) => handleRun(options, io));
-}
+import { registerRunCommand } from './reviewer-run-commands.js';
+import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
+import { isJson, type ConfigPathOptions } from './reviewer-command-types.js';
+import { ok } from 'peaks-loop-shared/result';
 
 function unconfiguredData(
   status: Extract<ReviewerConfigStatus, { ok: false }>,

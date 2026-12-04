@@ -32,6 +32,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { requestIdFromFileName } from '../../shared/incrementing-number.js';
+import { artifactExistsByRequestId } from '../artifacts/prerequisite-path-resolver.js';
 import { readArtifactState } from '../artifacts/request-artifact-state-helpers.js';
 
 export type ResumeKind = 'fresh' | 'complete' | 'resume' | 'in-flight';
@@ -249,13 +250,14 @@ function classifyTerminalGates(
   // QA verdict-issued → deepest gate is D. If the test-report is
   // missing the state is inconsistent; fall back to qa-execution.
   if (ctx.primaryQa !== null && ctx.primaryQa.state === 'verdict-issued') {
-    const reportPath = join(sessionDir, 'qa', 'test-reports', ctx.primaryQa.filename);
-    if (!existsSync(reportPath)) {
+    const rid = ridOf(ctx.primaryQa.filename);
+    const reportRelative = `qa/test-reports/${rid}.md`;
+    if (!artifactExistsByRequestId(sessionDir, 'qa/test-reports', rid)) {
       return {
         kind: 'resume',
         point: 'qa-execution',
         state: null,
-        missingArtifacts: [`qa/test-reports/${ctx.primaryQa.filename}`],
+        missingArtifacts: [reportRelative],
         warnings: [
           'inconsistent: qa verdict-issued but no qa/test-reports/<rid>.md; CLI gate should have blocked the transition'
         ],
@@ -311,7 +313,7 @@ function classifyTerminalGates(
       kind: 'resume',
       point: 'qa-validation',
       state: null,
-      missingArtifacts: ctx.primaryQa === null ? [`qa/test-cases/${ctx.primaryRd.filename}`] : [],
+      missingArtifacts: ctx.primaryQa === null ? [`qa/test-cases/${rid}.md`] : [],
       warnings: [],
       abandonedRequestCount: ctx.abandonedCount,
       usedLegacyPath: ctx.usedLegacyPath
@@ -328,16 +330,11 @@ function classifyTerminalGates(
     }
     // QA test-cases path: use the RD rid if present, else fall back
     // to the PRD rid. The rid is shared across roles.
-    const qaCasesRid =
-      ctx.primaryRd !== null
-        ? ctx.primaryRd.filename
-        : ctx.primaryPrd !== null
-          ? ctx.primaryPrd.filename
-          : null;
-    if (qaCasesRid !== null) {
-      const qaCasesPath = join(sessionDir, 'qa', 'test-cases', qaCasesRid);
-      if (!existsSync(qaCasesPath)) {
-        missing.push(`qa/test-cases/${qaCasesRid}`);
+    const qaCasesSource = ctx.primaryRd ?? ctx.primaryPrd;
+    if (qaCasesSource !== null) {
+      const qaCasesRid = ridOf(qaCasesSource.filename);
+      if (!artifactExistsByRequestId(sessionDir, 'qa/test-cases', qaCasesRid)) {
+        missing.push(`qa/test-cases/${qaCasesRid}.md`);
       }
     }
     if (missing.includes('rd/tech-doc.md')) {

@@ -419,7 +419,7 @@ describe('peaks reviewer run — skip is not a pass, and the producer', () => {
       ])
     );
     const data = envelope['data'] as Record<string, unknown>;
-    expect(Object.keys(data)).toEqual(['envelope']);
+    expect(Object.keys(data).sort()).toEqual(['context', 'distinctness', 'envelope']);
     expect(existsSync(join(projectRoot, '.peaks'))).toBe(false);
   });
 

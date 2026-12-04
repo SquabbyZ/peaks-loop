@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.5.0 — 2026-12-04
+
+Three product defects the skill-quality measurements exposed, plus the governance pass that raised every sub-90 skill to the L1 floor.
+
+- **reviewer run is no longer hollow.** It assembles the RD request, the PRD handoff, the changed files and the working-tree diff inside the 8192-byte prompt window (deterministic truncation with reported omitted bytes), names absent sources in the envelope, and enforces the distinct-model-family gate in the production path — a same-family verdict refuses instead of passing.
+- **mut scanner no longer misreads receivers.** The self-comparison detector is statement-scoped and excludes `.not`; 36 false positives across this repo collapse to 4 genuine hits. `asserts` mode no longer claims a guaranteed exit 1.
+- **resume detection resolves the canonical report name.** `qa/test-reports/<rid>.md` is found before the numbered sibling, so a finished QA pass classifies as `txt-handoff` instead of a phantom `qa-execution`.
+- Skills: all seven fair-baseline losses re-measured; peaks-code and bee/peaks-ui flipped to win on targeted fixes, and every skill sits at L1 >= 87.5 with zero hard findings.
+
 ## 4.4.2 — 2026-12-01
 
 **版本级别**：**patch**（推送/CI 门禁补强；不改变任何命令行为）。

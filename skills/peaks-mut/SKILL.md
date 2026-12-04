@@ -177,15 +177,16 @@ All artifact-producing subcommands require `--session-id <sid>` (one-axis envelo
 
 In the **Flags** column a bare flag is **required** and a flag in `[...]` is **optional**. `peaks mut asserts` has no `--mutate`: it never runs Stryker.
 
-MEASURED: `peaks mut asserts` writes an **empty** mutation block, so its `mutation.killRate` is `0` — below `mutationKillRateMin` — and `thresholds.passed` is therefore always `false`, i.e. the exit code is `1` even when the assertion scan finds nothing weak. Read `assertions.weakRate` for the assertion verdict, not the exit code.
+MEASURED: `peaks mut asserts` writes an **empty** mutation block and records `thresholds.evaluated.mutation = false`, so `mutation.killRate` is **not judged** — only the assertions axis decides `thresholds.passed`. On a successful scan the exit code is `1` when `assertions.weakRate` exceeds `weakAssertionRateMax` (default `0.05`), and `0` otherwise; it is not always `1`. Read `assertions.weakRate` for the assertion verdict, not the exit code alone.
 
 **The five scanner patterns are a floor, not the answer.** When the person asks which tests
 assert nothing, also report what the AST scanner cannot see, by hand:
 
 - `expect(<non-negative metric>).toBeGreaterThanOrEqual(0)` is a tautology; it can never fail.
 - A test whose only assertion sits inside an `if` branch passes vacuously on the other path.
-- A self-comparison hit is a no-op only when the receiver really is the same value; check for
-  `.not` and for a receiver from the previous statement before calling it one.
+- A self-comparison hit is a no-op only when the receiver really is the same value in the same
+  assertion statement; the scanner already excludes `.not` matchers and receivers taken from a
+  previous statement, so treat a reported hit as genuine.
 
 Report those classes separately from the scanner's `toBeDefined` / `toBeTruthy` counts — weak
 is not the same as "equal to no assertion", and the person asked for the latter.

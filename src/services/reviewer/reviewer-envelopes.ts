@@ -52,6 +52,27 @@ export function buildInvalidReplyEnvelope(provider: ReviewerProviderConfig): Rev
   };
 }
 
+/**
+ * A4.4 refusal: the reviewer's family equals the RD/karpathy family, so the
+ * second opinion is not independent. Shaped like every other no-verdict path
+ * (passed false + warn), never as a pass.
+ */
+export function buildSameFamilyEnvelope(
+  provider: ReviewerProviderConfig,
+  reviewerFamily: string,
+  rdFamily: string
+): ReviewerEnvelope {
+  return {
+    reviewerId: REVIEWER_ID,
+    modelId: provider.model,
+    modelFamily: reviewerFamily,
+    passed: false,
+    violations: [],
+    gateAction: 'warn',
+    reason: `refused: reviewer modelFamily "${reviewerFamily}" equals the RD/karpathy family "${rdFamily}"; requireDistinctModelFamily=true`
+  };
+}
+
 /** Stamp the family from the model we actually called — the LLM cannot choose it. */
 export function stampEnvelope(
   validated: ReviewerEnvelope,

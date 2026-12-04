@@ -154,4 +154,27 @@ describe('Scenario: integration — resolve the resume point of a compliant slic
     expect(classification.point).toBe('qa-validation');
     expect(classification.warnings).toEqual([]);
   });
+
+  it('when the QA report uses the canonical request-id filename, should resume at txt-handoff', () => {
+    // given: a verdict-issued QA request and its report at the canonical path
+    // when: the classifier probes for the QA report
+    // then: the report resolves and the next gate is the TXT handoff
+    const workspace = ws().path;
+    writeSessionFile(
+      workspace,
+      `qa/requests/001-${RD_REQUEST}`,
+      ['# QA request', '', '## Status', '', '- state: verdict-issued', ''].join('\n')
+    );
+    writeSessionFile(
+      workspace,
+      `qa/test-reports/${RID}.md`,
+      '# Test execution report\n\n## Test execution\n\nall pass\n'
+    );
+
+    const classification = classifyResume(SESSION_ID, join(workspace, '.peaks', '_runtime'));
+
+    expect(classification.kind).toBe('resume');
+    expect(classification.point).toBe('txt-handoff');
+    expect(classification.warnings).toEqual([]);
+  });
 });

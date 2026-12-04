@@ -63,6 +63,61 @@ function lineOf(content: string, offset: number): number {
   return content.slice(0, offset).split('\n').length;
 }
 
+/** The simple value a self-comparison must repeat on both sides. */
+const SIMPLE_VALUE = /^[a-zA-Z_$][\w$]*$/;
+
+/**
+ * True when the matcher at `matcherIndex` is preceded by `.not`, which makes
+ * the assertion an inequality — `.not.toBe(x)` and `.not.toEqual(x)` prove a
+ * difference, so they are never a self-comparison even when both sides name
+ * the same token.
+ */
+function isNegatedMatcher(content: string, matcherIndex: number): boolean {
+  return /\.not$/.test(content.slice(0, matcherIndex).trimEnd());
+}
+
+/** The `(` that balances the `)` at `close`, or -1 when there is none. */
+function matchingOpenParen(content: string, close: number): number {
+  let depth = 0;
+  for (let cursor = close; cursor >= 0; cursor--) {
+    const ch = content[cursor];
+    if (ch === ')') {
+      depth++;
+    } else if (ch === '(' && --depth === 0) {
+      return cursor;
+    }
+  }
+  return -1;
+}
+
+/**
+ * The source text inside the `expect(...)` that DIRECTLY wraps the matcher at
+ * `matcherIndex`, or null when the matcher is not immediately preceded by one.
+ *
+ * The receiver is read from the SAME assertion statement (the `)` right before
+ * the matcher belongs to the `expect(` whose `(` is its balanced opener), never
+ * from a previous statement. A chain such as `expect(x).rejects.toBe(x)` has no
+ * `)` immediately before the matcher and is therefore not treated as a
+ * self-comparison.
+ */
+function directReceiver(content: string, matcherIndex: number): string | null {
+  let cursor = matcherIndex - 1;
+  while (cursor >= 0 && /\s/.test(content[cursor] ?? '')) {
+    cursor--;
+  }
+  if (content[cursor] !== ')') {
+    return null;
+  }
+  const open = matchingOpenParen(content, cursor);
+  if (open < 0) {
+    return null;
+  }
+  if (!/(?:^|[^\w$])expect$/.test(content.slice(0, open).trimEnd())) {
+    return null;
+  }
+  return content.slice(open + 1, cursor).trim();
+}
+
 /**
  * The self-equality examples in one file: `expect(x).toEqual(x)` and
  * `expect(x).toBe(x)` both need the RECEIVER extracted, so they share this.
@@ -71,14 +126,15 @@ function lineOf(content: string, offset: number): number {
 function collectSelfExamples(content: string, file: string, regex: RegExp): WeakExample[] {
   const examples: WeakExample[] = [];
   for (const match of content.matchAll(regex)) {
-    const receivers = content
-      .slice(0, match.index ?? 0)
-      .match(/expect\s*\(\s*([a-zA-Z_$][\w$]*)\s*\)/g);
-    const lastReceiver = receivers?.[receivers.length - 1];
-    const receiverName = lastReceiver?.match(/expect\s*\(\s*([a-zA-Z_$][\w$]*)\s*\)/)?.[1];
-    if (receiverName && receiverName === match[1]) {
-      examples.push({ file, line: lineOf(content, match.index ?? 0), code: match[0] });
+    const matcherIndex = match.index ?? 0;
+    if (isNegatedMatcher(content, matcherIndex)) {
+      continue;
     }
+    const receiver = directReceiver(content, matcherIndex);
+    if (receiver === null || receiver !== match[1] || !SIMPLE_VALUE.test(receiver)) {
+      continue;
+    }
+    examples.push({ file, line: lineOf(content, matcherIndex), code: match[0] });
   }
   return examples;
 }

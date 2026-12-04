@@ -243,6 +243,103 @@ describe('distinctFromKarpathy — a skip is not a distinct family', () => {
   });
 });
 
+describe('runReviewer — the distinct-family gate is in the run path', () => {
+  function contextMeta(karpathyFamily: string | null, absent: string[] = []) {
+    return { present: [], absent, truncated: [], karpathyFamily };
+  }
+
+  it('when the reviewer family equals the karpathy family, should refuse instead of passing', async () => {
+    // Given: a llama reviewer and a slice whose karpathy review is also llama
+    // When:  the reviewer runs
+    // Then:  the verdict is a refusal, not a green envelope
+    writeConfig();
+    const result = await runReviewer({
+      rid: 'r1',
+      context: 'x',
+      configPath,
+      fetchImpl: ollamaFetch(JSON.stringify(VALID_ENVELOPE)),
+      contextMeta: contextMeta('llama')
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.skipped).toBe(true);
+    expect(result.distinctness).toBe('same-family-refused');
+    expect(result.envelope.passed).toBe(false);
+    expect(result.envelope.gateAction).toBe('warn');
+    expect(result.envelope.reason).toContain('equals the RD/karpathy family "llama"');
+  });
+
+  it('when the families differ, should keep the real verdict', async () => {
+    // Given: a llama reviewer and a claude karpathy review
+    // When:  the reviewer runs
+    // Then:  the verdict is real and distinctness is recorded as distinct
+    writeConfig();
+    const result = await runReviewer({
+      rid: 'r1',
+      context: 'x',
+      configPath,
+      fetchImpl: ollamaFetch(JSON.stringify(VALID_ENVELOPE)),
+      contextMeta: contextMeta('claude')
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.skipped).toBe(false);
+    expect(result.distinctness).toBe('distinct');
+    expect(result.envelope.passed).toBe(true);
+  });
+
+  it('when the karpathy family is unavailable, should record not-checked rather than refuse', async () => {
+    // Given: no karpathy family in the context
+    // When:  the reviewer runs
+    // Then:  "not comparable" does not become "same family"
+    writeConfig();
+    const result = await runReviewer({
+      rid: 'r1',
+      context: 'x',
+      configPath,
+      fetchImpl: ollamaFetch(JSON.stringify(VALID_ENVELOPE)),
+      contextMeta: contextMeta(null)
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.distinctness).toBe('not-checked');
+    expect(result.skipped).toBe(false);
+  });
+
+  it('when fallbackOnError is error, should throw on a same-family verdict', async () => {
+    // Given: a fail-closed reviewer whose family equals the karpathy family
+    // When:  the reviewer runs
+    // Then:  the refusal surfaces instead of a warn envelope
+    writeConfig({ fallbackOnError: 'error' });
+    await expect(
+      runReviewer({
+        rid: 'r1',
+        context: 'x',
+        configPath,
+        fetchImpl: ollamaFetch(JSON.stringify(VALID_ENVELOPE)),
+        contextMeta: contextMeta('llama')
+      })
+    ).rejects.toThrow(/equals the RD\/karpathy family/);
+  });
+
+  it('when a source was absent, should name it in the envelope reason', async () => {
+    // Given: a run whose assembled context reports a missing request artifact
+    // When:  the reviewer returns a real verdict
+    // Then:  the absence rides on the reason instead of failing the run
+    writeConfig();
+    const result = await runReviewer({
+      rid: 'r1',
+      context: 'x',
+      configPath,
+      fetchImpl: ollamaFetch(JSON.stringify(VALID_ENVELOPE)),
+      contextMeta: contextMeta('claude', ['rd-request (not found)'])
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.envelope.reason).toContain('context absent: rd-request (not found)');
+  });
+});
+
 describe('buildSkippedEnvelope', () => {
   it('should never return passed:true with gateAction:allow', () => {
     // given: any skip reason

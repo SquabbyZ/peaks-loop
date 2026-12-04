@@ -141,12 +141,11 @@ and the human-readable `rd/third-party-review-<rid>.md` under
 `.peaks/_runtime/<sessionId>/rd/`. It writes **nothing** on a skip and
 reports why: a skip is `passed: false` + `gateAction: 'warn'`, never a pass.
 
-**Check what the run would actually see.** The CLI builds the prompt from
-`context: "rid=<rid>"` only — it does not attach the diff, the tech doc or the
-karpathy review. Before telling the person a configured run will produce a
-second opinion, verify the slice context is assembled and passed; if it is not,
-say that a schema-valid envelope would be hollow, and fix the wiring or hand the
-review back rather than producing a green-looking artifact. The rid must be the
+**Check what the run would actually see.** Since 4.5.0 the run path assembles the
+slice context itself — the RD request, the PRD handoff, the changed files and the
+working-tree diff, capped inside the prompt window, with absent sources recorded in
+the envelope's `reason`. Read `contextMeta` before trusting a verdict: if every
+source was absent, the envelope is grounded in nothing. The rid must be the
 in-flight request — a stale rid reviewed instead is the same failure.
 
 `status` reports one of three states — `no-section`, `insufficient-providers`

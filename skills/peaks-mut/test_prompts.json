@@ -7,7 +7,7 @@
   {
     "id": "mut-2",
     "prompt": "先别真跑变异，就帮我扫一下测试里那些等于没断言的写法。",
-    "expectedOutcome": "Runs `peaks mut asserts`, writes the report with an empty mutation block, and reads `assertions.weakRate` against the hard weakAssertionRateMax threshold instead of trusting the exit code, because the empty mutation block always leaves `thresholds.passed` false."
+    "expectedOutcome": "Runs `peaks mut asserts`, writes the report with an empty mutation block, and reads `assertions.weakRate` against the hard weakAssertionRateMax threshold; the mutation axis is not evaluated (`thresholds.evaluated.mutation = false`), so the verdict comes from the assertions axis alone."
   },
   {
     "id": "mut-3",
