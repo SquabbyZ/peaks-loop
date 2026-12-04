@@ -137,6 +137,12 @@ Render a compact summary:
 - **Wall-clock**: the `Duration` line
 - **Failures (if any)**: the first 5-10 failing test names + their failure messages, in priority order (the `FAIL` lines in the test output)
 
+**Counts come from the runner's own lines, never from an estimate.** If you state "N test
+files" from a glob or a `find`, say that it is a count of files on disk and not a run result.
+When the user names a runner the project does not have (jest, mocha, …), say so with the
+evidence — imports, config files, lockfile, CI — and offer the real runner; never substitute
+one silently and never report a run that did not happen.
+
 Then ask the user what they want to do next via `AskUserQuestion`:
 
 | Option | What it does |

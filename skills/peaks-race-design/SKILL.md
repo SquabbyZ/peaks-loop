@@ -128,6 +128,11 @@ that with something executable.
    most obvious problems in plain words — what is cramped, what steals attention, what is
    misaligned — fix those three, and screenshot again. The artifact of each round is a fresh
    `screenshot` plus the three fixed problems. Repeat until the three are gone.
+6. **The direction must live in form.** When the ask is "the title and the button both shout",
+   the fix is typographic — a face, a weight, a size and space that let the title lead by form —
+   not a quieter palette over the same heavy CTA. The outputs are the `direction` line and the
+   list of tells the audit kept out; do not put back a tell the audit just cut (a lock icon, an
+   emoji, a gradient) — that is the audit contradicting itself.
 
 ## The slop audit (run it before the five moves)
 

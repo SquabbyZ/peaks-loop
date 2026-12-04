@@ -178,6 +178,7 @@ never fill a field the LLM could read from the material itself.
 - **No PRD here.** When the brief is ready, hand off; do not start writing the PRD in this skill.
 - **No page design here.** The five-state list is a requirement, not a visual direction.
 - **Mode is evidence-based.** A guess without evidence is a question, not a mode.
+- **Nothing numeric is a requirement yet.** MVU order, week ranges, acceptance thresholds, page counts and capacity figures are **candidates** in the brief — label each one `候选` and tie it to the question that would confirm it. Never present a default scope ("fixed assets, single legal entity") as the plan; an unstated fact stays a blocking question.
 - **STOP before any publish or push:** never commit the brief — it stays under `.peaks/_runtime/<sessionId>/idea/`, gitignored, so nothing from this skill lands in the repository.
 
 ## References

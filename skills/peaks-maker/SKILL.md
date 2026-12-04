@@ -135,13 +135,14 @@ accepts the same `--from`. A source `manifest.json` is ignored — the pool's
 generated manifest is authoritative — and symlinks in the source tree are
 refused.
 
-**Checkpoint.** STOP before a retain, a dispose or a promote: present the release, its diff and its score; the LLM never acts on its own.
+**Checkpoint.** STOP before a **dispose** or a **promote**: present the release, its diff and its score; the LLM never acts on its own. A plain "save this so I can reuse it" is not that choice — the intent *is* the retain, so run the scorer, then retain v0.1.0 with a changelog in the same turn and show the release record. Ask keep/refine/stop only when the person asked to evaluate a skill, not to save one.
 
 **Retain.** `dispose <name> --decision retain [--version <v>]` archives the
 bee directory as the release body when `--scratch` is omitted; an explicit
-`--scratch` still wins. `manifest.json` is metadata, not a body file.
+`--scratch` still wins. `manifest.json` is metadata, not a body file. Always pass
+`--changelog` on the first retain: a release without one is not reusable evidence.
 
-**Read and share.** `releases <name>`; `release-show <name> --version <v>`;
+**Read and share.** STOP before an export or an import that would leave this machine; confirm the target with the person first. Then: `releases <name>`; `release-show <name> --version <v>`;
 `release-diff <name> --from <v> --to <v>`; `peaks bee export --bee
 <release-id> --out <path>` and `peaks bee import --in <path> [--as <name>]`.
 An imported bee lands as **candidate**; promotion requires an
