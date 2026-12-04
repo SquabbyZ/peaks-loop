@@ -239,6 +239,22 @@ only the reading and the judging:
 - **No rid, no artifact contract, no worktree lease.** Read-only auditing writes nothing,
   so it binds and leases nothing; those belong to the parallel-write surface (S3.3).
 
+## Concurrency in this lane — parallel reading, single-threaded writing
+
+The lane edits the page itself; it does not serialise the reads that inform the edit.
+
+- **Capture in parallel.** One round takes the desktop and phone screenshots, the
+  interaction states and the current `design check` in the same turn. The three named
+  problems are read from the combined set, not from one viewport after another.
+- **Judge in parallel, write once.** The per-route readers above run together; the page
+  edit happens once, after their verdicts are in.
+- **One gate over the union.** The delivery check runs once after the merged edit; a red
+  route is not re-gated per route.
+- **Never fan out writes.** Only this window edits the page; parallel units are read-only,
+  and runtime screenshots are never committed.
+- **A failed reader or capture is ERROR**, never "the route looked fine". Rerun it or read
+  serially, and say in the conclusion that the audit was degraded.
+
 ## Failure branches
 
 - **If `peaks design check` fails -> fix the page** and re-run the check; never report a fail to the person as a verdict.

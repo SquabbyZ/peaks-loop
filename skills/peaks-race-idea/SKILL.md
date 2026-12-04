@@ -154,6 +154,20 @@ begins with the six-dimension audit in `peaks-audit` and an accepted goal before
 a "direct" route to `peaks-prd` carries the compact table only and does not claim that gate was
 passed.
 
+## Concurrency in this lane — read the material in parallel, decide once
+
+- **One reader per source.** When the request arrives with several links, documents or
+  pasted attachments, read them in the same turn — one reader per source, each carrying its
+  own provenance. A slow or failing link never holds the rest.
+- **Fetch prior art in parallel.** The 2–3 comparison products and standards are independent
+  lookups; issue them together and label each with its source.
+- **Ask in one round.** The frontier questions go to the person as one batch, each with a
+  recommendation; a second round starts only after the first is answered.
+- **Write the note once.** The race note is written after the verdict is settled; there are
+  no parallel writes and no second note.
+- **A failed read is named, never filled in.** A source that cannot be read is recorded as
+  unreadable and asked for, not replaced by an inference.
+
 ## Failure handling (ask, do not guess)
 
 If the material cannot be read -> say so in the note, name the reason, and ask the person to
@@ -167,6 +181,11 @@ and must be re-done before the note is written; never ship a verdict you cannot 
 
 One short note at `.peaks/_runtime/<sessionId>/idea/race-<rid>.md`: the mode, the compact table,
 the verdict, the value sentence, the route, and the open doubts. No PRD, no model, no roadmap.
+
+**Freeze the accepted setpoint.** Once the mode, acceptance and not-doing are confirmed,
+record `setpoint: frozen`, who accepted it, when, and their verbatim choice in the note. A
+later change is a new confirmation and a new version — never a silent edit. The note's hash is
+what `peaks code control slice declare --setpoint` records, so a silent edit shows as drift.
 
 ## What the person does
 

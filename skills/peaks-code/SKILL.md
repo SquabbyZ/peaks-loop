@@ -248,6 +248,25 @@ Technical direction is this skill's own job, and it uses the same two behaviours
    with the test that killed them, the open risks, and the invariants the implementation must not
    break. The output is the dispatch prompt plus the tech-doc outline RD details; if RD disagrees
    with the chosen option, it must say so and re-run the grill rather than silently switching.
+
+**The product setpoint is an input, not a variable.** Technical divergence may not change the
+accepted acceptance or the not-doing list the idea lane froze: changing them here would put two
+controllers on the same variable. If an option makes an accepted criterion infeasible, STOP —
+do not soften the criterion inside peaks-code. Hand back to `peaks-idea` / `peaks-prd` with the
+option and the finding, and let the person confirm a new setpoint version.
+
+The grill asks only questions whose answer changes the dispatch. Never re-ask a product question
+the idea lane already settled; when the brief does not answer it, hand back instead of guessing.
+
+When dispatching RD, record the setpoint brief the dispatch reads:
+`peaks code control slice declare --rid <rid> --setpoint <brief path>`. The LLM runs the command;
+the person never types it. The declaration stores the repo-relative path and its sha256, so a
+late-discovered requirement error stays attributable to the brief that produced it. Pass
+`--setpoint none --setpoint-reason "<why>"` only when there is genuinely no upstream brief.
+`slice show --rid <rid>` reports `setpointState` as `frozen`, `changed`, `none`, or `unset`;
+`changed` means the brief moved after the declaration, so record who confirmed the change and why
+instead of treating it as the frozen input.
+
 - Any peaks-managed hook entry emitted by `peaks hooks install` MUST originate from `src/services/hooks/*.sh` in the peaks-loop repo. LLM-improvised hook scripts are forbidden (001-bridge root cause).
 - Before any LLM edit to `~/.claude/skills/<skill>/*`, verify the path is a junction (`fsutil reparsepoint query` on Windows / `readlink` on POSIX). If it is a real directory, STOP and re-route via `peaks skill sync` after a junction rebuild — never write to a real directory (would pollute the npm sync chain).
 - Mandatory closure: every peaks-code request MUST finish `peaks request transition` through `spec-locked → implemented → qa-handoff → handed-off` plus `peaks memory extract`. Half-finished state files are treated as pollution and the LLM MUST NOT exit without a transition note.

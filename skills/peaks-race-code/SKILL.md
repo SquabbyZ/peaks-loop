@@ -253,6 +253,26 @@ file before editing it, the TDD micro-cycle, the four Karpathy guidelines, one c
 query for the affected surface, one sentence before you start on what you will change and
 why, and nothing dropped in the project root.
 
+## Concurrency in this lane — self-operation is not serialisation
+
+This window implements the change itself. That removes a handoff, not the parallelism: a
+lane that edits directly still reads, diagnoses and verifies in parallel.
+
+- **One task, parallel reads.** Issue the file reads, the scoped test run, the codegraph
+  query and the `git log` probe in one turn; merge them into one diagnosis before the first
+  edit. "No diagnosis fan-out" in batch mode means no reader agents — never one read after
+  another.
+- **Batch mode is already the fan-out.** The read-only diagnosis phase runs one reader per
+  item; the fix step may run in parallel only over pairwise-disjoint files; the acceptance
+  gate runs **once over the union**, never per item.
+- **Parallel write keeps its two proofs.** The probe must return `mustHandoff === false`,
+  and `verify-files` must report an empty `outside` before the single commit.
+- **The write and the commit stay in this window.** Parallel units are read-only unless the
+  task says otherwise; a referenced document goes to its own reader so a slow fetch never
+  holds the fan-out.
+- **A failed reader is ERROR, never a pass.** Degrade to a serial read and say so, exactly
+  as the shared rule requires.
+
 ## Batch mode (批量模式)
 
 **When it engages.** The user gives you **two or more mutually independent** bugs or small

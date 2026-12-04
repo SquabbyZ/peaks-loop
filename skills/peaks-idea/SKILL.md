@@ -150,6 +150,19 @@ the requirement clear enough that those steps have something true to work from.
    doubt may cross the handoff only when the person explicitly accepts it; the acceptance is
    recorded in the handoff section, never left implicit.
 
+### Setpoint freeze — the confirmed product setpoint does not move
+
+After the person confirms the acceptance column and the not-doing column, those two fields
+**freeze**. Record `setpoint: frozen`, `acceptedBy`, `acceptedAt` and the person's verbatim
+choice in `brief-<rid>.md`; quote the choice, never paraphrase it.
+
+A later change is a new confirmation that produces a new version of the brief: the person
+confirms the new acceptance or not-doing, the file keeps the prior version and its
+confirmation, and the change is recorded. Never edit a frozen field in place — the brief's
+hash is what `peaks code control slice declare --setpoint <brief path>` records when the
+slice is declared, so a silent edit shows as drift. The LLM runs that command; the person
+only speaks or picks.
+
 ## Brainstorm, grill, shape — the native loop (no plugin required)
 
 This loop is the behaviour, written here so a machine with only peaks-loop gets the full result.
