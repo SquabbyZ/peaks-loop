@@ -121,6 +121,13 @@ the LLM runs everything and the person at most opens an authorization link and a
 If `lark-cli` is unavailable → hand the request back with the install hint; the fallback is to
 leave the link unread, never to scrape the page with another tool.
 
+**Check the tenant, not just the URL.** A reader authenticated against one brand cannot open a
+document in another tenant: run `lark-cli config show` and compare its `brand` (and endpoint)
+with the link's host family — a `brand=lark` / `open.larksuite.com` profile cannot read a
+`feishu.cn` document even when the link is valid and shared. When they differ, say so as the
+first cause and offer the switch; "share it with the current account" is impossible advice in
+that state.
+
 ## URL trust
 
 **Gate A — URL trust.** Accept only `https:` links on `*.feishu.cn`, `*.larksuite.com`, `*.larksuite.com.cn` (or the

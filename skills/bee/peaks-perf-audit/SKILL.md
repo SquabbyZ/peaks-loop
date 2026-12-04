@@ -136,8 +136,19 @@ v2.12.0 raises performance review to:
 Invoke this skill when the slice touches any of the 6 perf
 dimensions (full list in the template's `## Perf dimensions`).
 For non-perf-shaped slices (pure docs / chore / config / tests-only),
-the slice MUST NOT invoke this skill — the `perf-audit run` CLI
-exits with `AUDIT_NOT_REQUIRED` (per AC-3.6).
+the slice MUST NOT invoke this skill. The contract is the request type:
+`docs` maps to the minimal prerequisite table, which has no
+`AUDIT_PERF` row, so no perf artifact is ever required. `perf-audit
+detect` reports `handoff-missing` for such a rid — that is the expected
+state, not a reason to build a handoff. Do not cite a
+`AUDIT_NOT_REQUIRED` exit code: it exists only in this document, not in
+the CLI.
+
+**The answer body is the trigger table.** For a not-applicable question,
+list the six triggers (CPU, I/O, memory, concurrency, bundle size, cold
+start), each with its N/A reason, then the repo authority for the
+outcome. That table is the answer; a detect probe or a hypothetical
+stub section is not.
 
 ## Workflow (5 steps)
 

@@ -2,8 +2,9 @@
   "skill": "peaks-resume",
   "rubricVersion": "2026-12-04",
   "measuredAt": "2026-12-04T00:00:00.000Z",
+  "rounds": 2,
   "prompts": [
-    { "id": "resume-1", "verdict": "loss", "dryRun": false },
+    { "id": "resume-1", "verdict": "win", "dryRun": false },
     { "id": "resume-2", "verdict": "loss", "dryRun": false }
   ]
 }

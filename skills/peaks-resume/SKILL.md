@@ -118,7 +118,16 @@ peaks project memories --project <repo> --json  # load durable memory
 
 ## Step 1: Detect the current session's in-flight slice
 
-Use the Step 0.7 detection script (added in slice 003) to classify the current session:
+The canonical detector is the CLI, not the test fixture:
+
+```bash
+peaks session resume --session-id "$sid" --json   # the real classifier; prefers this
+```
+
+`tests/fixtures/skill-resume-mode-detect.sh` is the fixture the skill was prototyped on —
+it hard-codes the retired `.peaks/<sid>/` layout, and it only agrees with the CLI when
+handed `.peaks/_runtime`. Use it as a fallback when the CLI subcommand is missing, and
+never as the only reading. If the two disagree, the CLI wins and the answer says so.
 
 ```bash
 # 1. Confirm the current session id — the binding file when it exists, else the
@@ -126,8 +135,7 @@ Use the Step 0.7 detection script (added in slice 003) to classify the current s
 sid=$(node -e "const f=require('fs');const p='.peaks/.session.json';if(f.existsSync(p))process.stdout.write(String(JSON.parse(f.readFileSync(p,'utf8')).sessionId))")
 # empty? take data.sessionId from: peaks skill presence --json
 
-# 2. Run the detection script against the artifact root — reviewable artifacts
-#    live under .peaks/_runtime/<sessionId>/, not the retired date-stamped layout.
+# 2. Fallback detector
 bash tests/fixtures/skill-resume-mode-detect.sh "$sid" .peaks/_runtime
 # Possible outputs: fresh | complete | resume:rd-planning | resume:qa-validation
 #                  | resume:txt-handoff | in-flight:<state>

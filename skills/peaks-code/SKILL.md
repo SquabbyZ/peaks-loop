@@ -253,6 +253,13 @@ first message which shape is recorded. **Cite this file for every cap you state.
 loop is 3 cycles because the RD QA repair loop section says so; a cap, a step count or a gate
 name with no section behind it is an invention, and the person cannot tell the difference.
 
+**A missing input stops the run — in one screen.** When the product document, the target repo,
+or another seed input is absent, the answer is: the checks that ran (presence, session, job
+shape, mode), the exact missing input, and how to supply it. Do not append a scope menu, a
+feature breakdown, acceptance defaults, concurrency targets or a "what we will do" plan: those
+are the PRD's output and inventing them before the document exists is the failure this skill
+exists to prevent. The plan is written after the input arrives, not as a preview of it.
+
 **v3.1.2 mechanical gates** (must be un-bypassable):
 1. **PreToolUse hook — `peaks code gate-step-08`.** Installed by `peaks workspace init` on the `Bash` matcher; checks `job-shape.json` presence + fail-closed backup regex. If `job-shape.json` AND `progress.json` exist, surfaces `Next: slice #N of M (<currentSlice>)` so the LLM cannot wake up cold.
 2. **Size-fear ban — `peaks code emit-handoff`.** Refuses to emit a final handoff while `remaining > 0` under Job mode. Pass `--force-under-job` only with explicit user approval.
