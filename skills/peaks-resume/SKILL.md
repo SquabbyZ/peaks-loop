@@ -125,7 +125,7 @@ peaks session resume --session-id "$sid" --json   # the real classifier; prefers
 ```
 
 `tests/fixtures/skill-resume-mode-detect.sh` is the fixture the skill was prototyped on —
-it hard-codes the retired `.peaks/<sid>/` layout, and it only agrees with the CLI when
+it hard-codes the retired date-stamped layout, and it only agrees with the CLI when
 handed `.peaks/_runtime`. Use it as a fallback when the CLI subcommand is missing, and
 never as the only reading. If the two disagree, the CLI wins and the answer says so.
 
