@@ -238,6 +238,46 @@ references (read them; do not install or execute them without the user's approva
   state; a screen with nothing to cut stays untouched; unverifiable claims become follow-up tasks,
   not silent edits.
 
+## Design vocabulary (steer with adjectives, not pixels)
+
+Adapted from `github.com/pbakaus/impeccable` (the "design vocabulary" thesis) — read it as a
+reference; do not install or execute it. Its lesson: the person directs in adjectives, the skill
+translates them into tokens.
+
+- **Nine steering directives.** bolder · quieter · distill · colorize · typeset · layout ·
+  animate · delight · overdrive. "太吵" → quieter; "too timid" → bolder; "too dense" → distill;
+  "needs colour" → colorize; "flat hierarchy" → typeset; "wrong grid" → layout; "nothing moves" →
+  animate; "one delightful moment" → delight; "go all in" → overdrive. Ask for an adjective only
+  when two directions are genuinely equally defensible.
+- **Three layers, in order.** Context first — `PRODUCT.md` / `DESIGN.md` carry audience,
+  constraints, palette with semantic roles, component inventory and a **negative list**; then the
+  named vocabulary; then the deterministic gate. The gate is code (`peaks design check`,
+  `designlang slop`), never a model: fast, cheap, stable.
+- **The negative list beats the positive one.** "No card-in-card, no hue-to-hue gradient, no
+  default Inter/Roboto face, no skipped heading level, no 12px body text" catches slop faster than
+  any adjective.
+- **Ceiling warning.** This vocabulary raises the floor (40 → 80), not the ceiling; say so rather
+  than promising taste.
+
+## Platform lens (vendor-neutral, Apple HIG-inspired)
+
+- Eight principles as questions, not badges: purpose, agency, responsibility, familiarity,
+  flexibility, simplicity, craft, delight.
+- Accessibility blocks the pass: text scaling, contrast, control size, screen-reader names,
+  keyboard access, reduced motion and transparency.
+- Platform conventions: tabs / toolbars / sheets / safe areas on mobile; menus / windows /
+  sidebars / shortcuts on desktop; light and dark both handled.
+- An improvement plan is five things: palette, type roles, layout wireframe, one signature
+  element, motion spec.
+
+## Motion, named
+
+- Name the motion instead of gesturing at it. A vocabulary of named moves with a spec each
+  (`showheyohtaki.github.io/motion-prompt`, MIT — reference only) lets the direction say
+  "the card settles with #012 at 180ms" instead of "make it feel smooth".
+- Bound it: 150–250ms for state changes, named properties only (never `transition-all`), and a
+  reduced-motion variant is required, not optional.
+
 ## Direction matrix (after the slop audit, before the five moves)
 
 Name the possible directions before committing to one. Methods: `references/directions.md`

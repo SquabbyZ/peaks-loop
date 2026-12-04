@@ -135,6 +135,11 @@ tenant domain a project configures). Refuse `http:`, `file:`, `data:`, localhost
 raw IP hosts, and `/page/<token>` (that is a Spark app, not a cloud document). The capability
 enforces this; state the reason when it refuses.
 
+**Gate A also checks the deployment.** The reader's `brand`/endpoint must serve the link's host
+family — a `brand=lark` profile cannot read a `feishu.cn` document even when it is shared. Check
+`lark-cli config show` as part of trust and refuse with that reason; do not call the read and then
+report the mismatch as a postscript.
+
 **Say which check ran.** The answer names the verdict it reached — scheme `https`, host a
 tenant subdomain of an allowed domain, path shaped like a document — or the exact rule that
 rejected the link. A link that passes trust and then fails to read is reported as two facts:

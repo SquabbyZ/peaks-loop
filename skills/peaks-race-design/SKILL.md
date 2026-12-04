@@ -154,6 +154,30 @@ asking the user.
    preserve `aria-label`, `alt`, visible labels, links and real state; a screen with nothing to
    cut stays untouched.
 
+## Steering vocabulary (adjectives in, tokens out)
+
+STOP before any edit: the direction is agreed with the person first. Adapted from
+`github.com/pbakaus/impeccable` — reference only, never installed or executed.
+
+- Nine directives: bolder · quieter · distill · colorize · typeset · layout · animate · delight ·
+  overdrive. "太吵" → quieter; "too timid" → bolder; "too dense" → distill; "flat hierarchy" →
+  typeset. The person steers with adjectives; you translate, and you ask for one only when two
+  directions are equally defensible.
+- The negative list is the strong one: no card-in-card, no hue-to-hue gradient, no default
+  Inter/Roboto face, no skipped heading level, no 12px body text. Say which tell the audit cut.
+- This lifts the floor, not the ceiling — do not promise taste.
+
+## Motion and platform, minimum viable
+
+- Name the motion (`showheyohtaki.github.io/motion-prompt`, MIT — reference only): a move, its
+  duration and easing, instead of "make it smooth". 150–250ms, named properties only, and a
+  reduced-motion variant.
+- Platform conventions are part of the direction: safe areas and tabs/toolbars on mobile,
+  menus/shortcuts on desktop; accessibility (contrast, control size, focus, screen-reader names)
+  blocks the pass rather than being noted after it.
+- STOP: the direction is agreed before any file changes; nothing is committed or deleted until
+  the person confirms it.
+
 ## Fast direction (three candidates, the person picks)
 
 After the slop audit and before the five moves, name three directions rather than sculpting one
