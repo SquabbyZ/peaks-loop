@@ -226,8 +226,27 @@ When 24h mode is active and an in-flight sub-agent batch is detected, the LLM MA
 Pins the boundary between `peaks-code` and the **superpowers** skill family (`brainstorming`, `writing-plans`, `executing-plans`, `subagent-driven-development`, `dispatching-parallel-agents`, `verification-before-completion`, `test-driven-development`, `systematic-debugging`, `requesting-code-review`, `receiving-code-review`, `using-superpowers`, `using-git-worktrees`, `finishing-a-development-branch`). Closed under slice 2026-07-24-peaks-code-bridge-002-rootcause.
 
 - superpowers skills are **reference material**, not workflows peaks-code runs. They may NOT auto-replace peaks-rd, peaks-qa, peaks-ui, peaks-sc, or peaks-txt.
-- **Ideation lives outside this skill.** `superpowers:brainstorming` and `superpowers:writing-plans` are not run here and are not a PRD seed: the idea/brief stage belongs to `peaks-idea` (full discovery) or `peaks-race-idea` (one-requirement triage). When a raw idea arrives with no brief, hand it to one of those two first; when a brief or PRD already exists, continue from Step 3 with it. Design direction likewise belongs to `peaks-design` / `peaks-race-design`; peaks-code only dispatches `peaks-ui` to implement inside the slice.
+- **Product ideation lives outside; technical design lives here.** The *what to build* stage — a raw idea, a requirement's shape — belongs to `peaks-idea` (full discovery) or `peaks-race-idea` (one-requirement triage); when a brief or PRD already exists, continue from Step 3. The *how to build* stage stays in this skill: see §Technical design below for the architecture brainstorm and the grill rounds that precede an RD dispatch. Design direction belongs to `peaks-design` / `peaks-race-design`; peaks-code only dispatches `peaks-ui` to implement inside the slice.
 - `superpowers:writing-plans` / `superpowers:executing-plans` are **NOT** dispatched directly. peaks-rd is the only authoritative planner/executor pair.
+
+## Technical design — diverge before you dispatch (no plugin required)
+
+Technical direction is this skill's own job, and it uses the same two behaviours the idea lanes use.
+
+1. **Diverge.** Before dispatching RD, write 2–4 candidate technical approaches (the data model and
+   where state lives; sync vs async; extend vs replace; one service vs split). Each carries: the
+   constraint it respects, the trade-off it buys, and the assumption it would die on. The output is
+   an `options` list in the dispatch brief, plus prior art from the codebase itself — an existing
+   module that already does something similar — and what to reuse rather than invent.
+2. **Grill in rounds.** Probe the surviving options on the axes that actually decide architecture:
+   failure and retry, concurrency, data migration and rollback, tenancy/permission boundaries,
+   operability (logs, metrics, alerts), and the blast radius of getting it wrong. Ask one round at
+   a time with a recommended answer for each, and wait; the output is the recorded answers on the
+   chosen option in the same brief.
+3. **Shape the dispatch.** The RD prompt carries the chosen option and why, the rejected options
+   with the test that killed them, the open risks, and the invariants the implementation must not
+   break. The output is the dispatch prompt plus the tech-doc outline RD details; if RD disagrees
+   with the chosen option, it must say so and re-run the grill rather than silently switching.
 - Any peaks-managed hook entry emitted by `peaks hooks install` MUST originate from `src/services/hooks/*.sh` in the peaks-loop repo. LLM-improvised hook scripts are forbidden (001-bridge root cause).
 - Before any LLM edit to `~/.claude/skills/<skill>/*`, verify the path is a junction (`fsutil reparsepoint query` on Windows / `readlink` on POSIX). If it is a real directory, STOP and re-route via `peaks skill sync` after a junction rebuild — never write to a real directory (would pollute the npm sync chain).
 - Mandatory closure: every peaks-code request MUST finish `peaks request transition` through `spec-locked → implemented → qa-handoff → handed-off` plus `peaks memory extract`. Half-finished state files are treated as pollution and the LLM MUST NOT exit without a transition note.
