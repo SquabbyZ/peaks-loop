@@ -137,8 +137,9 @@ enforces this; state the reason when it refuses.
 
 **Gate A also checks the deployment.** The reader's `brand`/endpoint must serve the link's host
 family — a `brand=lark` profile cannot read a `feishu.cn` document even when it is shared. Check
-`lark-cli config show` as part of trust and refuse with that reason; do not call the read and then
-report the mismatch as a postscript.
+`lark-cli config show` as part of trust and name the mismatch as the first suspect. **Still run
+one read and quote its real error**: an unresolvable placeholder token and a tenant mismatch
+produce the same code from here, and a refusal without evidence can misdirect the person.
 
 **Say which check ran.** The answer names the verdict it reached — scheme `https`, host a
 tenant subdomain of an allowed domain, path shaped like a document — or the exact rule that
