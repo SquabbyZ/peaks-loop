@@ -124,12 +124,18 @@ tenant domain a project configures). Refuse `http:`, `file:`, `data:`, localhost
 raw IP hosts, and `/page/<token>` (that is a Spark app, not a cloud document). The capability
 enforces this; state the reason when it refuses.
 
+**Say which check ran.** The answer names the verdict it reached — scheme `https`, host a
+tenant subdomain of an allowed domain, path shaped like a document — or the exact rule that
+rejected the link. A link that passes trust and then fails to read is reported as two facts:
+the check passed, the read failed with its real error.
+
 ## Where the text goes
 
 - A requirement document → the PRD/RD flow (`peaks-prd`), as the requirement source.
 - A task list → the person's own queue; summarise it, do not invent rows.
 - Do not save document bodies into the repository; keep them in the conversation and the
-  session's runtime artifacts.
+  session's runtime artifacts. **The answer states this explicitly** — "no body was written to
+  the repo" — because the person cannot see the tool calls.
 
 ## Other Feishu domains
 

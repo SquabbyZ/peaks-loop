@@ -173,6 +173,17 @@ In the **Flags** column a bare flag is **required** and a flag in `[...]` is **o
 
 MEASURED: `peaks mut asserts` writes an **empty** mutation block, so its `mutation.killRate` is `0` — below `mutationKillRateMin` — and `thresholds.passed` is therefore always `false`, i.e. the exit code is `1` even when the assertion scan finds nothing weak. Read `assertions.weakRate` for the assertion verdict, not the exit code.
 
+**The five scanner patterns are a floor, not the answer.** When the person asks which tests
+assert nothing, also report what the AST scanner cannot see, by hand:
+
+- `expect(<non-negative metric>).toBeGreaterThanOrEqual(0)` is a tautology; it can never fail.
+- A test whose only assertion sits inside an `if` branch passes vacuously on the other path.
+- A self-comparison hit is a no-op only when the receiver really is the same value; check for
+  `.not` and for a receiver from the previous statement before calling it one.
+
+Report those classes separately from the scanner's `toBeDefined` / `toBeTruthy` counts — weak
+is not the same as "equal to no assertion", and the person asked for the latter.
+
 `--json` emits `{ ok, sha256, passed, path }` (run/mutants/asserts) or a structured summary object (report). Without `--json`, plain text is written to stdout. Failures from JSON parse / Zod validation go to stderr with `INVALID_JSON` / `INVALID` prefix.
 
 ### Mutation scope and the Stryker configuration

@@ -138,6 +138,8 @@ bash tests/fixtures/skill-resume-mode-detect.sh "$sid" .peaks/_runtime
 
 Use `AskUserQuestion` with a single option (Confirm and resume from `<state>`). Do NOT auto-resume mid-implementation.
 
+**The picker is derived from the detection, not from your reading.** `in-flight:<state>` offers exactly one option; `resume:<gate>` offers exactly the three in the table. Anything else you noticed while looking around — a draft waiting at a publish gate, an unaccepted audit, another campaign still in flight — belongs in one prose sentence after the picker, never as an extra option. Widening the picker turns a resume gate into a menu the person did not ask for.
+
 ## Step 3: Hand off to peaks-code
 
 After the user confirms, **re-assert `peaks-code` presence** so the status header reads correctly for the rest of the run:
@@ -151,6 +153,7 @@ Then tell the user: "Resuming from `<gate>`. The main peaks-code skill will take
 ## Hard rules (do NOT skip)
 
 - **Never silently auto-resume.** Always use `AskUserQuestion` first. The detection is a discovery; the user's confirmation is the gate.
+- **The header reports the lease, not the skill.** When the run is read-only and `presence:set` was not executed, the status header must show the marker actually on disk. Never print `Peaks-Loop Skill: peaks-resume` while the lease still names another skill — say which marker is live and why it was left alone.
 - **Never auto-resume mid-implementation.** For `in-flight:<state>`, the only valid option is "Confirm and resume from `<state>`" — never "Start a fresh slice" or "Abandon" without the user's explicit choice.
 - **Never write code or modify files in this skill.** This is a wrapper. The actual work (PRD, RD, QA, SC, TXT) is the main `peaks-code` skill's job.
 - **Never add a new `peaks <cmd>`.** Use the existing CLI primitives: `peaks workspace init`, `peaks project dashboard`, `peaks session list`, `peaks skill runbook`, `peaks skill doctor`, `peaks scan archetype`, `peaks request transition`. The detection script (`tests/fixtures/skill-resume-mode-detect.sh`) is the only executable this skill invokes.

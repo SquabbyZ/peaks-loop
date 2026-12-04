@@ -166,9 +166,17 @@ Missing section: reviewer is skipped. The skip envelope records
 `--reviewer-model` is REMOVED; configuration goes through
 `peaks reviewer config`.
 
+**Read the file before diagnosing it.** `~/.peaks/config.json` usually exists
+and lacks the `reviewer` section — that is `status: no-section`, not "the file
+does not exist". Report which of the three states `peaks reviewer status`
+returned, the provider count against the >=2 requirement, and the env vars the
+provider would read (its Anthropic provider reads `ANTHROPIC_API_KEY` only, not
+`ANTHROPIC_AUTH_TOKEN`).
+
 ## Hard prohibitions
 
 - DO NOT modify karpathy-reviewer (NG4). peaks-reviewer is a parallel addition.
+- DO NOT claim the config file is missing without reading it; a missing section and a missing file are different diagnoses.
 - DO NOT introduce new heavy dependencies (no langchain / openai-sdk). Use `fetch` + manual schema validation.
 - DO NOT silently prompt users for API keys. Missing env vars surface as `providerUnavailable` and the `fallbackOnError` policy decides skip vs throw.
 - DO NOT change the schema for the 5 existing envelope parsers (v2.13.3 territory). The ReviewerEnvelope schema is additive.

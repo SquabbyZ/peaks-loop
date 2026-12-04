@@ -1,7 +1,7 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-03",
-  "generatedAt": "2026-12-04T00:14:39.270Z",
+  "generatedAt": "2026-12-04T00:40:10.090Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 82.9,
@@ -65,7 +65,7 @@
       "effect": 0,
       "composite": 67.4,
       "hardFindings": [
-        "cli-verb-bypass: line 413 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --source access-repo --json` and `--source mcp-server --json` before recommending design resourc) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)"
+        "cli-verb-bypass: line 428 introduces CLI verb `peaks capabilities` to be typed by the user (Use `peaks capabilities --source access-repo --json` and `--source mcp-server --json` before recommending design resourc) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)"
       ]
     },
     "peaks-audit": {
@@ -165,9 +165,9 @@
       "hardFindings": []
     },
     "peaks-resume": {
-      "score": 80.5,
+      "score": 81.3,
       "effect": 0,
-      "composite": 62,
+      "composite": 62.6,
       "hardFindings": []
     },
     "peaks-slice-decompose": {

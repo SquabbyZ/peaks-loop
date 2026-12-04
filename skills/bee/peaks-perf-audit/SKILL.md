@@ -218,6 +218,10 @@ required fixes deduped by `(file, line, hint)`).
 
 ## Hard contracts (BLOCKING)
 
+- **Answer the question that was asked.** When the verified outcome is
+  `not-applicable`, the answer ends at the verdict, its evidence, and the stub
+  to write. Unrelated type-enforcement, CLI-defect or process findings stay out
+  — a one-line note only if they would change the verdict.
 - **No fall-back to inline template** — the skill never synthesizes
   a perf baseline from scratch. If the template is missing, the CLI
   exits with `AUDIT_TEMPLATE_MISSING` (per AC-3.5).

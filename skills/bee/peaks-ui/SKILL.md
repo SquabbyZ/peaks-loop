@@ -209,6 +209,21 @@ RD consumes the design-draft to implement; QA consumes it for visual regression 
 
 Concrete template and rules: `references/artifact-per-request.md`.
 
+## Answer contract — what the reply must carry
+
+The person cannot see your tool calls, so the reply has to stand on its own:
+
+- **Name both gates and their result.** "Gate A: `draft -> direction-locked`" and
+  "Gate B: `-> handed-off`, lint 0 findings" — or the exact reason a gate did not run.
+- **Report tool output as tool output.** A number the CLI printed (`designlang slop 35/100`,
+  the prototype filter's kept/dropped candidates, `overall: null`) is evidence; a number you
+  observed in a browser is a claim. Say which is which, and never dress a claim as a reading.
+- **Name the blockers.** A missing PRD record or an unknown existing component library is
+  `prd-artifact-missing` / `admin-source-missing` in the answer — not something to paper over
+  with conditional mappings the person cannot verify.
+- Confirm the design draft carries the fenced `## Layout (ASCII wireframe)` section; the
+  artifact is not done without it.
+
 ## Default runbook
 
 The default sequence the UI skill executes. Skip steps that do not apply; never skip the artifact step.

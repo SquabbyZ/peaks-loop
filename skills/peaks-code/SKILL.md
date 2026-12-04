@@ -240,6 +240,12 @@ Before the first planning action, run `peaks fresh-context preflight --prompt "<
 
 > **BLOCKING on LLM judgement.** Before Step 1 mode selection, Code MUST surface a Job-shape decision via `peaks code detect-job` and persist it to `.peaks/_runtime/<sessionId>/job-shape.json`. The CLI is a recorder + gate — the LLM makes the judgement; downstream steps call `read-job-shape` and refuse if missing. See `references/step-0-8-gate.md` for the full contract. Skipping `peaks code detect-job` blocks the workflow at the next `read-job-shape` call (`JOB_SHAPE_NOT_DECIDED`).
 
+**Read the recorded decision before you plan.** If `job-shape.json` already exists, it is the
+answer to "is this a job, and which one" — do not re-derive it from the prompt, and say in the
+first message which shape is recorded. **Cite this file for every cap you state.** The repair
+loop is 3 cycles because the RD QA repair loop section says so; a cap, a step count or a gate
+name with no section behind it is an invention, and the person cannot tell the difference.
+
 **v3.1.2 mechanical gates** (must be un-bypassable):
 1. **PreToolUse hook — `peaks code gate-step-08`.** Installed by `peaks workspace init` on the `Bash` matcher; checks `job-shape.json` presence + fail-closed backup regex. If `job-shape.json` AND `progress.json` exist, surfaces `Next: slice #N of M (<currentSlice>)` so the LLM cannot wake up cold.
 2. **Size-fear ban — `peaks code emit-handoff`.** Refuses to emit a final handoff while `remaining > 0` under Job mode. Pass `--force-under-job` only with explicit user approval.
