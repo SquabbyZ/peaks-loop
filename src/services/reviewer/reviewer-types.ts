@@ -31,6 +31,20 @@ export type ReviewerContextTruncation = {
   includedBytes: number;
 };
 
+/** How the working-tree diff was scoped before it reached the prompt. */
+export type ReviewerContextDiffMeta = {
+  /** `scoped-empty` when the tree is dirty but no reviewable path changed. */
+  state: 'ok' | 'scoped-empty';
+  /** Paths the review scope excluded (`.peaks/**`, lockfiles, generated, binary). */
+  excluded: string[];
+  /** UTF-8 bytes those excluded paths' diffs held. */
+  excludedBytes: number;
+  /** Paths the deterministic diff budget left out. */
+  omitted: string[];
+  /** UTF-8 bytes the diff budget left out. */
+  omittedBytes: number;
+};
+
 /**
  * What the caller actually put in front of the model. `absent` is the list of
  * sources the assembler could not read; the run records it in the envelope's
@@ -41,6 +55,8 @@ export type ReviewerContextMeta = {
   absent: string[];
   truncated: ReviewerContextTruncation[];
   karpathyFamily: string | null;
+  /** Set when the git diff was read; names the scope and what it dropped. */
+  diff?: ReviewerContextDiffMeta;
 };
 
 /** Whether the A4.4 distinct-family gate could be evaluated, and how it went. */

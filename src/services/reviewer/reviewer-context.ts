@@ -18,7 +18,7 @@ import { REQUEST_ID_PATTERN, showRequestArtifact } from '../artifacts/request-ar
 import { resolveHandoffPath } from '../prd/handoff-service.js';
 import { getSessionDir, isSinglePathSegment } from '../session/getSessionDir.js';
 import { deriveModelFamily } from './model-family.js';
-import { readGitSlice, type GitSlice } from './reviewer-context-git.js';
+import { readGitSlice, gitDiffBody, gitDiffMeta, type GitSlice } from './reviewer-context-git.js';
 import type { ReviewerContextMeta, ReviewerContextTruncation } from './reviewer-types.js';
 
 /** The service caps the context at 8192 bytes; stay inside the same window. */
@@ -185,8 +185,6 @@ function gitSources(git: GitSlice): RawSource[] {
   const changed = git.changedFiles;
   const changedBody =
     changed === null ? null : changed.trim().length === 0 ? '(no changed files)' : changed.trim();
-  const diffBody =
-    git.diff === null ? null : git.diff.length === 0 ? '(no tracked-file diff)' : git.diff;
   return [
     {
       key: 'changed-files',
@@ -201,7 +199,7 @@ function gitSources(git: GitSlice): RawSource[] {
       title: 'Working-tree diff (git diff)',
       cap: 2048,
       path: null,
-      body: diffBody,
+      body: gitDiffBody(git),
       reason: git.diffReason
     }
   ];
@@ -262,6 +260,7 @@ export async function assembleReviewerContext(
   const present = sources.filter((s) => s.body !== null).map((s) => s.key);
   const absent = sources.filter((s) => s.body === null).map(absentLabel);
   const truncated: ReviewerContextTruncation[] = [];
+  const diff = gitDiffMeta(git);
   const header = [
     '# Slice context',
     '',
@@ -273,6 +272,12 @@ export async function assembleReviewerContext(
   ].join('\n');
   return {
     text: renderContext(header, sources, truncated),
-    meta: { present, absent, truncated, karpathyFamily }
+    meta: {
+      present,
+      absent,
+      truncated,
+      karpathyFamily,
+      ...(diff !== undefined ? { diff } : {})
+    }
   };
 }

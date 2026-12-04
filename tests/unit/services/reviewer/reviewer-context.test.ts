@@ -47,6 +47,9 @@ function gitSlice(overrides: Partial<GitSlice> = {}): GitSlice {
     changedFilesReason: null,
     diff: 'diff --git a/src/a.ts b/src/a.ts\n+const real = true;',
     diffReason: null,
+    diffState: 'ok',
+    diffExcluded: { files: [], bytes: 0 },
+    diffOmitted: { files: [], bytes: 0 },
     ...overrides
   };
 }
@@ -110,6 +113,48 @@ describe('assembleReviewerContext — the slice reaches the prompt', () => {
     expect(assembled.meta.absent.join(' ')).toContain('git-diff');
     expect(assembled.text).toContain('absent sources:');
     expect(assembled.meta.karpathyFamily).toBeNull();
+  });
+
+  it('when the git scope excludes paths, should report them in the metadata', async () => {
+    // Given: a git slice whose scope dropped a paperwork file and a generated tree
+    // When:  the context is assembled
+    // Then:  each excluded path and its bytes are named, not silently dropped
+    const assembled = await assembleReviewerContext(
+      { projectRoot: makeProject(), rid: 'r1', sessionId: 's1' },
+      {
+        gitReader: () =>
+          gitSlice({
+            diffExcluded: { files: ['.peaks/PROJECT.md', 'dist/bundle.js'], bytes: 4_123 },
+            diffOmitted: { files: ['src/big.ts'], bytes: 2_048 }
+          })
+      }
+    );
+
+    expect(assembled.meta.diff?.excluded).toEqual(['.peaks/PROJECT.md', 'dist/bundle.js']);
+    expect(assembled.meta.diff?.excludedBytes).toBe(4_123);
+    expect(assembled.meta.diff?.omitted).toEqual(['src/big.ts']);
+    expect(assembled.meta.diff?.omittedBytes).toBe(2_048);
+  });
+
+  it('when the scoped diff is empty on a dirty tree, should name scoped-empty', async () => {
+    // Given: a dirty working tree whose only change is outside the review scope
+    // When:  the context is assembled
+    // Then:  the metadata and the prompt body both say scoped-empty
+    const assembled = await assembleReviewerContext(
+      { projectRoot: makeProject(), rid: 'r1', sessionId: 's1' },
+      {
+        gitReader: () =>
+          gitSlice({
+            diff: '',
+            diffState: 'scoped-empty',
+            diffExcluded: { files: ['.peaks/PROJECT.md'], bytes: 900 }
+          })
+      }
+    );
+
+    expect(assembled.meta.diff?.state).toBe('scoped-empty');
+    expect(assembled.meta.present).toContain('git-diff');
+    expect(assembled.text).toContain('scoped diff is empty');
   });
 
   it('when the inputs overflow, should bound the text and report the omitted bytes', async () => {
