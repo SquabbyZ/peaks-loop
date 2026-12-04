@@ -2,7 +2,8 @@
   "skill": "peaks-maker",
   "rubricVersion": "2026-12-04",
   "measuredAt": "2026-12-04T00:00:00.000Z",
+  "rounds": 2,
   "prompts": [
-    { "id": "maker-1", "verdict": "loss", "dryRun": false }
+    { "id": "maker-1", "verdict": "win", "dryRun": false }
   ]
 }
