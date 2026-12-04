@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.6.0 — 2026-12-04
+
+`peaks session resume` no longer dead-ends when a session has no checkpoints. With zero checkpoints it now runs the canonical artifact-tree classifier and returns the classification (`source: "classifier"`, with `kind`/`point`/`state`/`missingArtifacts`), while sessions that have checkpoints keep the existing payload (`source: "checkpoints"`). A classifier failure is the named error `CLASSIFIER_FAILED`, never a silent null.
+
+This closes the gap the peaks-resume measurement exposed three times: the skill had to fall back to a test fixture because the CLI returned `NO_CHECKPOINTS` with no label. Five tests cover the classified, checkpoint, failure, fresh and human-readable paths.
+
 ## 4.5.1 — 2026-12-04
 
 Patch for the reviewer context: the run assembled a whole-tree `git diff` and cut it at the 2,048-byte section cap, so on a dirty tree `.peaks/**` consumed the budget before any `src/**` hunk arrived and a configured run would have reviewed nothing. The diff is now partitioned per file block, reviewable content is budgeted first, excluded paths (`.peaks/**`, lockfiles, `dist/`, `.stryker-tmp/`, `.playwright-mcp/`, binary blocks) are reported, and a dirty tree whose only changes are excluded reads as `scoped-empty` instead of a silent empty diff. On this repository the first `src/**` hunk moved from byte 4,295 to byte 0.
