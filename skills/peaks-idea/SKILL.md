@@ -144,8 +144,9 @@ the requirement clear enough that those steps have something true to work from.
 ## Failure branches
 
 - **If the Feishu read fails -> fall back** to the browser capture path in `peaks-prd`; if both fail -> ask the person to paste the text and name which step failed.
-- **If more than three doubts are open -> stop** at intake and ask for more material; never fill the gap in.
-- **If the five-field table is missing acceptance or not-doing -> stop** at the entry gate and say the requirement is not ready.
+- **If more than three doubts are open -> draft a hypothesis, not a verdict.** Still produce the three artifacts — mode with its evidence, five-field table, entity model with a state machine — but every inferred line carries `假设` and the question that would confirm it, and the answer ends with the picks. Deferring the model leaves the person nothing to react to; the rule is that nothing is presented as decided, not that nothing is written.
+- **If the material is unreadable (one sentence with no object, or a source that failed) -> stop** and ask for material; do not invent the product.
+- **If the five-field table is missing acceptance or not-doing -> keep it open**, label those two cells 未提及, and ask; the gate to PRD stays closed, but the brief is still written.
 - **If the person rejects the inferred mode -> re-infer** from their words and re-ask; do not pick one for them.
 - **If a reference cannot read a source -> say so** and record it as unmentioned; do not pretend the source was read.
 

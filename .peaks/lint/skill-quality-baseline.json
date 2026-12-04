@@ -1,7 +1,7 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-03",
-  "generatedAt": "2026-12-04T06:19:47.568Z",
+  "generatedAt": "2026-12-04T07:54:33.115Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 100,
@@ -29,8 +29,8 @@
     },
     "bee/peaks-reviewer": {
       "score": 100,
-      "effect": 0,
-      "composite": 77,
+      "effect": 10,
+      "composite": 100,
       "hardFindings": []
     },
     "bee/peaks-sc": {
@@ -89,8 +89,8 @@
     },
     "peaks-feishu": {
       "score": 100,
-      "effect": 0,
-      "composite": 77,
+      "effect": 10,
+      "composite": 100,
       "hardFindings": []
     },
     "peaks-final-review": {

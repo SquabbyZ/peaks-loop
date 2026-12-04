@@ -2,7 +2,8 @@
   "skill": "bee/peaks-reviewer",
   "rubricVersion": "2026-12-04",
   "measuredAt": "2026-12-04T00:00:00.000Z",
+  "rounds": 3,
   "prompts": [
-    { "id": "reviewer-2", "verdict": "loss", "dryRun": false }
+    { "id": "reviewer-2", "verdict": "win", "dryRun": false }
   ]
 }
