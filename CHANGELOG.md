@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.5.1 — 2026-12-04
+
+Patch for the reviewer context: the run assembled a whole-tree `git diff` and cut it at the 2,048-byte section cap, so on a dirty tree `.peaks/**` consumed the budget before any `src/**` hunk arrived and a configured run would have reviewed nothing. The diff is now partitioned per file block, reviewable content is budgeted first, excluded paths (`.peaks/**`, lockfiles, `dist/`, `.stryker-tmp/`, `.playwright-mcp/`, binary blocks) are reported, and a dirty tree whose only changes are excluded reads as `scoped-empty` instead of a silent empty diff. On this repository the first `src/**` hunk moved from byte 4,295 to byte 0.
+
+Also in this patch: the design skills gain a written vocabulary (nine steering directives, the negative-list-first rule, a vendor-neutral platform lens, named motion with a required reduced-motion variant), and feishu's Gate A now includes the reader's deployment so a `lark`-brand profile refuses a `feishu.cn` link at the gate.
+
 ## 4.5.0 — 2026-12-04
 
 Three product defects the skill-quality measurements exposed, plus the governance pass that raised every sub-90 skill to the L1 floor.
