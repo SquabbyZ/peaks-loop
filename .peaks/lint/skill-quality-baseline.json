@@ -1,7 +1,7 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-03",
-  "generatedAt": "2026-12-04T04:55:30.587Z",
+  "generatedAt": "2026-12-04T06:19:47.568Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 100,
@@ -107,8 +107,8 @@
     },
     "peaks-idea": {
       "score": 100,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 77,
       "hardFindings": []
     },
     "peaks-issue-fix-orchestrator": {
@@ -119,8 +119,8 @@
     },
     "peaks-maker": {
       "score": 100,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 77,
       "hardFindings": []
     },
     "peaks-mut": {
@@ -137,8 +137,8 @@
     },
     "peaks-race-design": {
       "score": 100,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 77,
       "hardFindings": []
     },
     "peaks-race-idea": {
@@ -179,8 +179,8 @@
     },
     "peaks-test": {
       "score": 100,
-      "effect": null,
-      "composite": null,
+      "effect": 0,
+      "composite": 77,
       "hardFindings": []
     }
   }
