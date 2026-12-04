@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.6.2 — 2026-12-04
+
+Patch release for the non-bee routing changes and the control loop's setpoint layer.
+
+- **Setpoint ledger.** `peaks code control slice declare` now records the upstream idea brief as a repo-relative path plus sha256 (`--setpoint <path>`), or an explicit `--setpoint none --setpoint-reason` when no brief exists. `slice show` reports `frozen / changed / none / unset`, re-declaration appends the previous setpoint to `setpointHistory`, and `evidence` joins the setpoint onto each rid — so a requirement error discovered late is attributable to the setpoint decision, not only to execution.
+- **Refusals stay named at the CLI boundary.** A custom `CommanderError` code (every `peaks code control` command) used to surface as `UNHANDLED_ERROR` with exit 1; the wrapper now preserves the code and exit 2, and the in-process test mirror carries the same branch.
+- **Setpoint freeze and return.** The idea lanes freeze the confirmed acceptance and not-doing and record the person's verbatim choice; peaks-code treats the setpoint as an input, hands an infeasible technical option back to peaks-idea/peaks-prd instead of softening a criterion, and only asks grill questions that change the dispatch.
+- **Race lanes use concurrency.** race-code, race-design and race-idea state the parallel reads, captures and per-route audits, the single serial write, and the one acceptance gate over the union.
+- **Non-bee routing.** Brainstorm/grill/shape is native to the idea lanes; peaks-code owns technical design; feishu reads through the browser fallback and only operates through the CLI; every non-bee skill carries the concurrency block, pinned by a parity test. The bee collaboration model is unchanged.
+
 ## 4.6.0 — 2026-12-04
 
 `peaks session resume` no longer dead-ends when a session has no checkpoints. With zero checkpoints it now runs the canonical artifact-tree classifier and returns the classification (`source: "classifier"`, with `kind`/`point`/`state`/`missingArtifacts`), while sessions that have checkpoints keep the existing payload (`source: "checkpoints"`). A classifier failure is the named error `CLASSIFIER_FAILED`, never a silent null.
