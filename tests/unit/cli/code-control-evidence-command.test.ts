@@ -178,7 +178,7 @@ describe('Scenario: render — the evidence command prints one line per rid', ()
     await makeProgram(io).parseAsync(evidenceArgs(root, { sessionId: SESSION_A }));
 
     expect(captured.stdout).toEqual([
-      'rid=rid-1 dispatch=1 pass=1 fail=1 escape=1\nrid=rid-2 dispatch=1 pass=0 fail=0 escape=none\n'
+      'rid=rid-1 dispatch=1 pass=1 fail=1 escape=1 setpoint=unset\nrid=rid-2 dispatch=1 pass=0 fail=0 escape=none setpoint=unset\n'
     ]);
   });
 });
@@ -237,7 +237,9 @@ describe('Scenario: behavior — the evidence command reports or stays silent', 
 
     await makeProgram(io).parseAsync(evidenceArgs(root, { sessionId: SESSION_A, rid: 'rid-1' }));
 
-    expect(captured.stdout).toEqual(['rid=rid-1 dispatch=1 pass=0 fail=1 escape=0\n']);
+    expect(captured.stdout).toEqual([
+      'rid=rid-1 dispatch=1 pass=0 fail=1 escape=0 setpoint=unset\n'
+    ]);
   });
 });
 
@@ -284,7 +286,9 @@ describe('Scenario: integration — the session is chosen by override or active 
 
     await program.parseAsync(evidenceArgs(root, { sessionId: SESSION_A }));
 
-    expect(captured.stdout).toEqual(['rid=rid-a dispatch=1 pass=0 fail=1 escape=0\n']);
+    expect(captured.stdout).toEqual([
+      'rid=rid-a dispatch=1 pass=0 fail=1 escape=0 setpoint=unset\n'
+    ]);
   });
 
   it('when --session-id is absent, should read the active presence session', async () => {
@@ -313,6 +317,8 @@ describe('Scenario: integration — the session is chosen by override or active 
 
     await program.parseAsync(evidenceArgs(root));
 
-    expect(captured.stdout).toEqual(['rid=rid-b dispatch=1 pass=0 fail=1 escape=0\n']);
+    expect(captured.stdout).toEqual([
+      'rid=rid-b dispatch=1 pass=0 fail=1 escape=0 setpoint=unset\n'
+    ]);
   });
 });

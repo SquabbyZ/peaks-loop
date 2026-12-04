@@ -26,8 +26,11 @@
  * The exported signature `{ stdout, stderr, code }` matches the
  * previous `cli()` 1:1 so call sites don't need further changes.
  */
+import { CommanderError } from 'commander';
+
 import { createProgram, __resetBootstrapForTests } from '../../src/cli/program.js';
 import {
+  printErrorEnvelope,
   printMissingRequiredOptionEnvelope,
   resolveInvokedCommandPath,
   type ProgramIO
@@ -81,6 +84,13 @@ export async function runCli(args: string[], cwd: string): Promise<CliResult> {
     if (code === 'commander.missingMandatoryOptionValue') {
       const message = (err as Error)?.message ?? String(err);
       printMissingRequiredOptionEnvelope(io, resolveInvokedCommandPath(program, args), message);
+    } else if (err instanceof CommanderError && !code.startsWith('commander.')) {
+      // A command refused its input with its own code and exit code. The
+      // production wrapper surfaces that exact code; this mirror must do the
+      // same or a test would assert a shape no user can see.
+      const message = (err as Error)?.message ?? String(err);
+      printErrorEnvelope(io, resolveInvokedCommandPath(program, args), err.code, message, {}, []);
+      process.exitCode = err.exitCode;
     } else if (
       code !== 'commander.help' &&
       code !== 'commander.helpDisplayed' &&

@@ -3,22 +3,40 @@
 Four obligations connect RD work to `peaks code control`. Read this card before planning an
 implementation, before a bulk transform, and after a failure whose mechanism is clear.
 
-## 1. Declare the slice kind before implementation
+## 1. Declare the slice kind and its upstream setpoint before implementation
 
-State whether the slice is execution work or exploration work, and store it:
+State whether the slice is execution work or exploration work, name the idea brief it
+implements, and store both:
 
 ```bash
 peaks code control slice declare --rid <rid> --kind execution \
-  --discovery-point "<where the outcome is discovered>" --project .
+  --discovery-point "<where the outcome is discovered>" \
+  --setpoint <brief-path> --project .
 
 peaks code control slice declare --rid <rid> --kind exploration \
-  --question "<the question the slice answers>" --time-box <minutes> --project .
+  --question "<the question the slice answers>" --time-box <minutes> \
+  --setpoint none --setpoint-reason "<why no upstream brief exists>" --project .
+
+peaks code control slice show --rid <rid> --project . [--json]
 ```
 
 An `execution` slice names the point where its outcome is observed; an `exploration` slice
 is bounded by a question and a positive minute budget, not by an outcome it cannot yet name.
 Do this before the first implementation edit — the declaration is what tells a later reader
 which kind of claim the slice is allowed to make.
+
+The setpoint is the upstream decision the slice implements. `--setpoint <path>` freezes the
+brief's repo-relative POSIX path and sha256 at declaration time; `--setpoint none` with a
+non-blank `--setpoint-reason` records that no brief exists and why. A missing form, a blank
+path, a traversal, a file outside the project, a missing file, a directory, or `none` without
+a reason is refused. This is what lets a late-discovered requirement error be attributed to
+the setpoint decision rather than to execution.
+
+`slice show` re-reads the declaration and reports `setpointState`: `frozen` when the brief's
+current bytes still match the stored hash, `changed` when the brief was silently edited,
+`none`, or `unset` for a declaration written before setpoints existed. `changed` is visible
+drift, not a gate failure. Re-declare only after an authorized brief change; the previous
+setpoint is then appended to `setpointHistory`.
 
 ## 2. Record bulk-transform evidence with `bulk record`
 

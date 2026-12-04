@@ -30,21 +30,40 @@ peaks code control contract show --lane <lane> --project . [--json]
 - Store: `.peaks/control/contracts/<lane>.json`. `show` refuses with
   `CONTROL_CONTRACT_MISSING` when no contract was declared.
 
-## `slice declare`
+## `slice declare` / `slice show`
 
-Declare the slice kind before implementation.
+Declare the slice kind and its upstream setpoint before implementation.
 
 ```bash
 peaks code control slice declare --rid <rid> --kind execution \
-  --discovery-point "<where the outcome is discovered>" --project .
+  --discovery-point "<where the outcome is discovered>" \
+  --setpoint <brief-path> --project .
 
 peaks code control slice declare --rid <rid> --kind exploration \
-  --question "<the question the slice answers>" --time-box <minutes> --project .
+  --question "<the question the slice answers>" --time-box <minutes> \
+  --setpoint none --setpoint-reason "<why no upstream brief exists>" --project .
+
+peaks code control slice show --rid <rid> --project . [--json]
 ```
 
 - `execution` must name its discovery point; `exploration` must name a question and a
   positive minute budget. The validator refuses the other kind's fields, not just a missing
   one (`INVALID_SLICE_DECLARATION`).
+- The setpoint is the idea brief the slice implements. Exactly one form: `--setpoint <path>`
+  freezes the brief's repo-relative POSIX path and its sha256 at declaration time, or
+  `--setpoint none --setpoint-reason <why>` records that no brief exists. A missing form is
+  refused (`EMPTY_SETPOINT_PATH`), so is a blank path, a blank reason
+  (`MISSING_SETPOINT_REASON`), and a path that traverses (`SETPOINT_UNSAFE`), escapes the
+  project (`SETPOINT_OUTSIDE_PROJECT`), is missing (`SETPOINT_MISSING`) or is not a file
+  (`SETPOINT_NOT_A_FILE`).
+- Re-declaring the same rid with a different brief hash appends the previous setpoint to
+  `setpointHistory`; an unchanged setpoint appends nothing. This is the only recorded
+  change path.
+- `show` returns the stored declaration, its setpoint and history, and `setpointState`:
+  `frozen` (the brief's current bytes still match), `changed` (the brief was edited after
+  declaration), `none`, or `unset` (a declaration written before setpoints existed).
+  `changed` is visible drift, not a hard failure — the stored hash still identifies the
+  decision that was made.
 - Store: `.peaks/control/slices/<rid>.json`.
 
 ## `criterion list` / `criterion promote` / `criterion reject` / `criterion defer`
@@ -109,10 +128,13 @@ events and never writes to either.
 peaks code control evidence --project . [--rid <rid>] [--session-id <sid>] [--json]
 ```
 
-One line per rid: `dispatch=<n> pass=<n> fail=<n> escape=<n|none>`. `escape` is the
-observations-before-failure length; `none` means no escape was measured. With `--json` the
-envelope carries the rows and the escape lengths. Session defaults to the active presence
-lease; pass `--session-id` when there is none.
+One line per rid: `dispatch=<n> pass=<n> fail=<n> escape=<n|none> setpoint=<path|none|unset>`.
+`escape` is the observations-before-failure length; `none` means no escape was measured.
+`setpoint` is the stored declaration's upstream joined onto the rid: a frozen path, `none`
+when the rid declared no brief, or `unset` when no declaration is stored (or it predates
+setpoints). With `--json` the envelope carries the rows (each with its setpoint) and the
+escape lengths. Session defaults to the active presence lease; pass `--session-id` when there
+is none.
 
 ## `floor run` / `floor compare`
 

@@ -80,9 +80,7 @@ describe('Scenario: render — the control group declares its surface and emits 
     expect(optionOf(show, '--json').description).toBe('emit machine-readable JSON');
 
     const slice = subcommand(control, 'slice');
-    expect(slice.description()).toBe(
-      'Declare whether a slice is execution work or exploration work'
-    );
+    expect(slice.description()).toBe('Declare and read a slice declaration');
     const declare = subcommand(slice, 'declare');
     expect(declare.description()).toBe(
       'Validate a slice declaration and store it under the project'
@@ -93,6 +91,8 @@ describe('Scenario: render — the control group declares its surface and emits 
       '--discovery-point <text>',
       '--question <text>',
       '--time-box <minutes>',
+      '--setpoint <path>',
+      '--setpoint-reason <text>',
       '--project <path>',
       '--json'
     ]);
@@ -102,8 +102,18 @@ describe('Scenario: render — the control group declares its surface and emits 
       'execution: where the outcome is discovered',
       'exploration: the question the slice answers',
       'exploration: the time budget in minutes',
+      'the idea brief the slice implements, or "none"',
+      'why no upstream brief exists (with --setpoint none)',
       'project root (defaults to current directory)',
       'emit machine-readable JSON'
+    ]);
+
+    const sliceShow = subcommand(slice, 'show');
+    expect(sliceShow.description()).toBe('Print a stored slice declaration and its setpoint drift');
+    expect(sliceShow.options.map((option) => option.flags)).toEqual([
+      '--rid <rid>',
+      '--project <path>',
+      '--json'
     ]);
   });
 
@@ -224,6 +234,10 @@ describe('Scenario: render — the control group declares its surface and emits 
       'execution',
       '--discovery-point',
       'tests pass',
+      '--setpoint',
+      'none',
+      '--setpoint-reason',
+      'no upstream brief',
       '--project',
       root,
       '--json'
@@ -231,10 +245,11 @@ describe('Scenario: render — the control group declares its surface and emits 
 
     const payload = JSON.parse(sink.text()) as { ok: boolean; data: unknown };
     expect(payload.ok).toBe(true);
-    expect(payload.data).toEqual({
+    expect(payload.data).toMatchObject({
       rid: 'rid-9',
       kind: 'execution',
-      discoveryPoint: 'tests pass'
+      discoveryPoint: 'tests pass',
+      setpoint: { kind: 'none', reason: 'no upstream brief' }
     });
   });
 });

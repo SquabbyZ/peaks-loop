@@ -1,12 +1,48 @@
 export type SliceKind = 'execution' | 'exploration';
 
-export type SliceDeclaration =
+/**
+ * The upstream decision a slice implements: the idea brief its outcome is
+ * measured against.
+ *
+ * A brief is frozen by path and sha256 at declaration time, so a later reader
+ * can attribute a late-discovered requirement error to the setpoint decision
+ * and can see a silent edit to the brief as visible drift. `none` records that
+ * no brief existed and why. `unset` is read-only: it is what a declaration
+ * written before setpoints existed reports, and the CLI never writes it.
+ */
+export type SetpointRef =
+  | {
+      readonly kind: 'brief';
+      readonly path: string;
+      readonly sha256: string;
+      readonly declaredAt: string;
+    }
+  | { readonly kind: 'none'; readonly reason: string; readonly declaredAt: string }
+  | { readonly kind: 'unset' };
+
+/** The declared shape without its upstream setpoint. */
+export type SliceDeclarationBase =
   | { readonly rid: string; readonly kind: 'execution'; readonly discoveryPoint: string }
   | {
       readonly rid: string;
       readonly kind: 'exploration';
       readonly question: string;
       readonly timeBoxMinutes: number;
+    };
+
+export type SliceDeclaration =
+  | {
+      readonly rid: string;
+      readonly kind: 'execution';
+      readonly discoveryPoint: string;
+      readonly setpoint: SetpointRef;
+    }
+  | {
+      readonly rid: string;
+      readonly kind: 'exploration';
+      readonly question: string;
+      readonly timeBoxMinutes: number;
+      readonly setpoint: SetpointRef;
     };
 
 export type DeclarationError =
@@ -19,7 +55,7 @@ export type DeclarationError =
   | 'INVALID_TIME_BOX';
 
 export type SliceDeclarationVerdict =
-  | { readonly ok: true; readonly value: SliceDeclaration }
+  | { readonly ok: true; readonly value: SliceDeclarationBase }
   | { readonly ok: false; readonly errors: readonly DeclarationError[] };
 
 type TextField = 'rid' | 'discoveryPoint' | 'question';

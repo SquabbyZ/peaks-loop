@@ -1,4 +1,4 @@
-import { CommanderError } from 'commander';
+import { CommanderError, type Command } from 'commander';
 import { createProgram } from './program.js';
 import { getErrorMessage } from 'peaks-loop-shared/result';
 
@@ -58,6 +58,36 @@ if (hasHelp && firstPositional !== undefined) {
   }
 }
 
+/**
+ * Terminate a CommanderError the named branches above did not claim.
+ *
+ * A command may refuse its input with its own code (for example
+ * MISSING_SETPOINT_REASON) by throwing a CommanderError so tests can override
+ * exit; the operator must see that exact code. Any other remaining
+ * `commander.*` code is still surfaced as UNHANDLED_ERROR. Handling both here
+ * keeps the wrapper's catch at the configured complexity bound.
+ */
+function handleRemainingCommanderError(
+  program: Command,
+  argv: readonly string[],
+  error: CommanderError
+): void {
+  if (error.code.startsWith('commander.')) {
+    printErrorEnvelope(defaultIo, 'cli', 'UNHANDLED_ERROR', getErrorMessage(error), {}, []);
+    process.exitCode = 1;
+    return;
+  }
+  printErrorEnvelope(
+    defaultIo,
+    resolveInvokedCommandPath(program, argv),
+    error.code,
+    getErrorMessage(error),
+    {},
+    []
+  );
+  process.exitCode = error.exitCode;
+}
+
 program.parseAsync(process.argv).catch((error: unknown) => {
   if (error instanceof CommanderError && error.code === 'commander.version') {
     return;
@@ -103,6 +133,8 @@ program.parseAsync(process.argv).catch((error: unknown) => {
       process.exitCode = 1;
       return;
     }
+    handleRemainingCommanderError(program, argv, error);
+    return;
   }
 
   printErrorEnvelope(defaultIo, 'cli', 'UNHANDLED_ERROR', getErrorMessage(error), {}, []);

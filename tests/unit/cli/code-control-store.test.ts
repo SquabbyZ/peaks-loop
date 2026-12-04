@@ -285,17 +285,24 @@ describe('Scenario: integration — declarations land in the project store', () 
       'execution',
       '--discovery-point',
       'the suite goes green',
+      '--setpoint',
+      'none',
+      '--setpoint-reason',
+      'no upstream brief',
       '--project',
       root
     ]);
 
-    const expected = {
+    const stored = JSON.parse(
+      readFileSync(join(root, '.peaks', 'control', 'slices', 'rid-4.json'), 'utf8')
+    ) as unknown;
+    expect(stored).toMatchObject({
       rid: 'rid-4',
       kind: 'execution',
-      discoveryPoint: 'the suite goes green'
-    };
-    const raw = readFileSync(join(root, '.peaks', 'control', 'slices', 'rid-4.json'), 'utf8');
-    expect(raw).toBe(`${JSON.stringify(expected, null, 2)}\n`);
+      discoveryPoint: 'the suite goes green',
+      setpoint: { kind: 'none', reason: 'no upstream brief' }
+    });
+    expect((stored as { setpointHistory: unknown[] }).setpointHistory).toEqual([]);
   });
 
   it('when an exploration slice is declared, should trim the question and store the time box as a number', async () => {
@@ -317,6 +324,10 @@ describe('Scenario: integration — declarations land in the project store', () 
       '  which loop?  ',
       '--time-box',
       '10',
+      '--setpoint',
+      'none',
+      '--setpoint-reason',
+      'no upstream brief',
       '--project',
       root
     ]);
@@ -324,11 +335,13 @@ describe('Scenario: integration — declarations land in the project store', () 
     const stored: unknown = JSON.parse(
       readFileSync(join(root, '.peaks', 'control', 'slices', 'rid-5.json'), 'utf8')
     );
-    expect(stored).toEqual({
+    expect(stored).toMatchObject({
       rid: 'rid-5',
       kind: 'exploration',
       question: 'which loop?',
-      timeBoxMinutes: 10
+      timeBoxMinutes: 10,
+      setpoint: { kind: 'none', reason: 'no upstream brief' },
+      setpointHistory: []
     });
   });
 

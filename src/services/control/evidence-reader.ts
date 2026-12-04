@@ -17,6 +17,8 @@ import {
   type RidEvidence
 } from './evidence-model.js';
 import { computeEscapeLength, type EscapeLength } from './escape-length.js';
+import { readStoredSliceDeclaration } from './slice-declaration-store.js';
+import type { SetpointRef } from './slice-declaration.js';
 import {
   readActiveDispatchIndex,
   readRecord,
@@ -30,9 +32,14 @@ export interface ControlEvidenceInput {
   readonly rid?: string;
 }
 
+/** A row joined with the setpoint the rid declared, or `unset` when none is stored. */
+export interface ControlEvidenceRow extends RidEvidence {
+  readonly setpoint: SetpointRef;
+}
+
 export interface ControlEvidenceReport {
   readonly rid: string | null;
-  readonly rows: readonly RidEvidence[];
+  readonly rows: readonly ControlEvidenceRow[];
   readonly escapes: readonly EscapeLength[];
 }
 
@@ -71,16 +78,35 @@ function readGateFacts(projectRoot: string, sessionId: string): readonly GateFac
   return facts;
 }
 
+/** Join each row with the setpoint its rid declared; no stored declaration is `unset`. */
+function attachSetpoints(
+  projectRoot: string,
+  rows: readonly RidEvidence[]
+): readonly ControlEvidenceRow[] {
+  return rows.map((row) => {
+    const stored = readStoredSliceDeclaration(projectRoot, row.rid);
+    return {
+      ...row,
+      setpoint: stored === undefined ? { kind: 'unset' } : stored.declaration.setpoint
+    };
+  });
+}
+
 export function readControlEvidence(input: ControlEvidenceInput): ControlEvidenceReport {
   const dispatches = readDispatchFacts(input.projectRoot, input.sessionId);
   const gates = readGateFacts(input.projectRoot, input.sessionId);
   const rows = deriveRidEvidence(dispatches, gates);
   const escapes = computeEscapeLength(rows, gates);
   const rid = input.rid ?? null;
-  if (rid === null) return { rid: null, rows, escapes };
+  if (rid === null) {
+    return { rid: null, rows: attachSetpoints(input.projectRoot, rows), escapes };
+  }
   return {
     rid,
-    rows: rows.filter((row) => row.rid === rid),
+    rows: attachSetpoints(
+      input.projectRoot,
+      rows.filter((row) => row.rid === rid)
+    ),
     escapes: escapes.filter((row) => row.rid === rid)
   };
 }

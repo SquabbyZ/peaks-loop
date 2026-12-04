@@ -17,6 +17,7 @@ import {
   readControlEvidence,
   type ControlEvidenceReport
 } from '../../services/control/evidence-reader.js';
+import { setpointLabel } from '../../services/control/slice-setpoint.js';
 import { readActiveSid } from './code-runtime-session.js';
 
 type EvidenceOptions = {
@@ -45,7 +46,7 @@ function formatEvidenceLines(report: ControlEvidenceReport): string[] {
   return report.rows.map((row) => {
     const escape = escapesByRid.get(row.rid);
     const escapeText = escape === undefined ? 'none' : String(escape.observationsBeforeFailure);
-    return `rid=${row.rid} dispatch=${row.dispatchCount} pass=${row.gatePass} fail=${row.gateFail} escape=${escapeText}`;
+    return `rid=${row.rid} dispatch=${row.dispatchCount} pass=${row.gatePass} fail=${row.gateFail} escape=${escapeText} setpoint=${setpointLabel(row.setpoint)}`;
   });
 }
 
