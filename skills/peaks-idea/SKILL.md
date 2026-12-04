@@ -150,6 +150,24 @@ the requirement clear enough that those steps have something true to work from.
    doubt may cross the handoff only when the person explicitly accepts it; the acceptance is
    recorded in the handoff section, never left implicit.
 
+## Interview and the gate to PRD
+
+**Ask in rounds, with a recommendation attached.** Discovery is an interview, not a form: ask the
+questions whose prerequisites are already settled (one round at a time), give your recommended
+answer for each so "yes" is a valid reply, then wait for the person before the next round. Do not
+front-load every question at once, and do not ask for a fact the repository already records.
+
+**The wider skill family is technique, never an auto-runner.** `superpowers:brainstorming` and
+`superpowers:writing-plans` are references for *how* to run a session and shape a plan; this skill
+does not hand the work to them, and their output is never the brief. `mattpocock-skills:grilling`
+is the model for the round discipline above — frontier questions, one recommendation per question,
+recompute the frontier after each answer.
+
+**The gate before PRD is `peaks-audit`.** Before the brief is handed off, run the six-dimension
+audit and record the accepted goal: the audit goal, its acceptance criteria and the person's
+confirmation. A brief without an accepted audit goal is not ready for `peaks-prd` — say which
+dimension is missing instead of passing it on.
+
 ## Failure branches
 
 - **If the Feishu read fails -> fall back** to the browser capture path in `peaks-prd`; if both fail -> ask the person to paste the text and name which step failed.

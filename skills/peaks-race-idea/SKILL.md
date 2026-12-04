@@ -132,6 +132,22 @@ That is a routing decision, not a failure.
    - **direct** — clear enough to write → hand to `peaks-prd`;
    - **not now** — say what would change the answer.
 
+## One interview round, then the gate
+
+**Ask once, in a round.** After the four moves, put the open questions that actually change the
+verdict in one round, each with your recommended answer so "yes" works, and wait. That is the
+`grilling` discipline in miniature — frontier questions, a recommendation per question — not a
+questionnaire. Do not ask what the material already answers.
+
+**The family is reference, not a runner.** `superpowers:brainstorming` and
+`superpowers:writing-plans` inform how the session is run and how a plan is shaped; this lane
+never hands off to them, and `mattpocock-skills:grilling` is the model for the round above.
+
+**A "full" verdict runs the audit gate.** When the route is `peaks-idea`, say that the full run
+begins with the six-dimension audit in `peaks-audit` and an accepted goal before any PRD work;
+a "direct" route to `peaks-prd` carries the compact table only and does not claim that gate was
+passed.
+
 ## Failure handling (ask, do not guess)
 
 If the material cannot be read -> say so in the note, name the reason, and ask the person to
