@@ -15,11 +15,19 @@ import type { MemoryPreflightResult } from './memory-preflight-service.js';
 import type { ContextPercentProbe } from './auto-compact-types.js';
 import { formatTestToolDetection } from '../dispatch/test-tool-detection.js';
 import { resolveCodegraphBlock } from './codegraph-unavailable-block.js';
+import { dispatchRoleBlockPolicy } from './dispatch-role-blocks.js';
 
 export interface DispatchPromptInput {
   taskTitle: string;
   taskBody: string;
   memoryBlock: MemoryPreflightResult;
+  /**
+   * F6: the role this prompt is dispatched for. When provided, static blocks
+   * that role never acts on are omitted (a document-only role carries no test
+   * scope and no worktree section). When omitted — the batch builders and every
+   * legacy caller — the full boilerplate is emitted byte-identically.
+   */
+  role?: string;
   /**
    * context-fill probe. When provided, the composer prepends
    * a `## Context window` block with the authoritative ratio so
@@ -213,6 +221,12 @@ export function renderFactForceGateBlock(): string {
   return `${FACT_FORCE_GATE_BLOCK}\n`;
 }
 
+export {
+  dispatchRoleBlockPolicy,
+  UNIVERSAL_BLOCK_HEADINGS,
+  type DispatchRoleBlockPolicy
+} from './dispatch-role-blocks.js';
+
 /**
  * Compose the system-prompt body for a sub-agent dispatch.
  *
@@ -241,25 +255,29 @@ export function buildDispatchSystemPrompt(input: DispatchPromptInput): string {
   const {
     taskBody,
     memoryBlock,
+    role,
     contextProbe,
     codegraphBlock,
     projectStackBlock,
     freshContextBlock,
     capsule
   } = input;
-  // for every role — the composer owns the injection so callers MUST NOT
-  // prepend `formatTestToolDetection()` themselves (double injection).
-  const testToolText = `${formatTestToolDetection()}\n\n`;
-  const factForceGateText = renderFactForceGateBlock();
+  const policy = dispatchRoleBlockPolicy(role);
+  // The composer owns the injection so callers MUST NOT prepend
+  // `formatTestToolDetection()` themselves (double injection). F6: a
+  // document-only role omits the blocks it never acts on.
+  const testToolText = policy.testTool ? `${formatTestToolDetection()}\n\n` : '';
+  const worktreeText = policy.worktreeL1 ? `${L1_WORKTREE_GOVERNANCE_BLOCK}\n` : '';
+  const factForceGateText = policy.factForceGate ? renderFactForceGateBlock() : '';
   const contextBlock = renderContextBlock(contextProbe ?? null);
   const codegraphText = renderCodegraphBlock(codegraphBlock);
   const projectStackText = renderProjectStackBlock(projectStackBlock);
   const freshContextText = renderFreshContextBlock(freshContextBlock);
   const capsuleText = renderCapsulePointer(capsule);
   if (memoryBlock.available === true && typeof memoryBlock.block === 'string') {
-    return `${testToolText}${L1_WORKTREE_GOVERNANCE_BLOCK}\n${LIFECYCLE_RULES}\n${REPORT_CAP_BLOCK}\n${factForceGateText}${contextBlock}${codegraphText}${projectStackText}${freshContextText}${capsuleText}${memoryBlock.block}\n## Task\n${taskBody}`;
+    return `${testToolText}${worktreeText}${LIFECYCLE_RULES}\n${REPORT_CAP_BLOCK}\n${factForceGateText}${contextBlock}${codegraphText}${projectStackText}${freshContextText}${capsuleText}${memoryBlock.block}\n## Task\n${taskBody}`;
   }
-  return `${testToolText}${L1_WORKTREE_GOVERNANCE_BLOCK}\n${LIFECYCLE_RULES}\n${REPORT_CAP_BLOCK}\n${factForceGateText}${contextBlock}${codegraphText}${projectStackText}${freshContextText}${capsuleText}${taskBody}`;
+  return `${testToolText}${worktreeText}${LIFECYCLE_RULES}\n${REPORT_CAP_BLOCK}\n${factForceGateText}${contextBlock}${codegraphText}${projectStackText}${freshContextText}${capsuleText}${taskBody}`;
 }
 
 /**
@@ -383,59 +401,7 @@ No context-fill probe was captured before this dispatch. To evaluate context pre
 `;
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
- *
- * The compression + role-scoping in this file is allowed to shorten prose.
- * It is NOT allowed to drop a binding rule. These token sets are the
- * machine-checkable definition of "binding rule": each entry is a phrase
- * that carries an obligation (MUST / MUST NOT / refused / a command the
- * sub-agent is told to use or avoid). The guard test asserts that EVERY
- * role's composed prompt contains EVERY token — so a future compression
- * that deletes a rule fails CI instead of silently weakening the contract.
- * ────────────────────────────────────────────────────────────────────────── */
-
-/** Binding phrases every dispatch prompt must contain, for every role. */
-export const BINDING_RULE_TOKENS: readonly string[] = [
-  // L1 worktree governance
-  'MUST NOT follow the superpowers chain',
-  'superpowers:using-git-worktrees',
-  '`git worktree add`',
-  '`peaks worktree spawn --rid <rid> --role <role> --purpose <text>`',
-  '`peaks worktree auth grant --operation <op> --reason <text>`',
-  'MUST NOT be used as a workflow',
-  'STOP',
-  'Re-author the plan as a peaks-rd artifact',
-  // lifecycle rules
-  '`peaks sub-agent shutdown register --pid <pid> --name <label>`',
-  'Do NOT run E2E',
-  'Do NOT call `git merge`, `git pull`, `git rebase`',
-  '`peaks worktree release`',
-  // context window
-  'do NOT estimate yourself',
-  '`peaks code context-now`',
-  '`verdict: red-line`',
-  '## Final report cap (mandatory)',
-  '≤ 40 lines and ≤ 2 KB',
-  'the parent can `Read` that file for the full detail',
-  'changed files (one line each)',
-  'pass/fail counts',
-  'tsc status',
-  '## Read before you edit (Fact-Forcing Gate)',
-  'Read a file BEFORE your first `Edit` / `Write` / `MultiEdit` on it',
-  'every path OUTSIDE `.peaks/**`',
-  '`PreToolUse` plugin gate',
-  'A denial is NOT a failure and the tool is NOT broken',
-  'your edit was NOT applied',
-  'retry the same operation',
-  'do not re-attempt blindly',
-  // test scope — ONE unified block, byte-identical for EVERY role
-  '## Test Tool Detection (mandatory)',
-  '`package.json#scripts.test`',
-  'do NOT invoke `npx <runner>`',
-  '## Test Scope (mandatory)',
-  'PEAKS_FULL_TEST=1',
-  'not permitted'
-] as const;
+export { BINDING_RULE_TOKENS, missingRuleTokens } from './dispatch-binding-tokens.js';
 
 /**
  * The runner-direct-path tokens: the scope requirement; the whole-tree tier by ALL THREE of its
@@ -455,11 +421,3 @@ export const TEST_RUNNER_RULE_TOKENS: readonly string[] = [
   '`tests/unit/lint`',
   '`tests/unit/*.test.ts`'
 ] as const;
-
-/**
- * Return the subset of `tokens` that `text` does NOT contain. Pure; used by
- * the rule-presence guard and usable by any future prompt self-check.
- */
-export function missingRuleTokens(text: string, tokens: readonly string[]): readonly string[] {
-  return tokens.filter((t) => !text.includes(t));
-}

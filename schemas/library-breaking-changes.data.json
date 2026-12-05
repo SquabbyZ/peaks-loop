@@ -137,5 +137,41 @@
       { "api": "useFormContext() (no generic)", "replacement": "useFormContext<FieldValues>() (generic required for type inference)", "since": "7.0.0" },
       { "api": "formState.errors.foo (loose type)", "replacement": "formState.errors.foo (typed as FieldError | undefined; use ?.message for safe access)", "since": "7.0.0" }
     ]
+  },
+  {
+    "library": "react",
+    "fromMajor": 18,
+    "toMajor": 19,
+    "breakingChanges": [
+      { "api": "ReactDOM.render(<App />, container)", "replacement": "createRoot(container).render(<App />)", "since": "19.0.0" },
+      { "api": "ReactDOM.hydrate(<App />, container)", "replacement": "hydrateRoot(container, <App />)", "since": "19.0.0" },
+      { "api": "defaultProps on function components", "replacement": "Default parameters in the function signature (defaultProps removed in 19)", "since": "19.0.0" },
+      { "api": "propTypes on function components", "replacement": "TypeScript types or a runtime validator library (propTypes removed in 19)", "since": "19.0.0" },
+      { "api": "ReactDOM.findDOMNode", "replacement": "A ref on the element, or the DOM node passed via a callback ref (removed in 19)", "since": "19.0.0" }
+    ]
+  },
+  {
+    "library": "react-router-dom",
+    "fromMajor": 6,
+    "toMajor": 7,
+    "breakingChanges": [
+      { "api": "import { Link, useNavigate } from 'react-router-dom'", "replacement": "import { Link, useNavigate } from 'react-router' (v7 merges the packages; react-router-dom is a re-export shim)", "since": "7.0.0" },
+      { "api": "<RouterProvider router={router} /> (from react-router-dom)", "replacement": "<RouterProvider router={router} /> from 'react-router/dom' (data-router DOM entry point)", "since": "7.0.0" },
+      { "api": "future={{ v7_startTransition: true, v7_relativeSplatPath: true }}", "replacement": "Remove the future prop; v7 behavior (startTransition + relative splat paths) is the default", "since": "7.0.0" },
+      { "api": "json() / defer() from 'react-router-dom'", "replacement": "Return a plain object from a loader/action, or use data() (json/defer deprecated in 7)", "since": "7.0.0" },
+      { "api": "import { ... } from '@remix-run/react' / '@remix-run/node'", "replacement": "import from 'react-router' (Remix v2 is the v7 framework mode; the @remix-run/* packages are merged)", "since": "7.0.0" }
+    ]
+  },
+  {
+    "library": "tailwindcss",
+    "fromMajor": 3,
+    "toMajor": 4,
+    "breakingChanges": [
+      { "api": "@tailwind base; @tailwind components; @tailwind utilities;", "replacement": "@import \"tailwindcss\"; (one import replaces the three directives)", "since": "4.0.0" },
+      { "api": "tailwind.config.js (JS config object is the primary config)", "replacement": "@theme { --color-brand: ...; } in CSS (CSS-first config; keep a JS config only via @config)", "since": "4.0.0" },
+      { "api": "postcss plugins: tailwindcss + postcss-import + autoprefixer", "replacement": "PostCSS plugin '@tailwindcss/postcss' (imports and vendor prefixing are built in)", "since": "4.0.0" },
+      { "api": "bg-opacity-50 / text-opacity-50 / flex-shrink-0", "replacement": "bg-black/50 / text-black/50 / shrink-0 (the *-opacity utilities and flex-shrink-* were removed)", "since": "4.0.0" },
+      { "api": "border (default border color gray-200) / ring (default width 3px)", "replacement": "border (default currentColor) / ring (default width 1px); set an explicit color/width where the old default mattered", "since": "4.0.0" }
+    ]
   }
 ]

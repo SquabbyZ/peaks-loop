@@ -1,5 +1,6 @@
 import { showRequestArtifact, type RequestArtifactRole } from './request-artifact-service.js';
 import { isRequestType, VALID_REQUEST_TYPES } from './artifact-prerequisites.js';
+import { checkPrdConsistency } from '../prd/prd-consistency-check.js';
 import { allowedStatesForRole, locateArtifactState } from './request-artifact-state-helpers.js';
 
 export type ArtifactLintSeverity = 'error' | 'warning';
@@ -9,6 +10,8 @@ export type ArtifactLintFinding = {
   text: string;
   reason: string;
   severity: ArtifactLintSeverity;
+  /** A stable name for a finding the reader may act on by code (F13). */
+  code?: string;
 };
 
 export type ArtifactLintReport = {
@@ -206,6 +209,12 @@ export async function lintRequestArtifact(
   }
   const lines = artifact.content.split(/\r?\n/);
   const findings = scanLines(lines, options.role);
+  // F13: a PRD is a cross-field document — its placeholders can all be filled
+  // while two sections contradict each other. The consistency pass reports
+  // named WARNINGS (never errors), so a false positive cannot block a handoff.
+  if (options.role === 'prd') {
+    for (const finding of checkPrdConsistency(artifact.content)) findings.push(finding);
+  }
   const missingState = missingStateFinding(lines, options.role);
   if (missingState !== null) findings.unshift(missingState);
   const hasError = findings.some((finding) => finding.severity === 'error');

@@ -28,6 +28,7 @@ import { fail, ok } from 'peaks-loop-shared/result';
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
 import {
   handoffInitFailureCodeFor,
+  resolveHandoffReadPath,
   resolveHandoffVersionFromArgv,
   versionedHandoffFields
 } from './prd-handoff-version-input.js';
@@ -48,6 +49,7 @@ type HandoffInitOptions = {
 
 type HandoffVerifyOptions = {
   path: string;
+  project?: string;
   json?: boolean;
 };
 
@@ -196,10 +198,15 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
     handoff
       .command('verify')
       .description('Re-read a handoff file and re-compute the sha256; report ok or reason')
-      .requiredOption('--path <file>', 'absolute path to the handoff file')
+      .requiredOption(
+        '--path <file>',
+        'path to the handoff file (relative paths resolve against --project)'
+      )
+      .option('--project <path>', 'target project root for a relative --path (defaults to cwd)')
   ).action(async (options: HandoffVerifyOptions) => {
+    const handoffPath = resolveHandoffReadPath(options.path, options.project);
     try {
-      const probe = await verifyHandoff(options.path);
+      const probe = await verifyHandoff(handoffPath);
       if (!probe.ok) {
         printResult(
           io,
@@ -213,7 +220,7 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
       }
       printResult(
         io,
-        ok('prd.handoff.verify', { ok: true, hash: probe.actualHash, path: options.path }),
+        ok('prd.handoff.verify', { ok: true, hash: probe.actualHash, path: handoffPath }),
         options.json
       );
     } catch (error) {
@@ -223,7 +230,7 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
           'prd.handoff.verify',
           'HANDOFF_VERIFY_FAILED',
           getErrorMessage(error),
-          { path: options.path },
+          { path: handoffPath },
           ['Check the path and ensure the file is readable']
         ),
         options.json

@@ -7,6 +7,8 @@
  * an error the command's existing catch reports; keeping its branch here holds
  * the action handler's measured complexity at its recorded baseline.
  */
+import { isAbsolute, resolve } from 'node:path';
+
 import {
   handoffSupersedesRelativePath,
   handoffVersionedRelativePath
@@ -61,6 +63,17 @@ export function resolveHandoffVersion(raw: string | undefined): number {
     throw new InvalidHandoffVersionError(`--version must be a positive integer, got "${raw}"`);
   }
   return Number.parseInt(trimmed, 10);
+}
+
+/**
+ * F18: resolve a `prd handoff verify --path` value. An absolute path is used
+ * as-is; a relative one is resolved against `--project` when given, so the
+ * caller does not have to switch cwd. Without `--project` the value is
+ * returned unchanged (the pre-F18 behavior).
+ */
+export function resolveHandoffReadPath(path: string, project?: string): string {
+  if (project === undefined || isAbsolute(path)) return path;
+  return resolve(project, path);
 }
 
 /** The two frontmatter/path fields a versioned handoff adds. */

@@ -10,8 +10,8 @@ You cannot declare a phase complete from memory. Each gate below is a `ls` or `g
 >
 > | Type | rd:implemented requires | rd:qa-handoff also requires |
 > |---|---|---|
-> | feature / refactor | `rd/tech-doc.md` | `rd/code-review-<rid>.md` + `audit/security-<rid>.md` + `audit/perf-<rid>.md` (filled Results table, or `N/A — no perf surface` in Notes) + **`qa/test-cases/<rid>.md`** (added in slice 004; pre-drafted by the 4th sub-agent in the parallel fan-out) |
-> | bugfix | `rd/bug-analysis-<rid>.md` (lighter than tech-doc; root cause + fix + regression test plan) | `rd/code-review-<rid>.md` + `audit/security-<rid>.md` + **`qa/test-cases/<rid>.md`**; `audit/perf-<rid>.md` only when the bug is performance-shaped (matches the L449-452 "When this applies" criteria) |
+> | feature / refactor | `rd/requests/<rid>.md` (planning record; the immutable `prd/handoff-<rid>.md` is the per-session source of truth) | `rd/code-review-<rid>.md` + `audit/security-<rid>.md` + `audit/perf-<rid>.md` (filled Results table, or `N/A — no perf surface` in Notes) + **`qa/test-cases/<rid>.md`** (added in slice 004; pre-drafted by the 4th sub-agent in the parallel fan-out) |
+> | bugfix | `rd/requests/<rid>.md` + `rd/bug-analysis-<rid>.md` (root cause + fix + regression test plan) | `rd/code-review-<rid>.md` + `audit/security-<rid>.md` + **`qa/test-cases/<rid>.md`**; `audit/perf-<rid>.md` only when the bug is performance-shaped (matches the L449-452 "When this applies" criteria) |
 > | config | (none) | `rd/security-review-<rid>.md` only — `SECURITY_REVIEW.relativePath` carries the `<rid>` since slice 9.37 |
 >
 > The `<rid>`-bearing names are the ones `peaks request transition` resolves first; the pre-rid names (`rd/bug-analysis.md`, `rd/code-review.md`, `rd/security-review.md`, `audit/security.md`, `audit/perf.md`) stay **readable** as back-compat tiers for sessions written before the rid was added to the filename — read, never written. Exception: `rd/perf-baseline.md` is the RD-side Gate B9 baseline (a different artifact from `audit/perf-<rid>.md`) and is still both written by `peaks perf baseline --apply` and read as `AUDIT_PERF`'s oldest legacy tier.
@@ -26,15 +26,17 @@ ls .peaks/project-scan/project-scan.md
 # "No such file" → STOP, create the project-scan first. Do not write code.
 ```
 
-**Peaks-Loop Gate A2 — Before tech-doc write: project structure verified (PATH CORRECTNESS — CRITICAL):**
+**Peaks-Loop Gate A2 — Before writing the planning record: handoff hash + project structure verified (PATH CORRECTNESS — CRITICAL):**
 ```bash
-# Verify EVERY file path and directory in the tech-doc exists in the actual project.
+# Verify the immutable handoff hash matches the dispatched value.
+peaks prd handoff verify --path .peaks/_runtime/<sessionId>/prd/handoff-<rid>.md --project <repo> --json
+# Verify EVERY file path and directory named in the planning record exists in the actual project.
 # Do not assume paths. Do not guess directory structures. Open the files and verify.
-# Example verification (adapt paths to the actual tech-doc):
-ls <every-single-directory-path-in-tech-doc> 2>&1 | grep -c "No such file"
+# Example verification (adapt paths to the actual planning record):
+ls <every-single-directory-path-in-planning-record> 2>&1 | grep -c "No such file"
 # Expected: 0 (zero "No such file" errors)
-# Any "No such file" → WRONG PATH. Fix the tech-doc BEFORE writing another word.
-# This gate exists because a tech-doc with wrong paths wastes QA time,
+# Any "No such file" → WRONG PATH. Fix the planning record BEFORE writing another word.
+# This gate exists because a planning record with wrong paths wastes QA time,
 # breaks the implementation, and forces the user to correct the engineer.
 ```
 
@@ -94,7 +96,7 @@ ls AGENTS.md
 **Peaks-Loop Gate B — Before QA handoff:**
 ```bash
 ls .peaks/_runtime/<sessionId>/rd/requests/<rid>.md \
-   .peaks/_runtime/<sessionId>/rd/tech-doc.md
+   .peaks/_runtime/<sessionId>/prd/handoff-<rid>.md
 # Both must exist. Missing either → BLOCKED, do not hand off to QA
 ```
 

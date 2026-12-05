@@ -191,6 +191,12 @@ Use `<request-id>` of the form `YYYY-MM-DD-<kebab-slug>` (or whatever id the use
 
 Concrete template and rules: `references/artifact-per-request.md`.
 
+## Requirement / tech co-design window
+
+When a requirement change moves a technical boundary (a budget default, a data source, an identity model), open the shared co-design window instead of pushing a frozen handoff at RD. PRD and RD write the same `spike-<rid>.md`; parallel explore, serial freeze; the convergence-check must clear before the immutable handoff is frozen. After the freeze, the ACL (shared contract + generated mock + contract diff) carries parallel development.
+
+→ see `references/co-design-window.md` for the artifact shape and the convergence-check.
+
 ## v2.15.0+ 校准:4 个必填块(2026-06-28)
 
 PRD 模板在原 7 段基础上,增加 4 个**质量前置必填块**(user 写,AI 据此做技术决策):

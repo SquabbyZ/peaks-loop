@@ -25,8 +25,12 @@ export function registerSessionTitleCommand(session: Command, io: ProgramIO): vo
     session
       .command('title <sessionId> <title>')
       .description('Set a human-readable title for a session directory')
-  ).action((sessionId: string, title: string, options: { json?: boolean }) => {
-    const projectRoot = findProjectRoot(process.cwd()) ?? process.cwd();
+      .option('--project <path>', 'target project root (defaults to git root or cwd)')
+  ).action((sessionId: string, title: string, options: { project?: string; json?: boolean }) => {
+    const projectRoot =
+      options.project !== undefined
+        ? options.project
+        : (findProjectRoot(process.cwd()) ?? process.cwd());
     try {
       const meta = setSessionTitle(projectRoot, sessionId, title);
       printResult(io, ok('session.title', meta), options.json);

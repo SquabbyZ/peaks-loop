@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { isDirectory, listDirectories, pathExists, readText } from 'peaks-loop-shared/fs';
 
 import { showRequestArtifact } from '../artifacts/request-artifact-service.js';
+import { buildCoverage } from './acceptance-coverage-matching.js';
 import { handoffRelativePath } from '../prd/handoff-path-resolution.js';
 import { isUnsafePathInput } from '../../shared/path-safety.js';
 import { runtimeRoot } from '../../shared/runtime-root.js';
@@ -219,39 +220,6 @@ function extractTestCases(qaBody: string): TestCase[] {
     cases.push({ title: current.title, acceptanceIds: current.ids, line: current.line });
   }
   return cases;
-}
-
-function buildCoverage(
-  items: AcceptanceItem[],
-  cases: TestCase[]
-): {
-  coverage: CoverageEntry[];
-  uncovered: AcceptanceItem[];
-  invalidReferences: Array<{ testCaseTitle: string; reference: string }>;
-} {
-  const coverageMap = new Map<string, string[]>();
-  for (const item of items) coverageMap.set(item.id, []);
-
-  const invalidReferences: Array<{ testCaseTitle: string; reference: string }> = [];
-
-  for (const testCase of cases) {
-    for (const ref of testCase.acceptanceIds) {
-      const normalized = ref.toUpperCase();
-      if (!coverageMap.has(normalized)) {
-        invalidReferences.push({ testCaseTitle: testCase.title, reference: ref });
-        continue;
-      }
-      coverageMap.get(normalized)?.push(testCase.title);
-    }
-  }
-
-  const coverage: CoverageEntry[] = items.map((item) => ({
-    acceptanceId: item.id,
-    acceptanceText: item.text,
-    testCases: coverageMap.get(item.id) ?? []
-  }));
-  const uncovered = items.filter((item) => (coverageMap.get(item.id) ?? []).length === 0);
-  return { coverage, uncovered, invalidReferences };
 }
 
 export async function getAcceptanceCoverage(

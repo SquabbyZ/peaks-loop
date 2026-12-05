@@ -203,6 +203,7 @@ async function composeMemoryAugmentedBody(
   const rdPolicy = loadRdDispatchPolicyForRole(projectRoot, role);
   const body = buildDispatchSystemPrompt({
     taskTitle: role,
+    role,
     taskBody: rdPolicy ? `${rdPolicy.block}\n\n${prompt}` : prompt,
     memoryBlock,
     // unified Test Tool Detection injection for every role.
@@ -249,7 +250,6 @@ export async function composeDispatchPrompt(
     prompt
   } = input;
   const projectPrefs = loadProjectPreferences(projectRoot);
-
   const ide = detectInstalledIde(projectRoot) ?? 'claude-code';
   const adapter = getAdapter(ide);
   if (!adapter.subAgentDispatcher.supportsRole(role)) {

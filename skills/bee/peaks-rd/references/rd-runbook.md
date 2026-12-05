@@ -88,27 +88,29 @@ peaks codegraph affected --project <repo> <changed-files...> --json
 
 # 6. record red-line scope, slice contract, coverage status into the RD artifact, then implement
 
-# 6.5 BEFORE tech-doc: verify EVERY path in the tech-doc against actual project structure (Peaks-Loop Gate A2)
-#     ls every directory path in the tech-doc — zero "No such file" allowed
+# 6.5 BEFORE writing the planning record: verify the immutable handoff hash and
+#     EVERY path in the planning record against actual project structure (Peaks-Loop Gate A2)
+#     peaks prd handoff verify --path .peaks/_runtime/<sid>/prd/handoff-<rid>.md --project <repo>
+#     ls every directory path in the planning record — zero "No such file" allowed
 #     This is the most common RD failure mode. Do not skip it.
 
 # 1.x API surface scan (Slice 3/6 — `peaks scan api-surface` lands)
 #     Identify existing API endpoints / components / stores / mocks in the
 #     project that the slice could reuse, BEFORE writing any new code. The
-#     output of this step feeds directly into the tech-doc's
+#     output of this step feeds directly into the immutable PRD handoff's
 #     `## Existing API / Component Inventory` section (mandatory since
 #     Slice 2, enforced at spec-locked gate C).
 #
 #     Concrete command (Slice 3 lands the CLI):
 #       peaks scan api-surface --project <path> --max-per-kind 50
-#     The default markdown output can be pasted directly into the tech-doc
-#     section 7. For machine-readable JSON use `--format json`.
+#     The default markdown output can be pasted directly into the immutable
+#     PRD handoff section 7. For machine-readable JSON use `--format json`.
 #     Ad-hoc grep fallback if the CLI is unavailable:
 #       grep -r "router\.\(get\|post\|put\|delete\)" src/
 #       grep -r "@Get\|@Post\|@Put\|@Delete" src/
 #       grep -r "createSlice\|defineStore" src/
 #       grep -r "mock\|fixture" src/
-#     Record the inventory in the tech-doc section 7 (see mandatory-tech-doc.md).
+#     Record the inventory in the immutable PRD handoff section 7.
 
 # 1.y Orphan scan (Slice 4/6 — `peaks scan orphan` lands)
 #     After the slice is implemented (or near-complete), scan for 4 kinds of
@@ -118,8 +120,8 @@ peaks codegraph affected --project <repo> <changed-files...> --json
 #       2. importOrphan: import whose source no longer exports the symbol
 #       3. cliSubcommandOrphan: `.command('x')` registered but only referenced
 #          at the declaration site
-#       4. docEndpointOrphan: tech-doc declares `peaks <sub>` that the codebase
-#          does not implement
+#       4. docEndpointOrphan: the planning record declares `peaks <sub>` that the
+#          codebase does not implement
 #
 #     Concrete command (Slice 4 lands the CLI):
 #       peaks scan orphan --project <path>                    # default: working-tree scope

@@ -8,6 +8,7 @@ import { InvalidArgumentError, type Command } from 'commander';
 import { fail, ok } from 'peaks-loop-shared/result';
 
 import { scanLibraries } from '../../services/scan/libraries-service.js';
+import { readLibraryBreakingChangesFreshness } from '../../services/prd/library-breaking-changes-freshness.js';
 import {
   scanApiSurface,
   formatApiSurfaceMarkdown,
@@ -31,7 +32,16 @@ const API_SURFACE_DESCRIPTION =
 async function runScanLibraries(options: ScanLibrariesOptions, io: ProgramIO): Promise<void> {
   try {
     const report = await scanLibraries({ projectRoot: options.project });
+    // F15: the freshness threshold is a field the RD cross-check can act on.
+    // Stale is a warning + a re-search next action, never a refusal.
+    const freshness = readLibraryBreakingChangesFreshness(options.project);
+    const warnings = freshness.warning === null ? [] : [freshness.warning];
     const nextActions: string[] = [];
+    if (freshness.stale) {
+      nextActions.push(
+        'Re-run the library-version search (npm view <pkg> version, official changelog) before relying on schemas/library-breaking-changes.data.json.'
+      );
+    }
     if (report.libraries.length === 0) {
       nextActions.push('No dependencies found — verify package.json exists and is valid JSON.');
     } else {
@@ -42,7 +52,7 @@ async function runScanLibraries(options: ScanLibrariesOptions, io: ProgramIO): P
         'peaks-rd preflight will cross-check diff imports against schemas/library-breaking-changes.data.json.'
       );
     }
-    printResult(io, ok('scan.libraries', report, [], nextActions), options.json);
+    printResult(io, ok('scan.libraries', report, warnings, nextActions), options.json);
   } catch (error) {
     printResult(
       io,

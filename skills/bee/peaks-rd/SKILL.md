@@ -136,7 +136,7 @@ For frontend / UI-affecting slices, RD's self-test uses the Playwright MCP heade
 
 When this skill is launched as a sub-agent via `peaks sub-agent dispatch <role>` (then the LLM executes the returned toolCall) from `peaks-code`, the following sections of THIS skill are **suspended** for the sub-agent run: Session id (use parent's), Skill presence, Workspace initialization, Mode selection, Statusline install.
 
-What the sub-agent MUST still do: read PRD via `peaks request show`, run standards preflight (dry-run only), write planning artefact (`rd/tech-doc.md` for feature/refactor; `rd/bug-analysis-<rid>.md` for bugfix; skip for config/docs/chore), return compact JSON envelope.
+What the sub-agent MUST still do: read the immutable PRD handoff (`prd/handoff-<rid>.md`, hash verified) and the PRD request via `peaks request show`, run standards preflight (dry-run only), write the per-request planning record (`rd/requests/<rid>.md` for every request type; `rd/bug-analysis-<rid>.md` additionally for bugfix), return compact JSON envelope.
 
 → see `references/rd-sub-agent-dispatch.md` for the full contract + hard prohibitions.
 
@@ -177,7 +177,7 @@ See `references/rd-runbook.md` for the full 9-step runbook (steps #0–#8) with 
 
 You cannot declare a phase complete from memory. Each gate below is a `ls` or `grep` command you **MUST run** and whose output you **MUST see** before proceeding. CLI enforcement: the gates are ALSO enforced by `peaks request transition`, which fails with `code: PREREQUISITES_MISSING` if any are absent.
 
-Gate index: A (project-scan), A2 (tech-doc path verification), A3 (standards files — AGENTS.md body + rules tree; the CLAUDE.md pointer is written only when the IDE profile needs it), B (tech-doc + request artifact), B2 (unit tests on changed surface), B3 (code-review.md), B4 (security-review.md), B5 (lint — no unfilled placeholders + JS/TS ESLint 卡控 via `peaks lint check`. First-time project setup: run `peaks lint baseline` to generate the project-level `.peaks/lint/baseline.json`. Per-slice flow uses `peaks lint check` (= diffOnly: true + baseline waiver + redLineMode: 'baseline-aware'). LLM red-line reference lives at `.peaks/memory/lint-redline-summary.md` (auto-written by `peaks lint check --red-line`); read it BEFORE writing JS/TS so the next slice sees prior sibling-violation context. Project-aware baseline: each project regenerates its own baseline; cross-project reuse is low-value — see `references/jsts-eslint-gate.md` §7), B6 (request-type-sanity), B7 (repair-status — 3-cycle cap), B8 (diff-vs-scope), B9 (perf-baseline).
+Gate index: A (project-scan), A2 (handoff hash + project-structure path verification), A3 (standards files — AGENTS.md body + rules tree; the CLAUDE.md pointer is written only when the IDE profile needs it), B (immutable handoff + request artifact), B2 (unit tests on changed surface), B3 (code-review.md), B4 (security-review.md), B5 (lint — no unfilled placeholders + JS/TS ESLint 卡控 via `peaks lint check`. First-time project setup: run `peaks lint baseline` to generate the project-level `.peaks/lint/baseline.json`. Per-slice flow uses `peaks lint check` (= diffOnly: true + baseline waiver + redLineMode: 'baseline-aware'). LLM red-line reference lives at `.peaks/memory/lint-redline-summary.md` (auto-written by `peaks lint check --red-line`); read it BEFORE writing JS/TS so the next slice sees prior sibling-violation context. Project-aware baseline: each project regenerates its own baseline; cross-project reuse is low-value — see `references/jsts-eslint-gate.md` §7), B6 (request-type-sanity), B7 (repair-status — 3-cycle cap), B8 (diff-vs-scope), B9 (perf-baseline).
 
 → see `references/rd-transition-gates.md` for the per-gate contract + `ls` / `grep` shell snippets.
 
@@ -192,6 +192,12 @@ Before RD planning or implementation work in a code repository, call `peaks stan
 After `peaks scan libraries` lands the dependency list under `## Library versions` in `rd/project-scan.md`, RD MUST cross-check the slice's diff against `schemas/library-breaking-changes.data.json` before writing any 3rd-party API call. On a hit, warn in the handoff + persist a `lesson` memory. Check `schemas/library-breaking-changes.meta.json` for freshness before reading the data.
 
 → see `references/library-version-awareness.md` for the full 4-step process + data-freshness check.
+
+## Requirement / tech co-design window
+
+When a technical spike changes a product assumption, or a product decision moves a technical boundary, RD joins the shared co-design window instead of waiting for a frozen PRD handoff. The shared record is `spike-<rid>.md`; PRD and RD explore in parallel and freeze serially, and the convergence-check must clear before `rd:spec-locked`. After the freeze, the ACL carries parallel development: shared contract + generated mock + contract diff.
+
+→ see `references/co-design-window.md` for the artifact shape, the convergence-check and the ACL handoff.
 
 ## GStack integration and code dry-runs
 
@@ -209,11 +215,9 @@ Before every code or mock change, RD must write and then enforce a red-line scop
 4. for API/mock work, mock only the exact request path and method required by the approved slice;
 5. before handoff, run `peaks scan diff-vs-scope --rid <rid> --project <repo>` (Peaks-Loop Gate B8). The CLI auto-allows test files and `.peaks/` artifacts.
 
-## Mandatory tech-doc output (RD-side)
+## Mandatory planning artifact (RD-side)
 
-**BLOCKING — Do not hand off to QA without this file.** Every RD invocation that touches code MUST produce a tech-doc artifact at `.peaks/_runtime/<sessionId>/rd/tech-doc.md`. If this file is missing at QA handoff, the handoff is invalid.
-
-> **v2.11.0 Group A:** the per-session `rd/tech-doc.md` is removed. The per-slice source of truth is now the immutable peaks-prd handoff at `.peaks/_runtime/<sessionId>/prd/handoff.md` (sha256-hashed); the per-slice planning record is `rd/requests/<rid>.md`. See `references/artifact-per-request.md` for the canonical RD artefact contract.
+**BLOCKING — Do not hand off to QA without the per-request planning record.** Every RD invocation MUST write `.peaks/_runtime/<sessionId>/rd/requests/<rid>.md` (feature, refactor, bugfix, config, docs and chore alike). The per-session source of truth is the immutable peaks-prd handoff at `.peaks/_runtime/<sessionId>/prd/handoff-<rid>.md` (sha256-hashed, schemaVersion: 2); there is no `rd/tech-doc.md` artifact. See `references/artifact-per-request.md` for the canonical RD artefact contract.
 
 ## Mandatory perf-baseline output (RD-side perf gate)
 
@@ -436,6 +440,7 @@ Index of every `references/` file in this skill. Read on demand.
 | `references/frontend-project-generation.md` | React + Vite + shadcn/ui default. |
 | `references/frontend-acl-mapper.md` | 前端防腐层 ACL + DTO↔VM 映射 + Mapper 聚合硬约束. |
 | `references/library-version-awareness.md` | Breaking-change gate + freshness check. |
+| `references/co-design-window.md` | Requirement/tech co-design window (`spike-<rid>.md` + convergence-check) + ACL handoff. |
 | `references/mandatory-perf-baseline.md` | RD-side perf baseline + `peaks perf baseline` workflow. |
 | `references/matt-pocock-integration.md` | Matt Pocock skills as references. |
 | `references/mock-data-placement.md` | Framework-to-mock-directory mapping + rules. |
