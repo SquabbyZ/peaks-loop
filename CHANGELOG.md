@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.6.10 — 2026-12-06
+
+**版本级别**：**patch**（4.6.9 的替代发布：内容与治理批次 3 的 F36–F39 完全相同，另含 batch 3 新测试转为 tracked 后的 census 基线刷新；**4.6.9 从未发布到 npm**，其本地 tag 保留不动，4.6.10 是这批内容的首次发布）。
+
+- 内容同 4.6.9：**F36** Gate C 跟随版本化 handoff（`resolveHandoffPath` 先读最高规范版本 `handoff-<rid>-v<n>.md`，仅 v1 时行为不变，非法/越界文件名被忽略）；**F37** raw lint 报告标注 `RAW (no baseline comparison)`，findings/errors/warnings 统一由共享 `summarizeLintVerdicts` 生成，比较器仍只有 `judgeFindingsTable`；**F38** `isGitWorkTree` 以 `LC_ALL=C`/`LANG=C` 调用 git 并增加 `.git` 标记查找，损坏仓库返回 null（fail-closed），无标记目录返回 false；**F39** `pnpm release:preflight --project <path>` 可从任意目录指向仓库，默认向上找 git 根，找不到时明确报错。
+- tracked-census 基线刷新（四个 batch 3 新测试转为 tracked 后的正常位移）：`.peaks/lint/gate-baseline.json` 的 shadow 面 `measuredFiles` 1305→1309、`eslintFindings` 895→898；untracked 文件此前不进入 census，转为 tracked 后按正常规则计入，门槛 row 与 enforced ceilings 不变。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.98、peaks-loop-mut 0.1.112、peaks-loop-shared 0.0.147、peaks-loop-shared-channel 0.0.115、peaks-loop-workspace-runtime 0.0.32。
+
 ## 4.6.9 — 2026-12-06
 
 **版本级别**：**patch**（治理批次 3：四项收尾缺陷修复；不改变既有命令的默认行为，v1 handoff 字节与真实 git 检查保持不变）。
