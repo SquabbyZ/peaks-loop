@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.6.7 — 2026-12-06
+
+**版本级别**：**patch**（4.6.6 的替代发布：内容与治理批次 2 的 F31–F35 完全相同，另含 tracked-census 基线刷新；**4.6.6 从未发布到 npm**，其本地 tag 保留不动，4.6.7 是这批内容的首次发布）。
+
+- 内容同 4.6.6：**F31** 版本化 handoff 的 `gateEvidence.prdHandoff` 指向 v2 文件自身；**F32** `pnpm lint` 默认运行整仓 gate ratchet（`pnpm lint:report` 保留 raw 全仓逐条报告）；**F33** 无 `.git` 目标的 `request transition` 跳过 file-size/类型门的 git diff 并记录具名 warning，真实 git 仓库检查不变；**F34** `request prereq-na --withdraw` 不再要求 `--reason`（记录仍要求非空）；**F35** 新增 build 前的 `pnpm release:preflight`。
+- tracked-census 基线刷新（新增文件转为 tracked 后的正常位移）：`.peaks/lint/gate-baseline.json` 增加 `src/services/artifacts/rd-transition-git-skip.ts` 与 `src/services/release/release-preflight.ts` 两行（均 0 findings、prettier clean），silent-warning 扫描面 1734→1736，enforced ceilings 全部不变；`config/eslint/tsconfig.lint.json` 的 `files[]` 补入 `scripts/lint/lint-ratchet.mjs`（`.mjs` 被同名 `.d.mts` 的扩展名优先级丢弃，需字面列出）。shadow 面 1298→1305 为既有豁免边界，生成器已记录。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.95、peaks-loop-mut 0.1.109、peaks-loop-shared 0.0.144、peaks-loop-shared-channel 0.0.112、peaks-loop-workspace-runtime 0.0.29。
+
 ## 4.6.6 — 2026-12-05
 
 **版本级别**：**patch**（治理批次 2：五项收尾缺陷修复；不改变既有命令的默认行为，v1 路径与真实 git 检查保持不变）。
