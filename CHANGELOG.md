@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.6.5 — 2026-12-05
+
+**版本级别**：**patch**（发布 4.6.4 的治理批次 1 内容；4.6.4 标签存在但未发布到 npm，改用 4.6.5 避免强推共享标签）。
+
+- 内容与 4.6.4 相同：F10 `peaks sc build-dag`、F11 `peaks request prereq-na`、F16 `peaks prd handoff init --version`、F19 QA test-cases canonical shape、F20/F21 best-practice-scan 拒绝、F28 pnpm 12 `allowBuilds` 措辞、F29 子代理 presence 约束。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.93、peaks-loop-mut 0.1.107、peaks-loop-shared 0.0.142、peaks-loop-shared-channel 0.0.110、peaks-loop-workspace-runtime 0.0.27。
+
 ## 4.6.4 — 2026-12-05
 
 **版本级别**：**patch**（治理批次 1 的 CLI 入口、门禁与文档修正；不改变既有命令的默认行为）。
