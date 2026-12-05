@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.6.11 — 2026-12-06
+
+**版本级别**：**patch**（治理批次 4：F5/F9、F12、F22、F30、F1、F3、F4、F40 八项收尾修复；不改变既有命令的默认语义，red line 与 Human-NL-Choice-Only / Two-Forms-Only 规则不变）。
+
+- **F5/F9 `prd check-blocks` 共享解析**：改为经共享 request resolver 解析 PRD 产物，`prd/requests/001-<rid>.md`（编号前缀）与裸 `<rid>.md` 都能命中；缺失/不可读/内容不全分别返回稳定 code `PRD_ARTIFACT_NOT_FOUND` / `PRD_ARTIFACT_UNREADABLE` / `PRD_BLOCKS_INCOMPLETE`，不再把缺失读成通过。
+- **F12 PRD 交接记录 Step 2.5**：`prd:handed-off` 检查 `best-practice/` 下的扫描产物或带 `SKIPPED` 标记的 skip 记录；两者都没有时给出具名 warning `PRD_BEST_PRACTICE_SCAN_MISSING`（非硬门禁，不阻塞既有 PRD 流程）。
+- **F22 RD 初始件 lint-clean**：`peaks request init --role rd` 的模板不再带 `<...>` 占位符（命令示例放入 code span、填充项改为说明文字），初始件通过 `peaks request lint`；占位符规则本身不变，手工写入未填的 `changedPath:` 仍被拒，`--allow-incomplete` 仍要求 `--reason`。
+- **F30 `api check` 发现**：新增 `packages/contracts` 前缀、跳过 `migrations/` 目录；多个候选时 exit 2 且 code 为 `API_CHECK_AMBIGUOUS_DOCUMENT`（附候选列表与 `--doc` 指引），显式 `--doc` 仍优先；其它不可评估情形保持 `API_CHECK_UNEVALUABLE`。
+- **F1 peaks-code 未成型需求分支**：启动序列新增 Step 0.9「未成型需求 → peaks-idea」，未成型需求必须先经 `peaks-idea`（或 `peaks-race-idea` 单需求分诊），跳过必须记录自然语言原因；loop-hygiene 块字节不变。
+- **F3 多项目 sid 语义**：同一 caller 已在另一项目绑定时，`workspace init` 输出具名提示 `MULTI_PROJECT_SESSION`（列出其它项目与 sid），不再静默生成第二个 sid；首个项目、同项目重复初始化、已消失项目均保持静默。
+- **F4 `sub-agent dispatch --prompt-file`**：支持从 UTF-8 文件读取多行/大 prompt，与 `--prompt` 互斥（同给 exit 1），文件缺失/为空具名拒绝；文件内容按字面 prompt 使用，不再二次解析 `@<path>`。
+- **F40 发布 census 前移**：`pnpm release:preflight` 在版本检查前比较 tracked 文件与 `.peaks/lint/gate-baseline.json` 的行集；有基线且 population 不一致时 exit 1 并列出两侧数字，干净树 exit 0；目标仓库没有基线时按具名 skip 处理（不算通过、不阻塞无关项目），已损坏的基线仍 fail-closed。检查只读、不写文件。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.99、peaks-loop-mut 0.1.113、peaks-loop-shared 0.0.148、peaks-loop-shared-channel 0.0.116、peaks-loop-workspace-runtime 0.0.33。
+
 ## 4.6.10 — 2026-12-06
 
 **版本级别**：**patch**（4.6.9 的替代发布：内容与治理批次 3 的 F36–F39 完全相同，另含 batch 3 新测试转为 tracked 后的 census 基线刷新；**4.6.9 从未发布到 npm**，其本地 tag 保留不动，4.6.10 是这批内容的首次发布）。
