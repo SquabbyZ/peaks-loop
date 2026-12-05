@@ -251,15 +251,22 @@ describe('Scenario: behavior — a declared window is compared, not merely print
     );
     const declared = softRows.map((prerequisite) => prerequisite.backCompatUntil);
     expect(softRows.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(declared).size).toBe(declared.length);
+    // The two P4 rows share one closing release (v4.7.0), so the DECLARED value
+    // is not unique per artifact; the derived CODE must still be, and the arm
+    // above pins that.
+    expect(new Set(declared).size).toBeGreaterThanOrEqual(2);
     for (const prerequisite of softRows) {
       const until = prerequisite.backCompatUntil;
       expect(until, 'row declares no window').toBeDefined();
       const closed = compareReleaseVersions(CLI_VERSION, String(until)) >= 0;
-      const expired = missingPrerequisiteWarning(
-        prerequisite,
-        prerequisite.relativePath
-      )?.expiredWindow;
+      const warning = missingPrerequisiteWarning(prerequisite, prerequisite.relativePath);
+      if (prerequisite.hardFailAfterWindow === true) {
+        // A hard-fail row has NO warning once its window closes: the transition
+        // gate's own hard branch is the verdict, so the helper returns null.
+        expect(warning === null, `${prerequisite.relativePath}: hard-fail row`).toBe(closed);
+        continue;
+      }
+      const expired = warning?.expiredWindow;
       expect(
         expired !== undefined,
         `${prerequisite.relativePath}: window ${String(until)} vs build ${CLI_VERSION}`

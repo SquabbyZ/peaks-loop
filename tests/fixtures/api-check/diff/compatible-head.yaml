@@ -1,0 +1,106 @@
+openapi: 3.1.0
+info:
+  title: Compatible head
+  version: 1.1.0
+paths:
+  /v1/items:
+    get:
+      operationId: listItems
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  note:
+                    type: [string, 'null']
+                  status:
+                    type: string
+                    enum: [active, archived, pending]
+                  nextCursor:
+                    type: string
+                  etag:
+                    type: string
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  retryAfter:
+                    type: integer
+    post:
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                legacyCode:
+                  type: string
+                traceId:
+                  type: string
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /v1/legacy:
+    get:
+      operationId: getLegacy
+      responses:
+        '200':
+          description: Legacy widget
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  widget:
+                    type: string
+  /v1/widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        '200':
+          description: Widgets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  widgetId:
+                    type: string

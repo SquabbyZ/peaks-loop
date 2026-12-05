@@ -1,0 +1,64 @@
+openapi: 3.1.0
+info:
+  title: Broken API005
+  version: 1.0.0
+paths:
+  /v1/items:
+    get:
+      operationId: listItems
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        id:
+                          type: string
+                  meta:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      nextCursor:
+                        type: string
+                      hasMore:
+                        type: boolean
+        '500':
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    type: boolean
+                    enum: [false]
+                  error:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      code:
+                        type: string
+                        enum: [INTERNAL_ERROR]

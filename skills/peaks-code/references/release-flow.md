@@ -119,6 +119,27 @@ The 4.4.0 worked example has two:
 
 If a release carries neither, say so in the CHANGELOG rather than leaving the question open.
 
+## 8. API/DB release checklist (N-1 rollback + expand-contract)
+
+A release that changes an API contract or a database schema ticks BOTH lists before tagging.
+The mechanical half of the API list is `peaks api check --diff <base-doc> <head-doc>`: a
+`DIFF001`–`DIFF009` breaking change fails the command, and only a compatible change exits 0.
+
+**expand-contract（先加可空列 → 双写/回填 → 再删旧列）**
+
+- [ ] 先加可空列/表，默认值由服务端回填
+- [ ] 双写并回填历史数据，抽样校验新旧一致
+- [ ] 读路径切到新列/表
+- [ ] 停止双写
+- [ ] 再删除旧列/表（至少一个发布周期之后）
+
+**N-1 回滚**
+
+- [ ] 每个迁移都有 down，或记录不可逆原因与人工恢复步骤
+- [ ] 上一版本进程能读取新 schema（expand 阶段保证）
+- [ ] 预发环境完成一次回滚演练
+- [ ] 回滚后数据无损，外键与索引恢复
+
 ## Hard rules
 
 Truth only. Never `--no-verify`, never `PEAKS_SKIP_PIPELINE_VERIFY`, never hand-edit a gate

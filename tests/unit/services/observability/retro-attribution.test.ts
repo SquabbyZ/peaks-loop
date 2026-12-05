@@ -132,6 +132,11 @@ const EXPECTED_OWNER_BY_PREFIX: ReadonlyArray<readonly [string, string]> = [
   ['prd/', 'peaks-prd'],
   ['ui/', 'peaks-ui'],
   ['rd/', 'peaks-rd'],
+  // P4 (`api-db-standards`): the API contract summary and the DB schema summary
+  // are RD-written implementation artifacts, so this independent reading agrees
+  // with the owner map on the two new path shapes.
+  ['api/', 'peaks-rd'],
+  ['db/', 'peaks-rd'],
   ['qa/', 'peaks-qa'],
   ['sc/', 'peaks-sc'],
   ['mut/', 'peaks-mut'],

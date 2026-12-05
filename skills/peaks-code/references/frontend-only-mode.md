@@ -31,6 +31,8 @@ When there is no conflict, do not ask — the CLI value wins and the workflow pr
 
 RD reads `.integrationMode` from `## Project mode` in `.peaks/project-scan/project-scan.md` and follows exactly one of the procedures below. Each mode has a different first command, a different contract source, and a different artifact; running one mode's steps under another mode is the collapse this routing exists to prevent.
 
+Whichever mode applies, the external boundary rules — the shared contract package as the single source of truth, a frontend that depends only on the contract and the generated client, a backend that reaches upstream through an ACL adapter, a mock generated from the contract, and joint debugging that only switches the base URL — live in `../../bee/peaks-rd/references/frontend-acl-mapper.md` §"Five ACL rules (shared contract)". The DTO → ViewModel rules in that same file apply inside the boundary.
+
 #### `full-stack` — the backend is in this repo
 
 1. **First:** read `## API` in `.peaks/project-scan/project-scan.md`. A real request wrapper, error shape, and endpoint inventory exist here — take them from the scan instead of re-deriving them by reading every service file.

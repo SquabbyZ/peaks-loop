@@ -96,6 +96,11 @@ export const RD_TEMPLATE_BODY = `## Red-line scope
 
 - diff paths, test commands + outputs, code review findings + fixes, security review findings + fixes, dry-run output
 
+## API and DB artifacts (required at rd:qa-handoff)
+
+- API contract summary: \`api/contract-<rid>.md\` — \`## Endpoints\` or \`N/A — no api surface\`
+- database schema summary: \`db/schema-<rid>.md\` — \`## Tables\` or \`N/A — no db surface\`
+
 ## MCP usage (when external docs lookup was used)
 
 - capabilityId / tool / sanitized args

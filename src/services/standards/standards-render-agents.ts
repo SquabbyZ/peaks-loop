@@ -89,6 +89,9 @@ function renderStandardsSection(
     `- Read \`${rulesRoot}/common/coding-style.md\` before editing code.`,
     `- Read \`${rulesRoot}/common/code-review.md\` before reviewing changes.`,
     `- Read \`${rulesRoot}/common/security.md\` before touching filesystem, user input, external calls, auth, or secrets.`,
+    `- Read \`${rulesRoot}/common/api-design.md\` before adding or changing HTTP endpoints.`,
+    `- Read \`${rulesRoot}/common/database-design.md\` before adding or changing schema or migrations.`,
+    `- Read \`${rulesRoot}/common/backend-security.md\` before touching network boundaries, auth, or untrusted input.`,
     `- Read \`${rulesRoot}/${language}/coding-style.md\` for language-specific standards when applicable.`
   ];
   if (hasDesignGovernance) {

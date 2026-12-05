@@ -94,6 +94,8 @@ export type ArtifactPrerequisite = {
   backCompat?: boolean;
   /** The release that CLOSES that window (e.g. `v2.14.0`); the warning code's suffix. */
   backCompatUntil?: string;
+  /** When set, a missing file HARD-FAILS at the transition gate once that window closes. */
+  hardFailAfterWindow?: boolean;
   /**
    * A check the file resolver cannot express: whether this prerequisite is
    * unmet depends on the project's own state, not on a file at `relativePath`.
@@ -145,6 +147,8 @@ export type CheckPrerequisitesOptions = {
    * is read as a record of transitions.
    */
   emitEvents?: boolean;
+  /** A release to compare back-compat windows against (tests); defaults to this build. */
+  installedVersion?: string;
 };
 
 export function getPrerequisitesFor(
@@ -173,15 +177,11 @@ export async function checkPrerequisites(
     throw new Error(`Invalid session id: ${options.sessionId} (must be a single path segment)`);
   }
   // per-change-id scope (`.peaks/_runtime/<sessionId>/<role>/`) is gone — new
-  // artifacts go to the session dir directly. The 2 tiers are:
-  //   1. `.peaks/_runtime/<sid>/<role>/...` (post-F3 canonical
-  //      session home; primary).
-  //   2. `.peaks/_runtime/<sid>/<role>/...` (pre-F3 legacy session home;
-  //      back-compat).
-  // The sessionId is preserved in the artifact body's frontmatter for
-  // human navigation; it is no longer a filesystem path key.
-  // The two tiers are built by the resolver module, so the commit gate and this
-  // transition probe the same directories.
+  // artifacts go to the session dir directly. The resolver probes 2 tiers
+  // (canonical post-F3, then legacy pre-F3); the sessionId survives in the
+  // artifact body's frontmatter for human navigation, not as a filesystem key.
+  // Both tiers live in the resolver, so the commit gate and this transition
+  // probe the same directories.
   const roots = sessionRootsFor(options.projectRoot, options.sessionId);
   const missing: Array<{ path: string; description: string; kind: 'absent' | 'body' }> = [];
   const warnings: Array<{ path: string; code: string; message: string }> = [];
@@ -209,7 +209,11 @@ export async function checkPrerequisites(
       // A `backCompat` prerequisite downgrades a missing file to a warning, NOT
       // a hard failure; v2.14.0/v2.15.0 re-elevate it. The decision and the
       // code that names the artifact live in `prerequisite-checks.ts`.
-      const softWarning = missingPrerequisiteWarning(prerequisite, relative);
+      const softWarning = missingPrerequisiteWarning(
+        prerequisite,
+        relative,
+        options.installedVersion
+      );
       if (softWarning !== null) {
         warnings.push(softWarning);
         continue;

@@ -266,6 +266,25 @@ const KNOWN_DEBT: readonly {
       'platforms whose profile declares one (_trae / _trae-cn / …), which is a ' +
       "behaviour change to a shipped script's documented 1.x-compat contract. " +
       'Visible and ratcheted instead: a THIRD site here fails this test'
+  },
+  {
+    file: 'src/services/api-check/api-check-diff-fields.ts',
+    comparisons: 1,
+    ideValues: 0,
+    settingsPaths: 0,
+    reason:
+      'pagination `cursor`, NOT the Cursor IDE: `/cursor/i` classifies a field ' +
+      'name as the DIFF007 cursor-format check. The guard cannot tell a field ' +
+      'token from an IDE id, so the regex-literal site is pinned by count'
+  },
+  {
+    file: 'src/services/api-check/api-check-rules-contract.ts',
+    comparisons: 1,
+    ideValues: 0,
+    settingsPaths: 0,
+    reason:
+      'pagination `cursor`, NOT the Cursor IDE: API005 compares a query ' +
+      "parameter's name to `cursor` to decide whether the list is cursor-paginated"
   }
 ];
 
@@ -300,12 +319,17 @@ describe('vendor neutrality — IDE identity decisions outside the adapter layer
       'scripts/install-skills.mjs'
     );
     expect(SCAN.scannedFileList).toContain('src/services/context/auto-compact-reader.ts');
-    // The regex branch's measured cost, pinned as a fact: no regex literal in
-    // the scanned tree matches an id as a whole string today, so the branch
-    // introduces no exemption and no false positive. A first real site fails
-    // HERE (and in the debt ratchet) instead of appearing as an unexplained
-    // new violation.
-    expect(SCAN.comparisons.filter((hit) => hit.form === 'regex-literal')).toEqual([]);
+    // The regex branch's measured cost, pinned as a fact: exactly ONE regex
+    // literal in the scanned tree matches an id as a whole string today — the
+    // pagination `cursor` field-name regex in the api checker (pinned in
+    // KNOWN_DEBT as a false positive, since it is a contract field, not the
+    // Cursor IDE). A second real site fails HERE with its address rather than
+    // appearing as an unexplained new violation.
+    expect(
+      SCAN.comparisons
+        .filter((hit) => hit.form === 'regex-literal')
+        .map((hit) => `${relativeToRoot(hit.file)}:${hit.line} '${hit.id}'`)
+    ).toEqual(["src/services/api-check/api-check-diff-fields.ts:44 'cursor'"]);
     expect(IDE_IDS.has('claude-code')).toBe(true);
     expect(IDE_IDS.has('trae')).toBe(true);
     expect(IDE_IDS.has('opencode')).toBe(true);

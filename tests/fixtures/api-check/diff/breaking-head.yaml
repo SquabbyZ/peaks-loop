@@ -1,0 +1,54 @@
+openapi: 3.1.0
+info:
+  title: Breaking head
+  version: 2.0.0
+paths:
+  /v1/items:
+    get:
+      operationId: listItems
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  note:
+                    type: string
+                  status:
+                    type: string
+                    enum: [active]
+                  nextCursor:
+                    type: integer
+    post:
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string

@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.6.3 — 2026-12-05
+
+**版本级别**：**patch**（新增两个只读检查命令、三个标准模板与一个可配置的 handoff 产物门禁；不改变既有命令行为）。
+
+- **`peaks api check`**：按 `API001`–`API013` 十三条规则静态检查 OpenAPI 3.x 契约（envelope 形状、状态码语义、错误码枚举、幂等键、游标分页与 limit 上限、路径主版本、`additionalProperties: false`、端点完整性、429 带 `Retry-After`、弃用响应头、响应禁止密钥明文、时间 ISO 8601 UTC、金额整数）。无法评估时退出码 2（`API_CHECK_UNEVALUABLE`），绝不把「读不到」当作通过。
+- **`peaks db check`**：按 `DB001`–`DB024` 二十四条规则检查 SQLite 迁移树（命名、主外键与索引、约束、金额/时间/布尔/JSON 列、`created_at`/`updated_at`、迁移成对与幂等、`schema_migrations` 校验和、down 可回滚、空库可应用、账本 append-only 等）。`DB020`/`DB021` 用真实临时 SQLite 文件验证；无法评估时退出码 2（`DB_CHECK_UNEVALUABLE`）。
+- **兼容性 diff**：`peaks api check --diff <base> <head>` 以稳定原因码 `DIFF001`–`DIFF009` 报告破坏性变更（退出码 1），只增不减的变更标注「兼容变更」并退出 0；任一侧不可解析时退出码 2，不会输出「无破坏性变更」。
+- **三份标准模板**：`peaks standards update` 现生成 `.peaks/standards/common/{api-design,database-design,backend-security}.md`，并同步 `AGENTS.md` 的托管读取段。
+- **`rd:qa-handoff` 门禁**：feature / refactor 切片新增 `api/contract-<rid>.md` 与 `db/schema-<rid>.md` 两份摘要（各带 `N/A — no ... surface` 逃生口）。引入版本为 4.6.3，一次性 back-compat 窗口关闭于 v4.7.0：窗口内缺失是带名 warning，之后是硬失败；`--allow-incomplete --reason` 仍可记录式绕过。
+- **前端 ACL 指引**：`skills/bee/peaks-rd/references/frontend-acl-mapper.md` 新增五条 ACL 规则（契约包为唯一事实来源、只依赖契约与生成客户端、后端经 ACL 适配器、mock 由契约生成、联调只切 base URL）及反模式；原 DTO→ViewModel 三条规则保持不变。
+- **发布清单**：API 标准与 `release-flow.md` 新增可勾选的 N-1 回滚与 expand-contract 清单。
+
 ## 4.6.2 — 2026-12-04
 
 Patch release for the non-bee routing changes and the control loop's setpoint layer.

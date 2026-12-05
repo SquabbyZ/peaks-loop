@@ -12,11 +12,13 @@
 import { DESIGN_CONFORMANCE } from './design-conformance-prerequisite.js';
 import { DESIGN_FIDELITY } from './design-fidelity-prerequisite.js';
 import {
+  API_CONTRACT_SUMMARY,
   AUDIT_PERF,
   AUDIT_REQUIRES_HANDOFF,
   AUDIT_SECURITY,
   BUG_ANALYSIS,
   CODE_REVIEW,
+  DB_SCHEMA_SUMMARY,
   KARPATHY_REVIEW,
   MUT_REPORT,
   PRD_CONTENT,
@@ -65,7 +67,9 @@ const FEATURE_TABLE: PrerequisiteTable = {
     UNIT_TESTS,
     QA_INITIATED,
     DESIGN_CONFORMANCE,
-    DESIGN_FIDELITY
+    DESIGN_FIDELITY,
+    API_CONTRACT_SUMMARY,
+    DB_SCHEMA_SUMMARY
   ],
   'qa:running': [TEST_CASES],
   'qa:verdict-issued': [TEST_CASES, TEST_REPORT]

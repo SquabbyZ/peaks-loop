@@ -258,3 +258,30 @@ export const QA_INITIATED: ArtifactPrerequisite = {
   relativePath: 'qa/.initiated',
   description: 'QA skill must be invoked before RD handoff (run peaks request init --role qa)'
 };
+
+// P4 (`api-db-standards`) — the two surface summaries the workflow gate demands
+// at rd:qa-handoff for feature / refactor slices. Each carries an escape-hatch
+// marker so a slice with no API or DB surface is not deadlocked, and each has a
+// one-minor back-compat window that closes at v4.7.0: inside it a missing file
+// is a named `prerequisiteWarnings` entry, and `hardFailAfterWindow` makes the
+// transition gate itself refuse it once that release ships. The rows ship in the
+// 4.6.x line, so v4.7.0 is the NEXT minor — closing the window in the release
+// that introduced the rows would give consumers no grace at all.
+export const API_CONTRACT_SUMMARY: ArtifactPrerequisite = {
+  relativePath: 'api/contract-<rid>.md',
+  description:
+    'API contract summary for this slice — must contain "## Endpoints" OR the "N/A — no api surface" escape hatch',
+  mustContainAny: ['## Endpoints', 'N/A — no api surface'],
+  backCompat: true,
+  backCompatUntil: 'v4.7.0',
+  hardFailAfterWindow: true
+};
+export const DB_SCHEMA_SUMMARY: ArtifactPrerequisite = {
+  relativePath: 'db/schema-<rid>.md',
+  description:
+    'Database schema summary for this slice — must contain "## Tables" OR the "N/A — no db surface" escape hatch',
+  mustContainAny: ['## Tables', 'N/A — no db surface'],
+  backCompat: true,
+  backCompatUntil: 'v4.7.0',
+  hardFailAfterWindow: true
+};

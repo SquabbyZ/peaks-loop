@@ -27,3 +27,26 @@ Components / hooks import `toUserViewModel`; they never destructure `dto.user_id
 ## Verification
 
 QA / code-review must flag: (a) any component / hook / store consuming a `*DTO` or a raw API response field directly, (b) any `*.mapper.ts` duplication across pages. The mapper is the single translation seam between external DTOs and the internal ViewModel.
+
+## Five ACL rules (shared contract) — BLOCKING
+
+The three rules above govern the internal DTO → ViewModel seam. The five rules below govern the **external** boundary around it: where the contract lives, who may depend on it, and how mock and joint debugging stay honest. Both sets apply to the same slice; they are not alternatives.
+
+1. **The shared contract package is the single source of truth.** A workspace package (conventionally named packages/contracts) owns the OpenAPI / JSON Schema definitions. Every consumer — frontend, backend, generated client, mock server — reads that one package. A contract copied into an app, duplicated as a second schema file, or re-declared as a hand-written type is a defect.
+
+2. **The frontend depends only on the contract and the generated client.** Frontend code imports request/response shapes from the contract package or from the client generated from it. It MUST NOT import a backend-internal type, call an upstream provider directly, or hand-write a request/response type that the contract already defines.
+
+3. **The backend reaches upstream only through an ACL adapter.** Every external provider/upstream call passes through one adapter that normalizes the upstream shape into the domain model. Raw upstream JSON MUST NOT be forwarded to the frontend, and upstream-specific fields (usage, cache metadata, provider error envelopes) MUST NOT appear in the API contract.
+
+4. **Mock is generated from the contract.** The mock server / handlers are derived from the contract package (or generated from it). A hand-written mock that can drift from the contract is a defect: the mock and the contract are one artifact, not two.
+
+5. **Joint debugging only switches the base URL.** Going from mock to a real backend changes the API base URL (or an environment variable) and nothing else. Frontend code MUST NOT carry a "mock branch", a per-environment response shape, or an adapter that fakes the contract. The same contract tests MUST run in both modes.
+
+### Anti-patterns (appearance is a defect)
+
+- Frontend bypasses the ACL and calls the upstream/provider directly.
+- Backend returns raw upstream `usage` / provider error payloads to the frontend.
+- Hand-written DTOs duplicated beside the contract, or types copied between apps.
+- A mock file maintained separately from the contract, so the two can disagree.
+- A "joint debugging" patch applied to the real endpoint instead of fixing the contract.
+- Frontend-originated types that silently shadow the contract's field names.

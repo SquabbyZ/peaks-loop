@@ -14,15 +14,58 @@
  * The parent <-> sibling import is a deliberate cycle, safe under
  * `module: NodeNext`: every cross-boundary reference is a hoisted function
  * declaration read at call time, never at module init (lint-gate.md 4e).
+ *
+ * SIZE CAP: a caller that treats the document as untrusted gate input may pass
+ * `maxBytes` to refuse an oversized file before it is read into memory. The cap
+ * is OPT-IN: `scan api-diff` keeps its historical uncapped read, and
+ * `peaks api check` supplies the cap in its own module. A refusal is a typed
+ * input error that the check surfaces as unevaluable (exit 2), never as a clean
+ * report.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 
 import { ApiDiffInputError, isRecord, type ParsedDocument } from './api-diff-types.js';
 import { parseOpenApiDocument, schemaToTypeString } from './api-diff-openapi.js';
 
 const MAX_REF_DEPTH = 4;
+
+export type ApiDocumentReadOptions = {
+  /** Refuse a file above this many bytes before reading it. Absent = no cap. */
+  maxBytes?: number;
+};
+
+function tooLarge(file: string, bytes: number, maxBytes: number): ApiDiffInputError {
+  return new ApiDiffInputError(
+    'DOCUMENT_TOO_LARGE',
+    `${file} is ${bytes} bytes, above the ${maxBytes}-byte document cap`
+  );
+}
+
+/** Reads the file only after the optional byte cap is checked, so a huge file is never loaded when capped. */
+function readDocumentText(file: string, maxBytes: number | undefined): string {
+  if (maxBytes !== undefined) {
+    let declaredBytes: number;
+    try {
+      declaredBytes = statSync(file).size;
+    } catch (error) {
+      throw new ApiDiffInputError('UNREADABLE', `cannot read ${file}: ${(error as Error).message}`);
+    }
+    if (declaredBytes > maxBytes) throw tooLarge(file, declaredBytes, maxBytes);
+  }
+  try {
+    const bytes = readFileSync(file);
+    if (maxBytes !== undefined && bytes.byteLength > maxBytes) {
+      throw tooLarge(file, bytes.byteLength, maxBytes);
+    }
+    return bytes.toString('utf8');
+  } catch (error) {
+    if (error instanceof ApiDiffInputError) throw error;
+    throw new ApiDiffInputError('UNREADABLE', `cannot read ${file}: ${(error as Error).message}`);
+  }
+}
+
 /**
  * OpenAPI scalar types mapped to their TypeScript spelling. `integer` is NOT a
  * TypeScript type — an unmapped `integer` produced a false `number -> integer`
@@ -138,14 +181,19 @@ function collectParameters(parameters: unknown, locations: Map<string, Map<strin
 
 export { collectParameters, jsonContent, parametersOf, schemaOf };
 
-/** Reads and parses `.json` / `.yaml` / `.yml`. Throws `ApiDiffInputError` on anything else. */
-export function loadApiDocument(file: string): ParsedDocument {
-  let raw: string;
-  try {
-    raw = readFileSync(file, 'utf8');
-  } catch (error) {
-    throw new ApiDiffInputError('UNREADABLE', `cannot read ${file}: ${(error as Error).message}`);
-  }
+/**
+ * Reads and parses `.json` / `.yaml` / `.yml` into the raw OpenAPI object.
+ *
+ * Split out of `loadApiDocument` so a reader that needs the document itself
+ * (`peaks api check`) and the diff reader share ONE parse path. Throws
+ * `ApiDiffInputError` on an unreadable file, a parse failure, or a non-object
+ * top level — the same codes `loadApiDocument` has always raised.
+ */
+export function readApiDocumentObject(
+  file: string,
+  options: ApiDocumentReadOptions = {}
+): Record<string, unknown> {
+  const raw = readDocumentText(file, options.maxBytes);
   const lower = file.toLowerCase();
   let parsed: unknown;
   try {
@@ -161,5 +209,10 @@ export function loadApiDocument(file: string): ParsedDocument {
   if (!isRecord(parsed)) {
     throw new ApiDiffInputError('NOT_AN_OBJECT', `${file} did not parse to an object`);
   }
-  return parseOpenApiDocument(file, parsed);
+  return parsed;
+}
+
+/** Reads and parses `.json` / `.yaml` / `.yml`. Throws `ApiDiffInputError` on anything else. */
+export function loadApiDocument(file: string): ParsedDocument {
+  return parseOpenApiDocument(file, readApiDocumentObject(file));
 }

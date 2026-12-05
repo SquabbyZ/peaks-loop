@@ -275,6 +275,11 @@ export function seedCompleteSlice(projectRoot: string, rid: string): void {
   // path is pinned in `unit-tests-marker-idiom.test.ts`.
   writeArtifact(projectRoot, `qa/test-cases/${rid}.md`, `## Test cases\n\ntest('x', () => {});\n`);
   writeArtifact(projectRoot, 'qa/.initiated', '');
+  // P4 (`api-db-standards`): the two surface summaries are part of the complete
+  // rd:qa-handoff set. Each carries the escape-hatch marker, because a slice in
+  // this fixture has no API or DB surface and the gate accepts the stub.
+  writeArtifact(projectRoot, `api/contract-${rid}.md`, '## Endpoints\n\nN/A — no api surface\n');
+  writeArtifact(projectRoot, `db/schema-${rid}.md`, '## Tables\n\nN/A — no db surface\n');
 }
 
 export async function missingPaths(

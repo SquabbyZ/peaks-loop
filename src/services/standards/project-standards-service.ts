@@ -1,14 +1,14 @@
 import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { homedir as osHomedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { detectProjectContext, type ProjectContext } from './project-context.js';
+import { detectProjectContext } from './project-context.js';
 import {
-  renderCodeReview,
-  renderCommonCodingStyle,
-  renderLanguageCodingStyle,
-  renderSecurity
-} from './standards-render.js';
-import { renderAgentsMd, renderClaudeMdPointer } from './standards-render-agents.js';
+  CANONICAL_RULES_ROOT,
+  createCanonicalTemplates,
+  createLegacyOneXTemplates,
+  LEGACY_RULES_ROOT,
+  type StandardsTemplate
+} from './standards-templates.js';
 import {
   assertSafeConstitutionPath,
   buildConstitutionUpdate,
@@ -22,7 +22,7 @@ import {
   type StandardsConstitution
 } from './standards-constitution.js';
 import { applyConstitutionFile, hasThickOneXClaudeRules, writeNewFile } from './standards-files.js';
-import { detectProjectScripts, type ProjectScripts } from './project-scripts.js';
+import { detectProjectScripts } from './project-scripts.js';
 export { renderUiLibraryPriorityRule } from './standards-render.js';
 
 /**
@@ -156,11 +156,6 @@ export type ProjectStandardsInitOptions = {
    * file directly and need no pointer.
    */
   readonly constitution?: StandardsConstitution;
-};
-
-type StandardsTemplate = {
-  readonly relativePath: string;
-  readonly content: string;
 };
 
 const SOURCE: ProjectStandardsSource = {
@@ -346,98 +341,6 @@ function writeMissingStandardsRules(
   return writtenFiles;
 }
 
-/** The standards directory of the 2.0 canonical layout. */
-const CANONICAL_RULES_ROOT = '.peaks/standards';
-
-/** The standards directory of the 1.x layout a thick `.claude/rules/` tree implies. */
-const LEGACY_RULES_ROOT = '.claude/rules';
-
-/**
- * The 2.0 canonical layout: the shared cross-tool body, the pointer that
- * imports it, and the project-local standards tree.
- */
-function createTemplates(input: {
-  readonly constitution: StandardsConstitution;
-  readonly language: StandardsLanguage;
-  readonly ctx: ProjectContext;
-  readonly scripts: ProjectScripts;
-}): StandardsTemplate[] {
-  const templates: StandardsTemplate[] = [
-    {
-      relativePath: input.constitution.bodyFile,
-      content: renderAgentsMd(input.language, input.scripts, CANONICAL_RULES_ROOT)
-    }
-  ];
-  if (input.constitution.pointerFile !== null) {
-    templates.push({
-      relativePath: input.constitution.pointerFile,
-      content: renderClaudeMdPointer()
-    });
-  }
-  templates.push(
-    {
-      relativePath: '.peaks/standards/common/code-review.md',
-      content: renderCodeReview(input.ctx)
-    },
-    {
-      relativePath: '.peaks/standards/common/coding-style.md',
-      content: renderCommonCodingStyle(input.ctx)
-    },
-    { relativePath: '.peaks/standards/common/security.md', content: renderSecurity(input.ctx) },
-    {
-      relativePath: `.peaks/standards/${input.language}/coding-style.md`,
-      content: renderLanguageCodingStyle(input.language, input.ctx)
-    }
-  );
-  return templates;
-}
-
-/**
- * Legacy 1.x templates — used only when the consumer project
- * still carries a thick `.claude/rules/` tree. These mirror the
- * historical 1.x install layout so the existing files are not
- * silently overwritten; the caller should follow up with
- * `peaks standards migrate --from-claude-rules` to converge to
- * the 2.0 canonical layout.
- *
- * The constitution is the SAME two files as in the 2.0 layout — the body
- * plus the pointer that imports it — so a project on either layout ends up
- * with one body and one pointer; only the directory the body points its
- * standards reads at differs.
- */
-function createLegacyOneXTemplates(input: {
-  readonly constitution: StandardsConstitution;
-  readonly language: StandardsLanguage;
-  readonly ctx: ProjectContext;
-  readonly scripts: ProjectScripts;
-}): StandardsTemplate[] {
-  const templates: StandardsTemplate[] = [
-    {
-      relativePath: input.constitution.bodyFile,
-      content: renderAgentsMd(input.language, input.scripts, LEGACY_RULES_ROOT)
-    }
-  ];
-  if (input.constitution.pointerFile !== null) {
-    templates.push({
-      relativePath: input.constitution.pointerFile,
-      content: renderClaudeMdPointer()
-    });
-  }
-  templates.push(
-    { relativePath: '.claude/rules/common/code-review.md', content: renderCodeReview(input.ctx) },
-    {
-      relativePath: '.claude/rules/common/coding-style.md',
-      content: renderCommonCodingStyle(input.ctx)
-    },
-    { relativePath: '.claude/rules/common/security.md', content: renderSecurity(input.ctx) },
-    {
-      relativePath: `.claude/rules/${input.language}/coding-style.md`,
-      content: renderLanguageCodingStyle(input.language, input.ctx)
-    }
-  );
-  return templates;
-}
-
 /**
  * The write plan for ONE template.
  * A constitution file's plan comes from the four-state planner, so `init` and
@@ -487,7 +390,7 @@ export function createProjectStandardsInitPlan(
   const rulesRoot = useLegacyOneXLayout ? LEGACY_RULES_ROOT : CANONICAL_RULES_ROOT;
   const templates = useLegacyOneXLayout
     ? createLegacyOneXTemplates({ constitution, language, ctx, scripts })
-    : createTemplates({ constitution, language, ctx, scripts });
+    : createCanonicalTemplates({ constitution, language, ctx, scripts });
   const constitutionUpdate = buildConstitutionUpdate({
     projectRoot,
     constitution,

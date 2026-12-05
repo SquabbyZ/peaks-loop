@@ -134,7 +134,9 @@ function expiredWindowClause(
  *
  * `expiredWindow` is set only when the declared window has closed, so its
  * PRESENCE is the verdict and `path` / `code` / `message` stay byte-identical for
- * the consumers that already read them.
+ * the consumers that already read them. A row that opts into
+ * `hardFailAfterWindow` is the one case where a closed window returns `null`
+ * instead: its hard branch is the gate itself, not the commit leg.
  */
 export function missingPrerequisiteWarning(
   prerequisite: ArtifactPrerequisite,
@@ -144,6 +146,10 @@ export function missingPrerequisiteWarning(
   if (prerequisite.backCompat !== true) return null;
   const until = prerequisite.backCompatUntil ?? UNDECLARED_WINDOW;
   const expiredWindow = expiredWindowClause(prerequisite, installedVersion);
+  // A row that opts into `hardFailAfterWindow` closes its window into the SAME
+  // gate that soft-passed it: after the declared release a missing file is a
+  // hard requirement, not a warning that merely names its expiry.
+  if (prerequisite.hardFailAfterWindow === true && expiredWindow !== null) return null;
   return {
     path: relativePath,
     code: backCompatWarningCode(prerequisite),

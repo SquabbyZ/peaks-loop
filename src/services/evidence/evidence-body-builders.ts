@@ -143,6 +143,9 @@ export function buildTestCases(rid: string): string {
 
 Existing \`it(...)\` / \`test(...)\` blocks exercise the split (no new tests; behavior preserved).
 
+- API contract evidence: \`api/contract-${rid}.md\` (\`## Endpoints\` or \`N/A — no api surface\`)
+- DB schema evidence: \`db/schema-${rid}.md\` (\`## Tables\` or \`N/A — no db surface\`)
+
 | # | When | Then |
 |---|------|------|
 | 1 | modules split | every module ≤ 800 lines |

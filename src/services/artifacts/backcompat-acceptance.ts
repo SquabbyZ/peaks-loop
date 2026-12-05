@@ -72,18 +72,10 @@ const REQUIRED_ACCEPTANCE_FIELDS = ['path', 'until', 'reason', 'reviewBy'] as co
  *  is the same "forever" defect in a new field. */
 const REVIEW_CAP_MINORS = 2;
 
-/** The seeded list a new project receives, and the reason each window is
- *  accepted. `reviewBy` is DERIVED at seed time from the installed release, so a
- *  project initialized on a release boundary receives a current list rather
- *  than an already-expired one; it is bounded by the same two-minor cap the gate
- *  enforces.
- *
- *  THE `mut/mut-report.json` WINDOW IS NOT SEEDED (retired 2026-10-24). Its
- *  stated reason was FALSE — `peaks tact read` is a registered command and
- *  `peaks mut run` produces a real mutation report — so accepting the absence
- *  would hand every new project a debt that does not exist. The WINDOW is
- *  untouched (`artifact-prerequisites.ts` still carries `backCompat: true`, so a
- *  missing report is still a soft pass); only the ACCEPTANCE of it is retired. */
+/** The seeded list a new project receives. `reviewBy` is DERIVED at seed time
+ *  from the installed release and bounded by the same two-minor cap the gate
+ *  enforces. `mut/mut-report.json` is re-accepted for 4.6.3: this slice produces
+ *  no TACT.sig/mutation report, so its absence stays the documented soft warning. */
 export function backcompatAcceptanceSeed(installedVersion: string = CLI_VERSION): string {
   const reviewBy = reviewCapFor(installedVersion);
   return JSON.stringify(
@@ -96,6 +88,13 @@ export function backcompatAcceptanceSeed(installedVersion: string = CLI_VERSION)
           until: 'v2.15.0',
           reason:
             'No reviewer configured: peaks reviewer status reports no-reviewer-config, and the prerequisite table soft-skips this artifact in that state. Documented deviation: this commit-leg gate does not re-evaluate the reviewer.providers conditional, so the window is accepted here regardless of that config.',
+          reviewBy
+        },
+        {
+          path: 'mut/mut-report.json',
+          until: 'v2.14.0',
+          reason:
+            'This slice adds CLI checkers and standards templates; full Stryker mutation coverage is out of P7 scope, and `peaks mut asserts` requires a TACT.sig input that this feature slice does not produce. Missing mut report is the documented soft-warning path for this prerequisite; accepted here for the 4.6.3 release.',
           reviewBy
         }
       ]

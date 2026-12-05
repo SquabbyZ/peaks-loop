@@ -13,6 +13,9 @@ This repository uses project-local Peaks standards. Existing repository conventi
 - Read `.peaks/standards/common/coding-style.md` before editing code.
 - Read `.peaks/standards/common/code-review.md` before reviewing changes.
 - Read `.peaks/standards/common/security.md` before touching filesystem, user input, external calls, auth, or secrets.
+- Read `.peaks/standards/common/api-design.md` before adding or changing HTTP endpoints.
+- Read `.peaks/standards/common/database-design.md` before adding or changing schema or migrations.
+- Read `.peaks/standards/common/backend-security.md` before touching network boundaries, auth, or untrusted input.
 - Read `.peaks/standards/typescript/coding-style.md` for language-specific standards when applicable.
 
 ## Peaks workflow automation
@@ -60,6 +63,9 @@ External reference: https://github.com/affaan-m/everything-claude-code is used a
   - `.peaks/standards/common/code-review.md`
   - `.peaks/standards/common/coding-style.md`
   - `.peaks/standards/common/security.md`
+  - `.peaks/standards/common/api-design.md`
+  - `.peaks/standards/common/database-design.md`
+  - `.peaks/standards/common/backend-security.md`
   - .peaks/standards/typescript/coding-style.md
 - Conflict note: keep the existing body unchanged and resolve any disagreement manually before the next standards update.
 <!-- peaks-standards:index:end -->

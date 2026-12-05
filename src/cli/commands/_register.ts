@@ -75,6 +75,8 @@ import { registerRoleCommands } from './role-commands.js';
 import { registerRuntimeCommands } from './runtime-commands.js';
 import { registerScanCommands } from './scan-commands.js';
 import { registerApiDiffCommands } from './api-diff-commands.js';
+import { registerApiCheckCommands } from './api-check-commands.js';
+import { registerDbCheckCommands } from './db-check-commands.js';
 import { registerShadcnCommands } from './shadcn-commands.js';
 import { registerSecurityAuditCommands } from './security-audit-commands.js';
 import { registerSedimentCommands } from './sediment-commands.js';
@@ -133,6 +135,10 @@ const REGISTRATIONS: readonly Registration[] = [
   // Registered after `scan-commands` on purpose: it attaches `scan api-diff`
   // to the existing parent instead of creating a second `scan` command.
   ['api-diff-commands', registerApiDiffCommands],
+  // New top-level `api` group; `scan api-diff` above is intentionally untouched.
+  ['api-check-commands', registerApiCheckCommands],
+  // New top-level `db` group for the migration checker.
+  ['db-check-commands', registerDbCheckCommands],
   ['slice-commands', registerSliceCommands],
   ['sop-commands', registerSopCommands],
   ['feedback-commands', registerFeedbackCommands],

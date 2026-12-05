@@ -100,6 +100,11 @@ export const OWNER_SKILL_ENTRIES: readonly OwnerSkillEntry[] = [
   { prefix: 'design/fidelity/', skill: 'peaks-rd' },
   { prefix: 'ui/', skill: 'peaks-ui' },
   { prefix: 'rd/', skill: 'peaks-rd' },
+  // P4 (`api-db-standards`): the API contract summary and the DB schema summary
+  // are written by the RD role as part of the implementation contract, so the
+  // skill that produces them is `peaks-rd`.
+  { prefix: 'api/', skill: 'peaks-rd' },
+  { prefix: 'db/', skill: 'peaks-rd' },
   // The third-party review is the REVIEWER's artifact, not RD's: the prereq
   // that demands it names the skill that writes it ("v2.14.0 G4 third-party
   // reviewer (peaks-reviewer skill)"). The `rd/` row above is a DIRECTORY

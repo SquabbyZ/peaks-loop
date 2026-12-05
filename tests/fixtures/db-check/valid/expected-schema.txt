@@ -1,0 +1,6 @@
+index:idx_orders_user_id[user_id]
+index:idx_users_created_at_id[created_at,id]
+index:uq_users_email[email]
+table:orders[id,user_id,total_cents,status,created_at,updated_at]
+table:schema_migrations[version,filename,checksum,applied_at]
+table:users[id,email,display_name,status,is_admin,metadata,schema_version,created_at,updated_at]
