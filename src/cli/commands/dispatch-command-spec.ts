@@ -39,18 +39,26 @@ function parseAppliedCriteria(value: string): readonly string[] | undefined {
   return ids.length > 0 ? ids : undefined;
 }
 
+function applyDispatchPromptOptions(command: Command): Command {
+  return command
+    .option(
+      '--prompt <text>',
+      'the prompt to send to the sub-agent (required unless --from-dag or --prompt-file is provided)'
+    )
+    .option(
+      '--prompt-file <path>',
+      'read the prompt (multi-line/large allowed) from a UTF-8 file; mutually exclusive with --prompt'
+    );
+}
+
 function applyDispatchInputOptions(command: Command): Command {
-  return (
+  return applyDispatchPromptOptions(
     command
       // 2.7.0 slice-dag-dispatcher MVP: --prompt is required ONLY when --from-dag is NOT
       // supplied. Previously this was `.requiredOption('--prompt')`, which blocked
       // `dispatch --from-dag <file>` calls because commander.js validates
       // `.requiredOption` before the action handler runs. The mutual-exclusion
       // check is enforced below in the action body (--prompt XOR --from-dag).
-      .option(
-        '--prompt <text>',
-        'the prompt to send to the sub-agent (required unless --from-dag is provided)'
-      )
       .option(
         '--prompt-length <bytes>',
         'DOGFOOD ONLY: synthesize a prompt of this size (overrides --prompt content for size only; content is "x" repeated)'

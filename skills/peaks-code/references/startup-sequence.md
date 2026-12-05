@@ -63,6 +63,21 @@ The CLI is a **recorder + gate** for job-shape (the LLM judges). LLM calls `peak
 
 PreToolUse hook on `peaks code gate-step-08`; size-fear ban on `peaks code emit-handoff`; forced auto-compact from ≥ 0.80 (`auto-fire`, every mode); on-disk slice progress via `peaks job checkpoint` (canonical reader `peaks job progress --job-id <jid>`). Full mechanics (judgement criteria, hook table, backup-regex rationale, hook wiring) at `step-0-8-gate.md`.
 
+### Peaks-Loop Step 0.9 — Unformed need → peaks-idea (BLOCKING gate)
+
+Before Step 1 mode selection, judge whether the incoming request is a **formed requirement**.
+A formed requirement names what to change and where; an unformed one is a raw idea, a single
+sentence, a doc link, or a "要不要做" question.
+
+- **Unformed → dispatch `peaks-idea`** (full discovery) or `peaks-race-idea` (one-requirement
+  triage) and continue only from its brief. `peaks-prd` then reads that brief instead of
+  re-deriving it.
+- **Formed → continue** to Step 1.
+- The gate may be skipped ONLY when the LLM records the reason in one natural-language line for
+  the session. A silent skip is not a skip: state which signal made the request "formed" (an
+  existing PRD/brief, a precise file+change, or an explicit user framing). The person never types
+  a CLI verb — the LLM runs every command.
+
 ### Peaks-Loop Step 0.81 — per-slice 收尾
 
 After commit: `peaks job checkpoint --slice-id <rid> --state done --commit-sha $(git rev-parse HEAD)` → `peaks job status` → loop (remaining>0 → Step 1; ==0 → Step 8/9/10/11; blocked → Step 0.85).

@@ -53,6 +53,8 @@ export const PROMPT_LIMIT_BYTES = 256 * 1024;
 
 export type DispatchOptions = {
   prompt?: string;
+  /** Read the prompt from this UTF-8 file (multi-line/large); mutually exclusive with `prompt`. */
+  promptFile?: string;
   promptLength?: string;
   requestId?: string;
   sessionId?: string;

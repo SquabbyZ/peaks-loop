@@ -241,7 +241,7 @@ describe('peaks api check', () => {
   it('when several documents are discoverable without --doc, should exit 2 and list them', async () => {
     // given: a project root with two OpenAPI documents
     // when: the checker runs with no explicit path
-    // then: the ambiguity is unevaluable and both candidates are named
+    // then: the ambiguity is a named unevaluable code and both candidates are named
     const root = ws().path;
     mkdirSync(join(root, 'docs'), { recursive: true });
     copyFileSync(VALID, join(root, 'openapi.yaml'));
@@ -250,7 +250,7 @@ describe('peaks api check', () => {
     const { exitCode, parsed } = await runJson(root, ['api', 'check']);
 
     expect(exitCode).toBe(2);
-    expect(parsed.code).toBe('API_CHECK_UNEVALUABLE');
+    expect(parsed.code).toBe('API_CHECK_AMBIGUOUS_DOCUMENT');
     expect(parsed.data.candidates).toHaveLength(2);
   });
 

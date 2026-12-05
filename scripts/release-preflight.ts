@@ -14,6 +14,11 @@
  *
  * A layer that could not prove anything (no visible tag, a git failure) is
  * reported and exits 1 — never silently green.
+ *
+ * F40 (G31): a second leg compares the tracked in-scope population against
+ * `.peaks/lint/gate-baseline.json`'s `files` rows. A tracked file the baseline
+ * does not name exits 1 here, before the tag, with both counts; a clean
+ * population exits 0. It runs no test and writes nothing.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -24,6 +29,7 @@ import {
   runReleasePreflight,
   type ReleasePreflightVerdict
 } from '../src/services/release/release-preflight.js';
+import { runCensusCheck } from './release-preflight-census.js';
 
 /** The explicit `--project <path>` / `--project=<path>` value, or `undefined`. */
 function readProjectFlag(argv: readonly string[]): string | undefined {
@@ -115,10 +121,34 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
+  // F40: the census leg runs BEFORE the tag exists. A tracked file the baseline
+  // does not name makes the whole-repo gate red from that commit onward, and the
+  // version layer below says nothing about it. It reads git + the baseline and
+  // writes nothing.
+  const census = runCensusCheck({ projectRoot });
+  if (census.skipped) {
+    console.log(`release:preflight census skipped — ${census.message}`);
+  } else {
+    console.log(
+      `release:preflight census — tracked in-scope ${census.trackedCount}, baseline rows ${census.baselineCount}`
+    );
+    if (census.ok) {
+      console.log('release:preflight census OK — every tracked in-scope file has a baseline row.');
+    } else {
+      console.error(`release:preflight BLOCKED — census population mismatch: ${census.message}`);
+      console.error(
+        '  Stage the new files, regenerate the baseline (`node .husky/peaks-gate-baseline.mjs`), and retry; nothing was written.'
+      );
+    }
+  }
   const verdict = runReleasePreflight({ projectRoot });
   const tag = describeTag(verdict.previousTag);
   console.log(`release:preflight — ${verdict.packages.length} publishable manifest(s) vs ${tag}`);
   printRows(verdict, tag);
+  if (!census.ok) {
+    process.exitCode = 1;
+    return;
+  }
   if (verdict.ok) {
     console.log(`release:preflight OK — every publishable manifest is bumped above ${tag}.`);
     process.exitCode = 0;

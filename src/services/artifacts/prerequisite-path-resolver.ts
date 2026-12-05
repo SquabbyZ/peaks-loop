@@ -14,7 +14,11 @@ import { existsSync, readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { pathExists } from 'peaks-loop-shared/fs';
 
-import { NUMBERED_PREFIX_RE, slugifyDescription } from '../../shared/incrementing-number.js';
+import {
+  NUMBERED_PREFIX_RE,
+  requestIdFromFileName,
+  slugifyDescription
+} from '../../shared/incrementing-number.js';
 import { tryGetSessionDir } from '../session/getSessionDir.js';
 import type { ArtifactPrerequisite } from './artifact-prerequisites.js';
 
@@ -23,6 +27,25 @@ export function resolvePrerequisitePath(
   requestId: string
 ): string {
   return prerequisite.relativePath.replace('<rid>', requestId);
+}
+
+/**
+ * The on-disk artifact for `requestId` in `dir`, tolerating both spellings the
+ * request writer can produce: the legacy bare `<rid>.md` and the numbered
+ * `NNN-<slug>.md`. The id is compared by the ONE rule that owns the prefix
+ * (`requestIdFromFileName`), so a reader cannot drift from the writer.
+ *
+ * Returns the matched absolute path, or null when the directory holds neither.
+ * This is the shared request resolver the sync callers use (`prd check-blocks`
+ * among them); the async prerequisite tiers above read the same naming rule.
+ */
+export function artifactPathByRequestId(dir: string, requestId: string): string | null {
+  const exact = join(dir, `${requestId}.md`);
+  if (existsSync(exact)) return exact;
+  if (!existsSync(dir)) return null;
+  const slug = slugifyDescription(requestId);
+  const match = readdirSync(dir).find((entry) => requestIdFromFileName(entry) === slug);
+  return match === undefined ? null : join(dir, match);
 }
 
 /**
@@ -37,11 +60,7 @@ export function artifactExistsByRequestId(
   relativeDir: string,
   requestId: string
 ): boolean {
-  const dir = join(sessionDir, relativeDir);
-  if (existsSync(join(dir, `${requestId}.md`))) return true;
-  if (!existsSync(dir)) return false;
-  const suffix = `-${requestId}.md`;
-  return readdirSync(dir).some((entry) => entry.endsWith(suffix));
+  return artifactPathByRequestId(join(sessionDir, relativeDir), requestId) !== null;
 }
 
 /** The two session-root tiers the resolver probes: the canonical session home

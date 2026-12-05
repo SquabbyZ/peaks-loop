@@ -184,7 +184,8 @@ describe('Scenario: render — the RD template asks for the declaration', () => 
   it('when the RD template is rendered, should carry the Changed paths section', () => {
     // given: the RD template's own inputs
     // when: the template is rendered
-    // then: the section is there, with one placeholder line under it
+    // then: the declaration switch is present, and no unfilled placeholder ships
+    //       with it (the pristine template must be lint-clean — F22)
     const root = makeRoot();
 
     const body = renderTemplate('rd', 'rid-a', SESSION_ID, SESSION_ID, '2026-10-24T00:00:00.000Z', {
@@ -193,7 +194,7 @@ describe('Scenario: render — the RD template asks for the declaration', () => 
     });
 
     expect(body).toContain('## Changed paths');
-    expect(body).toContain('changedPath: <path>');
+    expect(body).not.toContain('changedPath: <path>');
   });
 
   it('when the PRD template is rendered, should not carry the section', () => {
@@ -215,12 +216,11 @@ describe('Scenario: render — the RD template asks for the declaration', () => 
   });
 });
 
-describe('Scenario: a11y — an unfilled declaration is refused by the lint', () => {
-  it('when the rendered RD still carries the placeholder, should the lint refuse it', async () => {
+describe('Scenario: a11y — the pristine template passes and an unfilled row is refused', () => {
+  it('when the pristine RD template is linted, should pass (F22)', async () => {
     // given: a pristine RD artifact, exactly as the template emitted it
     // when: the artifact is linted
-    // then: the unfilled placeholder is named, so an RD cannot leave draft
-    //       without declaring what it changed
+    // then: no unfilled placeholder ships with the template
     const root = makeRoot();
     const body = renderTemplate('rd', 'rid-a', SESSION_ID, SESSION_ID, '2026-10-24T00:00:00.000Z', {
       requestType: 'docs',
@@ -236,6 +236,29 @@ describe('Scenario: a11y — an unfilled declaration is refused by the lint', ()
     });
 
     expect(report).not.toBeNull();
+    expect(report?.ok).toBe(true);
+    expect(report?.findings).toEqual([]);
+  });
+
+  it('when a writer adds an unfilled declared path, should the lint still refuse it', async () => {
+    // given: the pristine artifact plus a hand-added `changedPath: <path>` row
+    // when: the artifact is linted
+    // then: the unchanged placeholder rule names it
+    const root = makeRoot();
+    const body =
+      renderTemplate('rd', 'rid-a', SESSION_ID, SESSION_ID, '2026-10-24T00:00:00.000Z', {
+        requestType: 'docs',
+        projectRoot: root
+      }) + '\nchangedPath: <path>\n';
+    writeArtifact(root, '001-rid-a.md', body);
+
+    const report = await lintRequestArtifact({
+      projectRoot: root,
+      role: 'rd',
+      requestId: 'rid-a',
+      sessionId: SESSION_ID
+    });
+
     const findings = report?.findings ?? [];
     expect(findings.some((finding) => finding.text.startsWith('changedPath:'))).toBe(true);
     expect(report?.ok).toBe(false);

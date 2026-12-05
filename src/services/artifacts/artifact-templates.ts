@@ -148,12 +148,14 @@ ${renderTypeLine(requestType)}
     RD_TEMPLATE_BODY +
     // The rid's OWN changed paths, one per line, machine-readable. The
     // declared-type rule judges THIS set instead of the whole working tree
-    // (which blamed a docs rid for another slice's src change), and the
-    // `<path>` placeholder is what the body lint refuses while it is unfilled —
-    // so an RD that never declared its paths cannot leave `draft`.
+    // (which blamed a docs rid for another slice's src change). The heading is
+    // the declaration switch read by the changed-paths claims reader; an empty
+    // section is a declaration of "nothing touched", and the anti-lie fallback
+    // still refuses unclaimed product-source changes. The section is lint-clean
+    // at init (F22) — the writer fills the concrete `changedPath:` rows.
     `## Changed paths
 
-changedPath: <path>
+<!-- Add one line per changed file: changedPath: followed by the path -->
 
 ` +
     `## Handoff

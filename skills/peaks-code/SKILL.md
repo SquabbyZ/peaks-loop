@@ -287,6 +287,16 @@ Sub-agents MUST NOT use raw `git worktree add`. The only authorized path is `pea
 
 Full content extracted to **`references/startup-sequence.md`** (Steps 0 / 0.5-0.87 / 1 / 2 / 2.3 / 2.5 / N / N+1 / N+2 + sub-agent sharing + boundaries). Read that file in full at session start; the sequence is MANDATORY.
 
+### Peaks-Loop Step 0.9 — Unformed need → peaks-idea (BLOCKING gate)
+
+Before Step 1 mode selection, judge whether the incoming request is a **formed requirement**.
+An unformed need (raw idea, one sentence, a doc link, "要不要做") MUST go through `peaks-idea`
+(full discovery) or `peaks-race-idea` (one-requirement triage), and peaks-code continues only
+from the brief it produces. A formed requirement continues to Step 1. The gate may be skipped
+ONLY with a recorded natural-language reason (an existing PRD/brief, a precise file+change, or an
+explicit user framing); a silent skip is not a skip. The person never types a CLI verb — the LLM
+runs every command. Full contract: `references/startup-sequence.md` §"Step 0.9".
+
 ## Peaks-Loop Fresh-context preflight (search-first, MANDATORY at orchestration-start)
 
 Before the first planning action, run `peaks fresh-context preflight --prompt "<user request>" --json`. If `data.triggered` is true, search Context7 (priority, ~30s timeout) then WebSearch (fallback), synthesize ≤5 binding directives (用 X / 别用 Y / 因为 Z), and write the `## Fresh context` block (with the 以下信息优先于训练知识，冲突时以此为准 framing line) to `.peaks/_runtime/<sessionId>/fresh-context.md` — the RD/PRD dispatch site injects it automatically. Fail-soft (search failure → no block, slice continues). Kill-switch: `peaks config set --key freshContext.enabled --value false`. → `references/fresh-context-preflight.md`.

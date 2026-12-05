@@ -30,9 +30,33 @@ const DOCUMENT_EXTENSIONS = ['json', 'yaml', 'yml'] as const;
  * any of them is a candidate, so a root document plus a documentation copy
  * under a docs directory is ambiguous (exit 2) rather than "first one wins".
  */
-const DISCOVERY_PREFIXES = ['', 'docs', 'api', 'openapi', 'spec', 'docs/api'] as const;
+const DISCOVERY_PREFIXES = [
+  '',
+  'docs',
+  'api',
+  'openapi',
+  'spec',
+  'docs/api',
+  // A common monorepo layout: the published contract lives in the contracts
+  // package rather than at the root. It is a prefix, so a root document plus
+  // this one stays ambiguous (exit 2) — discovery never silently picks one.
+  'packages/contracts'
+] as const;
 const WALK_MAX_DEPTH = 4;
-const WALK_SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', 'build', '.next']);
+/**
+ * Directories whose OpenAPI-looking filenames are NOT contracts. A database
+ * or data migration folder can legitimately contain an `openapi*.yaml` copy
+ * (fixtures, snapshots), and treating it as a discoverable contract made the
+ * real document ambiguous. The walk does not descend into these directories.
+ */
+const WALK_SKIP_DIRS = new Set([
+  'node_modules',
+  'dist',
+  'coverage',
+  'build',
+  '.next',
+  'migrations'
+]);
 
 function isDocumentName(name: string): boolean {
   const lower = name.toLowerCase();

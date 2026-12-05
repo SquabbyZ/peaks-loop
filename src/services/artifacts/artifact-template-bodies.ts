@@ -72,20 +72,20 @@ export const RD_TEMPLATE_BODY = `## Red-line scope
 
 ## Standards preflight
 
-- peaks standards init/update --project <path> --dry-run output paths and status
+- peaks standards init/update output paths and status (run with --dry-run first)
 - planned application: apply | review-only | blocked
 
 ## OpenSpec linkage (when openspec/ exists)
 
-- change-id: <openspec change id>
-- entry validate: peaks openspec validate <change-id> data.valid status
-- to-rd projection: peaks openspec to-rd <change-id> artifact path
+- change-id: record the openspec change id
+- entry validate: run \`peaks openspec validate <change-id>\`, record data.valid
+- to-rd projection: run \`peaks openspec to-rd <change-id>\`, record the artifact path
 - exit validate (after implementation): status
 
 ## Coverage status
 
-- current total UT coverage: <percent>
-- new/changed code coverage: <percent>
+- current total UT coverage: record the measured percentage
+- new/changed code coverage: record the measured percentage
 - gate verdict: pass | legacy-accepted | blocked
 
 ## Slice contract

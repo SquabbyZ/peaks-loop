@@ -24,6 +24,7 @@ import {
 import { collectInitEnvelope } from './init-actions.js';
 import { buildInitEnvelopeData } from './init-envelope.js';
 import { reportWorkspaceInitFailure } from './init-failures.js';
+import { recordProjectSession } from '../../../services/workspace/multi-project-registry.js';
 import type { WorkspaceInitOptions } from './init-options.js';
 
 // Published import paths preserved: `workspace-commands.ts` (and tests) import
@@ -77,6 +78,10 @@ async function runWorkspaceInit(options: WorkspaceInitOptions, io: ProgramIO): P
       projectScanError: scan.error
     };
     const parts = await collectInitEnvelope(ctx);
+    // F3 (G29): a session id is project-scoped; name the other projects instead
+    // of minting a second id silently. Best-effort — never blocks init.
+    const multiProject = recordProjectSession({ projectRoot, sessionId });
+    if (multiProject !== null) parts.warnings.push(multiProject.message);
     printResult(
       io,
       ok(

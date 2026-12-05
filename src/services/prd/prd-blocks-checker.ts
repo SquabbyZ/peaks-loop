@@ -15,9 +15,14 @@
  * the prd stage (the principle: 质量杠杆前置到 prd).
  */
 
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defaultStateRoot } from 'peaks-loop-workspace-runtime';
+import { artifactPathByRequestId } from '../artifacts/prerequisite-path-resolver.js';
+
+/** Stable outcome codes the CLI surfaces in `--json` (one per state, never a pass on absence). */
+export type PrdBlocksCode =
+  'PRD_BLOCKS_OK' | 'PRD_ARTIFACT_NOT_FOUND' | 'PRD_ARTIFACT_UNREADABLE' | 'PRD_BLOCKS_INCOMPLETE';
 
 export interface PrdBlockFinding {
   /** Block identifier (1-4). */
@@ -39,6 +44,8 @@ export interface PrdBlocksReport {
   readonly projectRoot: string;
   /** Path to the artifact. */
   readonly artifactPath: string;
+  /** Stable outcome code for `--json` consumers. */
+  readonly code: PrdBlocksCode;
   /** Whether this is a fork project (controls block 4 required flag). */
   readonly isFork: boolean;
   /** Findings for each of the 4 blocks. */
@@ -86,25 +93,33 @@ const MIN_CONTENT_LENGTH = 50;
  * is the reader the runtime-layout registry points at for that entry.
  */
 const PRD_RUNTIME_DIR = 'prd';
+const PRD_REQUESTS_DIR = 'requests';
 
+/**
+ * Resolve the PRD artifact for `requestId` through the shared request resolver.
+ *
+ * The writer names an artifact `NNN-<slug>.md` (`request init`) while older
+ * sessions carry the bare `<rid>.md`; `artifactPathByRequestId` accepts both by
+ * the ONE naming rule, so a numbered artifact is no longer reported absent.
+ * Candidate directories are the historical non-session `prd/requests/` home,
+ * the removed change-id tier, and every session home under `.peaks/_runtime/`.
+ */
 export function findPrdArtifact(projectRoot: string, requestId: string): string | null {
   const stateRoot = defaultStateRoot(projectRoot);
-  // Look under .peaks/_runtime/<session>/prd/requests/<rid>.md
-  // Use the first hit (the most common layout is single-session).
-  const candidates = [
-    join(stateRoot, PRD_RUNTIME_DIR, 'requests', `${requestId}.md`),
-    join(stateRoot, 'change', requestId, PRD_RUNTIME_DIR, 'requests', `${requestId}.md`)
+  const candidateDirs = [
+    join(stateRoot, PRD_RUNTIME_DIR, PRD_REQUESTS_DIR),
+    join(stateRoot, 'change', requestId, PRD_RUNTIME_DIR, PRD_REQUESTS_DIR)
   ];
-  for (const c of candidates) {
-    if (existsSync(c)) return c;
-  }
-  // Fall back to a glob-like search through .peaks/_runtime/*/prd/requests/.
-  if (!existsSync(stateRoot)) return null;
-  for (const sessionOrChange of readdirSync(stateRoot)) {
-    for (const sub of ['prd/requests', 'change']) {
-      const dir = join(stateRoot, sessionOrChange, sub, requestId);
-      if (existsSync(dir) && statSync(dir).isFile()) return dir;
+  if (existsSync(stateRoot)) {
+    for (const entry of readdirSync(stateRoot, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        candidateDirs.push(join(stateRoot, entry.name, PRD_RUNTIME_DIR, PRD_REQUESTS_DIR));
+      }
     }
+  }
+  for (const dir of candidateDirs) {
+    const found = artifactPathByRequestId(dir, requestId);
+    if (found !== null) return found;
   }
   return null;
 }
@@ -131,6 +146,7 @@ export function checkPrdBlocks(projectRoot: string, requestId: string): PrdBlock
     return {
       projectRoot,
       artifactPath: '(not found)',
+      code: 'PRD_ARTIFACT_NOT_FOUND',
       isFork: false,
       findings: BLOCK_HEADINGS.map((h) => ({
         block: h.block,
@@ -143,7 +159,29 @@ export function checkPrdBlocks(projectRoot: string, requestId: string): PrdBlock
       ok: false
     };
   }
-  const body = readPrdArtifact(artifactPath);
+  let body: string;
+  try {
+    body = readPrdArtifact(artifactPath);
+  } catch {
+    // An artifact that exists but cannot be read is NOT a pass and NOT an
+    // absent file: the reader gets its own stable code so the two repair
+    // paths stay distinguishable.
+    return {
+      projectRoot,
+      artifactPath,
+      code: 'PRD_ARTIFACT_UNREADABLE',
+      isFork: detectForkProject(projectRoot),
+      findings: BLOCK_HEADINGS.map((h) => ({
+        block: h.block,
+        name: h.name,
+        required: h.requiredByDefault,
+        present: false,
+        content: null,
+        issues: [`PRD artifact could not be read: ${artifactPath}`]
+      })),
+      ok: false
+    };
+  }
   const isFork = detectForkProject(projectRoot);
   const findings: PrdBlockFinding[] = BLOCK_HEADINGS.map((h) => {
     const required = h.requiredByDefault || (h.block === 4 && isFork);
@@ -193,5 +231,12 @@ export function checkPrdBlocks(projectRoot: string, requestId: string): PrdBlock
     };
   });
   const ok = findings.every((f) => f.issues.length === 0);
-  return { projectRoot, artifactPath, isFork, findings, ok };
+  return {
+    projectRoot,
+    artifactPath,
+    code: ok ? 'PRD_BLOCKS_OK' : 'PRD_BLOCKS_INCOMPLETE',
+    isFork,
+    findings,
+    ok
+  };
 }

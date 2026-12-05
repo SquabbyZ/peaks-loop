@@ -46,17 +46,22 @@ export function registerPrdBlocksCommands(program: Command, io: ProgramIO): void
     const report = checkPrdBlocks(projectRoot, requestId);
     printResult(
       io,
-      ok(
-        'prd.check-blocks',
-        report,
-        [],
-        report.ok
-          ? []
-          : [
-              'Fix the missing / too-short required blocks above.',
-              'The 12 Gaps positioning memory: prd design quality is the only lever — execution layer does not add quality.'
-            ]
-      ),
+      {
+        ...ok(
+          'prd.check-blocks',
+          report,
+          [],
+          report.ok
+            ? []
+            : [
+                'Fix the missing / too-short required blocks above.',
+                'The 12 Gaps positioning memory: prd design quality is the only lever — execution layer does not add quality.'
+              ]
+        ),
+        // A stable code per outcome, so `--json` consumers can branch on the
+        // state without parsing findings. `PRD_BLOCKS_OK` is the only pass.
+        code: report.code
+      },
       opts.json ?? false
     );
     if (!report.ok) {

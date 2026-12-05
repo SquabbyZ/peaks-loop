@@ -61,19 +61,40 @@ const CHECK_HELP = [
   'Exit codes:',
   '  0  no violations / no breaking changes',
   '  1  violations / breaking changes found',
-  '  2  a document could not be evaluated (API_CHECK_UNEVALUABLE)',
+  '  2  a document could not be evaluated (API_CHECK_UNEVALUABLE); two or more',
+  '     discoverable documents is API_CHECK_AMBIGUOUS_DOCUMENT (also exit 2)',
   '',
   'Default document discovery (when neither <doc> nor --doc is given):',
   '  1. openapi|swagger .json/.yaml/.yml under the project root',
-  '  2. the same names under docs/, api/, openapi/, spec/, docs/api/',
+  '  2. the same names under docs/, api/, openapi/, spec/, docs/api/, packages/contracts/',
   '  3. a depth-4 walk for openapi*.{json,yaml,yml} and *.openapi.{json,yaml,yml}',
-  '  More than one match is unevaluable (exit 2); name one explicitly.'
+  '     (a migrations/ directory is skipped)',
+  '  More than one match is unevaluable (exit 2); name one explicitly with --doc.'
 ].join('\n');
 
 const UNEVALUABLE_NEXT_ACTION =
   'Name an OpenAPI 3.0/3.1 JSON or YAML document explicitly, or keep exactly one discoverable under the project root.';
+const AMBIGUOUS_NEXT_ACTION =
+  'Pass --doc <path> (or the positional argument) to name exactly one document.';
+const AMBIGUOUS_DOCUMENT_CODE = 'API_CHECK_AMBIGUOUS_DOCUMENT';
 const DIFF_NEXT_ACTION =
   'Move the breaking change behind a new major version, or keep the old shape additive for the current one.';
+
+/**
+ * The public code for an unevaluable run: a named ambiguity keeps its own
+ * stable code so a caller can branch on "two documents" without parsing the
+ * message; every other unevaluable reason keeps the published
+ * `API_CHECK_UNEVALUABLE` code. Exit status stays 2 for both.
+ */
+function unevaluableCode(error: ApiCheckInputError): string {
+  return error.reason === 'AMBIGUOUS_DOCUMENTS' ? AMBIGUOUS_DOCUMENT_CODE : error.code;
+}
+
+function unevaluableNextActions(error: ApiCheckInputError): string[] {
+  return error.reason === 'AMBIGUOUS_DOCUMENTS'
+    ? [AMBIGUOUS_NEXT_ACTION, UNEVALUABLE_NEXT_ACTION]
+    : [UNEVALUABLE_NEXT_ACTION];
+}
 
 type CheckOptions = {
   doc?: string;
@@ -129,7 +150,7 @@ function reportUnevaluable(
       io,
       fail(
         'api.check',
-        error.code,
+        unevaluableCode(error),
         error.message,
         {
           document: { file: documentFile },
@@ -140,13 +161,13 @@ function reportUnevaluable(
           rulesEvaluated: null,
           candidates: error.candidates
         },
-        [UNEVALUABLE_NEXT_ACTION]
+        unevaluableNextActions(error)
       ),
       true
     );
   } else {
-    io.stderr(`${error.code}: ${error.message}`);
-    io.stderr(`- ${UNEVALUABLE_NEXT_ACTION}`);
+    io.stderr(`${unevaluableCode(error)}: ${error.message}`);
+    for (const action of unevaluableNextActions(error)) io.stderr(`- ${action}`);
   }
   process.exitCode = 2;
 }
