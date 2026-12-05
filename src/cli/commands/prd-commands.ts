@@ -122,7 +122,8 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
       const gateEvidence = await deriveGateEvidenceForRequest({
         projectRoot,
         sessionId: options.sid,
-        requestId: options.rid
+        requestId: options.rid,
+        handoffVersion: version
       });
       const handoff = initHandoff({
         requestId: options.rid,

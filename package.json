@@ -1,6 +1,6 @@
 {
   "name": "peaks-loop",
-  "version": "4.6.5",
+  "version": "4.6.6",
   "description": "Loop Engineering CLI — workflow primitive / loop guards / evaluators / slice orchestration",
   "author": "SquabbyZ",
   "keywords": [
@@ -151,6 +151,8 @@
     "dogfood:sediment": "bash scripts/dogfood-sediment-cycle.sh",
     "prepare": "husky",
     "lint": "node ./scripts/lint/run-lint.mjs",
+    "lint:report": "node ./scripts/lint/run-lint.mjs --report",
+    "release:preflight": "node node_modules/tsx/dist/cli.mjs scripts/release-preflight.ts",
     "format:check": "prettier --check \"src/**/*.{ts,mts,mjs,js}\" \"tests/**/*.{ts,mts,mjs,js}\" \"packages/**/*.{ts,mts,mjs,js}\" \"scripts/**/*.{ts,mts,mjs,js}\"",
     "format": "prettier --write \"src/**/*.{ts,mts,mjs,js}\" \"tests/**/*.{ts,mts,mjs,js}\" \"packages/**/*.{ts,mts,mjs,js}\" \"scripts/**/*.{ts,mts,mjs,js}\"",
     "gate:staged": "node .husky/peaks-gate.mjs staged",

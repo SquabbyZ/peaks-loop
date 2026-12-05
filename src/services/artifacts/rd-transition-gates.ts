@@ -37,6 +37,7 @@ import {
   type RequestArtifactState
 } from './request-artifact-state-helpers.js';
 import {
+  isGitWorkTree,
   readGitChangeSet,
   type ChangedFiles,
   type GitChangeSet
@@ -61,6 +62,7 @@ import {
   rdGateRecorder,
   type RdGateRecorder
 } from './rd-gate-event.js';
+import { skipGatesOutsideGitRepo } from './rd-transition-git-skip.js';
 
 export type RdGatePhase = 'implemented' | 'qa-handoff' | 'handed-off';
 
@@ -268,8 +270,9 @@ export function runRdTransitionGates(options: {
     declaredType: options.declaredType
   });
   const judged = isToolingOnlyDeclaredType(options.declaredType);
-  if (options.allowIncomplete) {
-    return reportBypass(record, options.phase, judged);
+  if (options.allowIncomplete) return reportBypass(record, options.phase, judged);
+  if (isGitWorkTree(options.projectRoot) === false) {
+    return skipGatesOutsideGitRepo(record, options.phase, judged);
   }
   if (!judged) {
     // The size ratchet still runs at implemented; the type rule is a no-op here.

@@ -201,6 +201,28 @@ export function readChangedFiles(
 }
 
 /**
+ * Whether `projectRoot` is inside a git work tree: `true`, `false` when git
+ * says this is not a repository at all, or `null` when git could not be asked
+ * (no binary, an unreadable/corrupt repository).
+ *
+ * The distinction is the whole point: a NON-REPOSITORY has no diff to measure,
+ * so the caller may skip with a named warning, while an UNREADABLE git must
+ * keep failing closed — "cannot read the diff" is not "nothing changed". The
+ * probe is `git rev-parse --is-inside-work-tree`, the only question that
+ * answers "is there a work tree here" rather than "did a git command fail".
+ */
+export function isGitWorkTree(projectRoot: string): boolean | null {
+  const probe = spawnSync('git', ['-C', projectRoot, 'rev-parse', '--is-inside-work-tree'], {
+    encoding: 'utf8',
+    windowsHide: true
+  });
+  if (probe.error !== undefined && probe.error !== null) return null;
+  if (probe.status === 0) return (probe.stdout ?? '').trim() === 'true';
+  const stderr = probe.stderr ?? '';
+  return /not a git repository/i.test(stderr) ? false : null;
+}
+
+/**
  * Whether `git cat-file -e` could resolve `<baseRef>:<file>`, i.e. whether the
  * probe EXITED ZERO. What a non-zero exit actually measures is wider than "the
  * ref has no such path": a bad or unreadable ref (a misspelled name, or `HEAD~1`

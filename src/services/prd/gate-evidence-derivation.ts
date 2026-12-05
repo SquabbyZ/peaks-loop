@@ -81,6 +81,7 @@ import { getPrerequisitesFor, type RequestType } from '../artifacts/artifact-pre
 import type { UnmetPrerequisite } from '../artifacts/prerequisite-checks.js';
 import { showRequestArtifact } from '../artifacts/request-artifact-service.js';
 import { readHandoffGateEvidence } from './handoff-gate-evidence.js';
+import { declaredHandoffPath } from './handoff-path-resolution.js';
 import { resolveHandoffPath } from './handoff-service.js';
 import { GATE_EVIDENCE_KEYS, type GateEvidence, type GateEvidenceKey } from './handoff-types.js';
 import { PROJECT_SCAN_RELATIVE } from './project-scan-reader.js';
@@ -117,6 +118,8 @@ export function deriveGateEvidence(opts: {
   readonly sessionId: string;
   readonly requestId: string;
   readonly requestType: RequestType;
+  /** n >= 2 makes `prdHandoff` name `handoff-<rid>-v<n>.md`; omitted / 1 keeps v1. */
+  readonly handoffVersion?: number;
 }): GateEvidence {
   const requirements = getPrerequisitesFor('rd', 'qa-handoff', opts.requestType);
   // docs / chore land here: `MINIMAL_TABLE` has no row at that transition, so
@@ -134,7 +137,12 @@ export function deriveGateEvidence(opts: {
     // `<rid>` is the table's own placeholder, resolved the way the table's
     // resolver resolves it, so the declaration names the file the gate looks
     // for.
-    evidence[key] = join(sessionRoot, prerequisite.relativePath.replace('<rid>', opts.requestId));
+    const tablePath = join(sessionRoot, prerequisite.relativePath.replace('<rid>', opts.requestId));
+    const versioned =
+      key === 'prdHandoff'
+        ? declaredHandoffPath(opts.sessionId, opts.requestId, opts.handoffVersion)
+        : null;
+    evidence[key] = versioned ?? tablePath;
   }
   return evidence;
 }
@@ -168,6 +176,7 @@ export async function deriveGateEvidenceForRequest(opts: {
   readonly projectRoot: string;
   readonly sessionId: string;
   readonly requestId: string;
+  readonly handoffVersion?: number;
 }): Promise<GateEvidence | undefined> {
   // propagated, so a caller can tell "this slice has nothing to declare"
   // (artifact missing → `artifact === null` → `requestType === null` →
@@ -190,7 +199,8 @@ export async function deriveGateEvidenceForRequest(opts: {
   return deriveGateEvidence({
     sessionId: opts.sessionId,
     requestId: opts.requestId,
-    requestType
+    requestType,
+    ...(opts.handoffVersion === undefined ? {} : { handoffVersion: opts.handoffVersion })
   });
 }
 

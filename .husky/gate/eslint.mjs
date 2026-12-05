@@ -73,4 +73,4 @@ function runEslint(files) {
   return out;
 }
 
-export { runEslint, classify, isPhantom };
+export { runEslint, classify, isPhantom, COVERAGE_GAP };

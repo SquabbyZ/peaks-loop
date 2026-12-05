@@ -23,7 +23,8 @@ import {
 type PrereqNaOptions = {
   readonly rid: string;
   readonly prereq: string;
-  readonly reason: string;
+  /** Required for a recording; `--withdraw` needs no reason (it removes one). */
+  readonly reason?: string;
   readonly project: string;
   readonly sessionId?: string;
   readonly withdraw?: boolean;
@@ -47,7 +48,7 @@ function refusal({ io, asJson, code, message, data }: Refusal): void {
   printResult(
     io,
     fail('request.prereq-na', code, message, data, [
-      'Pass a non-empty --reason and a relative --prereq path, then retry.'
+      'Pass a relative --prereq path; a recording also needs a non-empty --reason (--withdraw does not).'
     ]),
     asJson
   );
@@ -75,7 +76,7 @@ function printRecorded(
       action: 'recorded',
       rid: options.rid,
       prereq: options.prereq.trim(),
-      reason: options.reason.trim(),
+      reason: options.reason?.trim() ?? '',
       sessionId,
       path: recorded.path,
       entries: recorded.entries
@@ -132,7 +133,7 @@ function runRecord(options: PrereqNaOptions, io: ProgramIO, sessionId: string): 
       sessionId,
       rid: options.rid,
       prereq: options.prereq,
-      reason: options.reason
+      reason: options.reason?.trim() ?? ''
     })
   );
 }
@@ -150,12 +151,16 @@ function runPrereqNa(options: PrereqNaOptions, io: ProgramIO): void {
     });
     return;
   }
-  if (options.reason.trim().length === 0) {
+  // A RECORDING needs the reason; a WITHDRAWAL removes one and has nothing to
+  // explain. The store still enforces a non-empty reason for every entry it
+  // writes (`assertReason`), so this guard only decides which mode needs it.
+  const reason = (options.reason ?? '').trim();
+  if (options.withdraw !== true && reason.length === 0) {
     refusal({
       io,
       asJson,
       code: 'PREREQ_NA_REASON_REQUIRED',
-      message: '--reason must not be empty',
+      message: '--reason must not be empty when recording (it is not needed with --withdraw)',
       data: { rid: options.rid, prereq: options.prereq }
     });
     return;
@@ -184,7 +189,7 @@ export function registerRequestPrereqNaCommand(request: Command, io: ProgramIO):
       .description(DESCRIPTION)
       .requiredOption('--rid <request-id>', 'request id the N/A belongs to')
       .requiredOption('--prereq <path>', 'prerequisite path, e.g. mut/mut-report.json')
-      .requiredOption('--reason <text>', 'why this prerequisite does not apply')
+      .option('--reason <text>', 'why this prerequisite does not apply (required to record)')
       .requiredOption('--project <path>', 'target project root')
       .option('--session-id <session>', 'session the record lands in (default: active session)')
       .option('--withdraw', 'remove a previously recorded N/A')

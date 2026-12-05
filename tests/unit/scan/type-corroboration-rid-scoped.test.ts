@@ -265,12 +265,15 @@ describe('Scenario: render — the two refusals are distinguishable', () => {
 });
 
 describe('Scenario: a11y — an unreadable diff still fails closed', () => {
-  it('when the project root is not a git repository, should refuse as diff-unavailable', () => {
-    // given: a directory that is not a repository
+  it('when the repository has no readable HEAD, should refuse as diff-unavailable', () => {
+    // given: a git repository whose HEAD has no commit — a work tree git can
+    //        locate but cannot diff, as distinct from a directory that is not
+    //        a repository at all (that case SKIPS, by F33)
     // when: the docs rid is judged
     // then: refused as an unreadable diff, not read as an empty one
-    const root = mkdtempSync(join(tmpdir(), 'peaks-rid-scoped-nogit-'));
+    const root = mkdtempSync(join(tmpdir(), 'peaks-rid-scoped-unborn-'));
     roots.push(root);
+    git(root, 'init', '-q');
     writeArtifact(root, RID_A, ['docs/a.md']);
 
     let refused: unknown = null;

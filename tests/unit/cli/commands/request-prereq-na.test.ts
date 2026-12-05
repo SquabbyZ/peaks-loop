@@ -123,6 +123,41 @@ describe('behavior — record, withdraw, and the required reason', () => {
     expect(existsSync(storePath())).toBe(false);
   });
 
+  it('when --withdraw runs without --reason, should remove the record and exit 0', async () => {
+    // given: one recorded N/A whose reason is no longer needed
+    // when: it is withdrawn with no --reason at all
+    // then: the file is gone and the envelope reports the withdrawal
+    const base = ['--rid', RID, '--prereq', MUT, '--project', root, '--session-id', SID, '--json'];
+    await runRequest([...base, '--reason', 'temporary']);
+
+    const text = await runRequest([...base, '--withdraw']);
+
+    expect(JSON.parse(text)).toMatchObject({ ok: true, data: { action: 'withdrawn' } });
+    expect(process.exitCode).toBe(0);
+    expect(existsSync(storePath())).toBe(false);
+  });
+
+  it('when a recording omits --reason entirely, should refuse and write nothing', async () => {
+    // given: no store file and no reason flag
+    // when: the N/A is recorded
+    // then: exit 1 with the stable reason code and no file
+    const text = await runRequest([
+      '--rid',
+      RID,
+      '--prereq',
+      MUT,
+      '--project',
+      root,
+      '--session-id',
+      SID,
+      '--json'
+    ]);
+
+    expect(JSON.parse(text)).toMatchObject({ ok: false, code: 'PREREQ_NA_REASON_REQUIRED' });
+    expect(process.exitCode).toBe(1);
+    expect(existsSync(storePath())).toBe(false);
+  });
+
   it('when --reason is empty, should refuse and write nothing', async () => {
     // given: no store file
     // when: the record is attempted with an empty reason

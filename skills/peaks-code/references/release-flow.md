@@ -29,6 +29,19 @@ One release commit carries all of these:
 
 ## 2. Build before the release commit, and prove `dist` carries the new version
 
+**Run the version preflight BEFORE `pnpm build`.** It compares the root `package.json` and
+every `packages/*/package.json` against the previous release tag and exits 1 naming EVERY
+package that did not move — a root-only bump re-publishes the subpackages unchanged. It
+reuses the release precheck's own `runPackageVersionBumped` layer, so there is no second
+comparator. A comparison it cannot make (no visible release tag) also exits 1; it is never
+reported as safe.
+
+```bash
+pnpm release:preflight
+```
+
+Only when that is green, build:
+
 ```bash
 pnpm build
 ```

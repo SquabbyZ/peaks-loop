@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.6.6 — 2026-12-05
+
+**版本级别**：**patch**（治理批次 2：五项收尾缺陷修复；不改变既有命令的默认行为，v1 路径与真实 git 检查保持不变）。
+
+- **F31 版本化 handoff 的派生证据**：`peaks prd handoff init --version 2` 写出的 `handoff-<rid>-v2.md`，其 `gateEvidence.prdHandoff` 现指向该 v2 文件自身；`--version 1`/省略仍写裸 `handoff-<rid>.md` 且字节不变，其余四个 gateEvidence key 不动。
+- **F32 `pnpm lint` 与门禁同一事实**：默认运行整仓 gate ratchet（复用 `.husky/gate` 的 `judgeFindingsTable`，不复制比较逻辑），未改动仓库上 exit 0、超出 baseline 的新问题 exit 1 并指出文件；逐条 raw 全仓报告改为 `pnpm lint:report`。AGENTS.md 的 lint 说明同步更新。
+- **F33 无 `.git` 目标的转换可用**：`request transition` 在 `git rev-parse --is-inside-work-tree` 明确回答「不是仓库」时跳过 file-size/类型门的 git diff，记录具名 warning `file-size scan skipped: not a git repository` 与 `bypass` 事件；git 缺失或仓库不可读仍 fail-closed，真实 git 仓库的 over-cap 检查不变。
+- **F34 `request prereq-na --withdraw` 不需要 `--reason`**：记录 N/A 仍要求非空 reason（CLI 与 store 双重校验）。
+- **F35 `pnpm release:preflight`**：build 前复用 `runPackageVersionBumped` 逐项比较根包与 `packages/*/package.json` 相对上一 tag 的版本；未递增或无法证明时 exit 1 并列出全部未递增包，全部递增 exit 0。发布清单（`skills/peaks-code/references/release-flow.md`）写明 build 前先跑。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.94、peaks-loop-mut 0.1.108、peaks-loop-shared 0.0.143、peaks-loop-shared-channel 0.0.111、peaks-loop-workspace-runtime 0.0.28。
+
 ## 4.6.5 — 2026-12-05
 
 **版本级别**：**patch**（发布 4.6.4 的治理批次 1 内容；4.6.4 标签存在但未发布到 npm，改用 4.6.5 避免强推共享标签）。

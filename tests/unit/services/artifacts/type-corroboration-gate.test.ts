@@ -46,11 +46,20 @@ function artifactPath(root: string): string {
 }
 
 /** A project with a committed baseline and one RD carrier. `inGit: false`
- *  leaves a bare directory so the enumeration cannot run. */
-function makeProject(options: { type?: string; state?: string; inGit?: boolean }): string {
+ *  leaves a bare directory (no repository at all — F33 skips those);
+ *  `unborn: true` leaves a work tree whose HEAD has no commit, so git locates
+ *  the repository but cannot enumerate a diff. */
+function makeProject(options: {
+  type?: string;
+  state?: string;
+  inGit?: boolean;
+  unborn?: boolean;
+}): string {
   const root = mkdtempSync(join(tmpdir(), 'peaks-type-gate-'));
   roots.push(root);
-  if (options.inGit !== false) {
+  if (options.unborn === true) {
+    git(root, 'init', '-q');
+  } else if (options.inGit !== false) {
     git(root, 'init', '-q');
     git(root, 'config', 'user.email', 'fixture@example.invalid');
     git(root, 'config', 'user.name', 'fixture');
@@ -290,9 +299,11 @@ describe('Scenario: behavior — the extracted size ratchet still refuses throug
 });
 
 describe('Scenario: render/a11y — an unreadable diff refuses through the service', () => {
-  it('when the project is not a git repository, should fail closed with a distinguishable message', async () => {
-    // given: a chore carrier outside any git repository
-    const root = makeProject({ type: 'chore', inGit: false });
+  it('when the repository has no readable HEAD, should fail closed with a distinguishable message', async () => {
+    // given: a chore carrier in a repository whose HEAD has no commit (F33
+    //        skips a directory with no repository at all; an unreadable diff
+    //        still fails closed)
+    const root = makeProject({ type: 'chore', unborn: true });
 
     // when:  the transition runs
     const attempt = transition(root, 'implemented');

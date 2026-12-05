@@ -98,6 +98,19 @@ export function handoffVersionedRelativePath(
   return join('.peaks', '_runtime', sessionId, 'prd', `handoff-${requestId}-v${versionText}.md`);
 }
 
+/** The `prdHandoff` path a capsule at `version` must declare: the versioned
+ *  file for n >= 2, the bare v1 path otherwise. One place owns "which file does
+ *  version N write", so a declaration cannot name a file the writer skipped. */
+export function declaredHandoffPath(
+  sessionId: string,
+  requestId: string,
+  version?: number
+): string {
+  return version !== undefined && version >= 2
+    ? handoffVersionedRelativePath(sessionId, requestId, version)
+    : handoffRelativePath(sessionId, requestId);
+}
+
 /** The prior capsule a versioned handoff supersedes, as a file name. v1 is the
  *  bare `handoff-<rid>.md`, so v2 points there rather than at a `-v1` name no
  *  writer produces; v3+ points at the previous versioned file. */
