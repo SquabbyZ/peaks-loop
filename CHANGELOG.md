@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.6.8 — 2026-12-06
+
+**版本级别**：**patch**（设计治理内容更新：为 peaks-design 与 peaks-race-design 增加动效/交互模式目录与 pattern-budget 指引；不改变既有命令行为）。
+
+- **peaks-design 动效与交互模式目录**：新增 `skills/peaks-design/references/motion-pattern-catalog.md`（60+ 模式，含按页面类型选择、风险红线与审计 worksheet），SKILL 在相应设计阶段引用并给出 pattern-budget 指引；内容策展自共享的 DeepSeek 对话（**AI 生成，仅供参考**，需人工审阅后再采用）。
+- **peaks-race-design 快速参考**：`skills/peaks-race-design/references/design-quick.md` 增加同一目录的 pattern-budget 指引，SKILL 同步指向；快速通道在预算内选用模式，目录不是必须全量套用的清单。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.96、peaks-loop-mut 0.1.110、peaks-loop-shared 0.0.145、peaks-loop-shared-channel 0.0.113、peaks-loop-workspace-runtime 0.0.30。
+
 ## 4.6.7 — 2026-12-06
 
 **版本级别**：**patch**（4.6.6 的替代发布：内容与治理批次 2 的 F31–F35 完全相同，另含 tracked-census 基线刷新；**4.6.6 从未发布到 npm**，其本地 tag 保留不动，4.6.7 是这批内容的首次发布）。
