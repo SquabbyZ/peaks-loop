@@ -46,6 +46,8 @@
 // not this file.
 
 import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 import { countRawLines, normalizePolicyPath } from './file-size-policy.js';
 
@@ -210,16 +212,40 @@ export function readChangedFiles(
  * keep failing closed — "cannot read the diff" is not "nothing changed". The
  * probe is `git rev-parse --is-inside-work-tree`, the only question that
  * answers "is there a work tree here" rather than "did a git command fail".
+ *
+ * LOCALE-INDEPENDENT, in two layers. The probe forces `LC_ALL=C` / `LANG=C` so
+ * git emits its English `not a git repository` text even on a localized host,
+ * and a git that ignores the environment is still read the same way on the
+ * exit-code path. `false` additionally requires that NO `.git` marker sits at
+ * the project root or any ancestor: a corrupt or unreadable repository also
+ * exits non-zero with that same sentence, and calling it "not a repository"
+ * would turn a fail-closed refusal into a skip. Marker present ⇒ `null`.
  */
 export function isGitWorkTree(projectRoot: string): boolean | null {
   const probe = spawnSync('git', ['-C', projectRoot, 'rev-parse', '--is-inside-work-tree'], {
     encoding: 'utf8',
-    windowsHide: true
+    windowsHide: true,
+    env: { ...process.env, LC_ALL: 'C', LANG: 'C' }
   });
   if (probe.error !== undefined && probe.error !== null) return null;
   if (probe.status === 0) return (probe.stdout ?? '').trim() === 'true';
-  const stderr = probe.stderr ?? '';
-  return /not a git repository/i.test(stderr) ? false : null;
+  if (!/not a git repository/i.test(probe.stderr ?? '')) return null;
+  // Non-zero exit AND the repository sentence: a genuinely absent repository
+  // has no `.git` marker anywhere above it, while a corrupt one does.
+  return hasGitMarker(projectRoot) ? null : false;
+}
+
+/** Whether a `.git` entry (a directory, or a worktree/corrupt-repository
+ *  pointer file) exists at `start` or any ancestor. Stops at the filesystem
+ *  root, where `dirname` returns its own path. */
+function hasGitMarker(start: string): boolean {
+  let dir = resolve(start);
+  for (;;) {
+    if (existsSync(join(dir, '.git'))) return true;
+    const parent = dirname(dir);
+    if (parent === dir) return false;
+    dir = parent;
+  }
 }
 
 /**

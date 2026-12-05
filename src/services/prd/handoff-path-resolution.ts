@@ -7,7 +7,7 @@
  * `tests/unit/runtime/no-runtime-input-guard.test.ts` rule D, whose scanned
  * module list now names this file next to `handoff-service.ts`.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { isUnsafePathInput } from '../../shared/path-safety.js';
@@ -134,6 +134,51 @@ export function handoffSupersedesRelativePath(
  * among its siblings' capsules, which would re-open the cross-slice mix-up
  * this scoping exists to close (fail closed, not "some capsule is there").
  */
+/**
+ * The highest `handoff-<rid>-v<n>.md` this slice's writer produced, or `null`
+ * when none is present. Matched against the DIRECTORY LISTING rather than
+ * composed and probed version by version, so the search never enumerates a
+ * numeric range and every accepted entry is a file that really exists under
+ * `prd/`. Only canonical spellings count: a version below 2 (v1 is the bare
+ * name), a leading-zero or non-integer version, a non-safe integer, and an
+ * entry naming another rid are all ignored rather than trusted — the same
+ * fail-closed reading `handoffVersionedRelativePath` takes on the write side.
+ */
+/** The canonical version a `-v<text>.md` suffix names, or `null` when it is
+ *  not one the writer could have produced: a version below 2 (v1 is the bare
+ *  name), a leading-zero spelling, or an unsafe integer. */
+function canonicalHandoffVersion(text: string | undefined): number | null {
+  if (text === undefined) return null;
+  const version = Number(text);
+  if (!Number.isSafeInteger(version) || version < 2 || String(version) !== text) return null;
+  return version;
+}
+
+function highestVersionedHandoff(
+  projectRoot: string,
+  sessionId: string,
+  requestId: string
+): string | null {
+  const prdDir = join(projectRoot, '.peaks', '_runtime', sessionId, 'prd');
+  if (!existsSync(prdDir)) return null;
+  // The escaped rid is matched inside an anchored filename pattern, so the
+  // listing can only ever yield a direct child of `prd/` whose name is this
+  // request's own — a name with a separator or `..` in it cannot match.
+  const escaped = requestId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^handoff-${escaped}-v(\\d+)\\.md$`);
+  let best: { version: number; path: string } | null = null;
+  for (const entry of readdirSync(prdDir)) {
+    const match = pattern.exec(entry);
+    if (match === null) continue;
+    const version = canonicalHandoffVersion(match[1]);
+    if (version === null) continue;
+    if (best === null || version > best.version) {
+      best = { version, path: join(prdDir, entry) };
+    }
+  }
+  return best === null ? null : best.path;
+}
+
 export function resolveHandoffPath(opts: {
   projectRoot: string;
   sessionId: string;
@@ -145,6 +190,13 @@ export function resolveHandoffPath(opts: {
   // the branch that is taken when a caller has NO rid reaches this join only.
   if (isUnsafePathInput(opts.sessionId)) {
     throw new Error(`Invalid session id: ${opts.sessionId} (must be a single path segment)`);
+  }
+  // A versioned capsule SUPERSEDES the bare v1 file, so it is consulted first:
+  // v2-only resolves to v2, and v1+v2 resolves to the highest version rather
+  // than silently reading the stale v1 the table's row names.
+  if (opts.requestId !== undefined) {
+    const versioned = highestVersionedHandoff(opts.projectRoot, opts.sessionId, opts.requestId);
+    if (versioned !== null) return versioned;
   }
   const candidates = [
     ...(opts.requestId !== undefined ? [handoffRelativePath(opts.sessionId, opts.requestId)] : []),

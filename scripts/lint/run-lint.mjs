@@ -39,6 +39,7 @@
 import { execFileSync } from 'node:child_process';
 import { baseline, rel, ROOT } from '../../.husky/gate/context.mjs';
 import { COVERAGE_GAP, isPhantom, runEslint } from '../../.husky/gate/eslint.mjs';
+import { summarizeLintVerdicts } from '../../.husky/gate/findings-table.mjs';
 import { lintFileList } from './lint-file-list.mjs';
 import { evaluateRatchet } from './lint-ratchet.mjs';
 
@@ -91,6 +92,8 @@ function classify(messages) {
   const coverageGap = fatal.length > 0 && fatal.every((m) => COVERAGE_GAP.test(m.message));
   return {
     real,
+    findings: real.length,
+    errors: real.filter((m) => m.severity === 2).length,
     phantom: messages.length - fatal.length - real.length,
     coverageGap,
     syntaxError: fatal.length > 0 && !coverageGap,
@@ -104,7 +107,10 @@ function runRawReport(files) {
     `peaks-lint: RAW FULL REPORT — ${files.length} file(s), no baseline comparison, ` +
       `--no-ignore, ${BATCH} per eslint process.`
   );
-  const totals = { findings: 0, errors: 0, phantom: 0, coverageGapFiles: 0, syntaxErrorFiles: 0 };
+  const linted = [];
+  let phantom = 0;
+  let coverageGapFiles = 0;
+  let syntaxErrorFiles = 0;
   const skipped = [];
   for (let i = 0; i < files.length; i += BATCH) {
     const results = eslintBatch(files.slice(i, i + BATCH));
@@ -115,39 +121,42 @@ function runRawReport(files) {
     for (const result of results) {
       const v = classify(result.messages);
       if (v.coverageGap) {
-        totals.coverageGapFiles++;
+        coverageGapFiles++;
         continue; // a hole is not a lint result
       }
       if (v.syntaxError) {
-        totals.syntaxErrorFiles++;
+        syntaxErrorFiles++;
         console.error(`\n${rel(result.filePath)} cannot be parsed: ${v.fatalMessage}`);
         continue;
       }
       if (v.real.length === 0) continue;
       console.log(`\n${rel(result.filePath)}`);
       for (const m of v.real) {
-        totals.errors += m.severity === 2 ? 1 : 0;
         console.log(
           `  ${m.line}:${m.column}  ${m.severity === 2 ? 'error' : 'warning'}  ${m.message}  ${m.ruleId ?? ''}`.trimEnd()
         );
       }
-      totals.findings += v.real.length;
-      totals.phantom += v.phantom;
+      linted.push({ findings: v.findings, errors: v.errors });
+      phantom += v.phantom;
     }
   }
 
-  const warnings = totals.findings - totals.errors;
-  console.log(`\n✖  ${totals.findings} problems (${totals.errors} errors, ${warnings} warnings)`);
+  // The totals are the shared helper's, not this report's own arithmetic: the
+  // raw path classifies per file and then asks the one summary function for
+  // findings / errors / warnings, so a second sum cannot disagree with it.
+  const totals = summarizeLintVerdicts(linted);
+  console.log(
+    `\n✖  RAW (no baseline comparison): ${totals.findings} problems ` +
+      `(${totals.errors} errors, ${totals.warnings} warnings)`
+  );
 
   // Printed only when non-zero: these are config / coverage numbers, and mixing
   // them into the line above is how a developer ends up "fixing" a rule that does
   // not exist in the pinned plugin.
   const excluded = [
-    totals.phantom > 0 ? `${totals.phantom} phantom-rule finding(s)` : null,
-    totals.coverageGapFiles > 0
-      ? `${totals.coverageGapFiles} file(s) belong to no TS project`
-      : null,
-    totals.syntaxErrorFiles > 0 ? `${totals.syntaxErrorFiles} unparsable file(s)` : null,
+    phantom > 0 ? `${phantom} phantom-rule finding(s)` : null,
+    coverageGapFiles > 0 ? `${coverageGapFiles} file(s) belong to no TS project` : null,
+    syntaxErrorFiles > 0 ? `${syntaxErrorFiles} unparsable file(s)` : null,
     skipped.length > 0 ? `${skipped.length} file(s) eslint reported nothing about` : null
   ].filter((s) => s !== null);
   if (excluded.length > 0) {

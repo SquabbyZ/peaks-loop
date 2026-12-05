@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.6.9 — 2026-12-06
+
+**版本级别**：**patch**（治理批次 3：四项收尾缺陷修复；不改变既有命令的默认行为，v1 handoff 字节与真实 git 检查保持不变）。
+
+- **F36 Gate C 跟随版本化 handoff**：`resolveHandoffPath` 先读取 `prd/` 目录列表并选择该 rid 的最高规范版本 `handoff-<rid>-v<n>.md`，再回退裸 `handoff-<rid>.md`；仅 v2 的请求读取 v2，v1+v2 读取最高版本，只有 v1 时路径与行为不变。版本名必须是安全整数且为规范拼写，非法/越界/他 rid 文件名被忽略，不引入路径穿越。
+- **F37 raw lint 报告复用共享汇总**：`pnpm lint:report` 的标题与汇总均明确标注 `RAW (no baseline comparison)`；findings/errors/warnings 由 `.husky/gate/findings-table.mjs` 的 `summarizeLintVerdicts` 统一生成，`run-lint.mjs` 不再自带第二套汇总算术；比较器仍只有 `judgeFindingsTable`，`pnpm lint` 的 ratchet 语义不变。
+- **F38 无 git 判定与语言无关**：`isGitWorkTree` 以 `LC_ALL=C`/`LANG=C` 调用 `git rev-parse --is-inside-work-tree`，并在“不是仓库”分支增加 `.git` 标记向上查找：无任何标记返回 false（可跳过），存在损坏/不可读仓库标记返回 null（继续 fail-closed），真实仓库返回 true。
+- **F39 发布预检不再依赖 cwd**：`pnpm release:preflight --project <path>` 可从任意目录指向目标仓库；不传时由 `git rev-parse --show-toplevel` 找到包含 cwd 的工作树，找不到则明确报错并提示 `--project`，不再静默比较错误目录。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.97、peaks-loop-mut 0.1.111、peaks-loop-shared 0.0.146、peaks-loop-shared-channel 0.0.114、peaks-loop-workspace-runtime 0.0.31。
+
 ## 4.6.8 — 2026-12-06
 
 **版本级别**：**patch**（设计治理内容更新：为 peaks-design 与 peaks-race-design 增加动效/交互模式目录与 pattern-budget 指引；不改变既有命令行为）。

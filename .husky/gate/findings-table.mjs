@@ -197,6 +197,24 @@ export function judgeLintRow({ file, measured, allowed, compareErrors = false })
   return { failures, improved, counted };
 }
 
+/**
+ * The RAW report's totals: sum per-file verdicts that were ALREADY classified,
+ * with no table and no comparison. This is deliberately the one place the
+ * `findings` / `errors` / `warnings` arithmetic lives outside `judgeLintRow`; a
+ * caller that classifies messages still asks this helper for the numbers rather
+ * than keeping a second sum, so the raw report and any future consumer cannot
+ * drift on how `warnings` is derived.
+ */
+export function summarizeLintVerdicts(verdicts) {
+  let findings = 0;
+  let errors = 0;
+  for (const verdict of verdicts) {
+    findings += verdict.findings;
+    errors += verdict.errors;
+  }
+  return { findings, errors, warnings: findings - errors };
+}
+
 /** What `judgeLintRow` cannot answer alone: the totals, which are now DERIVED. */
 export function judgeFindingsTable({ measured, table }) {
   const failures = [];
