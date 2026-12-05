@@ -37,13 +37,12 @@ import { pathExists } from 'peaks-loop-shared/fs';
 import { CLI_VERSION } from 'peaks-loop-shared/version';
 
 import { isUnsafePathInput } from '../../shared/path-safety.js';
-import { compareReleaseVersions, missingPrerequisiteWarning } from './prerequisite-checks.js';
+import { compareReleaseVersions } from './prerequisite-checks.js';
 import {
-  resolvePrerequisiteAbsolutePathWithFallback,
-  sessionRootsFor,
-  type SessionRoots
-} from './prerequisite-path-resolver.js';
-import type { ArtifactPrerequisite, RequestType } from './artifact-prerequisites.js';
+  closedWindowsWithPrereqNa,
+  type ClosedBackCompatWindow
+} from './backcompat-closed-windows.js';
+import type { RequestType } from './artifact-prerequisites.js';
 
 /** The one tracked acceptance list. Adding an entry is a reviewed diff the LLM
  *  authors on the user's behalf; no source file keeps a second copy. */
@@ -166,38 +165,6 @@ export function seedBackCompatAcceptance(projectRoot: string): void {
   writeFileSync(absolute, `${backcompatAcceptanceSeed()}\n`, 'utf8');
 }
 
-/** One closed window whose artifact is absent. `path` is the DECLARED path
- *  (one key per artifact class); `aliases` are pre-rid keys an upgraded project
- *  may already track. */
-type ClosedBackCompatWindow = { path: string; until: string; aliases: (string | undefined)[] };
-
-/** Every `backCompat` requirement whose window has closed while its artifact is
- *  absent. A present artifact is excluded: its body checks belong to the
- *  transition, and an artifact that exists needs no acceptance. */
-async function closedBackCompatWindows(
-  requirements: ReadonlyArray<ArtifactPrerequisite>,
-  installedVersion: string,
-  requestId: string,
-  roots: SessionRoots
-): Promise<ClosedBackCompatWindow[]> {
-  const closed: ClosedBackCompatWindow[] = [];
-  for (const prerequisite of requirements) {
-    const until = prerequisite.backCompatUntil;
-    const relative = prerequisite.relativePath;
-    const aliases = [prerequisite.legacyRelativePath, ...(prerequisite.legacyRelativePaths ?? [])];
-    const softWarning = missingPrerequisiteWarning(prerequisite, relative, installedVersion);
-    if (until === undefined || softWarning?.expiredWindow === undefined) continue;
-    const absolute = await resolvePrerequisiteAbsolutePathWithFallback(
-      roots.canonical,
-      roots.legacy,
-      prerequisite,
-      requestId
-    );
-    if (absolute === null) closed.push({ path: relative, until, aliases });
-  }
-  return closed;
-}
-
 /** The furthest `reviewBy` this build accepts, as a release string. */
 function reviewCapFor(installedVersion: string): string {
   const [major, minor] = installedVersion.replace(/^v/i, '').split(/[.-]/);
@@ -268,23 +235,24 @@ export async function checkExpiredBackCompatCommitGate(
     (prerequisite) => prerequisite.backCompat === true
   );
   if (softRequirements.length === 0) return { violations: [], warnings: [] };
-  // Same sink guard as `checkPrerequisites`: the session id is joined into both
-  // roots below, so an unsafe value is refused where it would be used.
+  // Same sink guard as `checkPrerequisites`: the session id is joined into the
+  // N/A store path and the artifact roots, so an unsafe value is refused where
+  // it would be used.
   if (options.sessionId !== undefined && isUnsafePathInput(options.sessionId)) {
     throw new Error(`Invalid session id: ${options.sessionId} (must be a single path segment)`);
   }
-  const roots = sessionRootsFor(options.projectRoot, options.sessionId);
-  const closed = await closedBackCompatWindows(
-    softRequirements,
+  const { windows, warnings: naWarnings } = await closedWindowsWithPrereqNa({
+    requirements: softRequirements,
     installedVersion,
-    options.requestId,
-    roots
-  );
-  if (closed.length === 0) return { violations: [], warnings: [] };
+    requestId: options.requestId,
+    projectRoot: options.projectRoot,
+    sessionId: options.sessionId
+  });
+  if (windows.length === 0) return { violations: [], warnings: naWarnings };
   const list = await loadBackCompatAcceptances(options.projectRoot);
   const violations: string[] = list.problem === null ? [] : [list.problem];
-  const warnings: string[] = [];
-  for (const window of closed) {
+  const warnings: string[] = [...naWarnings];
+  for (const window of windows) {
     const decision = judgeClosedWindow(list, window, installedVersion);
     if ('accepted' in decision) {
       warnings.push(

@@ -72,6 +72,9 @@ export function initHandoff(opts: {
   preservedBehavior: readonly string[];
   /** Override path; defaults to `.peaks/_runtime/<sid>/prd/handoff-<rid>.md`. */
   handoffPath?: string;
+  /** The prior capsule a versioned handoff supersedes. Omitted for v1, which
+   *  is the bare `handoff-<rid>.md` and must stay byte-identical. */
+  supersedes?: string;
   /** Paths to the gate evidence files, keyed by gate. Omitted field and
    *  empty map are equivalent here: neither renders a `gateEvidence` block,
    *  so a caller that declares nothing writes bytes identical to a pre-B1
@@ -114,6 +117,7 @@ export function initHandoff(opts: {
     acceptanceCriteria: [...opts.acceptanceCriteria],
     preservedBehavior: [...opts.preservedBehavior],
     handoffPath,
+    ...(opts.supersedes === undefined ? {} : { supersedes: opts.supersedes }),
     // Conditionally spread rather than `gateEvidence: undefined`: this
     // tsconfig sets `exactOptionalPropertyTypes`, and an explicit `undefined`
     // would also make `serializeHandoffFrontmatter`'s

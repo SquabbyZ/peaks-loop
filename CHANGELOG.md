@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.6.4 — 2026-12-05
+
+**版本级别**：**patch**（治理批次 1 的 CLI 入口、门禁与文档修正；不改变既有命令的默认行为）。
+
+- **F10 `peaks sc build-dag`**：从 plan JSON 生成经 `validateDag` 与 `topologicalLevels` 校验的 `slice-dag.json`，可被 `peaks sub-agent dispatch --from-dag` 直接消费；重复 id、未知边端点、自环、空节点与环均以稳定 code 拒绝、退出 1、不写半成品文件；`--out` 默认不覆盖，需 `--force`。
+- **F11 `peaks request prereq-na`**：按会话记录某个软前置的 N/A（`--rid`、`--prereq`、`--reason`，可 `--withdraw`），写入 `.peaks/_runtime/<sid>/prereq-na/<rid>.json`；commit leg 对该会话生效，产物存在性与正文门禁保持硬性，无需手改 tracked JSON。
+- **F16 `peaks prd handoff init --version <n>`**：`n>=2` 写 `handoff-<rid>-v<n>.md` 并带 `supersedes`，v1/默认路径与字节不变；空格与内联 `--version=<n>` 均生效，非法版本退出 1。
+- **F19 QA test-cases canonical shape**：peaks-qa 与 peaks-rd 角色文档明确顶层 `## Test cases` + 至少一个 `test(` 或 `it(`；按文档产出的文件直接通过 `rd:qa-handoff` 的 TEST_CASES / UNIT_TESTS 检查，匹配规则不放宽。
+- **F20/F21 best-practice-scan 拒绝**：语言无法判定且未给 `--lang` 时以 `BEST_PRACTICE_SCAN_LANGUAGE_UNKNOWN` 退出 1，不渲染空表、不写 artifact；catch gate 在空/空白输入时保持 `awaiting-user-ack`，只有显式 `接受`/`accept`/`y`/`Y` 或 `接受方案 A|B|C` 才接受。
+- **F28 pnpm 12 标准措辞**：后端安全标准模板与项目内标准改为 `allowBuilds`，明确 `onlyBuiltDependencies` 是旧字段。
+- **F29 子代理 presence 约束**：peaks-rd / peaks-qa / peaks-prd / peaks-sc 及其 dispatch 参考明确「作为 peaks-code 子代理运行时不得调用 `peaks skill presence:set`，presence 租约由 peaks-code 持有」。
+
 ## 4.6.3 — 2026-12-05
 
 **版本级别**：**patch**（新增两个只读检查命令、三个标准模板与一个可配置的 handoff 产物门禁；不改变既有命令行为）。

@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { isUnsafePathInput } from '../../shared/path-safety.js';
-import { REQUEST_ID_PATTERN } from '../artifacts/request-artifact-service.js';
+import { REQUEST_ID_PATTERN } from '../artifacts/request-id.js';
 
 /**
  * Both ids in a handoff path are caller-supplied path segments, so both are
@@ -62,6 +62,51 @@ function assertSafeHandoffIds(sessionId: string, requestId: string): void {
 export function handoffRelativePath(sessionId: string, requestId: string): string {
   assertSafeHandoffIds(sessionId, requestId);
   return join('.peaks', '_runtime', sessionId, 'prd', `handoff-${requestId}.md`);
+}
+
+/**
+ * The path for an explicitly versioned handoff. Version 1 (and an omitted
+ * version) is the bare `handoff-<rid>.md`, so the pre-versioning write stays
+ * byte-identical; n >= 2 adds `-v<n>` and leaves the earlier file in place.
+ * The version number is part of a WRITE target, so it is validated here rather
+ * than at one caller.
+ */
+export function handoffVersionedRelativePath(
+  sessionId: string,
+  requestId: string,
+  version: number
+): string {
+  if (!Number.isInteger(version) || version < 1) {
+    throw new Error(`Invalid handoff version: ${version} (expected a positive integer)`);
+  }
+  if (version === 1) return handoffRelativePath(sessionId, requestId);
+  assertSafeHandoffIds(sessionId, requestId);
+  // Rule D: the join below is a recognised id->path sink. The scanner only
+  // recognises `isUnsafePathInput` / `assertSafePathSegment` / `validateSessionId`,
+  // not `assertSafeHandoffIds`, and it checks EVERY interpolated expression —
+  // including the version. Guard all three segments explicitly; the version is
+  // a positive integer by construction, but it is still caller input that
+  // lands in a filename.
+  const versionText = String(version);
+  if (
+    isUnsafePathInput(sessionId) ||
+    isUnsafePathInput(requestId) ||
+    isUnsafePathInput(versionText)
+  ) {
+    throw new Error(`Invalid handoff id: ${requestId} (must be a single path segment)`);
+  }
+  return join('.peaks', '_runtime', sessionId, 'prd', `handoff-${requestId}-v${versionText}.md`);
+}
+
+/** The prior capsule a versioned handoff supersedes, as a file name. v1 is the
+ *  bare `handoff-<rid>.md`, so v2 points there rather than at a `-v1` name no
+ *  writer produces; v3+ points at the previous versioned file. */
+export function handoffSupersedesRelativePath(
+  requestId: string,
+  version: number
+): string | undefined {
+  if (version < 2) return undefined;
+  return version === 2 ? `handoff-${requestId}.md` : `handoff-${requestId}-v${version - 1}.md`;
 }
 
 /**

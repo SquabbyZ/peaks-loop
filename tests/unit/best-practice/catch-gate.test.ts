@@ -13,12 +13,9 @@ afterEach(() => {
 });
 
 describe('parseCatchGateReply', () => {
-  it('empty input → accept the LLM recommendation', () => {
+  it('empty input → awaiting-user-ack, never an implicit accept', () => {
     const outcome = parseCatchGateReply('', 'A');
-    expect(outcome.kind).toBe('accept');
-    if (outcome.kind === 'accept') {
-      expect(outcome.choice).toBe('A');
-    }
+    expect(outcome.kind).toBe('awaiting-user-ack');
   });
 
   it('accepts an alternative choice (接受方案 B) with reason captured', () => {
@@ -54,6 +51,19 @@ describe('parseCatchGateReply', () => {
     }
   });
 
+  it('when the explicit English and single-letter forms are given, should accept', () => {
+    // given: the three explicit accept spellings
+    // when: each is parsed
+    // then: each returns accept for the recommended choice
+    for (const reply of ['accept', 'y', 'Y']) {
+      const outcome = parseCatchGateReply(reply, 'B');
+      expect(outcome.kind, reply).toBe('accept');
+      if (outcome.kind === 'accept') {
+        expect(outcome.choice).toBe('B');
+      }
+    }
+  });
+
   it('rejects empty reject (no reason) gracefully', () => {
     const outcome = parseCatchGateReply('拒绝', 'A');
     expect(outcome.kind).toBe('reject');
@@ -70,8 +80,8 @@ describe('parseCatchGateReply', () => {
     }
   });
 
-  it('whitespace-only input is treated as accept (default path)', () => {
+  it('whitespace-only input stays awaiting-user-ack', () => {
     const outcome = parseCatchGateReply('   \n  ', 'A');
-    expect(outcome.kind).toBe('accept');
+    expect(outcome.kind).toBe('awaiting-user-ack');
   });
 });

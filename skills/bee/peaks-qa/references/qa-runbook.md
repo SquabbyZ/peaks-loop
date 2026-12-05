@@ -24,6 +24,7 @@ peaks openspec validate <change-id> --project <repo> --prefer-external --json   
 
 # 4. generate test cases — MANDATORY, write to .peaks/_runtime/<sessionId>/qa/test-cases/<request-id>.md
 #    categories: unit, integration, UI regression (frontend only)
+#    CANONICAL SHAPE (F19): top-level `## Test cases` + at least one `test(` or `it(` call
 #
 #    Optimization (slice 004): peaks-rd's parallel fan-out now includes a 4th
 #    sub-agent (`qa-test-cases-writer`) that pre-drafts this file at the

@@ -127,6 +127,10 @@ export interface HandoffFrontmatter extends HandoffAuthoredFields {
   readonly preservedBehavior: readonly string[];
   /** Absolute path to the handoff file on disk (for re-verify). */
   readonly handoffPath: string;
+  /** The prior capsule this version supersedes, when `--version >= 2` wrote
+   *  a versioned file. Absent for the bare `handoff-<rid>.md` this repo has
+   *  always written. */
+  readonly supersedes?: string;
   /** Paths to the evidence files peaks-qa validates at Gate C, keyed by
    *  gate. ABSENT (not `{}`) when the slice declared none — the serializer
    *  omits the block entirely rather than emitting an empty map, so old

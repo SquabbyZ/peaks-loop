@@ -108,6 +108,8 @@ The canonical scope dir for this request is provided as `envelope.data.scopeDir`
 
 ## Skill presence (MANDATORY first action)
 
+**Sub-agent guard (F29).** When `peaks-code` dispatches this skill as a sub-agent, do NOT call `peaks skill presence:set` — `peaks-code` owns the presence lease. Return the compact result envelope instead.
+
 Before any analysis or tool call, immediately run:
 
 ```bash

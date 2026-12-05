@@ -165,6 +165,8 @@ If the PRD or project warrants it, subdivide `qa-business` further into roles li
 
 ## Skill presence (MANDATORY first action — main-loop context only)
 
+**Sub-agent guard (F29).** When `peaks-code` dispatches this skill as a sub-agent, do NOT call `peaks skill presence:set` — `peaks-code` owns the presence lease. Return the compact result envelope instead.
+
 When this skill is running in the main Claude session (not as a sub-agent), before any analysis or tool call, immediately run `peaks skill presence:set peaks-qa --project <repo> --mode <mode> --gate startup`. Install statusline on first run. Read durable project memory via `peaks project memories --project <repo> --json`.
 
 → see `references/qa-skill-presence.md` for the full contract.
@@ -237,6 +239,8 @@ Before QA passes or returns work to RD, it must independently recheck the implem
 ## Mandatory test-case generation
 
 QA must generate test cases, not merely inspect existing ones. Every QA invocation that validates code changes must produce a test-case artifact at `.peaks/_runtime/<sessionId>/qa/test-cases/<request-id>.md`. Minimum categories: Unit / Integration / UI regression. Each test case MUST have an `**Acceptance:**` field linking to PRD acceptance IDs (A1, A2, ...). The `peaks scan acceptance-coverage` command enforces coverage.
+
+**Canonical file shape (F19).** Every test-cases file MUST contain a top-level `## Test cases` heading and at least one `test(` or `it(` call in the case code. The `rd:qa-handoff` gate reads exactly those markers (`mustContain: ['## Test cases']`, `mustContainAny: ['test(', 'it(']`); a file with complete prose but neither idiom is refused.
 
 **Pre-drafted test cases (slice 004 optimization):** when peaks-rd's 4-way parallel fan-out ran a `qa-test-cases-writer` sub-agent, the test plan is pre-drafted at `.peaks/_runtime/<sessionId>/qa/test-cases/<rid>.md` and shipped through the rd:qa-handoff gate. QA main loop is aware of this and treats the pre-drafted file as the canonical starting point. **Missing** the pre-drafted file (sub-agent failed, or the slice was a config/docs/chore that did not fan out) → QA drafts it inline as before, falling back to the standard generation flow.
 

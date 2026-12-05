@@ -130,7 +130,7 @@ peaks skill presence:set peaks-code --project <repo> --mode <mode> --gate swarm-
 #     minus Step 0 / presence, plus the runtime args (rid / sid / mode /
 #     type / paths). The orchestrator's Promise.all drives the N leaves
 #     concurrently, so wall-time approximates max(per-leaf time), not sum.
-peaks sc build-dag --change-id <cid> --project <repo> --json > .peaks/_runtime/<sid>/sc/slice-dag.json
+peaks sc build-dag --plan <plan.json> --out .peaks/_runtime/<sid>/sc/slice-dag.json --json
 peaks sub-agent dispatch --from-dag .peaks/_runtime/<sid>/sc/slice-dag.json --batch-id <id> --project <repo> --json
 # 3c. After fan-out, Code restores presence once and runs Gate B (ls checks):
 peaks skill presence:set peaks-code --project <repo> --mode <mode> --gate swarm-converged

@@ -230,8 +230,8 @@ describe('integration — the skip is recorded, a real lookup still renders', ()
     expect(written).not.toContain('★');
   });
 
-  it('when a real lookup answers, should render the full gated table and exit 0', async () => {
-    // given: a real scan (injected lookup) and empty stdin so the gate auto-accepts
+  it('when a real lookup answers, should render the full gated table and wait for an ack', async () => {
+    // given: a real scan (injected lookup) and empty stdin so the gate stays awaiting
     const realScan = await injectedLookupScan();
     expect(realScan.synthetic).toBe(false);
     scanMock.mockResolvedValue(realScan);
@@ -260,8 +260,47 @@ describe('integration — the skip is recorded, a real lookup still renders', ()
     expect(out).toContain('| **LLM 推荐** |');
     expect(out).toContain('fragments: 2');
     expect(out).toContain('⚠️ 任何跟你真实业务不一样,改 — LLM 推荐可能错。');
-    expect(out).toContain('catch-gate outcome: accept');
+    expect(out).toContain('catch-gate outcome: awaiting-user-ack');
+    expect(out).toContain('"step25": "awaiting-user-ack"');
+    expect(out).toContain('"kind": "awaiting-user-ack"');
     expect(out).not.toContain('SKIPPED');
     expect(readFileSync(artifactPath, 'utf8')).toContain('**方案 A ★**');
+  });
+});
+
+describe('behavior — an undetectable language is refused, never rendered as an empty table', () => {
+  it('when the language is unknown and no --lang is given, should refuse with the stable code', async () => {
+    // given: an empty project (no language marker) and no --lang
+    // when: the scan runs
+    // then: exit 1, the stable code, no scan, no table, no artifact
+    const captured = await runCli(['--intent', INTENT, '--project', projectRoot, '--json']);
+
+    expect(process.exitCode).toBe(1);
+    expect(captured.text()).toContain('BEST_PRACTICE_SCAN_LANGUAGE_UNKNOWN');
+    expect(scanMock).not.toHaveBeenCalled();
+    expect(existsSync(join(projectRoot, 'best-practice'))).toBe(false);
+  });
+
+  it('when --lang is supplied, should proceed to the scan', async () => {
+    // given: a real scan and an explicit language
+    // when: the scan runs
+    // then: the language gate did not fire and the scan result is reported
+    scanMock.mockResolvedValue(await injectedLookupScan());
+    withEnv(STDIN_SEAM, '接受');
+
+    const captured = await runCli([
+      '--intent',
+      INTENT,
+      '--project',
+      projectRoot,
+      '--lang',
+      'typescript',
+      '--json'
+    ]);
+
+    // then: the language gate did not fire and the scan result is reported
+    expect(process.exitCode).toBe(0);
+    expect(captured.text()).not.toContain('BEST_PRACTICE_SCAN_LANGUAGE_UNKNOWN');
+    expect(captured.text()).toContain('catch-gate outcome: accept');
   });
 });

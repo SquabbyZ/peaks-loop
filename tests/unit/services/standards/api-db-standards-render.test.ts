@@ -143,6 +143,10 @@ describe('Scenario: render — canonical header and rule IDs', () => {
     expect(body).toContain('安全检查表');
     expect(body).toContain('SSRF');
     expect(body).not.toMatch(/\b(?:API|DB)\d{3}\b/);
+    // F28: pnpm 12's current install-script allowlist is `allowBuilds`; the old
+    // `onlyBuiltDependencies` spelling must be named as legacy, not as current.
+    expect(body).toContain('allowBuilds');
+    expect(body).toContain('`onlyBuiltDependencies` 是旧字段');
   });
 });
 

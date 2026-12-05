@@ -20,7 +20,7 @@ import { intentIdLine, scanArtifactPath } from './best-practice-scan-collision.j
 
 export const CATCH_GATE_PROMPT = [
   '⚠️ 任何跟你真实业务不一样,改 — LLM 推荐可能错。',
-  '回应 (默认 = 接受): 接受 / 接受方案 A|接受方案 B|接受方案 C / 拒绝 + 原因'
+  '回应: 接受 / 接受方案 A|接受方案 B|接受方案 C / 拒绝 + 原因（无回应 = awaiting-user-ack）'
 ].join('\n');
 
 export const INTENT_REQUIRED_MESSAGE =

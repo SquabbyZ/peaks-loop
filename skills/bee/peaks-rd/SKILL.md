@@ -142,6 +142,8 @@ What the sub-agent MUST still do: read PRD via `peaks request show`, run standar
 
 ## Skill presence (MANDATORY first action — main-loop context only)
 
+**Sub-agent guard (F29).** When `peaks-code` dispatches this skill as a sub-agent, do NOT call `peaks skill presence:set` — `peaks-code` owns the presence lease. Return the compact result envelope instead.
+
 When this skill is running in the main Claude session (not as a sub-agent — i.e. user invoked `peaks-rd` directly, or `peaks-code` is executing the role inline in assisted/strict mode), before any analysis or tool call, immediately run `peaks skill presence:set peaks-rd --project <repo> --mode <mode> --gate startup`. Install statusline on first run. Read durable project memory via `peaks project memories --project <repo> --json`.
 
 → see `references/skill-presence-and-title.md` for the full contract.
@@ -235,6 +237,8 @@ If any gate fails, return to development for fixes or hand off as blocked. Do no
   **The rid is part of the filename** (slice `2026-09-14-audit-artifact-rid-scoping`). Two slices run in the same session share `.peaks/_runtime/<sessionId>/audit/`, so a ridless filename makes the second slice's write silently destroy the first slice's audit — which is what happened to `audit/perf.md` on 2026-09-13, irrecoverably. The bare `audit/security.md` / `audit/perf.md` (and the older `rd/security-review.md` / `rd/perf-baseline.md`) are still **read** as back-compat fallbacks, but never write there.
 
 Both audit skills consume the immutable peaks-prd handoff (`prd/handoff.md`) and the project-scoped audit templates under `.peaks/project-scan/{security-template, perf-template, audit-output-schema}.md`. The handoff presence is enforced by the `AUDIT_REQUIRES_HANDOFF` prereq. The 1-minor-release back-compat window (v2.12.0) keeps the old `rd/security-review.md` and `rd/perf-baseline.md` paths readable via `mustContainAny` — see `references/rd-fanout-contracts.md` §"Deprecated reviewer back-compat".
+
+**Closed back-compat window.** A session whose soft prerequisite window has closed can record a session-scoped N/A with `peaks request prereq-na --rid <rid> --prereq <path> --reason "<why>"` (remove it with `--withdraw`) instead of editing the tracked `.peaks/lint/backcompat-expired-acceptance.json`. The record covers that session's commit leg only; artifact existence and body checks stay hard.
 
 **Current 3-way fan-out** (always runs for feature / refactor / bugfix; no fan-out for config / docs / chore):
 

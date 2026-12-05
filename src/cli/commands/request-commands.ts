@@ -15,6 +15,7 @@ import { registerRequestRetagCommand } from './request-retag-command.js';
 import { registerRequestTransitionCommand } from './request-transition-command.js';
 import { registerRequestLintCommand } from './request-lint-command.js';
 import { registerRequestRepairStatusCommand } from './request-repair-status-command.js';
+import { registerRequestPrereqNaCommand } from './request-prereq-na-command.js';
 
 // Published import path preserved: `tests/unit/services/context/summary-view.test.ts`
 // imports `buildRequestListSummary` from here.
@@ -33,4 +34,5 @@ export function registerRequestCommands(program: Command, io: ProgramIO): void {
   registerRequestTransitionCommand(request, io);
   registerRequestLintCommand(request, io);
   registerRequestRepairStatusCommand(request, io);
+  registerRequestPrereqNaCommand(request, io);
 }

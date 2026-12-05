@@ -26,6 +26,11 @@ import { deriveGateEvidenceForRequest } from '../../services/prd/gate-evidence-d
 import { fail, ok } from 'peaks-loop-shared/result';
 
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
+import {
+  handoffInitFailureCodeFor,
+  resolveHandoffVersionFromArgv,
+  versionedHandoffFields
+} from './prd-handoff-version-input.js';
 
 type HandoffInitOptions = {
   rid: string;
@@ -37,6 +42,7 @@ type HandoffInitOptions = {
   preserve?: string;
   apply?: boolean;
   project?: string;
+  version?: string;
   json?: boolean;
 };
 
@@ -95,9 +101,14 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
       .option('--ac <ids>', 'comma-separated acceptance-criteria ids (e.g. AC-1,AC-2)')
       .option('--preserve <ids>', 'comma-separated preserved-behavior ids (e.g. P1,P12)')
       .option('--project <path>', 'target project root (defaults to cwd)')
+      .option(
+        '--version <n>',
+        'handoff version: 1 or omitted writes handoff-<rid>.md (unchanged); n>=2 writes handoff-<rid>-v<n>.md with supersedes'
+      )
       .option('--apply', 'actually write the file (default is dry-run preview)')
   ).action(async (options: HandoffInitOptions) => {
     try {
+      const version = resolveHandoffVersionFromArgv(options.version, process.argv);
       const body = await resolveBody(options.body);
       const projectRoot = options.project ?? process.cwd();
       const writtenAt = new Date().toISOString();
@@ -121,6 +132,7 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
         goals: splitCsv(options.goals),
         acceptanceCriteria: splitCsv(options.ac),
         preservedBehavior: splitCsv(options.preserve),
+        ...(version >= 2 ? versionedHandoffFields(options.sid, options.rid, version) : {}),
         ...(gateEvidence === undefined ? {} : { gateEvidence })
       });
       if (options.apply !== true) {
@@ -165,10 +177,12 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
         io,
         fail(
           'prd.handoff.init',
-          'HANDOFF_INIT_FAILED',
+          handoffInitFailureCodeFor(error),
           getErrorMessage(error),
           { rid: options.rid, sid: options.sid },
-          ['Check --body syntax (@<file> or literal) and re-run']
+          [
+            'Check --body syntax (@<file> or literal) and --version (a positive integer), then re-run'
+          ]
         ),
         options.json
       );

@@ -198,6 +198,9 @@ export function serializeHandoffFrontmatter(frontmatter: HandoffFrontmatter): st
     ...blockSequence('acceptanceCriteria', frontmatter.acceptanceCriteria),
     ...blockSequence('preservedBehavior', frontmatter.preservedBehavior),
     `handoffPath: ${yamlScalar(frontmatter.handoffPath)}`,
+    ...(frontmatter.supersedes === undefined
+      ? []
+      : [`supersedes: ${yamlScalar(frontmatter.supersedes)}`]),
     // The authored fields: written by peaks-prd / peaks-rd, read by peaks-qa's
     // mechanical cross-checks, and PRESERVED by every rewrite. They sit after
     // `handoffPath` because `schemaVersion` and `sha256` must stay first-parsed,

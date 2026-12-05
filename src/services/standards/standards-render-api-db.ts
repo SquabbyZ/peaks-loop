@@ -254,6 +254,7 @@ const BACKEND_SECURITY_BODY = [
   '- MUST 限制请求体/响应体/解压后大小；MUST NOT 接受 zip bomb。',
   '- MUST 限流、限并发、限预算；超限 MUST 拒绝；MUST 设置连接/读/写超时并熔断。',
   '- MUST 提交 lockfile 并固定版本；MUST NOT 自动执行未知安装脚本。',
+  '- pnpm 12 用 `allowBuilds` 声明允许执行安装脚本的包；`onlyBuiltDependencies` 是旧字段，MUST NOT 再作为当前写法。',
   '- MUST 跑依赖审计；高危 MUST 阻断发布；MUST 生成 SBOM。',
   '',
   '## 9. 日志与可观测性',

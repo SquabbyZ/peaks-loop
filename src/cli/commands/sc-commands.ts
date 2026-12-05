@@ -10,6 +10,7 @@ import {
 import { ok } from 'peaks-loop-shared/result';
 
 import { addJsonOption, multipleOption, printResult, type ProgramIO } from '../cli-helpers.js';
+import { registerScBuildDagCommand } from './sc-build-dag-command.js';
 
 export function registerSCCommands(program: Command, io: ProgramIO): void {
   const sc = program
@@ -17,6 +18,7 @@ export function registerSCCommands(program: Command, io: ProgramIO): void {
     .description('Source control and change traceability (peaks-sc integration)');
   registerSCStatusCommands(sc, io);
   registerSCArtifactCommands(sc, io);
+  registerScBuildDagCommand(sc, io);
 }
 
 function registerSCStatusCommands(sc: Command, io: ProgramIO): void {

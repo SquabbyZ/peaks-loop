@@ -25,6 +25,7 @@ import {
 import { extractMetadata, type RequestTypeSource } from './request-artifact-metadata.js';
 import { lintRequestArtifact } from './artifact-lint-service.js';
 import { isUnsafePathInput } from '../../shared/path-safety.js';
+import { REQUEST_ID_PATTERN } from './request-id.js';
 import { guardRuntimeSegment, runtimeRoot } from '../../shared/runtime-root.js';
 import { checkTypeSanity } from '../scan/type-sanity-service.js';
 import { requireUserConfirmation } from '../mode/mode-enforcement.js';
@@ -96,12 +97,11 @@ export type CreateRequestArtifactResult = {
 };
 
 /**
- * bytes, or traversal sequences. A request id is a single path segment, so
- * anything that builds a filename from one must test it against this first —
- * it is exported so those call sites reuse it instead of re-declaring a copy
- * that can drift.
+ * Re-exported from the import-free leaf `request-id.ts` so existing callers
+ * keep this import path. Pure-id modules import the leaf directly; importing
+ * this module would drag in the prerequisite/back-compat chain.
  */
-export const REQUEST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+export { REQUEST_ID_PATTERN } from './request-id.js';
 const VALID_ROLES = new Set<RequestArtifactRole>(['prd', 'ui', 'rd', 'qa', 'sc', 'design']);
 
 function defaultClock(): string {

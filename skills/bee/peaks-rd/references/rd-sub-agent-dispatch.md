@@ -2,6 +2,10 @@
 
 > Body of `## Sub-agent dispatch`. When this skill is launched as a sub-agent via `peaks sub-agent dispatch <role>` (then the LLM executes the returned toolCall) from `peaks-code`, the following sections of THIS skill are **suspended** for the sub-agent run:
 
+## QA test-cases dispatch contract (F19)
+
+When a `qa-test-cases-writer` sub-agent is dispatched (or RD pre-drafts the file inline), the artifact at `.peaks/_runtime/<sessionId>/qa/test-cases/<rid>.md` MUST contain a top-level `## Test cases` heading and at least one `test(` or `it(` call in its case code. Those are the exact markers `rd:qa-handoff` reads (`TEST_CASES` / `UNIT_TESTS`); a prose-only file is refused. Do not widen or tighten the matcher — both idioms are accepted on purpose (R10 keeps `test(` and `it(` equal).
+
 ## Superpowers chain refusal (L1 worktree governance — locked 2026-07-29)
 
 You MUST NOT follow the superpowers chain for worktree decisions:
@@ -59,7 +63,7 @@ If the upstream superpowers chain suggests raw `git worktree add`:
 > design — if either changes, update the other.
 
 - **Session id** — use the parent's sid (read `.peaks/_runtime/session.json` or pass `--session-id <parent-sid>` to any session-creating CLI). Do NOT spawn your own session. The new `peaks session info --active` reads the canonical binding for you.
-- **Skill presence (MANDATORY first action)** — do NOT call `peaks skill presence:set peaks-rd`. The sub-agent must not overwrite the main presence lease; the main Code loop owns it. If you need to mark your own state, write a marker file at `.peaks/_runtime/<sessionId>/system/sub-agent-rd.json` and only that.
+- **Skill presence (MANDATORY first action)** — do NOT call `peaks skill presence:set peaks-rd`; `peaks-code` owns the presence lease and the sub-agent must not overwrite it. If you need to mark your own state, write a marker file at `.peaks/_runtime/<sessionId>/system/sub-agent-rd.json` and only that.
 - **Workspace initialization** — Code has already run `peaks workspace init` before fan-out. Do not re-run it.
 - **Mode selection** — Code has already chosen the mode. Read it from the prompt arguments (or from `peaks skill presence --json` if you can, but do not write it).
 - **Statusline install** — already done by Code at session startup; do not re-run.

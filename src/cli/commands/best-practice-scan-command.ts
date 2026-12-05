@@ -67,6 +67,11 @@ import {
   scanArtifactPath
 } from './best-practice-scan-collision.js';
 import { readLookupResultsOrFail } from './best-practice-scan-lookup-results.js';
+import { parseCatchGateReply } from './best-practice-catch-gate.js';
+
+// Published import path preserved: `tests/unit/best-practice/catch-gate.test.ts`
+// imports the parser from here.
+export { parseCatchGateReply, type CatchGateOutcome } from './best-practice-catch-gate.js';
 
 type BestPracticeScanOptions = {
   readonly intent?: string;
@@ -76,43 +81,6 @@ type BestPracticeScanOptions = {
   readonly lookupResults?: string;
   readonly json?: boolean;
 };
-
-export type CatchGateOutcome =
-  | { kind: 'accept'; choice: RecommendationChoice }
-  | { kind: 'alternative'; choice: RecommendationChoice; reason?: string }
-  | { kind: 'reject'; reason: string };
-
-export function parseCatchGateReply(
-  raw: string,
-  recommended: RecommendationChoice
-): CatchGateOutcome {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return { kind: 'accept', choice: recommended };
-  }
-  const altMatch = /^接受方案\s*([ABC])(?:\s+(.+))?$/u.exec(trimmed);
-  if (altMatch !== null) {
-    const letter = altMatch[1];
-    const reason = altMatch[2];
-    if (letter === 'A' || letter === 'B' || letter === 'C') {
-      return reason === undefined
-        ? { kind: 'alternative', choice: letter }
-        : { kind: 'alternative', choice: letter, reason };
-    }
-  }
-  const rejectMatch = /^拒绝(?:\s+(.+))?$/u.exec(trimmed);
-  if (rejectMatch !== null) {
-    const reason = rejectMatch[1];
-    return reason === undefined
-      ? { kind: 'reject', reason: 'unspecified' }
-      : { kind: 'reject', reason };
-  }
-  if (trimmed === '接受' || trimmed === 'accept' || trimmed === 'y' || trimmed === 'Y') {
-    return { kind: 'accept', choice: recommended };
-  }
-  // Anything else is treated as a rejection-with-reason.
-  return { kind: 'reject', reason: trimmed };
-}
 
 export function registerBestPracticeScanCommand(program: Command, io: ProgramIO): void {
   addJsonOption(
@@ -165,6 +133,21 @@ export function registerBestPracticeScanCommand(program: Command, io: ProgramIO)
 
       const detection = opts.lang === undefined ? detectLanguage(opts.project) : null;
       const language = opts.lang ?? detection?.language ?? 'unknown';
+      if (opts.lang === undefined && language === 'unknown') {
+        printResult(
+          io,
+          fail(
+            'best-practice.scan',
+            'BEST_PRACTICE_SCAN_LANGUAGE_UNKNOWN',
+            'Cannot determine the project language and no --lang was supplied; refusing to render an empty language-specific table.',
+            { project: opts.project, intent, language, step25: 'skipped-language-unknown' },
+            ['Re-run with --lang <typescript|javascript|python|go|java>']
+          ),
+          opts.json === true
+        );
+        process.exitCode = 1;
+        return;
+      }
       io.stdout(
         `[best-practice-scan] project=${opts.project} intent=${intent} language=${language}`
       );
@@ -262,6 +245,7 @@ export function registerBestPracticeScanCommand(program: Command, io: ProgramIO)
         fragments: scan.results,
         recommendation,
         catchGate: outcome,
+        step25: outcome.kind === 'awaiting-user-ack' ? 'awaiting-user-ack' : 'completed',
         artifactPath,
         commitFlag: opts.commit === true,
         forbiddenHits
