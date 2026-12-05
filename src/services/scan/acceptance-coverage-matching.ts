@@ -17,7 +17,7 @@ export type CoverageBuild = {
   invalidReferences: InvalidReference[];
 };
 
-/** An explicit label a criterion carries in its own text (`AC-41-1`, `AC-G42-1`). */
+/** An explicit label a criterion carries in its own text (prefix + alphanumeric segments). */
 const LEADING_AC_LABEL = /^(A\d+|AC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)\b/i;
 
 /** The bare and acceptance-prefixed id shapes both name the same positional item. */

@@ -101,12 +101,15 @@ function isMetaLike(value: unknown): value is MetaLike {
 }
 
 function parseMeta(text: string): MetaLike | null {
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(text);
-    return isMetaLike(parsed) ? parsed : null;
+    parsed = JSON.parse(text);
   } catch {
-    return null;
+    // Unparseable JSON is "cannot tell", not a silent success — the value falls
+    // through to the single null return below, where the caller can see it.
+    parsed = undefined;
   }
+  return isMetaLike(parsed) ? parsed : null;
 }
 
 export type ResolvedBreakingChangesFreshness = BreakingChangesFreshness & {
