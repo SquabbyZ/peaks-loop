@@ -286,6 +286,12 @@ translates them into tokens.
   "the card settles with #012 at 180ms" instead of "make it feel smooth".
 - Bound it: 150–250ms for state changes, named properties only (never `transition-all`), and a
   reduced-motion variant is required, not optional.
+- **Pattern budget.** Inventory the page's scroll, motion and navigation patterns against
+  `references/motion-pattern-catalog.md` before proposing a direction. One heavy scroll or
+  narrative pattern per screen; every heavy pattern needs a fallback (button, pagination, static
+  image, plain scroll) and a reduced-motion variant. Never stack parallax + zoom + mask + video
+  scrub + marquee. Scroll hijacking, un-pausable marquee/carousel and video scrubbing are red
+  lines, not polish options.
 
 ## Direction matrix (after the slop audit, before the five moves)
 

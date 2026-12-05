@@ -38,6 +38,18 @@ poster 0. Never use poster-contrast for tables or long reading pages.
 - Headline, body, data and notes each have one level; no arbitrary jumps.
 - Icons optically centred with text; alignment looks balanced, not just measures equal.
 
+## Motion pattern red lines
+
+- One heavy scroll or narrative pattern per screen; never stack parallax + zoom + mask + video
+  scrub + marquee.
+- High risk, usually refuse: scroll hijacking, scroll-driven video or image sequences, heavy
+  WebGL/canvas, long intro animations, autoplay marquee/carousel without pause.
+- Every heavy pattern needs a fallback (button, pagination, static image) and a reduced-motion
+  variant; 150–250ms state changes, named properties, never `transition-all`.
+- Keyboard and touch paths are part of the pattern, not a follow-up.
+- The full catalog (60+ patterns, page-type selection table and audit worksheet) is in the
+  peaks-design skill's motion-pattern-catalog reference.
+
 ## Polish loop
 
 One axis per change: hierarchy → whitespace → decoration → component consistency → real-use
