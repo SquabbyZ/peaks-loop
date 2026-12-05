@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.6.12 — 2026-12-06
+
+**版本级别**：**patch**（治理批次 5：F13、F14、F15、F17、F23、F6、F7、F18 八项 P2/P3 修复；不改变既有命令的默认语义，red line 与 Human-NL-Choice-Only / Two-Forms-Only 规则不变）。
+
+- **F13 PRD 跨字段一致性**：`peaks request lint --role prd` 新增具名 warning `PRD_CONSISTENCY_LOCAL_VS_SAAS`（本地单机与多租户 SaaS 同时声明）与 `PRD_CONSISTENCY_LOCAL_OR_NO_LOGIN_VS_ROLE`（无身份来源的部署却要求角色/越权行为）；只报告 warning，不硬拒，且在 Non-goal 中被否定的措辞不会触发。
+- **F14 验收词表统一**：`peaks scan acceptance-coverage` 同时接受位置 ID `A1..` 与 PRD 侧 `AC-1..`（含 `AC-41-1` / `AC-G42-1` 这类显式标签），两种写法都能链接同一验收项；未覆盖/非法引用的判定不变，指向不存在验收项的引用仍然 invalid。
+- **F15 破坏性变更表刷新**：`schemas/library-breaking-changes.data.json` 补 React 19、Tailwind 4、React Router 7（各 5 条，15 个库 / 70 行），日期更新为 2026-12-06；主版本经 `npm view` 核对。`peaks scan libraries` 读取 `freshnessPolicyDays` 并在过期时输出具名 warning `LIBRARY_BREAKING_CHANGES_STALE` 与重新搜索的 next action（仅 warning，不阻断）。
+- **F17 需求/技案共设计窗口**：peaks-prd 与 peaks-rd 各自新增 `references/co-design-window.md` 并在 SKILL 中链接，写明共享产物 `spike-<rid>.md`、convergence-check、并行探索/串行冻结，以及 ACL（共享契约 + 生成 mock + 契约 diff）承载冻结后的并行开发。
+- **F23 peaks-rd 文档同步**：移除“tech-doc 必填”的残留要求，统一为 per-request 计划记录 `rd/requests/<rid>.md` + immutable `prd/handoff-<rid>.md`；transition gates、runbook 与相关参考同步。
+- **F6 dispatch boilerplate 按角色过滤**：`prd` / `idea` / `txt` 不再携带 test scope、worktree 拒绝与 Fact-Forcing Gate 三个与文档角色无关的静态块；其他角色与未传 role 的调用方保持字节不变的完整 boilerplate（lifecycle、report cap、context window、task 永远保留）。
+- **F7 `session title --project`**：可在任意目录为指定项目的 session 写标题；不带 `--project` 时行为不变。
+- **F18 `prd handoff verify --project`**：相对 `--path` 按 `--project` 解析，绝对路径与不带 flag 的行为不变。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.100、peaks-loop-mut 0.1.114、peaks-loop-shared 0.0.149、peaks-loop-shared-channel 0.0.117、peaks-loop-workspace-runtime 0.0.34。
+- tracked-census 基线刷新：5 个新源文件进入 census 后 population 1745/1745（门槛 row 与 enforced ceilings 不变，`fileSizeExcessLines` 仅下降）。
+
 ## 4.6.11 — 2026-12-06
 
 **版本级别**：**patch**（治理批次 4：F5/F9、F12、F22、F30、F1、F3、F4、F40 八项收尾修复；不改变既有命令的默认语义，red line 与 Human-NL-Choice-Only / Two-Forms-Only 规则不变）。
