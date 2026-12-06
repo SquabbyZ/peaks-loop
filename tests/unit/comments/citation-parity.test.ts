@@ -2,11 +2,13 @@
  * One shape rule, two homes — pinned by behaviour, not by spelling.
  *
  * `src/services/comments/comment-citations.ts` re-declares the citation shapes
- * the standards guard in `tests/unit/standards/repo-citation-integrity.test.ts`
- * already owns. That duplication is exactly the defect this repository keeps
- * documenting (a shape rule restated in a second place, then drifting), and it
- * exists because importing a `.test.ts` module into another test would register
- * its 1,400 lines of suites a second time in every run.
+ * the standards guard already owns. That guard's pinned rule literals live in
+ * `tests/unit/standards/_repo-citation-rules.ts`; its suite entry,
+ * `tests/unit/standards/repo-citation-integrity.test.ts`, is now the 243-line
+ * file that imports them. The duplication is exactly the defect this repository
+ * keeps documenting (a shape rule restated in a second place, then drifting),
+ * and it exists because importing a `.test.ts` module into another test would
+ * register its suites a second time in every run.
  *
  * So the two are compared SEMANTICALLY: the guard's literal is read out of its
  * source, compiled, and run against the same probes as the shipped rule. Text
@@ -45,7 +47,7 @@ import {
 } from '~/src/services/comments/citation-rules';
 
 const ROOT = resolve(__dirname, '..', '..', '..');
-const GUARD = join(ROOT, 'tests/unit/standards/repo-citation-integrity.test.ts');
+const GUARD = join(ROOT, 'tests/unit/standards/_repo-citation-rules.ts');
 
 /**
  * Pull a regex literal out of source, escapes and line wraps included.
