@@ -103,6 +103,8 @@ Every stage has a gate. Gates read artifacts and measurements, not the LLM's sel
 | Product discovery | `peaks-idea` / `peaks-race-idea` |
 | Design governance | `peaks-design` / `peaks-race-design` |
 | Methodology / evaluation | `peaks-methodology` |
+| Production operations / SLO | `peaks-ops` |
+| Go-to-market / selling | `peaks-sell` |
 | Content production | `peaks-content` |
 | Project health | `peaks-doctor` |
 | Batch issue fixing | `peaks-issue-fix-orchestrator` |

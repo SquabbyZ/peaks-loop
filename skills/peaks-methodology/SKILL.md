@@ -3,7 +3,7 @@ name: peaks-methodology
 description: Builder methodology and evaluation orchestrator for the Peaks-Loop skill family. Use when the person asks which methodology or business model fits a stage, how to evaluate product/design/architecture/data/test/ops/business quality, how to define a 90-point bar, or how to stop the LLM from writing a low-quality first pass and refactoring later (方法论 / 业务模型 / 评测 / 90 分 / 设计打分 / Builder 怎么选 / LLM 先写坏再改好). Routes to a seven-discipline map, a method selector, a control-loop evaluation layer and a feedforward quality contract. The person only speaks or picks; the LLM runs the commands.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 31. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 33. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

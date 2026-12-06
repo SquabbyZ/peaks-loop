@@ -12,6 +12,8 @@
 | 设计治理 / UI 治理 / 设计系统 / 页面风格不一致 | → | /peaks-design |
 | 单个页面 / 组件改 UI / 这个页面看着不对 / 调间距 | → | /peaks-race-design |
 | 方法论 / 业务模型 / 评测 / 90 分 / 设计打分 / Builder 怎么选 / 选方法论 | → | /peaks-methodology |
+| 部署 / 上线 / SRE / 可观测 / 告警 / 回滚 / 事故 / SLO / 成本 / 生产稳定性 | → | /peaks-ops |
+| PMF / 定价 / 售卖 / GTM / ICP / 客户 / 渠道 / 单位经济 / 商业模型 / 留存 | → | /peaks-sell |
 | 文档 / article / blog / 内容 / 写稿 / 内容工作流 / 公众号 / 长文 | → | /peaks-content |
 | 健康 / health / 体检 / audit / 报告 / doctor report / 项目诊断 | → | /peaks-doctor |
 | issue / 修 issue / sweep / 批量修 / open issue 处理 | → | /peaks-issue-fix-orchestrator |

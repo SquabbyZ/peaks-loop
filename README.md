@@ -103,6 +103,8 @@ flowchart LR
 | 产品发现 | `peaks-idea` / `peaks-race-idea` |
 | 设计治理 | `peaks-design` / `peaks-race-design` |
 | 方法论 / 评测 | `peaks-methodology` |
+| 生产运维 / SLO | `peaks-ops` |
+| 商业化 / 售卖 | `peaks-sell` |
 | 内容生产 | `peaks-content` |
 | 项目健康 | `peaks-doctor` |
 | 批量修 issue | `peaks-issue-fix-orchestrator` |

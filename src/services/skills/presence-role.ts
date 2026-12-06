@@ -56,7 +56,13 @@ export const ORCHESTRATOR_ROLE_SKILLS: readonly string[] = [
   // by peaks-code.
   'peaks-idea',
   // The idea fast lane: user-facing, never dispatched by peaks-code.
-  'peaks-race-idea'
+  'peaks-race-idea',
+  // The Operate domain of the builder loop: user-facing, and it hands
+  // implementation to peaks-rd instead of dispatching it itself.
+  'peaks-ops',
+  // The Learn/Sell domain of the builder loop: user-facing, and it hands the
+  // result back to peaks-idea / peaks-prd.
+  'peaks-sell'
 ];
 
 /** The 1-level sub-roles an orchestrator dispatches. */

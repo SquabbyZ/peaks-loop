@@ -18,8 +18,8 @@ Discover  -> Define -> Design -> Build -> Verify -> Operate -> Learn/Sell
 | **Design** | What should it feel like, and what must stay consistent? | Design critique scorecard, three directions, design tokens, state matrix | The person picks a direction; the before/after is explicit |
 | **Build** | What are the boundaries and the quality contract? | DDD context map, API contract, data model, ADR, quality contract | The contract exists before the first edit; boundaries are testable |
 | **Verify** | What evidence proves it works and does not regress? | Test strategy, risk matrix, contract/mutation tests, performance budget, security review | Risky surfaces have evidence; a missing run is an ERROR |
-| **Operate** | How do we know it is healthy, and how do we recover? | SLO catalogue, dashboards, runbook, progressive delivery, incident review | SLI/SLO + rollback exist before release |
-| **Learn/Sell** | Do users retain, pay and recommend? | Retention/PMF dashboard, pricing test, GTM plan, unit economics | A real user signal, not a demo |
+| **Operate** → `peaks-ops` | How do we know it is healthy, and how do we recover? | SLO catalogue, dashboards, runbook, progressive delivery, incident review | SLI/SLO + rollback exist before release |
+| **Learn/Sell** → `peaks-sell` | Do users retain, pay and recommend? | Retention/PMF dashboard, pricing test, GTM plan, unit economics | A real user signal, not a demo |
 
 ## B2B hard gates
 
