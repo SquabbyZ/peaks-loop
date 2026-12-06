@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.0.2 — 2026-12-07
+
+**版本级别**：**patch**（新增通用评测 CLI；不改变既有命令语义）。
+
+- **`peaks evaluate`**：六套 preset（product / design / engineering / data / ops / business），每套维度权重和为 100；schemaVersion 1 的 judged review；校验维度必须精确匹配 preset、分数 1..5、evidence 非空、恰好 3 个方向（保守/平衡/大胆）；计算加权总分、90 规则（≥ 90 且无维度 < 3）与 Top 3 差距；缺失/非法输入以 `EVALUATE_*` 阻断，不编造分数。
+- **人看输出**：Markdown + 自包含 HTML（内联 CSS、无外部资源）；JSON envelope 含 `reportPath` / `htmlReportPath`；默认 `design/evaluation-<yyyy-mm-dd>.md`。
+- **接入**：`peaks-methodology`、`peaks-prd`、`peaks-qa`、`peaks-final-review` 文档指向新命令；`peaks design critique` 继续负责截图评审，语义不变。
+- 新增 `src/services/evaluation/**`、`src/cli/commands/evaluate-command.ts` 与单元/CLI 测试；`peaks evaluate` 已进入 capability usage 审计。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.106、peaks-loop-mut 0.1.120、peaks-loop-shared 0.0.155、peaks-loop-shared-channel 0.0.123、peaks-loop-workspace-runtime 0.0.40。
+
 ## 5.0.1 — 2026-12-06
 
 **版本级别**：**patch**（5.0.0 的质量与首屏修复；不改变命令语义）。
