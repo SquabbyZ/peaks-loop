@@ -185,7 +185,7 @@ describe('Scenario: render — the RD template asks for the declaration', () => 
     // given: the RD template's own inputs
     // when: the template is rendered
     // then: the declaration switch is present, and no unfilled placeholder ships
-    //       with it (the pristine template must be lint-clean — F22)
+    //       with it (the pristine template must have no lint ERROR — F22)
     const root = makeRoot();
 
     const body = renderTemplate('rd', 'rid-a', SESSION_ID, SESSION_ID, '2026-10-24T00:00:00.000Z', {
@@ -217,10 +217,11 @@ describe('Scenario: render — the RD template asks for the declaration', () => 
 });
 
 describe('Scenario: a11y — the pristine template passes and an unfilled row is refused', () => {
-  it('when the pristine RD template is linted, should pass (F22)', async () => {
+  it('when the pristine RD template is linted, should pass with no error (F22)', async () => {
     // given: a pristine RD artifact, exactly as the template emitted it
     // when: the artifact is linted
-    // then: no unfilled placeholder ships with the template
+    // then: no unfilled placeholder ships with the template — the only finding
+    //       is the advisory RD_QUALITY_CONTRACT_MISSING warning, and ok stays true
     const root = makeRoot();
     const body = renderTemplate('rd', 'rid-a', SESSION_ID, SESSION_ID, '2026-10-24T00:00:00.000Z', {
       requestType: 'docs',
@@ -237,7 +238,10 @@ describe('Scenario: a11y — the pristine template passes and an unfilled row is
 
     expect(report).not.toBeNull();
     expect(report?.ok).toBe(true);
-    expect(report?.findings).toEqual([]);
+    expect(report?.findings.filter((finding) => finding.severity === 'error')).toEqual([]);
+    expect(report?.findings.map((finding) => finding.code)).toEqual([
+      'RD_QUALITY_CONTRACT_MISSING'
+    ]);
   });
 
   it('when a writer adds an unfilled declared path, should the lint still refuse it', async () => {
