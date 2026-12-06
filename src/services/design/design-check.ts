@@ -22,6 +22,7 @@ import {
   type G3ExemplarCheck,
   type G3SuiteDeps
 } from './design-check-g3-suite.js';
+import { runMotionGate, type MotionGate } from './motion-contract.js';
 import type { PavedRoadFile } from './paved-road.js';
 import { appFiles, readPavedRoad, readTokens } from './source-scan/inputs.js';
 import type { DesignFinding } from './source-scan/scan-file.js';
@@ -166,10 +167,11 @@ function acceptanceOf(input: CheckInput, accepted: boolean): Partial<DesignCheck
 
 function verdictFromScan(
   input: CheckInput,
-  rid: string | null,
   surface: DesignCheckResult['surface'],
-  scan: ScanDesignSourcesResult
+  scan: ScanDesignSourcesResult,
+  motion: MotionGate
 ): DesignCheckResult {
+  const rid = input.rid ?? null;
   if (scan.scannedFiles.length === 0) {
     return makeResult(rid, {
       verdict: 'blocked',
@@ -185,18 +187,21 @@ function verdictFromScan(
     status: 'skipped',
     reason: accepted ? 'explicitly-accepted' : 's2-not-implemented'
   } as const;
-  const status: 'pass' | 'fail' = scan.findings.some((finding) => finding.severity === 'fail')
+  const findings = [...scan.findings, ...motion.findings];
+  const status: 'pass' | 'fail' = findings.some((finding) => finding.severity === 'fail')
     ? 'fail'
     : 'pass';
+  const warnings = motion.warnings.length > 0 ? { warnings: [...motion.warnings] } : {};
   const evidence = {
     surface,
     checks: {
-      g1_source: { status, findings: scan.findings },
+      g1_source: { status, findings },
       g2_render: g2,
       g3_exemplar: EMPTY_G3_EXEMPLAR
     },
-    findings: scan.findings,
-    coverage: scan.coverage
+    findings,
+    coverage: scan.coverage,
+    ...warnings
   };
   if (evidence.checks.g1_source.status === 'fail') {
     return makeResult(rid, { ...evidence, verdict: 'fail', ...(accepted ? acceptance : {}) });
@@ -256,13 +261,16 @@ export async function checkDesignSourceOnly(
     });
   }
 
+  const motion = runMotionGate(root.designRoot);
+  if (motion.refusal !== null) return makeResult(rid, { ...motion.refusal, surface });
+
   const scan = await scanDesignSources({
     appRoot: root.appRoot,
     changedFiles: files,
     pavedRoad: paved,
     tokens
   });
-  return verdictFromScan(input, rid, surface, scan);
+  return verdictFromScan(input, surface, scan, motion);
 }
 
 /** S1 first, then G2, then G3 from the same resolved root; the acceptance path wins. */

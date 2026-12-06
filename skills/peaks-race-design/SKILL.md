@@ -189,7 +189,11 @@ STOP before any edit: the direction is agreed with the person first. Adapted fro
 - **Pattern budget (fast lane).** Inventory the page's patterns against the peaks-design skill's
   motion-pattern-catalog reference; keep at most one heavy scroll pattern, name its fallback and
   its reduced-motion variant, and do not stack. Red lines: scroll hijacking, un-pausable
-  marquee/carousel, scroll-driven video/image sequences, long intro animations.
+  marquee/carousel, scroll-driven video/image sequences, long intro animations. Record the
+  declaration in `design/motion.json`; `peaks design check` fails `DESIGN_MOTION_STACKING`,
+  `DESIGN_MOTION_FALLBACK_MISSING`, `DESIGN_MOTION_REDUCED_MOTION_MISSING`,
+  `DESIGN_MOTION_RED_LINE` and `DESIGN_MOTION_SCROLL_HIJACK`, and warns
+  `DESIGN_MOTION_UNKNOWN_PATTERN`.
 - Platform conventions are part of the direction: safe areas and tabs/toolbars on mobile,
   menus/shortcuts on desktop; accessibility (contrast, control size, focus, screen-reader names)
   blocks the pass rather than being noted after it.

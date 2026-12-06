@@ -292,6 +292,12 @@ translates them into tokens.
   image, plain scroll) and a reduced-motion variant. Never stack parallax + zoom + mask + video
   scrub + marquee. Scroll hijacking, un-pausable marquee/carousel and video scrubbing are red
   lines, not polish options.
+- **Declare it so the gate can judge it.** Record the page's patterns in `design/motion.json`
+  (`name` / `heavy` / `fallback` / `reducedMotion`, plus `acceptedRisk` for a red line).
+  `peaks design check` fails `DESIGN_MOTION_STACKING`, `DESIGN_MOTION_FALLBACK_MISSING`,
+  `DESIGN_MOTION_REDUCED_MOTION_MISSING`, `DESIGN_MOTION_RED_LINE` and
+  `DESIGN_MOTION_SCROLL_HIJACK`, and warns `DESIGN_MOTION_UNKNOWN_PATTERN`. The shape and the
+  slug convention are in the catalog's "Declaring motion in `design/motion.json`" section.
 
 ## Direction matrix (after the slop audit, before the five moves)
 

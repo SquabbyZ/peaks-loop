@@ -47,6 +47,13 @@ poster 0. Never use poster-contrast for tables or long reading pages.
 - Every heavy pattern needs a fallback (button, pagination, static image) and a reduced-motion
   variant; 150–250ms state changes, named properties, never `transition-all`.
 - Keyboard and touch paths are part of the pattern, not a follow-up.
+- Declare the page's patterns in `design/motion.json` so `peaks design check` can judge them:
+  one `routes` key per page, each pattern as `{ "name", "heavy", "fallback", "reducedMotion" }`,
+  with `acceptedRisk` when a red line is kept. `name` is the catalog row as a lowercase
+  kebab-case slug. Fail codes: `DESIGN_MOTION_STACKING`, `DESIGN_MOTION_FALLBACK_MISSING`,
+  `DESIGN_MOTION_REDUCED_MOTION_MISSING`, `DESIGN_MOTION_RED_LINE` and
+  `DESIGN_MOTION_SCROLL_HIJACK` (wheel/onWheel + preventDefault, or a hijack library);
+  `DESIGN_MOTION_UNKNOWN_PATTERN` warns. An absent file is not-applicable.
 - The full catalog (60+ patterns, page-type selection table and audit worksheet) is in the
   peaks-design skill's motion-pattern-catalog reference.
 

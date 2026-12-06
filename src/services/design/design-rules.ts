@@ -28,3 +28,27 @@ export const DEFAULT_DESIGN_RULES: Readonly<Record<DesignRuleCode, DesignRuleSev
   DESIGN_RAW_PRIMITIVE: 'fail',
   DESIGN_TOKEN_COVERAGE: 'warn'
 };
+
+/**
+ * The motion rules added beside the six source rules.
+ *
+ * Their severity is fixed rather than read from `paved-road.json`: a project
+ * contract may soften its own style rules, but the catalog's motion red lines
+ * are the same for every project. Only an unknown pattern name warns.
+ */
+export type MotionRuleCode =
+  | 'DESIGN_MOTION_STACKING'
+  | 'DESIGN_MOTION_FALLBACK_MISSING'
+  | 'DESIGN_MOTION_REDUCED_MOTION_MISSING'
+  | 'DESIGN_MOTION_RED_LINE'
+  | 'DESIGN_MOTION_SCROLL_HIJACK'
+  | 'DESIGN_MOTION_UNKNOWN_PATTERN';
+
+export const DEFAULT_MOTION_RULES: Readonly<Record<MotionRuleCode, DesignRuleSeverity>> = {
+  DESIGN_MOTION_STACKING: 'fail',
+  DESIGN_MOTION_FALLBACK_MISSING: 'fail',
+  DESIGN_MOTION_REDUCED_MOTION_MISSING: 'fail',
+  DESIGN_MOTION_RED_LINE: 'fail',
+  DESIGN_MOTION_SCROLL_HIJACK: 'fail',
+  DESIGN_MOTION_UNKNOWN_PATTERN: 'warn'
+};

@@ -14,13 +14,16 @@ import type { DesignTokensFile } from '../token-contract.js';
 import {
   DEFAULT_DESIGN_RULES,
   type DesignRuleCode,
-  type DesignRuleSeverity
+  type DesignRuleSeverity,
+  type MotionRuleCode
 } from '../design-rules.js';
+import { lineAt, lineStarts } from './line-index.js';
+import { scrollHijackFindings } from './scroll-hijack.js';
 import { stripViews } from './strip-comments.js';
 import { measureTokenCoverage, type TokenCoverage } from './token-coverage.js';
 
 export type DesignFinding = {
-  code: DesignRuleCode;
+  code: DesignRuleCode | MotionRuleCode;
   file: string;
   line: number;
   severity: DesignRuleSeverity;
@@ -62,26 +65,6 @@ const ANCHOR_WINDOW = 12;
 
 function severityFor(pavedRoad: PavedRoadFile, code: DesignRuleCode): DesignRuleSeverity {
   return pavedRoad.rules[code] ?? DEFAULT_DESIGN_RULES[code];
-}
-
-function lineStarts(source: string): number[] {
-  const starts = [0];
-  for (let index = 0; index < source.length; index += 1) {
-    if (source[index] === '\n') starts.push(index + 1);
-  }
-  return starts;
-}
-
-/** Binary search over the precomputed line starts — never a rescan per finding. */
-function lineAt(starts: readonly number[], index: number): number {
-  let low = 0;
-  let high = starts.length - 1;
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2);
-    if ((starts[mid] ?? 0) <= index) low = mid;
-    else high = mid - 1;
-  }
-  return low + 1;
 }
 
 function findingFor(
@@ -246,7 +229,8 @@ export function scanFile(input: ScanFileInput): FileScanResult {
       ...rawColorFindings(views.comments, context),
       ...arbitraryValueFindings(views.comments, context),
       ...rawPrimitiveFindings(views.code, context),
-      ...libraryBypassFindings(views.comments, context, input.pavedRoad.bannedImportSpecifiers)
+      ...libraryBypassFindings(views.comments, context, input.pavedRoad.bannedImportSpecifiers),
+      ...scrollHijackFindings(input.file, input.source)
     ],
     coverage: measureTokenCoverage(views.comments, input.tokens)
   };

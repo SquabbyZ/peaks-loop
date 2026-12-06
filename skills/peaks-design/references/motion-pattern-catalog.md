@@ -19,6 +19,53 @@ its risk, and decide the fallback before writing code.
 5. **Write the audit.** Emit a table: `Pattern | Where | Risk | Fallback | Reduced motion |
    Keyboard/touch | Status`. The audit is evidence; "it feels premium" is not.
 
+## Declaring motion in `design/motion.json`
+
+`peaks design check` reads an optional `design/motion.json` so the checklist below becomes a
+deterministic G1 rule instead of a review note. The file declares, per route, which catalog
+patterns the page uses:
+
+```json
+{
+  "schemaVersion": 1,
+  "routes": {
+    "/": [
+      {
+        "name": "parallax-scrolling",
+        "heavy": true,
+        "fallback": "static hero image with plain scroll",
+        "reducedMotion": "static hero, no parallax",
+        "acceptedRisk": "only for a catalog red line: why the risk is accepted"
+      }
+    ]
+  }
+}
+```
+
+- `name` is the catalog row as a lowercase kebab-case slug: drop the parenthetical Chinese
+  label, so `Parallax scrolling (视差滚动)` is `parallax-scrolling` and
+  `Carousel/slider (轮播)` is `carousel-slider`.
+- `heavy`, `fallback` and `reducedMotion` are required on every entry; `acceptedRisk` is
+  optional and only satisfies a red-line pattern.
+- The file follows the same contract rules as `design/tokens.json`: a file over 2 MiB is
+  refused by name, and an unreadable file blocks the check. An absent file means the motion
+  rules are **not-applicable**; a project without `design/` stays not-applicable.
+- Unknown fields are ignored with a warning, and an unknown pattern name warns rather than
+  fails, so a new catalog row does not break an existing project.
+
+| Code | Severity | Fires when |
+|---|---|---|
+| `DESIGN_MOTION_STACKING` | fail | One route declares more than one `heavy` pattern. |
+| `DESIGN_MOTION_FALLBACK_MISSING` | fail | A `heavy` pattern declares an empty `fallback`. |
+| `DESIGN_MOTION_REDUCED_MOTION_MISSING` | fail | A `heavy` pattern declares an empty `reducedMotion`. |
+| `DESIGN_MOTION_RED_LINE` | fail | A red-line pattern (scroll hijacking, video/image-sequence scrubbing, marquee, carousel) lacks `acceptedRisk` or a `fallback`. |
+| `DESIGN_MOTION_SCROLL_HIJACK` | fail | The page source pairs a `wheel`/`onWheel` listener with `preventDefault`, or imports a known hijack library; the finding names `file:line`. A plain wheel listener never reports. |
+| `DESIGN_MOTION_UNKNOWN_PATTERN` | warn | A declared `name` is not in this catalog. |
+
+The audit worksheet below maps onto the schema: one route key per page, one entry per pattern,
+`fallback` and `reducedMotion` filled from its checklist columns, and `acceptedRisk` for every
+red-line row that is kept.
+
 ## Motion constants
 
 - State changes 150–250 ms; entrances 400–500 ms; menus 200 ms; settle 300 ms.
