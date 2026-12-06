@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.5 — 2026-12-07
+
+**版本级别**：**patch**（feedforward 质量契约成为 `rd:qa-handoff` 的硬前置，带 v5.1.0 宽限期）。
+
+- **`rd/quality-contract-<rid>.md`**：要求 `## Quality contract` 标题与 scope / inputs / outputs / size budget / states / tests first / non-goals 八个标记。**从 v5.1.0 起硬性要求**；5.0.x 期间缺失只产生具名 `QUALITY_CONTRACT_GRACE` warning（`ok` 仍为 true），不会追溯卡住已有 rids。v5.1.0 起缺失是硬 `absent`，存在但为空是硬 `body`。
+- **RD 模板**新增 `## Quality contract` 段；`peaks request lint` 在段缺失或只有占位时给出 `RD_QUALITY_CONTRACT_MISSING` warning（不改变 `ok`）。
+- `peaks-rd` 与 `peaks-methodology/references/first-pass-quality.md` 写明产物路径、字段与宽限期；新增 `src/services/artifacts/quality-contract-prerequisite.ts` 与 12 个测试；现有 5.0.x rids 实测进入 warning 而非 missing。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.109、peaks-loop-mut 0.1.123、peaks-loop-shared 0.0.158、peaks-loop-shared-channel 0.0.126、peaks-loop-workspace-runtime 0.0.43。
+
 ## 5.0.4 — 2026-12-07
 
 **版本级别**：**patch**（设计 critique 的确定性测量 + before/after；不改变既有命令语义）。
