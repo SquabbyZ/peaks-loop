@@ -83,7 +83,7 @@
         {
           "name": "peaks-design",
           "path": "./skills/peaks-design",
-          "description": "Design-governance orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, or bring a page back to the business style in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, \"设计治理\", \"UI 治理\", \"设计系统\", \"页面风格不一致\"."
+          "description": "Design-governance orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, or bring a page back to the business style in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, \"设计治理\", \"UI 治理\", \"设计系统\", \"页面风格不一致\", \"设计评审\", \"页面很丑\", \"帮我美化\", \"设计打分\"."
         },
         {
           "name": "peaks-doctor",
@@ -123,6 +123,11 @@
           "description": "Sediment and SkillHub author. Quality scoring is deterministic and runs at the sediment gate. Use when the user describes — in natural language — intent to (a) capture a workflow as a reusable skill, (b) refine or clone an existing bee, (c) export / import a skill bundle, (d) retain a release for the local SkillHub, (e) dispose a previous release, or (f) score a skill's quality / ask why it underperforms (评估 skill / skill 打分 / 这个 skill 怎么改). Intent-based, never keyword-based: \"调一下\", \"改改\", \"下次复用\" all map to the same concrete `peaks skill sediment …` verb. User never types CLI; peaks-maker runs it on the user's behalf."
         },
         {
+          "name": "peaks-methodology",
+          "path": "./skills/peaks-methodology",
+          "description": "Builder methodology and evaluation orchestrator for the Peaks-Loop skill family. Use when the person asks which methodology or business model fits a stage, how to evaluate product/design/architecture/data/test/ops/business quality, how to define a 90-point bar, or how to stop the LLM from writing a low-quality first pass and refactoring later (方法论 / 业务模型 / 评测 / 90 分 / 设计打分 / Builder 怎么选 / LLM 先写坏再改好). Routes to a seven-discipline map, a method selector, a control-loop evaluation layer and a feedforward quality contract. The person only speaks or picks; the LLM runs the commands."
+        },
+        {
           "name": "peaks-mut",
           "path": "./skills/peaks-mut",
           "description": "Mutation testing + assertion validity scan for Peaks. Use when a workflow needs to catch test fake-green (coverage looks fine but tests do not actually exercise behavior). Runs Stryker mutants and a 5-pattern weak-assertion AST scan, then emits a hashable MUT.sig report that chains to TACT.sig."
@@ -153,7 +158,7 @@
         {
           "name": "peaks-race-design",
           "path": "./skills/peaks-race-design",
-          "description": "Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, \"peaks race design\", 直接改设计, 快速改 UI, 这个页面看着不对."
+          "description": "Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, \"peaks race design\", 直接改设计, 快速改 UI, 这个页面看着不对, 页面很丑, 帮我美化, 设计打分."
         },
         {
           "name": "peaks-race-idea",

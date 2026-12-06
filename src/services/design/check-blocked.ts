@@ -53,7 +53,23 @@ export const CHECK_BLOCKED_MESSAGES: Record<string, string> = {
   DESIGN_SCREENSHOT_REVIEW_INVALID:
     'The --screenshot-review document does not match the review schema (schemaVersion 1, reviewedBy, 1..5 rubric).',
   DESIGN_SCREENSHOT_REVIEW_MISMATCH:
-    'The --screenshot-review entries do not match the inspected screenshots by path or sha256; never invent scores.'
+    'The --screenshot-review entries do not match the inspected screenshots by path or sha256; never invent scores.',
+  DESIGN_CRITIQUE_REVIEW_UNREADABLE:
+    'The --review critique JSON file could not be read; check the path.',
+  DESIGN_CRITIQUE_REVIEW_INVALID:
+    'The --review document does not match the critique schema v2 (eight 1..5 dimensions, findings and exactly three directions).',
+  DESIGN_CRITIQUE_SCHEMA_UNSUPPORTED:
+    'The --review document schemaVersion is not 2; write the critique with schemaVersion 2.',
+  DESIGN_CRITIQUE_IMAGE_MISSING:
+    'The critique review has no entry for a supplied screenshot; every --screenshots path needs one review image.',
+  DESIGN_CRITIQUE_IMAGE_EXTRA:
+    'The critique review names screenshots that were not supplied; match every review image to a --screenshots path.',
+  DESIGN_CRITIQUE_IMAGE_MISMATCH:
+    'A critique review digest does not match the inspected screenshot; never invent a score.',
+  DESIGN_CRITIQUE_OUT_PATH_UNSAFE:
+    'The --out path escapes the project root; write the critique report inside the project.',
+  DESIGN_CRITIQUE_WRITE_FAILED:
+    'The critique report could not be written; check the project directory permissions.'
 };
 
 export function blockedMessage(code: string): string {
@@ -160,5 +176,27 @@ export const CHECK_BLOCKED_ACTIONS: Record<string, string[]> = {
   ],
   DESIGN_SCREENSHOT_REVIEW_MISMATCH: [
     'Match each review entry to a --screenshots path (and its sha256), then re-run; never invent scores.'
+  ],
+  DESIGN_CRITIQUE_REVIEW_UNREADABLE: [
+    'Write the judged critique JSON to a readable path and pass it with --review.'
+  ],
+  DESIGN_CRITIQUE_REVIEW_INVALID: [
+    'Score all eight dimensions 1..5 with findings, and give exactly conservative/balanced/bold directions, then re-run.'
+  ],
+  DESIGN_CRITIQUE_SCHEMA_UNSUPPORTED: [
+    'Write the critique with schemaVersion 2, then re-run `peaks design critique`.'
+  ],
+  DESIGN_CRITIQUE_IMAGE_MISSING: [
+    'Add one review image (path, rubric, findings) for every --screenshots path, then re-run.'
+  ],
+  DESIGN_CRITIQUE_IMAGE_EXTRA: [
+    'Pass every screenshot the review names with --screenshots, or remove the extra review image.'
+  ],
+  DESIGN_CRITIQUE_IMAGE_MISMATCH: [
+    'Re-inspect the screenshot and copy its sha256 into the review; never invent a score.'
+  ],
+  DESIGN_CRITIQUE_OUT_PATH_UNSAFE: ['Pass an --out path inside the project root (no ".." escape).'],
+  DESIGN_CRITIQUE_WRITE_FAILED: [
+    'Fix the report directory permissions, then re-run `peaks design critique`.'
   ]
 };

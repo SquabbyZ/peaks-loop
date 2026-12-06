@@ -8,7 +8,7 @@ description: |
 visibility: internal
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 31. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -172,6 +172,12 @@ Then display: `Peaks-Loop Skill: peaks-prd | Peaks-Loop Role: <role> | Peaks-Loo
 - extract frontend change points when the user identifies the target as a frontend project;
 - create refactor goal artifacts;
 - produce product-side intermediate artifacts for downstream RD and QA skills.
+
+## Methodology (product)
+
+Before writing the PRD, when the job, segment or existing alternative is unclear,
+use `../../peaks-methodology/references/methodology-map.md` (JTBD, OST, Lean
+Canvas, PMF) and the method selector. Name the assumption the PRD is testing.
 
 ## Mandatory per-request artifact
 

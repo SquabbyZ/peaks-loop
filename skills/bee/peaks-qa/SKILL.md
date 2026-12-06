@@ -8,7 +8,7 @@ description: |
 visibility: internal
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 31. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -199,6 +199,12 @@ The QA test plan is **derived from the RD handoff's YAML frontmatter** (`decisio
 External-skill guard: when QA references external material (mattpocock/skills, gstack, superpowers, etc.) it is reference only — do not execute upstream installer, do not persist sensitive upstream examples. Peaks-Loop artifacts and Peaks-Loop acceptance criteria remain authoritative.
 
 → see `references/artifact-per-request.md` for the 3-file contract and the do-not-execute upstream guard.
+
+## Evaluation loop
+
+Score against the target, not just "tests pass": use
+`../../peaks-methodology/references/evaluation-loop.md` (sensor, comparator,
+90-point scorecard, evidence rules). A missing run is an ERROR, never a pass.
 
 ## Default runbook
 

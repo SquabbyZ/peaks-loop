@@ -1,186 +1,192 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-03",
-  "generatedAt": "2026-12-04T08:22:20.601Z",
+  "generatedAt": "2026-12-06T14:38:53.945Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "bee/peaks-prd": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "bee/peaks-qa": {
       "score": 92.2,
-      "effect": 10,
-      "composite": 94,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "bee/peaks-rd": {
       "score": 87.5,
-      "effect": 10,
-      "composite": 90.4,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "bee/peaks-reviewer": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "bee/peaks-sc": {
       "score": 98.4,
-      "effect": 10,
-      "composite": 98.8,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "bee/peaks-security-audit": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "bee/peaks-txt": {
       "score": 87.5,
-      "effect": 10,
-      "composite": 90.4,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "bee/peaks-ui": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-audit": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-code": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-content": {
       "score": 98.4,
-      "effect": 10,
-      "composite": 98.8,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-design": {
       "score": 93,
-      "effect": 10,
-      "composite": 94.6,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-doctor": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-feishu": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-final-review": {
       "score": 92.2,
-      "effect": 10,
-      "composite": 94,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-ide": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-idea": {
       "score": 100,
-      "effect": 0,
-      "composite": 77,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-issue-fix-orchestrator": {
       "score": 98.4,
-      "effect": 10,
-      "composite": 98.8,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-maker": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
+      "hardFindings": []
+    },
+    "peaks-methodology": {
+      "score": 86.8,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-mut": {
       "score": 100,
-      "effect": 0,
-      "composite": 77,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-race-code": {
       "score": 92.2,
-      "effect": 10,
-      "composite": 94,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-race-design": {
       "score": 100,
-      "effect": 0,
-      "composite": 77,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-race-idea": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-resume": {
       "score": 100,
-      "effect": 5,
-      "composite": 88.5,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-slice-decompose": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-solo": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-sop": {
       "score": 100,
-      "effect": 10,
-      "composite": 100,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-status": {
       "score": 96.9,
-      "effect": 10,
-      "composite": 97.6,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     },
     "peaks-test": {
       "score": 100,
-      "effect": 0,
-      "composite": 77,
+      "effect": null,
+      "composite": null,
       "hardFindings": []
     }
   }

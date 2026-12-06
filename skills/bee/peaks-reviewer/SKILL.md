@@ -4,7 +4,7 @@ visibility: internal
 description: Third-party independent code-review skill for Peaks. Use when a workflow needs an out-of-band (non-RD-model) review pass that runs parallel to karpathy-reviewer, to mitigate single-LLM self-dogfood blind spots. Emits a schema-validated ReviewerEnvelope (no free-form LLM JSON). v2.14.0 G4.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 31. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

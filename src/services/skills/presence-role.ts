@@ -35,6 +35,9 @@ export const ORCHESTRATOR_ROLE_SKILLS: readonly string[] = [
   'peaks-solo',
   'peaks-ide',
   'peaks-sop',
+  // A user-facing method/evaluation orchestrator: it frames a method, a 90-point
+  // bar and an evaluation loop from natural language; nothing dispatches it.
+  'peaks-methodology',
   // The entry point of every peaks-* workflow: the goal is audited and
   // accepted here, before any PRD or RD skill may run. Nothing dispatches it.
   'peaks-audit',

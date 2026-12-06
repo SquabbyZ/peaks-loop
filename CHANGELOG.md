@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.0.0 — 2026-12-06
+
+**版本级别**：**major**（Builder 方法论 / 评测层；新增 `peaks-methodology` 技能与 `peaks design critique` 命令，不改既有 `design check` v1 语义）。
+
+- **`peaks design critique`**：advisory 设计评审。schemaVersion 2 的 judged review：8 维评分（层级 / 间距 / 字体 / 颜色 / 对齐 / 密度 / 状态 / 无障碍）、两种页面权重（B2B 工作台 / 展示页）、90 分规则（加权 ≥ 4.5 且无维度 < 3）、恰好 3 个方向（保守 / 平衡 / 大胆）、Top 3 findings。输出 `design/critique-<rid>.md` + 自包含 `design/critique-<rid>.html`（人看的主视图，内联 CSS，无外部资源）；JSON envelope 增加 `reportPath` / `htmlReportPath`。缺失 / 多余 / sha 不匹配 / 版本错误均以 `DESIGN_CRITIQUE_*` 阻断，不编造分数。
+- **`peaks-methodology` 技能**：七领域方法论地图（产品 / 设计 / 前端 / 后端 / 数据库 / 测试 / 运维 / 商业）、方法选择器（5 问 + Cynefin / 阶段 / 可逆性 / 默认无聊）、评测回路（传感器 / 比较器 / 执行器 / 反馈 + 判断成本模型 + 90 分评分卡）、Builder 闭环（Discover → Define → Design → Build → Verify → Operate → Learn/Sell + B2B 硬门槛）、LLM 首版前馈质量契约（1000 行函数案例、约束先于生成）。
+- **接入**：`peaks-code` / `peaks-prd` / `peaks-rd` / `peaks-qa` 增加方法论 / 评测引用；`peaks-rd` 增加 feedforward quality contract；`peaks-qa` 增加 evaluation loop；output-style 与 presence role 收录 `peaks-methodology`；README 技能表更新。
+- **设计 critique 人看视图**：HTML 报告（分数表、Top 3、3 个方向、before/after、局限），本地文件，无平台托管。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.104、peaks-loop-mut 0.1.118、peaks-loop-shared 0.0.153、peaks-loop-shared-channel 0.0.121、peaks-loop-workspace-runtime 0.0.38。
+- 版本线从 5.0.0 开始，后续按 5.0.1、5.0.2 连续发布，不跳号。
+
 ## 4.6.15 — 2026-12-06
 
 **版本级别**：**patch**（4.6.14 的替代发布：内容与 4.6.14 完全相同——三方依赖升级 + statusline 自动安装 + 截图设计复核——另含 J07 的 vitest major 上限修复；**4.6.14 从未发布到 npm**，其 tag 保留不动，4.6.15 是这批内容的首次发布）。

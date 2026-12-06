@@ -14,6 +14,7 @@ import { initDesignContract } from '../../services/design/design-init.js';
 import { readDesignStatus, removeDesignContract } from '../../services/design/design-status.js';
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
 import { registerDesignAuditCommand } from './design-audit-command.js';
+import { registerDesignCritiqueCommand } from './design-critique-command.js';
 import { registerDesignLayoutCommand } from './design-layout-command.js';
 import {
   acceptanceFor,
@@ -235,11 +236,17 @@ function registerInitCommand(design: Command, io: ProgramIO): void {
   ).action((options: DesignInitCliOptions) => runDesignInit(options, io));
 }
 
-export function registerDesignCommands(program: Command, io: ProgramIO): void {
-  const design = program.command('design').description('Build and check the design contract');
+/** The sub-surfaces whose registration shares only the parent command. */
+function registerDesignSurfaces(design: Command, io: ProgramIO): void {
   registerInitCommand(design, io);
   registerDesignAuditCommand(design, io);
   registerDesignLayoutCommand(design, io);
+  registerDesignCritiqueCommand(design, io);
+}
+
+export function registerDesignCommands(program: Command, io: ProgramIO): void {
+  const design = program.command('design').description('Build and check the design contract');
+  registerDesignSurfaces(design, io);
 
   addJsonOption(
     design

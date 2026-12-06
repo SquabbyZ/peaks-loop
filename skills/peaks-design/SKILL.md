@@ -1,9 +1,9 @@
 ---
 name: peaks-design
-description: Design-governance orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, or bring a page back to the business style in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, "设计治理", "UI 治理", "设计系统", "页面风格不一致".
+description: Design-governance orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, or bring a page back to the business style in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, "设计治理", "UI 治理", "设计系统", "页面风格不一致", "设计评审", "页面很丑", "帮我美化", "设计打分".
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 31. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -198,6 +198,30 @@ evidence marker stays `not-applicable`, so it cannot satisfy `DESIGN_CONFORMANCE
   (`DESIGN_SCREENSHOT_*`).
 - **Without `--screenshots`, nothing changes:** the old `not-applicable` + `DESIGN_NOT_FRONTEND`
   behavior stands.
+
+## Design critique (scorecard + three directions)
+
+When the person says the page is ugly, looks like a beginner made it, or asks how to
+beautify it, do not jump to a restyle. Run the critique protocol in
+`references/design-critique.md`:
+
+- Score eight dimensions 1–5 with one visible observation each: hierarchy, spacing,
+  type, color, alignment/grid, density, states, accessibility. Use the page-type
+  weights; 90 = weighted ≥ 4.5 and no dimension below 3.
+- Show one score, the bottom two, the top three findings, and exactly three
+  directions — conservative / balanced / bold — each with its changes, trade-offs
+  and expected score.
+- Run the CLI when available: `peaks design critique --project . --screenshots
+  a.png,b.png --review design/critique-<rid>.json --json` validates the schema v2
+  review, computes the weighted score and writes
+  `design/critique-<yyyy-mm-dd>.md` plus a self-contained `.html` human view. The
+  LLM supplies every score, finding and direction; the CLI never judges.
+- The person picks; never pick for them. Implement one direction at a time, then
+  re-screenshot and re-score.
+- It is advisory, not a gate. When the repo has no frontend app root,
+  `peaks design check --screenshots ... --screenshot-review ... --gate` still
+  supplies the measured inventory and the v1 six-dimension evidence; the critique
+  adds alignment/density, the three directions and the before/after.
 
 ## Per-route parallel read-only audit
 

@@ -9,7 +9,7 @@ description: |
 visibility: internal
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 31. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -168,6 +168,14 @@ When this skill is running in the main Claude session (not as a sub-agent — i.
 Every RD invocation — feature, bug, refactor, clarification — must write a durable artifact at `.peaks/_runtime/<session-id>/rd/requests/<request-id>.md` (the canonical placeholder form: `<session-id>` is the active session id at runtime, `<request-id>` follows `YYYY-MM-DD-<kebab-slug>`; the runtime path is `.peaks/_runtime/<session-id>/rd/requests/<request-id>.md`). This is the canonical engineering record for that request; handoff to QA/SC is blocked while the artifact is missing or its state is `draft` / `spec-locked` without implementation evidence.
 
 → see `references/artifact-per-request.md` for the template + the per-slice vs per-session rule.
+
+## Feedforward quality contract
+
+Before the first edit, write the short quality contract from
+`../../peaks-methodology/references/first-pass-quality.md` (scope, inputs/outputs,
+size budget, states, tests first, non-goals, naming). Treat it as a constraint;
+evaluate after with tests, lint and mutation. This reduces the 1000-line-function
+rework; it does not pretend to eliminate it.
 
 ## Default runbook
 

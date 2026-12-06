@@ -1,9 +1,9 @@
 ---
 name: peaks-race-design
-description: Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, "peaks race design", 直接改设计, 快速改 UI, 这个页面看着不对.
+description: Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, "peaks race design", 直接改设计, 快速改 UI, 这个页面看着不对, 页面很丑, 帮我美化, 设计打分.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 30. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 31. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -245,6 +245,22 @@ instead of `not-applicable`/`DESIGN_NOT_FRONTEND`. It is **advisory**: never a p
 - An image over 2 MiB, an unsupported extension, an unreadable header, or a path escaping the
   project root is `blocked` (`DESIGN_SCREENSHOT_*`). Without `--screenshots`, `not-applicable` is
   unchanged.
+
+## Design critique (fast lane)
+
+When the ask is "this looks off / ugly / beginner" and a screenshot can check it, use the
+critique protocol in `../peaks-design/references/design-critique.md`:
+
+- Score eight dimensions 1–5 with one visible observation each; show one score, the
+  bottom two, three findings and exactly three directions (conservative / balanced /
+  bold).
+- Run the CLI when available: `peaks design critique --project . --screenshots
+  a.png,b.png --review design/critique-<rid>.json --json` validates the schema v2
+  review, computes the weighted score and writes the Markdown report plus a
+  self-contained HTML human view. The LLM supplies every score; the CLI never judges.
+- The person picks; this window implements one direction at a time, then
+  re-screenshots and re-scores.
+- It is advisory. **STOP before any commit**; never commit runtime screenshots.
 
 ## Per-route parallel read-only audit
 
