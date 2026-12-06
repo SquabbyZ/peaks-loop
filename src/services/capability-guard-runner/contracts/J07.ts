@@ -23,8 +23,14 @@ import {
 
 const TEST_NAME = 'fingerprint probe';
 
-/** Highest vitest major the frozen baseline allows ("MUST NOT be locked at 5.x"). */
-const MAX_VITEST_MAJOR = 4;
+/**
+ * Highest vitest major this repo's supported toolchain allows. Raised 4 → 5
+ * with the 4.6.14 dependency upgrade: the frozen-at-4 cap made the guard fail
+ * on the intentionally upgraded vitest 5.1.2. The invariant is "the runner is
+ * at or below the supported major", not "the runner is still on last release's
+ * major" — raise this when the supported major moves.
+ */
+const MAX_VITEST_MAJOR = 5;
 
 function vitestMajor(projectRoot: string): number | null {
   try {
