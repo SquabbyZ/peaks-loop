@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.0.3 — 2026-12-07
+
+**版本级别**：**patch**（补齐 Builder 闭环的 Operate / Learn-Sell 两个域；additive，不改变既有命令语义）。
+
+- **`peaks-ops`**：Operate 域。SLI/SLO/错误预算、可观测性（OpenTelemetry 日志/指标/链路）、部署/回滚（canary/blue-green、GitOps）、事故准备（严重度、Runbook、无指责复盘）、供应链安全（SBOM、密钥、依赖风险）、成本。产物：`ops/slo-<rid>.md`、`ops/observability-<rid>.md`、`ops/deploy-<rid>.md`、`ops/runbook-<rid>.md`、`ops/cost-<rid>.md`。
+- **`peaks-sell`**：Learn/Sell 域。ICP/job、定位、定价、GTM/渠道、单位经济、留存/客户成功。产物：`sell/lean-canvas-<rid>.md`、`sell/positioning-<rid>.md`、`sell/pricing-<rid>.md`、`sell/gtm-<rid>.md`、`sell/unit-economics-<rid>.md`。
+- 两个技能都带精确的 loop-hygiene / concurrency 块、`input → output → artifact` 步骤、失败分支、`STOP` / `AskUserQuestion` 门禁和“用户只说或选”的规则；references 覆盖 operating model、artifacts、hard gates。
+- **接入**：所有 SKILL.md 的 loop-hygiene 标记 31 → 33；presence orchestrator 层、output-style、peaks-solo triage reference、peaks-methodology builder-loop 链接、README 技能表同步；技能质量基线 33 条（ops/sell 各 100）。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.107、peaks-loop-mut 0.1.121、peaks-loop-shared 0.0.156、peaks-loop-shared-channel 0.0.124、peaks-loop-workspace-runtime 0.0.41。
+
 ## 5.0.2 — 2026-12-07
 
 **版本级别**：**patch**（新增通用评测 CLI；不改变既有命令语义）。
