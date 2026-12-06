@@ -28,6 +28,7 @@ import type { DesignCheckResult } from './design-check.js';
 import type { G3AResult } from './design-check-g3.js';
 import type { G3BRouteResult, G3ExemplarCheck } from './design-check-g3-suite.js';
 import type { DesignFinding } from './source-scan/scan-file.js';
+import type { ScreenshotInventoryEntry, ScreenshotReviewEvidence } from './screenshot-review.js';
 
 /** The verdict vocabulary the prerequisite reads; `accepted` is not a check verdict. */
 export type ConformanceMarker =
@@ -74,6 +75,10 @@ export class DesignEvidencePathError extends Error {
  */
 export function markerOf(result: DesignCheckResult): ConformanceMarker {
   if (result.verdict === 'pass' && result.acceptedBy != null) return 'accepted';
+  // A screenshot-only review is advisory, never a pass. The design contract
+  // does not apply (there is no frontend root), so the conformance marker
+  // stays `not-applicable` while the review rides beside it.
+  if (result.verdict === 'screenshot-review') return 'not-applicable';
   return result.verdict;
 }
 
@@ -136,6 +141,33 @@ function g3ExemplarLine(check: G3ExemplarCheck): string {
   return `- g3_exemplar: g3a ${g3a}; g3b ${g3b}`;
 }
 
+function inventoryLine(entry: ScreenshotInventoryEntry): string {
+  return `- ${neutralize(entry.path)} sha256:${entry.sha256} bytes:${String(entry.bytes)} ${String(entry.width)}x${String(entry.height)} ${entry.format}`;
+}
+
+/** The advisory inventory plus, when supplied, the judged per-image rubric. */
+function screenshotReviewLines(evidence: ScreenshotReviewEvidence): string[] {
+  const lines = ['', '## Screenshot review', 'advisory: true (never a pass)'];
+  for (const entry of evidence.images) lines.push(inventoryLine(entry));
+  const review = evidence.review;
+  if (review === null) {
+    lines.push('- judged review: (none supplied)');
+    return lines;
+  }
+  lines.push(`- reviewedBy: ${neutralize(review.reviewedBy)}`);
+  for (const image of review.images) {
+    const rubric = image.rubric;
+    lines.push(
+      `- ${neutralize(image.path)} rubric: hierarchy ${String(rubric.hierarchy)}/5, spacing ${String(rubric.spacing)}/5, type ${String(rubric.type)}/5, color ${String(rubric.color)}/5, states ${String(rubric.states)}/5, accessibility ${String(rubric.accessibility)}/5`
+    );
+    for (const finding of image.findings) lines.push(`  - finding: ${neutralize(finding)}`);
+    for (const limitation of image.limitations) {
+      lines.push(`  - limitation: ${neutralize(limitation)}`);
+    }
+  }
+  return lines;
+}
+
 /** The literal markdown the prerequisite's `mustContain` markers are read from. */
 export function renderConformanceMarkdown(
   result: DesignCheckResult,
@@ -158,6 +190,9 @@ export function renderConformanceMarkdown(
     `- g1_source: ${result.checks.g1_source.status} (${result.checks.g1_source.findings.length} findings)`,
     `- g2_render: ${result.checks.g2_render.status}`,
     g3ExemplarLine(result.checks.g3_exemplar),
+    ...(result.screenshotReview === undefined
+      ? []
+      : screenshotReviewLines(result.screenshotReview)),
     '',
     '## Findings',
     ...findingLines(result.findings),

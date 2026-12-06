@@ -12,7 +12,6 @@ import {
 import { checkDesign, exitCodeForVerdict } from '../../services/design/design-check.js';
 import { initDesignContract } from '../../services/design/design-init.js';
 import { readDesignStatus, removeDesignContract } from '../../services/design/design-status.js';
-import { redactUrl } from '../../services/design/url-redact.js';
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
 import { registerDesignAuditCommand } from './design-audit-command.js';
 import { registerDesignLayoutCommand } from './design-layout-command.js';
@@ -21,10 +20,12 @@ import {
   checkInput,
   checkNextActions,
   checkWarnings,
+  collectList,
   splitList,
   type DesignCheckCliOptions
 } from './design-check-input.js';
 import { runGatedDesignCheck, type DesignCheckEcho } from './design-gate-evidence.js';
+import { initUrlRefusal } from './design-init-url.js';
 
 export type DesignInitCliOptions = {
   project: string;
@@ -72,26 +73,6 @@ function failurePrinter(io: ProgramIO, command: string, json: boolean | undefine
     printResult(io, fail(command, code, message, data, nextActions), json === true);
     process.exitCode = exitCode;
   };
-}
-
-/** A fixed `--url` must be an absolute http(s) address before any file is written. */
-function initUrlRefusal(value: string): { code: string; message: string } | null {
-  const code = 'DESIGN_URL_INVALID';
-  let parsed: URL;
-  try {
-    parsed = new URL(value);
-  } catch {
-    return { code, message: `--url must be an absolute URL, got "${redactUrl(value)}"` };
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { code, message: `--url must use http or https, got "${redactUrl(value)}"` };
-  }
-  // engine.json is git-tracked: a credential here would be stored forever and
-  // refused by the trust boundary anyway, so the write is refused instead.
-  if (parsed.username !== '' || parsed.password !== '') {
-    return { code, message: `--url must not carry credentials, got "${redactUrl(value)}"` };
-  }
-  return null;
 }
 
 function initInput(options: DesignInitCliOptions) {
@@ -294,6 +275,16 @@ export function registerDesignCommands(program: Command, io: ProgramIO): void {
       .option('--accept-note <text>', "the user's own words recorded with the acceptance")
       .option('--skip-exemplar', 'accept skipping the advisory archetype rubric (G3b)')
       .option('--baseline-url <url>', 'explicit G3a baseline URL instead of the recorded entry')
+      .option(
+        '--screenshots <paths>',
+        'comma-separated (or repeatable) screenshots to review when no frontend app root exists; returns the advisory verdict `screenshot-review`',
+        collectList,
+        []
+      )
+      .option(
+        '--screenshot-review <json>',
+        'judged screenshot review JSON (schemaVersion 1) whose path/sha256 entries must match --screenshots'
+      )
       .option('--gate', 'write design/check-<rid>.md and .json evidence for this verdict')
   ).action((options: DesignCheckCliOptions) => runDesignCheck(options, io));
 }

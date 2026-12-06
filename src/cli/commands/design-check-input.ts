@@ -27,6 +27,8 @@ export type DesignCheckCliOptions = {
   acceptNote?: string;
   skipExemplar?: boolean;
   baselineUrl?: string;
+  screenshots?: string[];
+  screenshotReview?: string;
   json?: boolean;
   gate?: boolean;
 };
@@ -37,6 +39,12 @@ export const splitList = (value: string | undefined): string[] =>
     .split(',')
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
+
+/** Accumulate a repeatable `--screenshots a,b --screenshots c` into one list. */
+export const collectList = (value: string, previous: string[] | undefined): string[] => [
+  ...(previous ?? []),
+  ...splitList(value)
+];
 
 /** The path and change-set half; its own function keeps each half under the complexity cap. */
 function scopedInput(options: DesignCheckCliOptions) {
@@ -60,12 +68,23 @@ export function checkInput(options: DesignCheckCliOptions, allowSourceOnly: bool
     allowSourceOnly,
     ...(options.acceptNote === undefined ? {} : { acceptNote: options.acceptNote }),
     ...(options.skipExemplar === true ? { skipExemplar: true } : {}),
-    ...(options.baselineUrl === undefined ? {} : { baselineUrl: options.baselineUrl })
+    ...(options.baselineUrl === undefined ? {} : { baselineUrl: options.baselineUrl }),
+    ...(options.screenshots === undefined || options.screenshots.length === 0
+      ? {}
+      : { screenshots: options.screenshots }),
+    ...(options.screenshotReview === undefined
+      ? {}
+      : { screenshotReview: options.screenshotReview })
   };
 }
 
 export function checkNextActions(result: DesignCheckResult): string[] {
   if (result.verdict === 'fail') return ['Fix the listed findings, then re-run the design check.'];
+  if (result.verdict === 'screenshot-review') {
+    return [
+      'Screenshot review is advisory and never a pass; fix the listed findings, then re-run with a render check where one applies.'
+    ];
+  }
   if (result.verdict === 'not-adopted') {
     return ['Initialize the design contract for this app before checking it.'];
   }

@@ -1,9 +1,7 @@
 /** The source-only design check: a `pass` is only G1 conformance plus a recorded acceptance. */
 import { existsSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { join } from 'node:path';
 
-import { normalizePath } from '../../shared/path-utils.js';
-import { scanExistingSystem } from '../scan/existing-system-service.js';
 import {
   CONTRACT_INVALID_MESSAGE,
   DEGRADED_MESSAGE,
@@ -22,14 +20,17 @@ import {
   type G3ExemplarCheck,
   type G3SuiteDeps
 } from './design-check-g3-suite.js';
+import { detectComponentDir, surfaceOf } from './design-surface.js';
 import { runMotionGate, type MotionGate } from './motion-contract.js';
-import type { PavedRoadFile } from './paved-road.js';
+import type { ScreenshotReviewEvidence } from './screenshot-review.js';
+import { screenshotReviewResult } from './screenshot-review-path.js';
 import { appFiles, readPavedRoad, readTokens } from './source-scan/inputs.js';
 import type { DesignFinding } from './source-scan/scan-file.js';
 import { scanDesignSources, type ScanDesignSourcesResult } from './source-scan/scan.js';
 import type { TokenCoverage } from './source-scan/token-coverage.js';
 
-export type DesignCheckVerdict = 'pass' | 'fail' | 'blocked' | 'not-adopted' | 'not-applicable';
+export type DesignCheckVerdict =
+  'pass' | 'fail' | 'blocked' | 'not-adopted' | 'not-applicable' | 'screenshot-review';
 
 export type DesignCheckResult = {
   schemaVersion: 1;
@@ -49,6 +50,8 @@ export type DesignCheckResult = {
   acceptedBy?: string | null;
   /** The user's own words recorded with `acceptedBy`; never rendered raw. */
   acceptedNote?: string;
+  /** Advisory screenshot evidence: present only on the screenshot-review path. */
+  screenshotReview?: ScreenshotReviewEvidence;
 };
 
 export type CheckDesignSourceOnlyInput = {
@@ -75,6 +78,14 @@ export type CheckDesignInput = CheckDesignSourceOnlyInput & {
   skipExemplar?: boolean;
   /** An explicit G3a baseline URL, instead of the recorded baseline entry. */
   baselineUrl?: string;
+  /**
+   * Screenshots to review when no frontend app root exists. Each path is
+   * repository-relative (or absolute inside the project). Supplying this is
+   * what turns `not-applicable` into the advisory `screenshot-review` verdict.
+   */
+  screenshots?: readonly string[];
+  /** A judged-review JSON file, matched against `screenshots`; never invented. */
+  screenshotReview?: string;
 };
 
 type CheckInput = CheckDesignSourceOnlyInput;
@@ -83,7 +94,6 @@ type CheckInput = CheckDesignSourceOnlyInput;
 export { DesignCheckUsageError };
 
 const CONTRACT_FILES = ['contract.md', 'tokens.json', 'paved-road.json', 'engine.json'] as const;
-const UI_EXTENSIONS = new Set('.tsx .jsx .vue .svelte .css .scss .sass .less .html'.split(' '));
 
 type ResultOverrides = Partial<Omit<DesignCheckResult, 'schemaVersion' | 'rid'>>;
 
@@ -113,47 +123,6 @@ export function exitCodeForVerdict(verdict: DesignCheckVerdict): DesignCheckExit
   if (verdict === 'fail') return 1;
   if (verdict === 'blocked') return 2;
   return 0;
-}
-
-function underDir(file: string, dir: string | null): boolean {
-  const normalized = normalizePath(dir ?? '')
-    .replace(/^\.\//, '')
-    .replace(/\/+$/, '');
-  return normalized !== '' && (file === normalized || file.startsWith(`${normalized}/`));
-}
-
-function underAny(file: string, dirs: readonly string[]): boolean {
-  return dirs.some((dir) => underDir(file, dir));
-}
-
-function isUiFile(appFile: string, paved: PavedRoadFile, componentDir: string | null): boolean {
-  if (UI_EXTENSIONS.has(extname(appFile).toLowerCase())) return true;
-  return underAny(appFile, paved.pageRoots) || underDir(appFile, componentDir);
-}
-
-function surfaceOf(
-  files: readonly string[],
-  paved: PavedRoadFile,
-  componentDir: string | null
-): DesignCheckResult['surface'] {
-  const reasons: string[] = [];
-  for (const file of files) {
-    if (isUiFile(file, paved, componentDir)) reasons.push(`changed: ${normalizePath(file)}`);
-  }
-  return { isUi: reasons.length > 0, reasons };
-}
-
-/** The component dir `scanExistingSystem` already detects; only asked when a path needs it. */
-async function detectComponentDir(
-  appRoot: string,
-  files: readonly string[],
-  paved: PavedRoadFile
-): Promise<string | null> {
-  const needsDetection = files.some(
-    (file) => !UI_EXTENSIONS.has(extname(file).toLowerCase()) && !underAny(file, paved.pageRoots)
-  );
-  if (!needsDetection) return null;
-  return (await scanExistingSystem({ projectRoot: appRoot })).conventions.componentDir;
 }
 
 /** The session and the user's words a source-only acceptance records. */
@@ -280,6 +249,11 @@ export async function checkDesign(
   g3Deps?: G3SuiteDeps
 ): Promise<DesignCheckResult> {
   const resolved = await resolveContractRoot(input);
+  // A repository with no frontend root has nothing to check, but screenshots
+  // still give an advisory review — and that verdict must not read as
+  // `not-applicable`/`DESIGN_NOT_FRONTEND`.
+  const screenshot = screenshotReviewResult(input, resolved);
+  if (screenshot !== null) return makeResult(input.rid ?? null, screenshot);
   const changeSet = resolved.ok
     ? await readChangeSet(input, input.rid ?? null)
     : { files: [], failure: null };

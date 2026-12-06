@@ -177,6 +177,28 @@ Delegated, and never done here:
    `status` shows the contract age and the latest observed drift; an observed outlier is never
    adopted into the contract automatically.
 
+## Screenshot-only review (advisory)
+
+A repository with no frontend app root normally checks as `not-applicable` +
+`DESIGN_NOT_FRONTEND`. When the person supplies screenshots, `peaks design check
+--screenshots a.png,b.png` (comma-separated or repeatable) returns the distinct verdict
+`screenshot-review` (exit 0) instead. It is **advisory**: never a pass, and its `--gate`
+evidence marker stays `not-applicable`, so it cannot satisfy `DESIGN_CONFORMANCE` as one.
+
+- **Inventory is measured, not judged.** Each image's repo-relative path, sha256, byte size and
+  header dimensions (PNG/JPEG; WebP best-effort) are written into `design/check-<rid>.md`.
+- **The rubric is judged, not measured.** `--screenshot-review <json>` takes
+  `{ "schemaVersion": 1, "reviewedBy": "...", "images": [{ "path": "...", "sha256": "...",
+  "rubric": { "hierarchy": 1, "spacing": 1, "type": 1, "color": 1, "states": 1,
+  "accessibility": 1 }, "findings": [], "limitations": [] }] }` with every score in 1..5. Each
+  entry must match an inspected screenshot by path or sha256; a missing, invalid or mismatched
+  review is `blocked` with a stable code — never an invented score.
+- **Refusals are blocked, not not-applicable.** An image over 2 MiB, an unsupported extension, an
+  unreadable PNG/JPEG/WebP header, or a path escaping the project root returns `blocked`
+  (`DESIGN_SCREENSHOT_*`).
+- **Without `--screenshots`, nothing changes:** the old `not-applicable` + `DESIGN_NOT_FRONTEND`
+  behavior stands.
+
 ## Per-route parallel read-only audit
 
 The audit and the fidelity check are reads, so they may fan out; the page write never does.

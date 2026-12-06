@@ -229,6 +229,23 @@ the person picks. Then attach one token family and keep it for every page in the
   stage inert, and inert is not a pass.
 - STOP before any commit: never commit runtime screenshots; only redacted or synthetic captures belong beside exemplars.
 
+## Screenshot-only review (advisory)
+
+No frontend app root? A screenshot hand-off still gets a verdict. `peaks design check
+--screenshots a.png,b.png` (comma-separated or repeatable) returns `screenshot-review` (exit 0)
+instead of `not-applicable`/`DESIGN_NOT_FRONTEND`. It is **advisory**: never a pass, and its
+`--gate` evidence marker stays `not-applicable`, so it cannot satisfy `DESIGN_CONFORMANCE` as one.
+
+- The inventory is measured: path, sha256, byte size and PNG/JPEG (WebP best-effort) header
+  dimensions.
+- The rubric is judged: `--screenshot-review <json>` with `schemaVersion: 1`, `reviewedBy`, and
+  per image `{ path, sha256, rubric: { hierarchy, spacing, type, color, states, accessibility }
+  each 1..5, findings, limitations }`. Every entry must match an inspected screenshot by path or
+  sha256; a missing/invalid/mismatched review is `blocked`, never an invented score.
+- An image over 2 MiB, an unsupported extension, an unreadable header, or a path escaping the
+  project root is `blocked` (`DESIGN_SCREENSHOT_*`). Without `--screenshots`, `not-applicable` is
+  unchanged.
+
 ## Per-route parallel read-only audit
 
 When the check spans two or more routes (the page plus a redirect target, or a shared shell

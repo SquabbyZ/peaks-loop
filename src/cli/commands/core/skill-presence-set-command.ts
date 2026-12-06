@@ -22,6 +22,7 @@ import { getSessionId, setSessionMeta } from '../../../services/session/session-
 import { fail, getErrorMessage, ok } from 'peaks-loop-shared/result';
 
 import { addJsonOption, printResult, type ProgramIO } from '../../cli-helpers.js';
+import { ensureProjectStatusLine } from './skill-presence-statusline.js';
 
 const PRESENCE_SET_DESCRIPTION =
   'Set the currently active Peaks skill for session-wide visibility. Slice 4.0.8: requires a bound session and a resolved caller id (fail-closed); raw unlink is rejected.';
@@ -268,7 +269,16 @@ export async function runSkillPresenceSet(
       outerSessionId: callerId
     });
   }
-  printResult(io, ok('skill.presence:set', { active: true, ...presence }), options.json);
+  // A successful presence also makes the status header visible: ensure the
+  // PROJECT-scope Peaks status line is installed. This is additive — an
+  // install failure or an existing user statusLine only adds a warning, and
+  // presence still succeeds. It never writes globally and never forces.
+  const statusline = ensureProjectStatusLine(projectRoot);
+  printResult(
+    io,
+    ok('skill.presence:set', { active: true, ...presence }, statusline.warnings),
+    options.json
+  );
 }
 
 export function registerSkillPresenceSetCommand(skill: Command, io: ProgramIO): void {

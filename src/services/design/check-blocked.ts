@@ -37,7 +37,23 @@ export const CHECK_BLOCKED_MESSAGES: Record<string, string> = {
   DESIGN_SESSION_ID_INVALID:
     'The session id used for the grade output must be a single path segment (no "..", "/", or "\\").',
   DESIGN_CONTRACT_INVALID:
-    'design/tokens.json or design/engine.json is invalid; run `peaks design init` to rewrite both.'
+    'design/tokens.json or design/engine.json is invalid; run `peaks design init` to rewrite both.',
+  DESIGN_SCREENSHOT_PATH_UNSAFE:
+    'A --screenshots path escapes the project root (or is not a file path); use a path inside the project.',
+  DESIGN_SCREENSHOT_UNSUPPORTED:
+    'A --screenshots entry has an unsupported extension; use .png, .jpg, .jpeg or .webp.',
+  DESIGN_SCREENSHOT_TOO_LARGE:
+    'A --screenshots entry exceeds the 2 MiB cap; shrink the screenshot and re-run.',
+  DESIGN_SCREENSHOT_UNREADABLE:
+    'A --screenshots entry could not be read; check the path and permissions.',
+  DESIGN_SCREENSHOT_INVALID:
+    'A --screenshots entry has no readable PNG/JPEG/WebP header, so its dimensions cannot be measured.',
+  DESIGN_SCREENSHOT_REVIEW_UNREADABLE:
+    'The --screenshot-review JSON file could not be read; check the path.',
+  DESIGN_SCREENSHOT_REVIEW_INVALID:
+    'The --screenshot-review document does not match the review schema (schemaVersion 1, reviewedBy, 1..5 rubric).',
+  DESIGN_SCREENSHOT_REVIEW_MISMATCH:
+    'The --screenshot-review entries do not match the inspected screenshots by path or sha256; never invent scores.'
 };
 
 export function blockedMessage(code: string): string {
@@ -120,5 +136,29 @@ export const CHECK_BLOCKED_ACTIONS: Record<string, string[]> = {
   ],
   DESIGN_RUBRIC_INVALID: [
     'Ask peaks-ui to fix the rubric envelope (schemaVersion 1, matching rid/archetype, six 1-5 scores).'
+  ],
+  DESIGN_SCREENSHOT_PATH_UNSAFE: [
+    'Pass a screenshot path inside the project root (no ".." escape).'
+  ],
+  DESIGN_SCREENSHOT_UNSUPPORTED: [
+    'Convert the screenshot to PNG, JPEG or WebP, then re-run with --screenshots.'
+  ],
+  DESIGN_SCREENSHOT_TOO_LARGE: [
+    'Shrink or recompress the screenshot below 2 MiB, then re-run with --screenshots.'
+  ],
+  DESIGN_SCREENSHOT_UNREADABLE: [
+    'Confirm the screenshot exists and is readable, then re-run with --screenshots.'
+  ],
+  DESIGN_SCREENSHOT_INVALID: [
+    'Re-capture the screenshot as a valid PNG, JPEG or WebP, then re-run with --screenshots.'
+  ],
+  DESIGN_SCREENSHOT_REVIEW_UNREADABLE: [
+    'Write the judged review JSON to a readable path and pass it with --screenshot-review.'
+  ],
+  DESIGN_SCREENSHOT_REVIEW_INVALID: [
+    'Write the review with schemaVersion 1, reviewedBy, and a 1..5 rubric per image, then re-run.'
+  ],
+  DESIGN_SCREENSHOT_REVIEW_MISMATCH: [
+    'Match each review entry to a --screenshots path (and its sha256), then re-run; never invent scores.'
   ]
 };
