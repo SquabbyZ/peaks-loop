@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.6 — 2026-12-07
+
+**版本级别**：**patch**（发布门禁提速 + 债务可见；不改变产品命令语义）。
+
+- **docs/skills 分类档**：`skills/**`、`README*`、`docs/**`、`CHANGELOG.md`-only 的 diff 现在运行 skills 套件 + whole-tree tier（standards/lint/root），不再跑全量 980 文件 / ~13 分钟；`src/**` 保留原有映射，`package.json` / lockfile / vitest/tsconfig / `scripts/**` / `.github/**` / `.husky/**` 仍走全量兜底。
+- **`peaks doctor` 的 `build:debt-summary`**：只读 warning，报告超帽文件/多余行（109 / 31,846）、被 baseline 容忍的 ESLint findings/errors（1,655 / 544）、Top 5 超帽路径；读不到的数字显示 `unmeasured`，绝不当 0；超帽数高于 ceiling 才是 failure。它让债务可见并守住“不新增债务”，不在一个版本里强改 109 个老文件。
+- `.husky/pre-push` 与 `peaks-doctor` 的检查目录同步；新增分类器/债务测试。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.110、peaks-loop-mut 0.1.124、peaks-loop-shared 0.0.159、peaks-loop-shared-channel 0.0.127、peaks-loop-workspace-runtime 0.0.44。
+
 ## 5.0.5 — 2026-12-07
 
 **版本级别**：**patch**（feedforward 质量契约成为 `rd:qa-handoff` 的硬前置，带 v5.1.0 宽限期）。
