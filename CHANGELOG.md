@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.7 — 2026-12-07
+
+**版本级别**：**patch**（债务削减；只改测试文件，不改产品源码）。
+
+- **拆分五个最大的超帽测试文件**：`repo-citation-integrity`（1461 → 243 + 4 文件）、`compact-visibility`（1430 → 4 个测试文件 + helpers）、`claude-code-adapter-compact`（1322 → 5 个测试文件）、`statusline-cli-integration`（1314 → 2 个测试文件 + helpers）、`api-diff-service`（1217 → 3 个测试文件 + fixtures）。**226 个测试拆分前后完全一致**（17 个文件），没有删除、跳过或弱化断言。
+- **census**：超帽文件 109 → 104，多余行 31,846 → 27,597（-4,249）；shadow 超帽 33 → 28，多余行 10,855 → 6,606；BDD/gate baseline 随拆分更新。
+- 剩余约 104 个超帽文件与 544 个被容忍的 lint errors 仍在 `peaks doctor` 的 `build:debt-summary` 中可见，留给后续批次（5.0.8）。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.111、peaks-loop-mut 0.1.125、peaks-loop-shared 0.0.160、peaks-loop-shared-channel 0.0.128、peaks-loop-workspace-runtime 0.0.45。
+
 ## 5.0.6 — 2026-12-07
 
 **版本级别**：**patch**（发布门禁提速 + 债务可见；不改变产品命令语义）。
