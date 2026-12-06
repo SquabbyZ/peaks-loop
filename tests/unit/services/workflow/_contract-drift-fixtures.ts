@@ -73,6 +73,10 @@ export const CURRENT_CONTRACT_EVIDENCE: ReadonlyArray<[string, string]> = [
   ['audit/security.md', '# Security audit\n\n## Verdict\n\nPASS\n' + judgedDeclarationSection()],
   ['audit/perf.md', '# Perf audit\n\n## Baseline\n\nn/a\n'],
   ['rd/karpathy-review.md', KARPATHY_REVIEW_BODY],
+  // The v4.7.0 API/DB grace windows expired at 5.0.0, so these two are hard
+  // rd:qa-handoff artifacts; an explicit no-surface body satisfies them.
+  [`api/contract-${RID}.md`, 'N/A — no api surface\n'],
+  [`db/schema-${RID}.md`, 'N/A — no db surface\n'],
   [`design/check-${RID}.md`, DESIGN_BODY],
   ['qa/.initiated', ''],
   ...QA_EVIDENCE

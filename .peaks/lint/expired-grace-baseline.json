@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "currentMinor": "4.6",
+  "currentMinor": "5.0",
   "files": [
     {
       "path": "src/cli/commands/classify-signals.ts",

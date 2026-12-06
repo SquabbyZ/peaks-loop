@@ -172,6 +172,9 @@ function seedSlice(projectRoot: string, testCasesBody: string): void {
   );
   writeArtifact(projectRoot, `qa/test-cases/${RID}.md`, testCasesBody);
   writeArtifact(projectRoot, 'qa/.initiated', '');
+  // The v4.7.0 API/DB grace windows expired at 5.0.0; these are hard now.
+  writeArtifact(projectRoot, `api/contract-${RID}.md`, 'N/A — no api surface\n');
+  writeArtifact(projectRoot, `db/schema-${RID}.md`, 'N/A — no db surface\n');
 }
 
 /** `checkPrerequisites` reports `missing[].path` with `<rid>` SUBSTITUTED and

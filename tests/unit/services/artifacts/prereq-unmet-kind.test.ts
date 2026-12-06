@@ -88,6 +88,10 @@ function seedSlice(root: string, testCasesBody: string | null): void {
     ].join('\n')
   );
   writeArtifact(root, 'qa/.initiated', '');
+  // The v4.7.0 API/DB grace windows expired at 5.0.0, so these two are now hard
+  // rd:qa-handoff artifacts; seed them so only the test-cases case varies.
+  writeArtifact(root, `api/contract-${RID}.md`, 'N/A — no api surface\n');
+  writeArtifact(root, `db/schema-${RID}.md`, 'N/A — no db surface\n');
   if (testCasesBody !== null) writeArtifact(root, TEST_CASES_PATH, testCasesBody);
 }
 
