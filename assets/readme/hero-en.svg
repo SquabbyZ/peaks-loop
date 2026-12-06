@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="title desc">
+  <title id="title">peaks-loop — engineering orchestration layer</title>
+  <desc id="desc">A five-stage delivery pipeline (audit, PRD, RD, QA, review) stops at the QA gate and asks the user to choose A (keep and test) or B (exponential backoff); evidence comes from artifacts, tests, and the verdict.</desc>
+
+  <rect width="1200" height="460" rx="24" fill="#0b0f14"/>
+  <rect x="1" y="1" width="1198" height="458" rx="23" fill="none" stroke="#1f2937"/>
+
+  <g id="title-block" transform="translate(64 0)">
+    <text x="0" y="92" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" letter-spacing="2.4" fill="#8b949e">ENGINEERING ORCHESTRATION LAYER</text>
+    <text x="0" y="170" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="76" font-weight="700" letter-spacing="-2" fill="#e6edf3">peaks<tspan fill="#00d4ff">-loop</tspan></text>
+    <text x="0" y="224" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="40" font-weight="600" fill="#00d4ff">Extreme engineering</text>
+    <text x="0" y="274" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" fill="#8b949e">Compiles a request into a verifiable</text>
+    <text x="0" y="304" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" fill="#8b949e">delivery pipeline; gates are the boundaries.</text>
+    <text x="0" y="358" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="24" fill="#e6edf3">You state the goal, or pick A/B.</text>
+    <text x="0" y="404" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8b949e">Node ≥ 24  ·  npm i -g peaks-loop</text>
+  </g>
+
+  <g id="pipeline-card">
+    <rect x="620" y="56" width="516" height="348" rx="16" fill="#0d1117" stroke="#30363d"/>
+    <text x="648" y="96" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" letter-spacing="1.6" fill="#8b949e">DELIVERY PIPELINE</text>
+    <text x="1108" y="96" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#f85149">GATE · rd:qa-handoff</text>
+    <line x1="648" y1="114" x2="1108" y2="114" stroke="#21262d"/>
+
+    <line x1="669" y1="188" x2="753" y2="188" stroke="#7ee787" stroke-width="2"/>
+    <line x1="771" y1="188" x2="855" y2="188" stroke="#7ee787" stroke-width="2"/>
+    <line x1="873" y1="188" x2="957" y2="188" stroke="#7ee787" stroke-width="2"/>
+    <line x1="1002" y1="188" x2="1059" y2="188" stroke="#30363d" stroke-width="2" stroke-dasharray="5 6"/>
+
+    <g transform="translate(660 188)">
+      <circle r="10" fill="#7ee787"/>
+      <path d="M-4.5 0.5 l3 3 l6 -6" fill="none" stroke="#0b0f14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text y="32" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#8b949e">AUDIT</text>
+    </g>
+    <g transform="translate(762 188)">
+      <circle r="10" fill="#7ee787"/>
+      <path d="M-4.5 0.5 l3 3 l6 -6" fill="none" stroke="#0b0f14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text y="32" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#8b949e">PRD</text>
+    </g>
+    <g transform="translate(864 188)">
+      <circle r="10" fill="#7ee787"/>
+      <path d="M-4.5 0.5 l3 3 l6 -6" fill="none" stroke="#0b0f14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text y="32" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#8b949e">RD</text>
+    </g>
+    <g transform="translate(966 188)">
+      <circle r="12" fill="#0b0f14" stroke="#f85149" stroke-width="2"/>
+      <path d="M-4 -4 l8 8 M4 -4 l-8 8" stroke="#f85149" stroke-width="2" stroke-linecap="round"/>
+      <text y="34" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#f85149">QA</text>
+    </g>
+    <g transform="translate(1068 188)">
+      <circle r="10" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+      <text y="32" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#6e7681">REVIEW</text>
+    </g>
+
+    <path d="M978 188 H1002 V244" fill="none" stroke="#f85149" stroke-width="2"/>
+    <g id="decision-card">
+      <rect x="806" y="244" width="320" height="92" rx="12" fill="#161b22" stroke="#f0b429" stroke-opacity="0.7"/>
+      <text x="826" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" letter-spacing="1.2" fill="#f0b429">DECISION REQUIRED</text>
+      <text x="826" y="296" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" fill="#e6edf3">A  keep + test</text>
+      <text x="826" y="320" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" fill="#e6edf3">B  exponential backoff</text>
+    </g>
+
+    <text x="648" y="376" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#6e7681">EVIDENCE  artifacts · tests · verdict</text>
+  </g>
+</svg>
