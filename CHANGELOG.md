@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.6.14 — 2026-12-06
+
+**版本级别**：**patch**（三方依赖升级到最新兼容集合 + statusline 自动安装 + 截图设计复核；不改变既有命令的默认语义，red line 与 Human-NL-Choice-Only / Two-Forms-Only 规则不变）。
+
+- **三方依赖升级**：vitest 5.1.2 + @vitest/coverage-v8/istanbul 5.1.2 + c8 12.0.0 + @stryker-mutator/core/vitest-runner 10.1.1（新增 vitest-runner 补丁，规避其 debug 序列化在 vitest 5 循环配置上的崩溃）；eslint 10.16.0 flat config（`eslint:recommended` 固定为 8.57.1 规则表、legacy `complexity` 规则 vendored 以保持 `max: 10`、27 条 waiver ruleId 改名）；commander 15.1.0（根命令恢复 `allowExcessArguments(true)`，未知命令语义不变）；typescript 6.0.3（移除 `baseUrl`、`paths` 改为 `./*`、`tsconfig.base.json` 显式 `types: ["node"]`）；@types/node 24.19.4（Node 24，不升 26）；prettier 3.10.2；tsx 4.23.15；vite 8.4.1；@changesets/cli 3.1.0（config schema v4）；lint-staged 17.6.3；playwright 1.65.2；@colbymchenry/codegraph 1.6.7；@alibaba-group/open-code-review 1.14.9（allowlist 快照 115→144，`.mts`/`.cts` 路由到 typescript、`.psm1` 到 powershell，其余 27 个新增扩展名逐一记录排除原因）；@upstash/context7-mcp 4.9.5。
+- **TS 7.0.2 仍被阻塞**：@typescript-eslint@8.74 的 peer 为 `typescript >=4.8.4 <6.1.0`，本批不强升，待上游放开后单独评估。
+- **`peaks skill presence:set` 自动安装 statusline**：presence 写入时若项目尚无 Peaks statusline 则安装项目级条目（幂等、不覆盖自定义 `statusLine`、失败仅 warning，不改变 presence 自身语义）。
+- **`peaks design check --screenshots/--screenshot-review`**：新增独立的截图复核 verdict（advisory），携带截图 inventory 与判定 rubric；不可读/超限/不匹配输入具名阻断；无截图的 not-applicable 路径与既有六条规则不变。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.102、peaks-loop-mut 0.1.116、peaks-loop-shared 0.0.151、peaks-loop-shared-channel 0.0.119、peaks-loop-workspace-runtime 0.0.36。
+- tracked-census 基线保持 fresh：population 1749/1749（enforced ceilings 未上调）。
+
 ## 4.6.13 — 2026-12-06
 
 **版本级别**：**patch**（设计动效门禁：把 peaks-design / peaks-race-design 的动效模式目录升级为 `peaks design check` 的确定性 G1 规则；不改变既有六条设计规则、G2/G3、red line 与 Human-NL-Choice-Only / Two-Forms-Only 规则）。
