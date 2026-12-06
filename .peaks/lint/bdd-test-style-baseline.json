@@ -9,7 +9,7 @@
     "pattern": "*.test.ts"
   },
   "totals": {
-    "violatingFiles": 597,
+    "violatingFiles": 605,
     "violations": 4933
   },
   "files": [
@@ -1118,10 +1118,10 @@
       "line": 18
     },
     {
-      "path": "tests/unit/cli/statusline-cli-integration.test.ts",
+      "path": "tests/unit/cli/statusline-cli-integration-compact.test.ts",
       "violations": 1,
       "reason": "description-no-should-when",
-      "line": 1190
+      "line": 209
     },
     {
       "path": "tests/unit/cli/statusline-witness-capture.test.ts",
@@ -1562,10 +1562,34 @@
       "line": 108
     },
     {
-      "path": "tests/unit/ide/claude-code-adapter-compact.test.ts",
-      "violations": 37,
+      "path": "tests/unit/ide/claude-code-adapter-harness-window.test.ts",
+      "violations": 7,
       "reason": "missing-given-when-then",
-      "line": 160
+      "line": 148
+    },
+    {
+      "path": "tests/unit/ide/claude-code-adapter-override.test.ts",
+      "violations": 5,
+      "reason": "missing-given-when-then",
+      "line": 230
+    },
+    {
+      "path": "tests/unit/ide/claude-code-adapter-self-lock.test.ts",
+      "violations": 11,
+      "reason": "description-no-should-when",
+      "line": 182
+    },
+    {
+      "path": "tests/unit/ide/claude-code-adapter-statusline.test.ts",
+      "violations": 4,
+      "reason": "missing-given-when-then",
+      "line": 134
+    },
+    {
+      "path": "tests/unit/ide/claude-code-adapter-transcript.test.ts",
+      "violations": 10,
+      "reason": "missing-given-when-then",
+      "line": 148
     },
     {
       "path": "tests/unit/ide/install-skills-postinstall-convergence.test.ts",
@@ -2510,10 +2534,22 @@
       "line": 165
     },
     {
-      "path": "tests/unit/services/compact-visibility/compact-visibility.test.ts",
-      "violations": 10,
+      "path": "tests/unit/services/compact-visibility/compact-visibility-calibration.test.ts",
+      "violations": 5,
       "reason": "missing-given-when-then",
-      "line": 525
+      "line": 210
+    },
+    {
+      "path": "tests/unit/services/compact-visibility/compact-visibility-legacy.test.ts",
+      "violations": 4,
+      "reason": "missing-given-when-then",
+      "line": 126
+    },
+    {
+      "path": "tests/unit/services/compact-visibility/compact-visibility-read.test.ts",
+      "violations": 1,
+      "reason": "missing-given-when-then",
+      "line": 328
     },
     {
       "path": "tests/unit/services/compact/decision-tables.test.ts",
@@ -3524,8 +3560,20 @@
       "line": 135
     },
     {
+      "path": "tests/unit/standards/repo-citation-integrity-bare-and-line.test.ts",
+      "violations": 17,
+      "reason": "missing-given-when-then",
+      "line": 32
+    },
+    {
+      "path": "tests/unit/standards/repo-citation-integrity-corpus.test.ts",
+      "violations": 13,
+      "reason": "missing-given-when-then",
+      "line": 61
+    },
+    {
       "path": "tests/unit/standards/repo-citation-integrity.test.ts",
-      "violations": 33,
+      "violations": 3,
       "reason": "missing-given-when-then",
       "line": 811
     },

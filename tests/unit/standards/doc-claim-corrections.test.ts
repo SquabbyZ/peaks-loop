@@ -63,9 +63,11 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '
 /** The build output the tarball suite reads out of the repo root. */
 const CODEGRAPH_BUILD_DIR = 'dist/services/codegraph';
 
-/** The two unit files that consume the repo-root build output. */
+// The two unit files that consume the repo-root build output. The statusline
+// suite's directed failure lives in its harness module (split out of the
+// one-file suite in 5.0.7); the harness is the code that wires it.
 const TARBALL_SUITE = 'tests/unit/cli/verify-codegraph-tarball.test.ts';
-const STATUSLINE_SUITE = 'tests/unit/cli/statusline-cli-integration.test.ts';
+const STATUSLINE_SUITE = 'tests/unit/cli/_statusline-cli-harness.ts';
 
 /** The module whose doc comment this slice reworded. */
 const HOOK_PAYLOAD_CWD = 'src/services/hooks/hook-payload-cwd.ts';
