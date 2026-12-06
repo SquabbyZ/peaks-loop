@@ -51,10 +51,10 @@ type DiffRange = { readonly file: string; readonly lines: readonly number[] };
  * caller treats all findings as out-of-diff (no silent zero-result).
  */
 export function resolveProjectRoot(cwd: string): string {
-  // ESLint 8 auto-discovers `.eslintrc.*` from cwd upward. When the
-  // CLI is launched via `node bin/peaks.js`, cwd is the bin/ dir and
-  // ESLint fails to find the config. Walk up until we see
-  // `config/eslint/.peaks-rules.cjs` and use that as the project root.
+  // eslint is invoked with an explicit `--config` path relative to the
+  // project root. When the CLI is launched via `node bin/peaks.js`, cwd is
+  // the bin/ dir and that relative path does not resolve. Walk up until we
+  // see `config/eslint/.peaks-rules.cjs` and use that as the project root.
   const marker = join('config', 'eslint', '.peaks-rules.cjs');
   let current = cwd;
   for (let depth = 0; depth < PROJECT_ROOT_WALK_MAX_DEPTH; depth += 1) {
@@ -249,10 +249,9 @@ export function buildEslintArgs(options: EslintRunOptions): string[] {
   // The pin constants are kept for detect-eslint's npm-registry
   // probe + for the npx-resolver fallback path.
   const args: string[] = ['--format', 'json'];
-  // Always pass the legacy .peaks-rules.cjs path; ESLint 8
-  // auto-discovers only `.eslintrc.*` files and our config lives at
-  // `config/eslint/.peaks-rules.cjs`. Callers may override via
-  // `options.configPath`.
+  // Always pass the flat config explicitly; ESLint 10 no longer discovers
+  // eslintrc files, and the config lives at `config/eslint/.peaks-rules.cjs`.
+  // Callers may override via `options.configPath`.
   const effectiveConfigPath = options.configPath ?? join('config', 'eslint', '.peaks-rules.cjs');
   args.push('--config', effectiveConfigPath);
   // A dot-path scope is invisible to eslint's default ignore rules (§2.41).

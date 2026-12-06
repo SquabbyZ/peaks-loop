@@ -11,8 +11,8 @@
 //   scan what the suite actually exercises.
 //
 // Why no new dep:
-//   vitest 4.1.10 (frozen 2026-07-25) ships the `Reporter` interface
-//   in `vitest/reporters`. The custom reporter must have a `default`
+//   vitest 5 moved the `Reporter` interface from `vitest/reporters` to
+//   `vitest/node`. The custom reporter must have a `default`
 //   export — the CLI loads it via `runner.import(path)` and validates
 //   `customReporterModule.default` is defined (see vitest cli-api chunks
 //   line 11371). Importing the `Reporter` type from vitest does not add
@@ -35,10 +35,10 @@
 //   metadata, no JSON sidecar. Anything beyond what the spec asked
 //   for is excluded by Simplicity First.
 
-import type { Reporter } from 'vitest/reporters';
+import type { Reporter } from 'vitest/node';
 
 // Note: `TestModule` and `TestCase` are intentionally NOT imported from
-// `vitest/reporters` — they are not part of vitest 4.1.10's public API
+// `vitest/node` — they are not part of vitest's public reporter API
 // surface (only `Reporter` is exported there; the tree-walking types are
 // internal). We declare minimal local interfaces matching the runtime
 // shape vitest actually passes to the reporter hooks. If a future vitest

@@ -112,16 +112,27 @@ const KNOWN_UNCOVERED_FILE = 'stryker.vitest.config.mjs';
 
 // ── the real config, loaded (never a copy pasted into this file) ──────────
 
-type LintConfig = {
-  parserOptions?: { project?: unknown };
+type FlatConfig = {
+  files?: readonly string[];
+  ignores?: readonly string[];
   rules?: Record<string, unknown>;
-  overrides?: Array<{ rules?: Record<string, unknown> }>;
+  languageOptions?: { parserOptions?: { project?: unknown } };
 };
+type LintConfig = readonly FlatConfig[];
 
 function loadConfig(): LintConfig {
   const abs = join(REPO_ROOT, CONFIG_REL);
   delete require.cache[require.resolve(abs)];
   return require(abs) as LintConfig;
+}
+
+/** Every ruleId the flat config array names, across all its objects. */
+function configRuleIds(config: LintConfig): string[] {
+  const ids = new Set<string>();
+  for (const entry of config) {
+    for (const id of Object.keys(entry.rules ?? {})) ids.add(id);
+  }
+  return [...ids];
 }
 
 /** The plugin's OWN rule table — the answer key, never a hardcoded list. */
@@ -133,15 +144,9 @@ function pluginRuleNames(): Set<string> {
 }
 
 function referencedPluginRuleIds(config: LintConfig): string[] {
-  const ids = new Set<string>();
-  const collect = (rules: Record<string, unknown> | undefined): void => {
-    for (const id of Object.keys(rules ?? {})) {
-      if (id.startsWith(PLUGIN_PREFIX)) ids.add(id);
-    }
-  };
-  collect(config.rules);
-  for (const override of config.overrides ?? []) collect(override.rules);
-  return [...ids].sort();
+  return configRuleIds(config)
+    .filter((id) => id.startsWith(PLUGIN_PREFIX))
+    .sort();
 }
 
 /** Every `@typescript-eslint/*` ruleId this config names that the plugin lacks. */
@@ -151,7 +156,16 @@ function unknownPluginRuleIds(config: LintConfig): string[] {
 }
 
 function withRule(config: LintConfig, ruleId: string): LintConfig {
-  return { ...config, rules: { ...config.rules, [ruleId]: 'warn' } };
+  return [...config, { rules: { [ruleId]: 'warn' } }];
+}
+
+/** The parserOptions.project list declared by the flat config, if any. */
+function projectSetting(config: LintConfig): unknown {
+  for (const entry of config) {
+    const project = entry.languageOptions?.parserOptions?.project;
+    if (project !== undefined) return project;
+  }
+  return undefined;
 }
 
 // ── the real eslint CLI, driven the way the husky gate drives it ──────────
@@ -253,7 +267,7 @@ describe('(behavior) the config names no @typescript-eslint ruleId the plugin la
   });
 
   it('the core ruleId the config keeps is NOT reported as unknown', () => {
-    expect(Object.keys(loadConfig().rules ?? {})).toContain('no-restricted-syntax');
+    expect(configRuleIds(loadConfig())).toContain('no-restricted-syntax');
     expect(unknownPluginRuleIds(loadConfig())).not.toContain('no-restricted-syntax');
   });
 });
@@ -301,7 +315,7 @@ describe('(integration) ignorePatterns swallow no tracked source file', () => {
       'tests/unit/services/skills/skill-statusline-renderer.test.ts'
     ];
     const ignored = await ignoredMap(swallowedUnderOldConfig, {
-      ignorePatterns: ['node_modules/', 'dist/', 'skills/', 'agents/', 'bin/']
+      ignores: ['**/node_modules/**', '**/dist/**', '**/skills/**', '**/agents/**', '**/bin/**']
     });
     for (const path of swallowedUnderOldConfig)
       expect([path, ignored.get(path)]).toEqual([path, true]);
@@ -341,7 +355,7 @@ describe('(integration) parserOptions.project covers scripts/ and packages/', ()
       // Wiring first: a perfect tsconfig that nothing points at covers nothing,
       // and without this assertion dropping the project entry is only caught by
       // the much slower CLI arm above.
-      expect(loadConfig().parserOptions?.project).toContain(`./${LINT_TSCONFIG_REL}`);
+      expect(projectSetting(loadConfig())).toContain(`./${LINT_TSCONFIG_REL}`);
 
       const abs = join(REPO_ROOT, LINT_TSCONFIG_REL);
       // Wrapped, not passed detached: `ts.sys.readFile` is a method, and handing

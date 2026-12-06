@@ -68,9 +68,9 @@ vi.mock('../../../../src/services/lint/detect-ocr-18.js', () => ({
     return {
       state,
       npxAvailable: true,
-      package: '@alibaba-group/open-code-review@1.13.1',
+      package: '@alibaba-group/open-code-review@1.14.9',
       warnings:
-        state === 'ready' ? [] : ['could not resolve @alibaba-group/open-code-review@1.13.1'],
+        state === 'ready' ? [] : ['could not resolve @alibaba-group/open-code-review@1.14.9'],
       nextActions:
         state === 'ready' ? [] : ['Run `peaks code-review acquire-ocr-18` to fetch the reviewer.']
     };

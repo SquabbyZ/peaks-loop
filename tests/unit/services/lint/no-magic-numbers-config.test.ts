@@ -21,12 +21,21 @@ const ROOT = join(__dirname, '..', '..', '..', '..');
 const CONFIG_PATH = join(ROOT, 'config', 'eslint', '.peaks-rules.cjs');
 const ESLINT_BIN = join(ROOT, 'node_modules', 'eslint', 'bin', 'eslint.js');
 
-function loadConfig(): Record<string, unknown> {
+function loadConfig(): Array<Record<string, unknown>> {
   // Clear Node's require cache so the test sees the current file even
   // after a fresh install / re-write.
   delete require.cache[CONFIG_PATH];
-  const mod = require(CONFIG_PATH) as Record<string, unknown>;
-  return mod;
+  return require(CONFIG_PATH) as Array<Record<string, unknown>>;
+}
+
+/** The flat-config object that declares no-magic-numbers. */
+function rulesConfig(): Record<string, unknown> {
+  const entry = loadConfig().find((candidate) => {
+    const rules = candidate.rules as Record<string, unknown> | undefined;
+    return rules !== undefined && rules['no-magic-numbers'] !== undefined;
+  });
+  if (entry === undefined) throw new Error('no flat-config object declares no-magic-numbers');
+  return entry.rules as Record<string, unknown>;
 }
 
 describe('PRD-002b slice 2 — no-magic-numbers rule wire-confirmation', () => {
@@ -35,8 +44,7 @@ describe('PRD-002b slice 2 — no-magic-numbers rule wire-confirmation', () => {
   });
 
   it('rule is registered with severity=warn (NOT error) per D5 invariant', () => {
-    const mod = loadConfig();
-    const rules = mod.rules as Record<string, unknown>;
+    const rules = rulesConfig();
     expect(rules['no-magic-numbers']).toBeDefined();
     const ruleEntry = rules['no-magic-numbers'] as unknown[];
     expect(Array.isArray(ruleEntry)).toBe(true);
@@ -46,8 +54,7 @@ describe('PRD-002b slice 2 — no-magic-numbers rule wire-confirmation', () => {
   });
 
   it('ignore list contains the documented values (-1, 0, 1, 2, 100, 1000)', () => {
-    const mod = loadConfig();
-    const rules = mod.rules as Record<string, unknown>;
+    const rules = rulesConfig();
     const ruleEntry = rules['no-magic-numbers'] as unknown[];
     expect(Array.isArray(ruleEntry)).toBe(true);
     const options = ruleEntry[1] as {
@@ -62,8 +69,7 @@ describe('PRD-002b slice 2 — no-magic-numbers rule wire-confirmation', () => {
   });
 
   it('boolean options (ignoreArrayIndexes, ignoreDefaultValues) are both true', () => {
-    const mod = loadConfig();
-    const rules = mod.rules as Record<string, unknown>;
+    const rules = rulesConfig();
     const ruleEntry = rules['no-magic-numbers'] as unknown[];
     const options = ruleEntry[1] as { ignoreArrayIndexes?: boolean; ignoreDefaultValues?: boolean };
     expect(options.ignoreArrayIndexes).toBe(true);
@@ -84,16 +90,15 @@ describe('PRD-002b slice 2 — no-magic-numbers rule wire-confirmation', () => {
   });
 
   it('test file override disables the rule for tests/** (line 117 carve-out)', () => {
-    const mod = loadConfig();
-    const overrides = mod.overrides as Array<{
+    const overrides = loadConfig().filter((candidate) => Array.isArray(candidate.files)) as Array<{
       files: readonly string[];
-      rules: Record<string, string>;
+      rules?: Record<string, string>;
     }>;
     const testOverride = overrides.find(
       (o) => o.files.includes('tests/**/*.ts') || o.files.includes('*.test.ts')
     );
     expect(testOverride).toBeDefined();
-    expect(testOverride?.rules['no-magic-numbers']).toBe('off');
+    expect(testOverride?.rules?.['no-magic-numbers']).toBe('off');
   });
 
   it(

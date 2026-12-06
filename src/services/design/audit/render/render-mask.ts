@@ -139,7 +139,7 @@ function longestRun(
  * The toast band's padded bounding box, or null when the frame has no solid
  * non-background block below the top strip. Rows and columns are device pixels.
  */
-// eslint-disable-next-line complexity -- the measured toast shape has three guards.
+// eslint-disable-next-line peaks-legacy/complexity -- the measured toast shape has three guards.
 function toastRect(frame: DecodedFrame, modal: Oklab, startRow: number): ToastRect | null {
   const { width, height, bpp, pixels } = frame;
   const band = Math.max(startRow + 1, Math.round(height * TOAST_BAND_FRACTION));

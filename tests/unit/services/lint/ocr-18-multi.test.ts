@@ -107,8 +107,8 @@ describe('detectLanguages', () => {
   });
 
   it('when a from/to range is given, should diff it and route each extension', () => {
-    // given: a range touching two routed languages, one unsupported code format,
-    // and one non-code file
+    // given: a range touching two routed languages, a TypeScript extension the
+    // 1.14.9 pin now reviews, and one non-code file
     routeSpawn({ git: [{ stdout: 'src/a.py\nsrc/b.go\nsrc/c.mts\nREADME.md\nsrc/d.ts\n' }] });
 
     // when: the range is detected
@@ -126,7 +126,7 @@ describe('detectLanguages', () => {
     // … and extensions map to languages, while everything else stays visible
     expect(detection.languages).toEqual(['go', 'python', 'typescript']);
     expect(detection.changedFileCount).toBe(5);
-    expect(detection.unsupportedFiles).toEqual(['src/c.mts', 'README.md']);
+    expect(detection.unsupportedFiles).toEqual(['README.md']);
   });
 
   it('when a ref is option-shaped, should refuse it before spawning git', () => {
@@ -231,7 +231,7 @@ describe('runOcr18Multi', () => {
     // given: one range holding a language with findings, a language that is
     // clean, and a file the CLI does not review as a routed language
     routeSpawn({
-      git: [{ stdout: 'src/a.py\nsrc/b.go\nsrc/c.mts\n' }],
+      git: [{ stdout: 'src/a.py\nsrc/b.go\nsrc/c.clj\n' }],
       ocr: [
         {
           status: 0,
@@ -251,7 +251,7 @@ describe('runOcr18Multi', () => {
     expect(go?.count).toBe(0);
     expect(go?.findings).toEqual([]);
     // … (3) an unreviewable file is its own field, not a zero …
-    expect(mixed.unsupportedFiles).toEqual(['src/c.mts']);
+    expect(mixed.unsupportedFiles).toEqual(['src/c.clj']);
 
     // … (4) and "never ran" carries neither a report nor a zero to mistake for
     // a clean review
@@ -281,8 +281,9 @@ describe('runOcr18Multi', () => {
   });
 
   it('when the range has no routed language, should skip the invocation and say so', () => {
-    // given: a docs-only change plus an unsupported code extension
-    routeSpawn({ git: [{ stdout: 'README.md\nsrc/a.mts\nsrc/b.yaml\n' }] });
+    // given: a docs-only change plus a code extension the runtime reviews but
+    // this adapter does not route (Clojure), and a data file
+    routeSpawn({ git: [{ stdout: 'README.md\nsrc/a.clj\nsrc/b.yaml\n' }] });
 
     // when: it is reviewed
     const result = runOcr18Multi({ cwd: process.cwd() });
@@ -294,7 +295,7 @@ describe('runOcr18Multi', () => {
     expect(result.detected).toEqual([]);
     expect(result.languages).toEqual([]);
     expect(result.summary).toBeNull();
-    expect(result.unsupportedFiles).toEqual(['README.md', 'src/a.mts', 'src/b.yaml']);
+    expect(result.unsupportedFiles).toEqual(['README.md', 'src/a.clj', 'src/b.yaml']);
     expect(result.changedFileCount).toBe(3);
   });
 

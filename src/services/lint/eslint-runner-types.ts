@@ -5,9 +5,19 @@
  * paths keep working.
  */
 export const ESLINT_PACKAGE_PINS = {
-  eslint: '8.57.1',
-  typescriptEslintParser: '8.66.0',
-  typescriptEslintPlugin: '8.66.0'
+  eslint: '10.16.0',
+  typescriptEslintParser: '8.74.0',
+  typescriptEslintPlugin: '8.74.0'
+} as const;
+
+/**
+ * Packages the FLAT config requires in addition to eslint/parser/plugin:
+ * `@eslint/js` supplies `js.configs.recommended`, `globals` supplies the
+ * node/es2022 globals ESLint 10 no longer takes from `env`.
+ */
+export const ESLINT_CONFIG_RUNTIME_PINS = {
+  eslintJs: '10.0.1',
+  globals: '17.15.0'
 } as const;
 
 export type RedLineMode = 'none' | 'baseline-aware';

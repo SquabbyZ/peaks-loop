@@ -1,0 +1,20 @@
+diff --git a/dist/chunks/index.6pLw0FLK.js b/dist/chunks/index.6pLw0FLK.js
+index 9d3cebdca220b524b371f1d1674f69647f8eccf0..33405e19a419a03534aedef5fb46e86bef93d681 100644
+--- a/dist/chunks/index.6pLw0FLK.js
++++ b/dist/chunks/index.6pLw0FLK.js
+@@ -5597,7 +5597,14 @@ class ForksPoolWorker {
+ 			env: this.env,
+ 			execArgv: this.execArgv,
+ 			stdio: "pipe",
+-			serialization: "advanced"
++			serialization: "advanced",
++			// Slice 2026-07-30-windows-popup — pinned by patches/vitest+5.1.2.patch.
++			// vitest 5.1.2 fork() default is windowsHide:false
++			// which causes a console popup on Windows when each
++			// test worker spawns. Upstream config option has not
++			// landed (verified against /config/pool.html
++			// 2026-07-30). See patches/README.md for rationale.
++			windowsHide: true,
+ 		});
+ 		this._fork.on("error", this.emitError);
+ 		// `end: false`: the logger streams are shared by every worker, so one

@@ -34,7 +34,7 @@ const ROUGH_SHARE_IMAGE = 0.4;
  * field dominating means an image; anything mixed is `unknown`, which the
  * contrast rule reports as unmeasured.
  */
-// eslint-disable-next-line complexity -- the measured band test is three branches.
+// eslint-disable-next-line peaks-legacy/complexity -- the measured band test is three branches.
 export function classifyBackground(frame: Frame, mask: Uint8Array): RenderBackground {
   const { pixels, width, height, bpp } = frame;
   let flat = 0;

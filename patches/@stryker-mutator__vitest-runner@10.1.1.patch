@@ -1,0 +1,23 @@
+diff --git a/dist/src/vitest-test-runner.js b/dist/src/vitest-test-runner.js
+index ea9f88cbc22d06e514c049ccbfdb0b46439df1aa..3e4649484d1073e703653a2815e05f0daf0a60ce 100644
+--- a/dist/src/vitest-test-runner.js
++++ b/dist/src/vitest-test-runner.js
+@@ -150,7 +150,17 @@ export class VitestTestRunner {
+             project.config.browser.screenshotFailures = false;
+         });
+         if (this.log.isDebugEnabled()) {
+-            this.log.debug(`vitest final config: ${JSON.stringify(this.ctx.config, null, 2)}`);
++            // vitest 5's resolved config is circular (resolvedProjects[].viteConfig.test),
++            // so a plain JSON.stringify throws before the dry run starts. Render defensively:
++            // the diagnostic is a convenience, not a reason to fail the run.
++            let renderedConfig;
++            try {
++                renderedConfig = JSON.stringify(this.ctx.config, null, 2);
++            }
++            catch {
++                renderedConfig = '[vitest config omitted: it contains a circular reference]';
++            }
++            this.log.debug(`vitest final config: ${renderedConfig}`);
+         }
+     }
+     async dryRun(options) {

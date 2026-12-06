@@ -63,7 +63,7 @@ const CORNER_MAX_FAMILY_FRACTION = 0.004;
  * Two passes: count the non-modal 5-bit families, then mask matches of the
  * dominant one (subject to the page-content bound).
  */
-// eslint-disable-next-line complexity -- two measured passes (count, then mask).
+// eslint-disable-next-line peaks-legacy/complexity -- two measured passes (count, then mask).
 function maskCorner(frame: CornerFrame, corner: Corner, modal: Oklab, mask: Uint8Array): number {
   const { width, height, bpp, pixels } = frame;
   const x0 = Math.floor(width * corner.x0);

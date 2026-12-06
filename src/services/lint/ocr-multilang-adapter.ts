@@ -16,7 +16,7 @@ import {
   type Ocr18Language
 } from './ocr-18-language-routing.js';
 
-export const OCR_18_PACKAGE = '@alibaba-group/open-code-review@1.13.1';
+export const OCR_18_PACKAGE = '@alibaba-group/open-code-review@1.14.9';
 
 export type Ocr18State =
   | 'ok'
@@ -166,7 +166,9 @@ export type ParsedComments =
   { readonly ok: true; readonly findings: readonly Ocr18Finding[] } | { readonly ok: false };
 
 /**
- * `comments[]` from the real 1.13.1 envelope, mapped onto `Ocr18Finding`.
+ * `comments[]` from the real OCR envelope (measured against 1.13.1; the
+ * 1.14.9 bump keeps this field shape — re-verify if a real run disagrees),
+ * mapped onto `Ocr18Finding`.
  *
  * A discriminated result rather than `null`: `{ ok: false }` is the execution
  * failure the caller must report, and it cannot be mistaken for an empty review

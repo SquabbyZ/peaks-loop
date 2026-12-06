@@ -98,9 +98,9 @@ export const SCAN_COVERAGE = Object.freeze([
   },
   {
     at: 'config',
-    files: 1,
+    files: 2,
     uncovered:
-      'config/eslint/ holds the lint leg its own inputs: .peaks-rules.cjs is the rule set the leg executes and tsconfig.lint.json is the project it resolves. Measuring them with the leg they configure would be the leg judging itself'
+      'config/eslint/ holds the lint leg its own inputs: .peaks-rules.cjs is the rule set the leg executes, rules/complexity-legacy.cjs is the pre-ESLint-10 rule that set invokes, and tsconfig.lint.json is the project it resolves. Measuring them with the leg they configure would be the leg judging itself'
   },
   {
     at: 'examples',

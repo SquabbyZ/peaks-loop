@@ -66,7 +66,7 @@ function makeContext(): DoctorContext {
 function healthyPackageProbe(): CodegraphCapabilityProbe {
   return {
     packagePath: '/synthetic/node_modules/@colbymchenry/codegraph/package.json',
-    version: '1.6.2',
+    version: '1.6.7',
     binaryPath:
       '/synthetic/node_modules/@colbymchenry/codegraph-win32-x64/lib/dist/bin/codegraph.js',
     binaryExists: true,

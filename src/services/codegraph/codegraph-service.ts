@@ -6,7 +6,7 @@ import { getSessionId, getSessionDir } from '../session/index.js';
 import { isInsidePath } from '../../shared/path-utils.js';
 
 const CODEGRAPH_PACKAGE_NAME = '@colbymchenry/codegraph';
-const CODEGRAPH_PACKAGE_VERSION = '1.6.2';
+const CODEGRAPH_PACKAGE_VERSION = '1.6.7';
 const CODEGRAPH_EXECUTABLE = process.execPath;
 const CODEGRAPH_BINARY_PATH = resolveCodegraphBinaryPath();
 const POSITIONAL_ARGUMENT_PREFIX = '-';

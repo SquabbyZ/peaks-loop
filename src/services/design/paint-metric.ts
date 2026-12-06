@@ -21,7 +21,7 @@
  * smallest measured rendered value, so it never touches a painted page.
  */
 
-/* eslint-disable no-magic-numbers, complexity -- PNG byte offsets, colour-type numbers, filter types and the Rec.709 weights are format constants; the unfilter arms are a state machine, not policy. */
+/* eslint-disable no-magic-numbers, peaks-legacy/complexity -- PNG byte offsets, colour-type numbers, filter types and the Rec.709 weights are format constants; the unfilter arms are a state machine, not policy. */
 import { inflateSync } from 'node:zlib';
 
 /** A screenshot quantised per channel to 5 bits, then measured. */

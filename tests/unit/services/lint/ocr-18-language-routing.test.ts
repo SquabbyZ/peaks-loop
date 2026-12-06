@@ -7,7 +7,7 @@ import {
   parseLanguageSelection
 } from '../../../../src/services/lint/ocr-18-language-routing.js';
 import {
-  OCR_18_ALLOWLIST_V1_13_1,
+  OCR_18_ALLOWLIST_V1_14_9,
   OCR_18_EXCLUDED_EXTENSIONS
 } from '../../../../src/services/lint/ocr-18-allowlist.js';
 
@@ -112,7 +112,7 @@ describe('language routing table', () => {
 
   it('when every routed extension is compared with the pinned allowlist, should be a subset of it', () => {
     // given: the extensions this adapter routes
-    const allowlist = new Set(OCR_18_ALLOWLIST_V1_13_1);
+    const allowlist = new Set(OCR_18_ALLOWLIST_V1_14_9);
 
     // when: each is looked up in the vendored snapshot of the pinned runtime
 
@@ -130,9 +130,9 @@ describe('language routing table', () => {
 
     // then: nothing is silently ignored — an upstream addition reddens here
     // instead of vanishing from routing
-    expect(OCR_18_ALLOWLIST_V1_13_1.filter((extension) => !accounted.has(extension))).toEqual([]);
+    expect(OCR_18_ALLOWLIST_V1_14_9.filter((extension) => !accounted.has(extension))).toEqual([]);
     // then: an exclusion cannot name an extension the runtime never reviews
-    const allowlist = new Set(OCR_18_ALLOWLIST_V1_13_1);
+    const allowlist = new Set(OCR_18_ALLOWLIST_V1_14_9);
     expect(excluded.filter((extension) => !allowlist.has(extension))).toEqual([]);
   });
 
@@ -147,15 +147,14 @@ describe('language routing table', () => {
     expect(duplicates).toEqual([]);
   });
 
-  it('when .mts and .cts are looked up, should stay unrouted — a documented divergence', () => {
-    // The PRD names `.mts` / `.cts` as TypeScript extensions, but the pinned
-    // 1.13.1 allowlist omits both and `ocr review --preview` classifies them
-    // `unsupported_ext`. Routing them would report "typescript: 0 findings" for
-    // files the CLI never read, so they must surface as unsupported files.
-    expect(languageForPath('src/a.mts')).toBeNull();
-    expect(languageForPath('src/a.cts')).toBeNull();
-    expect(OCR_18_ALLOWLIST_V1_13_1).not.toContain('.mts');
-    expect(OCR_18_ALLOWLIST_V1_13_1).not.toContain('.cts');
+  it('when .mts and .cts are looked up, should route to typescript since OCR 1.14.9', () => {
+    // v1.13.1's allowlist omitted both and classified them `unsupported_ext`,
+    // so they were deliberately unrouted. v1.14.9 reviews them (the snapshot is
+    // the 1.14.9 allowlist), so they are now TypeScript like .ts/.tsx.
+    expect(languageForPath('src/a.mts')).toBe('typescript');
+    expect(languageForPath('src/a.cts')).toBe('typescript');
+    expect(OCR_18_ALLOWLIST_V1_14_9).toContain('.mts');
+    expect(OCR_18_ALLOWLIST_V1_14_9).toContain('.cts');
   });
 
   it.each([
@@ -172,7 +171,7 @@ describe('language routing table', () => {
     ['src/a.proto', 'protobuf'],
     ['src/a.yaml', null],
     ['Makefile', null],
-    ['src/a.mts', null]
+    ['src/a.mts', 'typescript']
   ])('when the path is %s, should route to %s', (filePath, expected) => {
     // given: a path
     // when: it is resolved through the routing table

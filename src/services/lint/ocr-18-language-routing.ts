@@ -15,7 +15,7 @@
 import { normalizePath } from '../../shared/path-utils.js';
 
 export const LANGUAGE_EXTENSIONS = {
-  typescript: ['.ts', '.tsx'],
+  typescript: ['.ts', '.tsx', '.mts', '.cts'],
   javascript: ['.js', '.jsx', '.mjs', '.cjs'],
   python: ['.py', '.pyi'],
   go: ['.go'],
@@ -34,7 +34,7 @@ export const LANGUAGE_EXTENSIONS = {
   scala: ['.scala'],
   groovy: ['.groovy', '.gradle'],
   shell: ['.sh', '.bash', '.zsh', '.fish'],
-  powershell: ['.ps1'],
+  powershell: ['.ps1', '.psm1'],
   sql: ['.sql'],
   r: ['.r'],
   lua: ['.lua'],
@@ -98,10 +98,9 @@ function extensionOf(filePath: string): string {
  * The routed language `filePath` belongs to, or `null` when it is not a routed
  * format. Three deliberate decisions, all documented rather than assumed:
  *
- * - `.mts` / `.cts` are TypeScript to the PRD, but the pinned 1.13.1 allowlist
- *   omits them and `ocr review --preview` reports them `unsupported_ext`.
- *   Routing them would report "typescript: 0 findings" for files the CLI never
- *   read, so they surface as unsupported files instead.
+ * - `.mts` / `.cts` are TypeScript and ARE routed since the pin moved to
+ *   OCR 1.14.9, whose allowlist reviews both. Under 1.13.1 they were
+ *   `unsupported_ext` and deliberately left unrouted; that divergence is gone.
  * - `.h` is genuinely ambiguous between C and C++. It stays under `cpp` because
  *   that is the surface this slice inherited: at `194eccf5`, `--language cpp`
  *   matched `.h`, and moving it would silently change a single-language result

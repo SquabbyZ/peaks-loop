@@ -5,7 +5,7 @@
  * are checked against a fresh cut, so a hand-edited text or parent is refused
  * instead of silently renumbering.
  */
-/* eslint-disable complexity -- every branch below rejects one malformed input; the branch count is the grammar. */
+/* eslint-disable peaks-legacy/complexity -- every branch below rejects one malformed input; the branch count is the grammar. */
 import { buildLayoutIndex } from './layout-align.js';
 import {
   citedTokens,

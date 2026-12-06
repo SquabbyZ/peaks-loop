@@ -143,6 +143,13 @@ Run peaks (no arguments) for a quickstart. You likely want one of:
         bootstrapRan = true;
       }
     })
+    // Commander 15 flipped the default from true to false. The root command
+    // declares no positional arguments, so the new default rejected an unknown
+    // command as "too many arguments" BEFORE this action could emit the
+    // COMMAND_NOT_FOUND envelope. Restoring the pre-upgrade default keeps the
+    // unknown-command contract; commands that need strict arity (api-check,
+    // db-check) still call `.allowExcessArguments(false)` themselves.
+    .allowExcessArguments(true)
     .action(() => {
       // D-013 wrapper exit-code fix: when the user typed a command token but
       // it didn't match any registered subcommand, exit non-zero with a JSON

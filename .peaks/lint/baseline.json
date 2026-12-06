@@ -207,7 +207,7 @@
       "message": "No magic number: 5."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/cli/commands/cron-commands.ts",
       "line": 92,
       "severity": "warn",
@@ -256,7 +256,7 @@
       "message": "No magic number: 24."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/cli/commands/dashboard-long-run.ts",
       "line": 46,
       "severity": "warn",
@@ -277,7 +277,7 @@
       "message": "Async arrow function has too many lines (57). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/cli/commands/dashboard-long-run.ts",
       "line": 69,
       "severity": "warn",
@@ -291,7 +291,7 @@
       "message": "Function 'registerSliceCommands' has too many lines (334). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/cli/commands/slice-commands.ts",
       "line": 100,
       "severity": "warn",
@@ -305,7 +305,7 @@
       "message": "Async arrow function has too many lines (99). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/cli/commands/slice-commands.ts",
       "line": 172,
       "severity": "warn",
@@ -347,7 +347,7 @@
       "message": "Function 'hit' has too many parameters (5). Maximum allowed is 4."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/audit/enforcers/lint-reference-shape.ts",
       "line": 165,
       "severity": "warn",
@@ -375,7 +375,7 @@
       "message": "No magic number: 0.5."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/code/auto-compact-orchestrator.ts",
       "line": 237,
       "severity": "warn",
@@ -410,7 +410,7 @@
       "message": "Async function 'runAutoCompact' has too many lines (196). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/code/auto-compact-orchestrator.ts",
       "line": 703,
       "severity": "warn",
@@ -424,7 +424,7 @@
       "message": "File has too many lines (574). Maximum allowed is 400."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/compact-statusline/compact-statusline-service.ts",
       "line": 299,
       "severity": "warn",
@@ -438,7 +438,7 @@
       "message": "This assertion is unnecessary since the receiver accepts the original type of the expression."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/container/container-lease.ts",
       "line": 139,
       "severity": "warn",
@@ -508,14 +508,14 @@
       "message": "Function 'writeInitialDispatchRecord' has too many lines (58). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/dispatch/dispatch-record-writer.ts",
       "line": 299,
       "severity": "warn",
       "message": "Function 'writeInitialDispatchRecord' has a complexity of 14. Maximum allowed is 10."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/dispatch/dispatch-record-writer.ts",
       "line": 469,
       "severity": "warn",
@@ -578,7 +578,7 @@
       "message": "Function 'markCompleted' has too many lines (71). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/dispatch/dispatch-record-writer.ts",
       "line": 751,
       "severity": "warn",
@@ -592,7 +592,7 @@
       "message": "Function 'upgradeRecord' has too many lines (82). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/dispatch/dispatch-record-writer.ts",
       "line": 948,
       "severity": "warn",
@@ -669,7 +669,7 @@
       "message": "Function 'parseFeedbackMemory' has too many lines (65). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/feedback/feedback-promotion-service.ts",
       "line": 92,
       "severity": "warn",
@@ -739,7 +739,7 @@
       "message": "No magic number: 32."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/lint/eslint-runner.ts",
       "line": 158,
       "severity": "warn",
@@ -851,7 +851,7 @@
       "message": "Function 'runEslint' has too many lines (113). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/lint/eslint-runner.ts",
       "line": 324,
       "severity": "warn",
@@ -921,7 +921,7 @@
       "message": "Forbidden non-null assertion."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/rd/rd-service.ts",
       "line": 291,
       "severity": "warn",
@@ -942,7 +942,7 @@
       "message": "Function 'buildPlan' has too many lines (174). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/rd/rd-service.ts",
       "line": 410,
       "severity": "warn",
@@ -956,7 +956,7 @@
       "message": "File has too many lines (516). Maximum allowed is 400."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/rd/rd-service.ts",
       "line": 534,
       "severity": "warn",
@@ -970,7 +970,7 @@
       "message": "Async function 'detectBackendFrameworks' has no 'await' expression."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/scan/archetype-service.ts",
       "line": 127,
       "severity": "warn",
@@ -984,14 +984,14 @@
       "message": "Function 'decideArchetype' has too many lines (73). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/scan/archetype-service.ts",
       "line": 165,
       "severity": "warn",
       "message": "Function 'decideArchetype' has a complexity of 27. Maximum allowed is 10."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/slice/calibration-store.ts",
       "line": 55,
       "severity": "warn",
@@ -1187,7 +1187,7 @@
       "message": "Async function 'runReviewFanout' has no 'await' expression."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/slice/slice-check-service.ts",
       "line": 226,
       "severity": "warn",
@@ -1222,7 +1222,7 @@
       "message": "Async function 'sliceCheck' has too many lines (68). Maximum allowed is 50."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/slice/slice-check-service.ts",
       "line": 336,
       "severity": "warn",
@@ -1271,7 +1271,7 @@
       "message": "This assertion is unnecessary since the receiver accepts the original type of the expression."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/vm/vm-lease.ts",
       "line": 128,
       "severity": "warn",
@@ -1285,7 +1285,7 @@
       "message": "This assertion is unnecessary since the receiver accepts the original type of the expression."
     },
     {
-      "ruleId": "complexity",
+      "ruleId": "peaks-legacy/complexity",
       "file": "src/services/worktree/worktree-lease.ts",
       "line": 270,
       "severity": "warn",

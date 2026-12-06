@@ -4,21 +4,28 @@
  * route to a language.
  *
  * Source: `alibaba/open-code-review`, `internal/config/allowlist/supported_file_types.json`
- * at tag `v1.13.1` (the version `OCR_18_PACKAGE` pins) — 115 entries. This is a
+ * at tag `v1.14.9` (the version `OCR_18_PACKAGE` pins) — 144 entries. This is a
  * SNAPSHOT, not a live binding: the binary embeds its own copy at build time, so
  * a pin bump must update this file together with `OCR_18_PACKAGE`. The partition
- * test in `tests/unit/services/lint/ocr-multilang-adapter.test.ts` reddens when
+ * test in `tests/unit/services/lint/ocr-18-language-routing.test.ts` reddens when
  * the routing table and `OCR_18_EXCLUDED_EXTENSIONS` stop covering it exactly,
  * which is how an upstream addition surfaces instead of being silently ignored.
+ *
+ * DELTA FROM v1.13.1 (measured by fetching both tags): 29 extensions added,
+ * none removed. `.mts` and `.cts` are the load-bearing pair — v1.13.1 classified
+ * them `unsupported_ext`, so they were documented as unrouted; v1.14.9 reviews
+ * them, so they now route to `typescript`. The other 27 are routed nowhere and
+ * are named in `OCR_18_EXCLUDED_EXTENSIONS` with a reason each. `.psm1` joins
+ * the existing `powershell` routing; `.psd1` is data and stays excluded.
  *
  * Empirical control (2026-10-20, ocr 1.13.1 on win32-x64): a scratch repository
  * holding one file per extension was run through `ocr review --preview`. Every
  * extension below was listed under "Will review"; `.mts`, `.cts` and `.glsl`
- * were listed under "Excluded from review (unsupported_ext)". `.glsl` is in the
- * HEAD allowlist but not in v1.13.1, which is why the tag — not HEAD — is the
- * source here.
+ * were listed under "Excluded from review (unsupported_ext)". That control is
+ * superseded for `.mts`/`.cts` by v1.14.9 and is kept only to date the snapshot
+ * replacement.
  */
-export const OCR_18_ALLOWLIST_V1_13_1: readonly string[] = [
+export const OCR_18_ALLOWLIST_V1_14_9: readonly string[] = [
   '.java',
   '.kt',
   '.kts',
@@ -30,6 +37,8 @@ export const OCR_18_ALLOWLIST_V1_13_1: readonly string[] = [
   '.jsx',
   '.ts',
   '.tsx',
+  '.mts',
+  '.cts',
   '.mjs',
   '.cjs',
   '.c',
@@ -39,6 +48,9 @@ export const OCR_18_ALLOWLIST_V1_13_1: readonly string[] = [
   '.cxx',
   '.hpp',
   '.hxx',
+  '.cu',
+  '.cuh',
+  '.hip',
   '.cs',
   '.vb',
   '.fs',
@@ -59,6 +71,8 @@ export const OCR_18_ALLOWLIST_V1_13_1: readonly string[] = [
   '.zsh',
   '.fish',
   '.ps1',
+  '.psm1',
+  '.psd1',
   '.sql',
   '.css',
   '.scss',
@@ -82,6 +96,7 @@ export const OCR_18_ALLOWLIST_V1_13_1: readonly string[] = [
   '.yaml',
   '.yml',
   '.json',
+  '.jsonc',
   '.toml',
   '.ini',
   '.env',
@@ -99,6 +114,7 @@ export const OCR_18_ALLOWLIST_V1_13_1: readonly string[] = [
   '.json5',
   '.dart',
   '.tf',
+  '.tofu',
   '.graphql',
   '.gql',
   '.prisma',
@@ -133,7 +149,27 @@ export const OCR_18_ALLOWLIST_V1_13_1: readonly string[] = [
   '.vhdl',
   '.sol',
   '.vy',
-  '.rego'
+  '.rego',
+  '.haml',
+  '.slim',
+  '.erb',
+  '.ejs',
+  '.liquid',
+  '.njk',
+  '.bzl',
+  '.bazel',
+  '.star',
+  '.glsl',
+  '.hlsl',
+  '.wgsl',
+  '.metal',
+  '.clj',
+  '.cljs',
+  '.cljc',
+  '.edn',
+  '.move',
+  '.dhall',
+  '.nu'
 ];
 
 /**
@@ -156,11 +192,37 @@ export const OCR_18_EXCLUDED_EXTENSIONS: Readonly<Record<string, string>> = {
   '.yml': 'data/config, not source',
   '.json': 'data/config, not source',
   '.json5': 'data/config, not source',
+  '.jsonc': 'data/config, not source',
   '.toml': 'data/config, not source',
   '.ini': 'data/config, not source',
   '.env': 'data/config, not source',
   '.properties': 'data/config, not source',
   '.po': 'translation catalogue, not source',
   '.pot': 'translation catalogue, not source',
-  '.ipynb': 'notebook container, not source'
+  '.ipynb': 'notebook container, not source',
+  '.psd1': 'PowerShell data file, not source',
+  '.cu': 'GPU C++ dialect, no dedicated language routing',
+  '.cuh': 'GPU C++ dialect, no dedicated language routing',
+  '.hip': 'GPU C++ dialect, no dedicated language routing',
+  '.tofu': 'data/config, not source',
+  '.haml': 'template/markup, not source',
+  '.slim': 'template/markup, not source',
+  '.erb': 'template/markup, not source',
+  '.ejs': 'template/markup, not source',
+  '.liquid': 'template/markup, not source',
+  '.njk': 'template/markup, not source',
+  '.bzl': 'Starlark build language, not routed',
+  '.bazel': 'Starlark build language, not routed',
+  '.star': 'Starlark build language, not routed',
+  '.glsl': 'shader language, not routed',
+  '.hlsl': 'shader language, not routed',
+  '.wgsl': 'shader language, not routed',
+  '.metal': 'shader language, not routed',
+  '.clj': 'Clojure family, not routed',
+  '.cljs': 'Clojure family, not routed',
+  '.cljc': 'Clojure family, not routed',
+  '.edn': 'Clojure data, not source',
+  '.move': 'Move language, not routed',
+  '.dhall': 'data/config, not source',
+  '.nu': 'Nushell, no dedicated language routing'
 };

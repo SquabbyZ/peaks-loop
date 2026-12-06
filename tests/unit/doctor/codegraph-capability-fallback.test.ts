@@ -111,7 +111,7 @@ describe('codegraph-capability check (rid-CG-007)', () => {
     try {
       const { packagePath, binaryPath } = layOutFakeCodegraphPackage({
         rootDir: tmpRoot,
-        version: '1.6.2',
+        version: '1.6.7',
         withBinary: true
       });
 
@@ -126,7 +126,7 @@ describe('codegraph-capability check (rid-CG-007)', () => {
       // cross-platform way — instead we mirror its outcome here.
       const fallbackProbe = constantProbe({
         packagePath,
-        version: '1.6.2',
+        version: '1.6.7',
         binaryPath,
         binaryExists: true,
         // Mirror the production probe's own managed-path resolution for this
@@ -141,7 +141,7 @@ describe('codegraph-capability check (rid-CG-007)', () => {
       expect(result).toHaveLength(1);
       expect(firstOf(result).id).toBe('capability:codegraph');
       expect(firstOf(result).ok).toBe(true);
-      expect(firstOf(result).message).toContain('@colbymchenry/codegraph@1.6.2');
+      expect(firstOf(result).message).toContain('@colbymchenry/codegraph@1.6.7');
       expect(firstOf(result).message).toContain(binaryPath);
       expect(firstOf(result).severity).toBeUndefined();
     } finally {
@@ -154,13 +154,13 @@ describe('codegraph-capability check (rid-CG-007)', () => {
     try {
       const { packagePath, binaryPath } = layOutFakeCodegraphPackage({
         rootDir: tmpRoot,
-        version: '1.6.3', // downstream pulled a different patch via pnpm-strict
+        version: '1.6.8', // downstream pulled a different patch via pnpm-strict
         withBinary: true
       });
 
       const driftProbe = constantProbe({
         packagePath,
-        version: '1.6.3',
+        version: '1.6.8',
         binaryPath,
         binaryExists: true,
         // Same derivation as the fallback fixture above.
@@ -173,9 +173,9 @@ describe('codegraph-capability check (rid-CG-007)', () => {
       expect(firstOf(result).ok).toBe(false);
       expect(firstOf(result).severity).toBe('warning');
       // a11y: message names expected + actual version + recovery command.
-      expect(firstOf(result).message).toContain('expected 1.6.2');
-      expect(firstOf(result).message).toContain('resolved 1.6.3');
-      expect(firstOf(result).message).toContain('pnpm install @colbymchenry/codegraph@1.6.2');
+      expect(firstOf(result).message).toContain('expected 1.6.7');
+      expect(firstOf(result).message).toContain('resolved 1.6.8');
+      expect(firstOf(result).message).toContain('pnpm install @colbymchenry/codegraph@1.6.7');
     } finally {
       rmSync(tmpRoot, { recursive: true, force: true });
     }
@@ -186,13 +186,13 @@ describe('codegraph-capability check (rid-CG-007)', () => {
     try {
       const { packagePath } = layOutFakeCodegraphPackage({
         rootDir: tmpRoot,
-        version: '1.6.2',
+        version: '1.6.7',
         withBinary: false
       });
 
       const noBinaryProbe = constantProbe({
         packagePath,
-        version: '1.6.2',
+        version: '1.6.7',
         binaryPath: join(
           tmpRoot,
           'node_modules',
@@ -266,7 +266,7 @@ describe('the codegraph version pin is one fact in three places', () => {
       }
     ).dependencies['@colbymchenry/codegraph'];
 
-    expect(declared).toBe('1.6.2');
+    expect(declared).toBe('1.6.7');
 
     const invocation = createCodegraphInvocation({
       subcommand: 'status',

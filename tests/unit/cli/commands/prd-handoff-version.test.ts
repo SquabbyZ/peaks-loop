@@ -64,6 +64,12 @@ function bodyFile(body: string = BODY): string {
 function mountProgram(io: ReturnType<typeof makeCapturedIo>['io']): Command {
   const program = new Command();
   program.exitOverride();
+  // Commander 15 defaults allowExcessArguments to false and parses a root
+  // option that appears after the subcommand token (so `--version 2` leaves
+  // `2` behind). The real buildProgram() restores the pre-upgrade default at
+  // the root; this minimal harness must mirror it or it tests a different
+  // program than the one users run.
+  program.allowExcessArguments(true);
   program.option('-v, --version', 'output the version number');
   program.option('-V', 'output the version number');
   program.action(() => {
@@ -190,7 +196,11 @@ describe('behavior — versions coexist and each verifies independently', () => 
       exitCode = (error as { exitCode?: number }).exitCode;
     }
 
-    expect(exitCode).toBe(1);
+    // Commander 15 accepts the leftover `-1` as an operand (the root still
+    // swallows `--version`), so the subcommand's own catch reports the bad
+    // value and sets exitCode instead of Commander throwing. The contract is
+    // the same: exit 1 and nothing written.
+    expect(exitCode ?? process.exitCode).toBe(1);
     expect(existsSync(barePath())).toBe(false);
     expect(existsSync(v2Path())).toBe(false);
   });

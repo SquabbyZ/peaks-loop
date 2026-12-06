@@ -33,7 +33,7 @@ import type {
   DoctorContext
 } from '../types.js';
 
-const CODEGRAPH_EXPECTED_VERSION = '1.6.2';
+const CODEGRAPH_EXPECTED_VERSION = '1.6.7';
 const CODEGRAPH_PACKAGE_NAME = '@colbymchenry/codegraph';
 
 function findCodegraphPackageJsonFallback(startDir: string): string | null {

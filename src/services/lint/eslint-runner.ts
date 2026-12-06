@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { repoRelativeKey } from '../../shared/path-utils.js';
 import { resolveNpxInvocation } from './npx-resolver.js';
 import {
+  ESLINT_CONFIG_RUNTIME_PINS,
   ESLINT_PACKAGE_PINS,
   type EslintFinding,
   type EslintRunOptions,
@@ -47,6 +48,7 @@ import {
 import { parseEslintReport, type ParsedReport } from './eslint-report.js';
 
 export { ESLINT_PACKAGE_PINS } from './eslint-runner-types.js';
+export { ESLINT_CONFIG_RUNTIME_PINS } from './eslint-runner-types.js';
 export { buildEslintArgs, resolveProjectRoot } from './eslint-runner-support.js';
 export type {
   BaselineViolation,
@@ -161,6 +163,10 @@ export function runEslint(options: EslintRunOptions): EslintRunResult {
       `@typescript-eslint/parser@${ESLINT_PACKAGE_PINS.typescriptEslintParser}`,
       '--package',
       `@typescript-eslint/eslint-plugin@${ESLINT_PACKAGE_PINS.typescriptEslintPlugin}`,
+      '--package',
+      `@eslint/js@${ESLINT_CONFIG_RUNTIME_PINS.eslintJs}`,
+      '--package',
+      `globals@${ESLINT_CONFIG_RUNTIME_PINS.globals}`,
       '--',
       'eslint',
       ...args

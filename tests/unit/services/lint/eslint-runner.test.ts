@@ -363,23 +363,24 @@ describe('runEslint', () => {
   });
 
   // PRD-002b slice 2 (commit A) — config-tune wire confirmation.
-  // Loads the live .peaks-rules.cjs, asserts the parsed no-magic-numbers
-  // config has the schema-valid options that eslint 8.57.1 accepts:
+  // Loads the live .peaks-rules.cjs (a flat config array since ESLint 10),
+  // finds the object that declares no-magic-numbers, and asserts the
+  // schema-valid options:
   //   ignore: [-1, 0, 1, 2, 100, 1000]
   //   ignoreArrayIndexes: true
   //   ignoreDefaultValues: true
-  // (ignoreEnums / ignoreReadonlyClassProperties / ignoreNumericLiterals
-  // are eslint 9.x only and rejected by 8.57.1 schema with
-  // additionalProperties:false, so they are intentionally absent here.)
   it('when no-magic-numbers config is loaded, should contain the slice-2 ignore/option set', () => {
     // given: the live config file at config/eslint/.peaks-rules.cjs
     const configPath = join(process.cwd(), 'config', 'eslint', '.peaks-rules.cjs');
     // Clear require cache to avoid stale config between test runs
     delete require.cache[require.resolve(configPath)];
-    const cfg = require(configPath) as { rules: Record<string, unknown> };
+    const configs = require(configPath) as Array<{
+      rules?: Record<string, unknown>;
+    }>;
 
-    // when: the no-magic-numbers rule is read
-    const ruleEntry = cfg.rules['no-magic-numbers'] as
+    // when: the object that declares no-magic-numbers is read
+    const entry = configs.find((entry) => entry.rules?.['no-magic-numbers'] !== undefined);
+    const ruleEntry = entry?.rules?.['no-magic-numbers'] as
       [string, Record<string, unknown>] | undefined;
 
     // then: severity is 'warn' (D5 no-touch-stockcode) and options are the slice-2 set
