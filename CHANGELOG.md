@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.0.4 — 2026-12-07
+
+**版本级别**：**patch**（设计 critique 的确定性测量 + before/after；不改变既有命令语义）。
+
+- **`peaks design critique --url <url>`**：用 Playwright 在 1280×800 渲染页面，采集 DOM 事实：WCAG 对比度配对/失败（正常 4.5、大字号 3.0）、字号/字重/行高分布、4px 阶梯间距与 off-scale 站点、可见元素数量、对齐边。测量只作为证据展示在 judged 8 维评分旁边，不改变评分和三个方向。
+- **`--before` / `--after`**：两张截图并排嵌入自包含 HTML（6 MiB 以内 base64，超出则保留路径 + 具名说明），用于直观的 before/after 对比。
+- 稳定 `DESIGN_CRITIQUE_URL_*` / `DESIGN_CRITIQUE_IMAGE_*` 阻断码；URL 在消息中脱敏；`design check` v1 与 screenshot-review schema 不变。
+- 新增 `src/services/design/dom-measure*.ts`、`critique-visual.ts` 与单元/CLI/真实 Chromium 集成测试。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.108、peaks-loop-mut 0.1.122、peaks-loop-shared 0.0.157、peaks-loop-shared-channel 0.0.125、peaks-loop-workspace-runtime 0.0.42。
+
 ## 5.0.3 — 2026-12-07
 
 **版本级别**：**patch**（补齐 Builder 闭环的 Operate / Learn-Sell 两个域；additive，不改变既有命令语义）。
