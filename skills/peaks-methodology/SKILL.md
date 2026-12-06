@@ -148,6 +148,12 @@ target (rubric) -> sensor (tests / screenshots / users / metrics)
 - A missing process is an ERROR, never a pass.
 - **Feedforward before generation** (constraints) **+ feedback after**
   (evaluation). The 1000-line function is a feedforward failure.
+- **Run the scorecard through the CLI.** The LLM runs
+  `peaks evaluate --project <path> --preset <preset> --input <review.json>` on the
+  person's behalf. Presets: `product`, `design`, `engineering`, `data`, `ops`,
+  `business`; every dimension is judged 1–5 and the command writes the Markdown +
+  self-contained HTML pair. The CLI never invents a score: a review whose scores,
+  dimensions or three directions are incomplete is blocked with an `EVALUATE_*` code.
 
 See `references/evaluation-loop.md` for the judgment-cost model, weights and the
 scorecard; `references/first-pass-quality.md` for the LLM first-pass contract.
@@ -169,14 +175,14 @@ The person reads a self-contained HTML report, not a Markdown wall:
 - **Human copy:** `evaluation-<rid>.html` with the score, top findings, three
   directions and before/after. Inline CSS only; no external assets, remote fonts,
   scripts or hosted pages. A local file is enough.
-- The design critique CLI writes both `design/critique-<rid>.md` and
-  `design/critique-<rid>.html`. For other evaluations, write the HTML under the
-  session runtime dir and open it for the person.
+- `peaks evaluate` writes `design/evaluation-<yyyy-mm-dd>.md` and its `.html`
+  sibling; `--out` overrides the base. `peaks design critique` keeps its own
+  `design/critique-<rid>.md` + `.html` pair for screenshot critiques.
 
 ## Workflow (inputs → artifacts)
 
 1. **Select** — input: the person's outcome plus stage / market / risk answers; output: one primary stack and the next three artifacts; artifact: `evaluation-<rid>.json` (draft).
-2. **Evaluate** — input: the artifact plus visible evidence; output: a weighted 90-point scorecard; artifact: `evaluation-<rid>.html` (human) and `.json` (machine).
+2. **Evaluate** — input: the artifact plus visible evidence; output: a weighted 90-point scorecard written by `peaks evaluate`; artifact: the `design/evaluation-<yyyy-mm-dd>.html` human copy and its `.md` machine copy (the JSON envelope is the third).
 3. **Choose** — input: exactly three directions; output: one chosen direction and its trade-off; artifact: the decision record in the same JSON.
 4. **Dispatch** — input: the chosen direction; output: a handoff to the domain skill; artifact: the RD / QA request.
 

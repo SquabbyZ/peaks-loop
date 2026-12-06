@@ -179,6 +179,11 @@ Before writing the PRD, when the job, segment or existing alternative is unclear
 use `../../peaks-methodology/references/methodology-map.md` (JTBD, OST, Lean
 Canvas, PMF) and the method selector. Name the assumption the PRD is testing.
 
+When the product case itself needs the 90-point bar, the LLM runs
+`peaks evaluate --project <path> --preset product --input <review.json>` over a
+judged review. That report is advisory evidence; it never replaces the PRD's
+verifiable acceptance criteria.
+
 ## Mandatory per-request artifact
 
 Every PRD invocation — feature, bug, refactor, clarification — must write a durable artifact at `.peaks/_runtime/<session-id>/prd/requests/<request-id>.md`. The artifact is the canonical trace; the chat transcript is not. Handoff to RD/UI/QA is blocked while the artifact is missing or in `draft` state. After user confirmation, the **immutable handoff** is written separately at `.peaks/_runtime/<sid>/prd/handoff-<rid>.md` (Step 5.5 below) — sha256-locked, schemaVersion: 2 — and is the source of truth for RD, QA, and the 4 audit sub-agents (code-reviewer / security-reviewer / karpathy-reviewer / qa-test-cases-writer).

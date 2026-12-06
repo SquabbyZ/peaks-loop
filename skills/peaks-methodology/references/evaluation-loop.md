@@ -80,9 +80,21 @@ The machine copy is JSON (and Markdown where a skill needs it). The person reads
 directions, before/after. Inline CSS only; no external assets, remote fonts,
 scripts or hosted pages. A local file is enough.
 
-The design critique CLI writes `design/critique-<rid>.md` plus
-`design/critique-<rid>.html`; for other evaluations write
-`evaluation-<rid>.html` under the session runtime dir and open it for the person.
+The generic CLI is
+`peaks evaluate --project <path> --preset <preset> --input <review.json> [--out <path>] [--json]`
+(the LLM runs it). It writes `design/evaluation-<yyyy-mm-dd>.md` and its
+self-contained `.html` sibling; `--out` overrides the base. Six presets share the
+same 1–5 anchors and a weights-sum-100 table:
+
+- `product` — job_clarity, segment, wedge, pmf_evidence, positioning, feasibility
+- `design` — hierarchy 20, density 15, states 15, spacing 15, type 10, color 10, alignment 10, accessibility 5
+- `engineering` — boundaries, tests, security, performance, operability, maintainability
+- `data` — model_integrity, access_patterns, migrations, tenancy_audit, backup_dr, data_contracts
+- `ops` — slo, observability, deploy_rollback, incident, security_supply_chain, cost
+- `business` — icp, positioning, pricing, gtm, unit_economics, retention
+
+`peaks design critique` remains the screenshot-critique surface, writing
+`design/critique-<rid>.md` plus `design/critique-<rid>.html`.
 
 ## Evidence rules
 

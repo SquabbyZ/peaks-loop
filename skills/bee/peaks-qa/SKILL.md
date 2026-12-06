@@ -206,6 +206,12 @@ Score against the target, not just "tests pass": use
 `../../peaks-methodology/references/evaluation-loop.md` (sensor, comparator,
 90-point scorecard, evidence rules). A missing run is an ERROR, never a pass.
 
+The generic surface is
+`peaks evaluate --project <path> --preset <preset> --input <review.json>`
+(presets: product, design, engineering, data, ops, business). The LLM runs it and
+attaches the Markdown + HTML pair as supporting evidence; a blocked review is an
+ERROR, never a pass.
+
 ## Default runbook
 
 See `references/qa-runbook.md` for the full 10-step runbook (steps #0–#9) with every CLI invocation, the rd-side pre-drafted test-cases optimization, the dev-server lifecycle requirement, the security/performance check discipline, and the 8 quality-gate CLI checks.

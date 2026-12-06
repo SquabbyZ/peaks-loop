@@ -289,6 +289,10 @@ The human reviews evidence, **judges business outcomes (NOT code)**. The LLM pro
 
 The LLM does NOT decide whether the work is shipped. The LLM only assembles evidence. The human is the final reviewer of business outcomes; the service is the gate that gives them structured evidence to review.
 
+A 90-point evaluation (`peaks evaluate --preset <preset> --input <review.json>`,
+run by the LLM) is supporting evidence the human can read alongside the 4-dim
+verdicts; it is advisory and never replaces the service's structural verdicts.
+
 ## Boundaries
 
 - Do not modify the audit-goal at `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json` — the service reads it as-is. If criteria need to change, route back to `peaks-audit` and re-approve.
