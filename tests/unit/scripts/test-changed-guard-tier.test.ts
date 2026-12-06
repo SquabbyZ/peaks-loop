@@ -176,7 +176,7 @@ describe('Scenario: behavior — the whole-tree guard tier rides every subset ve
     // then:  the answer is `full` with no paths: the union runs in `subset()` only, so it cannot
     //        degrade the fallback into a guard list (the defect this module's header records)
     const mod = await loadModule();
-    const plan = mod.classifyChanged([{ status: 'A', path: 'README.md' }]);
+    const plan = mod.classifyChanged([{ status: 'A', path: '.changeset/config.json' }]);
 
     expect(plan.mode).toBe('full');
     expect(plan.code).toBe('unmapped');

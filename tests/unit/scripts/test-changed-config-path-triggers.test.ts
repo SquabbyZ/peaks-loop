@@ -133,7 +133,7 @@ const COMPOSITE_DOT_DIFFS: ReadonlyArray<readonly [string, string[], string]> = 
 const DOT_ONLY_ALREADY_FULL: ReadonlyArray<readonly [string, string[]]> = [
   ['.github alone', ['.github/workflows/ci.yml']],
   ['.husky alone', ['.husky/pre-push']],
-  ['.github + docs', ['docs/guide.md', '.github/workflows/ci.yml']],
+  ['.github + an unmapped path', ['.changeset/config.json', '.github/workflows/ci.yml']],
   ['.github + package.json', ['package.json', '.github/workflows/ci.yml']],
   ['.github + an exempt path', ['.peaks/lint/gate-baseline.json', '.github/workflows/ci.yml']]
 ];

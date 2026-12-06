@@ -217,3 +217,41 @@ export type DoctorSkillsResult = {
   skills: DoctorSkillEntry[];
   failures: DoctorSkillLoadFailure[];
 };
+
+/**
+ * A debt number read without running a second lint. `'unmeasured'` is a
+ * first-class value: a number nobody read is never reported as 0.
+ */
+export type DebtMetric = number | 'unmeasured';
+
+/** One over-cap file in the census scope, with the lines it carries past its cap. */
+export type OverCapPath = {
+  readonly path: string;
+  readonly excessLines: number;
+};
+
+/**
+ * The read-only shape the `build:debt-summary` check prints. `readable` is
+ * false when the gate artifact is absent or unreadable, so the check can say
+ * "unmeasured" once instead of dressing four missing numbers as findings.
+ */
+export type DebtSummaryReading = {
+  readonly artifact: string;
+  readonly readable: boolean;
+  /** Enforced-scope ceiling plus the shadow remainder: the whole census's over-cap files. */
+  readonly fileSizeOverCap: DebtMetric;
+  /** Ceiling plus shadow, in the same unit. */
+  readonly fileSizeExcessLines: DebtMetric;
+  /** The tolerated budget the artifact publishes (the enforced scope). */
+  readonly eslintFindings: DebtMetric;
+  readonly eslintErrors: DebtMetric;
+  /** The live gated over-cap count from the read-only scope walk; the ratchet input. */
+  readonly measuredFileSizeOverCap: DebtMetric;
+  readonly topOverCapPaths: ReadonlyArray<OverCapPath> | 'unmeasured';
+  readonly ceilings: {
+    readonly fileSizeOverCap: DebtMetric;
+    readonly fileSizeExcessLines: DebtMetric;
+    readonly eslintFindings: DebtMetric;
+    readonly eslintErrors: DebtMetric;
+  };
+};

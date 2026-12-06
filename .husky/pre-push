@@ -76,6 +76,16 @@
 #      it is created. Its rule, its bound and the price of the convention are in
 #      `scripts/test-changed-root-tier.mjs`.
 #
+#      THE DOCS/SKILLS TIER (5.0.6): `skills/**`, `README.md`, `README-en.md`,
+#      `docs/**` and `CHANGELOG.md` used to reach no mapping at all, so a
+#      prose-only diff paid the full 977-file suite. They now map to the `skills`
+#      AREA, which the same `src/<area>` rule expands to `tests/unit/skills/`,
+#      and the whole-tree tier rides along. The config paths above stay
+#      full-suite triggers and outrank the mapping. Paths that merely resemble
+#      the four classes — `src/services/README.md`, `README.zh-CN.md`,
+#      `notes/docs/**`, `skills-docs/**` — are still unmapped and reach the
+#      backstop, so the arm cannot swallow a diff it does not name.
+#
 #      The guards are an ADDITION to a mapping, never a substitute for the fallback:
 #      a diff that reaches no mapping at all (README.md, docs/**, .changeset/**,
 #      a deleted test file) runs the FULL suite. While the guards fed the mapping those

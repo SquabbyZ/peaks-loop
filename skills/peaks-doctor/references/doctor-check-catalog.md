@@ -17,6 +17,7 @@ Slice L3.2 ships 69 doctor checks. The most user-relevant ones:
 - **`build:dist-version-matches-source`** — `dist/src/shared/version.js` matches the source `package.json` version
 - **`build:workspace-layout-canonical`** — `.peaks/` follows the canonical `._archive` / `_runtime` / `_sub_agents` layout
 - **`build:workspace-migrate-not-needed`** — when the layout is already canonical
+- **`build:debt-summary`** — read-only debt budget read off the gate baseline artifact: file-size over-cap count and excess lines (enforced ceiling plus shadow remainder), tolerated ESLint findings/errors, the live gated count against its ceiling, and the top five over-cap paths. Reported as a warning at or under the published ceilings, and as an error only when the live gated count is above its ceiling. A number it cannot read is reported as `unmeasured`, never 0; it never runs a second lint and never refactors the accepted debt.
 
 ## Integration (third-party hooks)
 

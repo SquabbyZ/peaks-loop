@@ -24,7 +24,8 @@ import type {
   EccHooksDriftProbe,
   DoctorSkillPresence,
   DoctorSkillEntry,
-  DoctorSkillsResult
+  DoctorSkillsResult,
+  DebtSummaryReading
 } from './probe-types.js';
 
 /**
@@ -51,7 +52,10 @@ export type {
   DoctorSkillPresence,
   DoctorSkillEntry,
   DoctorSkillLoadFailure,
-  DoctorSkillsResult
+  DoctorSkillsResult,
+  DebtMetric,
+  OverCapPath,
+  DebtSummaryReading
 } from './probe-types.js';
 
 /**
@@ -147,6 +151,12 @@ export type DoctorOptions = {
   gateguardProbe?: GateguardProbe;
   /** Injected for the integration:ecc-hooks-schema-drift check (defaults to defaultEccHooksDriftProbe on disk). */
   eccHooksDriftProbe?: EccHooksDriftProbe;
+  /**
+   * Injected for the `build:debt-summary` check. The default reads
+   * `.peaks/lint/gate-baseline.json` under the resolved project root; tests
+   * inject a reading so neither the artifact nor a second lint run is needed.
+   */
+  debtSummaryProbe?: () => DebtSummaryReading;
   /**
    * Injected roots for the `skills:reference-parity` check. When omitted the
    * check binds `$PEAKS_HOME`/`~/.peaks` and the adapter registry. Tests pass

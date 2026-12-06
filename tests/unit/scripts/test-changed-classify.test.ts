@@ -100,13 +100,13 @@ const tierOf = (mod: ClassifyModule) => [...mod.GATE_GUARD_SUITES, mod.ROOT_TIER
  * the guards fed the mapping; the `M` row is §0's control — not file-set, so it never moved.
  */
 const UNMAPPED_DIFFS: ReadonlyArray<readonly [string, string]> = [
-  ['A', 'README.md'],
+  ['A', 'LICENSE'],
   ['A', '.changeset/config.json'],
   ['M', 'schemas/approval-record.schema.json'],
-  ['A', 'docs/new.md'],
-  ['D', 'docs/old.md'],
+  ['A', '.editorconfig'],
+  ['D', 'SECURITY.md'],
   ['D', 'tests/unit/x.test.ts'],
-  ['M', 'README.md'],
+  ['M', 'README.zh-CN.md'],
   // The other paths §0 measured as outside the trigger list: neither a full-suite trigger nor
   // an area mapping, so each is exactly the shape the backstop exists for.
   ['A', '.npmrc'],
@@ -450,7 +450,7 @@ describe('Scenario: behavior — the trigger list and the generatedAt comparison
     const cases: ReadonlyArray<readonly [string, Plan]> = [
       ['empty-diff', mod.classifyChanged([])],
       ['trigger', mod.classifyChanged([{ status: 'M', path: 'package.json' }])],
-      ['unmapped', mod.classifyChanged([{ status: 'M', path: 'README.md' }])],
+      ['unmapped', mod.classifyChanged([{ status: 'M', path: 'LICENSE' }])],
       [
         'baseline-inert',
         mod.classifyChanged([{ status: 'M', path: mod.BASELINE_REL }], {
@@ -614,13 +614,13 @@ describe('Scenario: integration — the rules are bound to the tree they classif
     // then:  the whole suite is replaced by the guard subset — the §0 defect reproduces, so every
     //        `unmapped` arm above is falsifiable. Membership: the tier is unconditional now
     const real = await loadModule();
-    expect(real.classifyChanged([{ status: 'A', path: 'README.md' }]).mode, 'control').toBe('full');
+    expect(real.classifyChanged([{ status: 'A', path: 'LICENSE' }]).mode, 'control').toBe('full');
 
     const planted = await loadPlanted(
       BACKSTOP_ANCHOR,
       'if (mapped.size === 0 && guards.length === 0) {'
     );
-    const plan = planted.classifyChanged([{ status: 'A', path: 'README.md' }]);
+    const plan = planted.classifyChanged([{ status: 'A', path: '.changeset/config.json' }]);
 
     expect(plan.mode, 'with the guards in the net an unmapped diff is no longer full').toBe(
       'subset'
@@ -894,7 +894,7 @@ describe('Scenario: a11y — every verdict carries the reason it will be printed
     // when:  its reasons are read
     // then:  the reason explains the fallback instead of printing an empty list
     const mod = await loadModule();
-    const plan = mod.classifyChanged([{ status: 'A', path: 'docs/new.md' }]);
+    const plan = mod.classifyChanged([{ status: 'A', path: '.changeset/config.json' }]);
 
     expect(plan.code).toBe('unmapped');
     expect(plan.reasons.join(' ')).toMatch(/whole suite/);

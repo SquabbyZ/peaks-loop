@@ -53,6 +53,7 @@ import { check as gateguardConflict } from './checks/gateguard-conflict.js';
 import { check as eccHooksSchemaDrift } from './checks/ecc-hooks-schema-drift.js';
 import { check as checkIdSchema } from './checks/check-id-schema.js';
 import { check as backcompatAcceptance } from './checks/backcompat-acceptance.js';
+import { check as debtSummary } from './checks/debt-summary.js';
 import { check as l3OrphanSessions } from './checks/l3-orphan-sessions.js';
 import { check as l3RuntimeRootCensus } from './checks/l3-runtime-root-census.js';
 import { check as l3MemoryHealth } from './checks/l3-memory-health.js';
@@ -87,6 +88,7 @@ export const PLUGINS: ReadonlyArray<DoctorCheckPlugin> = [
   gateguardConflict, // id "integration:gateguard-peaks-conflict"
   eccHooksSchemaDrift, // id "integration:ecc-hooks-schema-drift"
   backcompatAcceptance, // id "config:backcompat-acceptance"
+  debtSummary, // id "build:debt-summary" — read-only debt budget; a warning, error only above a ceiling
   checkIdSchema, // id "doctor-self:check-id-pattern"
   l3OrphanSessions, // id "L3:l3-orphan-sessions"
   l3RuntimeRootCensus, // id "L3:l3-runtime-root-census"

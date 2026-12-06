@@ -76,6 +76,9 @@ export const STANDARDS_GUARD_PATH = 'tests/unit/standards/';
 /** The gate-artifact guard suite beside it — R1's second member. */
 export const LINT_GUARD_PATH = 'tests/unit/lint/';
 
+/** `skills/**`, both READMEs, `docs/**` and `CHANGELOG.md` select the skills tier: area `skills`. */
+export const DOC_SKILLS_AREA = /^(?:skills\/|docs\/|README(?:-en)?\.md$|CHANGELOG\.md$)/;
+
 /**
  * THE WHOLE-TREE GUARD TIER — the two DIRECTORIES in this list, unioned with `ROOT_TIER_SELECTOR`
  * below into every subset verdict. Their subject is the repository TREE: the area rule above maps
@@ -142,10 +145,7 @@ export function mergeEntries(diffEntries) {
   for (const entry of diffEntries ?? []) {
     const path = typeof entry?.path === 'string' ? entry.path.trim() : '';
     if (path === '') continue;
-    const status = String(entry?.status ?? '')
-      .trim()
-      .charAt(0)
-      .toUpperCase();
+    const status = (String(entry?.status ?? '').trim()[0] ?? '').toUpperCase();
     const previous = byPath.get(path);
     if (previous === undefined) byPath.set(path, { status, path });
     else if (isPopulationChange(status)) previous.status = status;
@@ -292,7 +292,7 @@ function pickSrcAreas(entries, picked, reasons) {
   const seen = new Set();
   const areas = [];
   for (const entry of entries) {
-    const segments = entry.path.split('/');
+    const segments = DOC_SKILLS_AREA.test(entry.path) ? ['src', 'skills'] : entry.path.split('/');
     if (segments[0] !== 'src' || segments.length < 2) continue;
     for (const area of [segments[1], ...segments.slice(2, -1)]) {
       if (seen.has(area)) continue;
@@ -306,7 +306,7 @@ function pickSrcAreas(entries, picked, reasons) {
       picked.add(`tests/unit/${area}`);
       picked.add(`tests/unit/${area}/`);
     }
-    reasons.push(`src area(s) ${areas.join(', ')} → tests/unit/<area>`);
+    reasons.push(`${areas.join(', ')} → tests/unit/<area> (skills = docs/skills tier)`);
     return;
   }
   if (entries.some((entry) => entry.path.startsWith('src/'))) {
