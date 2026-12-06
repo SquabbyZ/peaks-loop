@@ -447,7 +447,8 @@ describe('Scenario: integration — the seed, verifyPipeline, and the soft trans
       expect(result?.prerequisiteWarnings?.map((warning) => warning.code)).toEqual([
         'third-party-review-<rid>-missing-deprecated-in-v2.15.0',
         'mut-report-missing-deprecated-in-v2.14.0',
-        'check-<rid>-missing-deprecated-in-v4.4.0'
+        'check-<rid>-missing-deprecated-in-v4.4.0',
+        'quality-contract-<rid>-missing-deprecated-in-v5.1.0'
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });

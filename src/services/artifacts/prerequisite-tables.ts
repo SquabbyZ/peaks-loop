@@ -11,6 +11,7 @@
 // `artifact-prerequisites.ts`, so every existing importer keeps its import site.
 import { DESIGN_CONFORMANCE } from './design-conformance-prerequisite.js';
 import { DESIGN_FIDELITY } from './design-fidelity-prerequisite.js';
+import { QUALITY_CONTRACT } from './quality-contract-prerequisite.js';
 import {
   API_CONTRACT_SUMMARY,
   AUDIT_PERF,
@@ -69,7 +70,8 @@ const FEATURE_TABLE: PrerequisiteTable = {
     DESIGN_CONFORMANCE,
     DESIGN_FIDELITY,
     API_CONTRACT_SUMMARY,
-    DB_SCHEMA_SUMMARY
+    DB_SCHEMA_SUMMARY,
+    QUALITY_CONTRACT
   ],
   'qa:running': [TEST_CASES],
   'qa:verdict-issued': [TEST_CASES, TEST_REPORT]
@@ -99,7 +101,8 @@ const BUGFIX_TABLE: PrerequisiteTable = {
     UNIT_TESTS,
     QA_INITIATED,
     DESIGN_CONFORMANCE,
-    DESIGN_FIDELITY
+    DESIGN_FIDELITY,
+    QUALITY_CONTRACT
   ],
   'qa:running': [TEST_CASES],
   'qa:verdict-issued': [TEST_CASES, TEST_REPORT]

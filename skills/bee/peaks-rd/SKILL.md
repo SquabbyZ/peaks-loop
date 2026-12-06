@@ -171,11 +171,15 @@ Every RD invocation — feature, bug, refactor, clarification — must write a d
 
 ## Feedforward quality contract
 
-Before the first edit, write the short quality contract from
-`../../peaks-methodology/references/first-pass-quality.md` (scope, inputs/outputs,
-size budget, states, tests first, non-goals, naming). Treat it as a constraint;
-evaluate after with tests, lint and mutation. This reduces the 1000-line-function
-rework; it does not pretend to eliminate it.
+Before the first edit, write the short quality contract to
+`.peaks/_runtime/<sessionId>/rd/quality-contract-<rid>.md` using
+`../../peaks-methodology/references/first-pass-quality.md` as the guide. The
+body carries `## Quality contract` with the fields: scope, inputs, outputs,
+size budget, states, tests first, non-goals (plus naming). Treat it as a
+constraint; evaluate after with tests, lint and mutation. It is a hard
+`rd:qa-handoff` prerequisite from v5.1.0 — before that release a missing file
+is the named `QUALITY_CONTRACT_GRACE` warning, never a silent pass. This reduces
+the 1000-line-function rework; it does not pretend to eliminate it.
 
 ## Default runbook
 

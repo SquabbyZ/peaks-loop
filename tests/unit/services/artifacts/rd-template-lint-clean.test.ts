@@ -1,17 +1,22 @@
 // tests/unit/services/artifacts/rd-template-lint-clean.test.ts
 //
-// F22 (G26): `peaks request init --role rd` must produce a lint-clean minimal
-// artifact. The RD template used to carry `<path>` / `<percent>` placeholder
-// tokens under the prose sections, so the PRISTINE template failed
+// F22 (G26): `peaks request init --role rd` must produce a minimal artifact with
+// no lint ERROR. The RD template used to carry `<path>` / `<percent>`
+// placeholder tokens under the prose sections, so the PRISTINE template failed
 // `peaks request lint` and the `rd:draft -> spec-locked` transition refused a
 // producer that had done nothing wrong.
+//
+// 5.0.5 adds ONE non-blocking finding to the pristine template on purpose: the
+// `## Quality contract` section ships with `...` field values, so
+// `RD_QUALITY_CONTRACT_MISSING` warns until the writer fills it. A warning does
+// not feed `ok` (only error-severity findings do), so the transition stays open.
 //
 // The lint placeholder RULE is unchanged (the preserved behavior): a manually
 // added unfilled `changedPath: <path>` still fails. Only the template stopped
 // shipping tokens it could not fill.
 //
 // Dimensions covered:
-//   - behavior:    the pristine artifact lints clean; allow-incomplete still needs a reason
+//   - behavior:    the pristine artifact has no error finding; allow-incomplete still needs a reason
 //   - integration: a real on-disk init -> lint round-trip
 //   - render:      the rendered body still carries the Changed paths heading
 //   - a11y:        the refusal code a caller reads
@@ -48,10 +53,11 @@ async function initRd(root: string): Promise<void> {
 describe('Scenario: behavior — the pristine RD artifact is lint-clean', () => {
   const ws = withTmpWorkspacePerTest('peaks-rd-template-');
 
-  it('when the RD template is initialized and linted, should report zero findings', async () => {
+  it('when the RD template is initialized and linted, should report no error findings', async () => {
     // given: the artifact `request init --role rd` writes
     // when: it is linted with the unchanged placeholder rules
-    // then: the pristine template passes — no unfilled token remains
+    // then: the pristine template is non-blocking — its only finding is the
+    //       advisory quality-contract warning, and `ok` stays true
     await initRd(ws().path);
 
     const report = await lintRequestArtifact({
@@ -62,7 +68,10 @@ describe('Scenario: behavior — the pristine RD artifact is lint-clean', () => 
     });
 
     expect(report?.ok).toBe(true);
-    expect(report?.findings).toEqual([]);
+    expect(report?.findings.filter((finding) => finding.severity === 'error')).toEqual([]);
+    expect(report?.findings.map((finding) => finding.code)).toEqual([
+      'RD_QUALITY_CONTRACT_MISSING'
+    ]);
   });
 
   it('when a writer adds an unfilled changedPath token, should still refuse it', async () => {

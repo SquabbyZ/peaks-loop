@@ -43,8 +43,34 @@ function writeArtifact(body: string): void {
   writeFileSync(path, body, 'utf8');
 }
 
+/**
+ * A FILLED `## Quality contract` section. 5.0.5's lint warns when the section
+ * is absent, and these fixtures exist to isolate the metadata rules — an
+ * unrelated warning in every report would turn a count assertion into a count
+ * of two different things.
+ */
+const FILLED_QUALITY_CONTRACT = [
+  '## Quality contract',
+  '',
+  '- scope: lint the metadata rules',
+  '- inputs: the artifact body',
+  '- outputs: one report',
+  '- size budget: no new module',
+  '- states: draft',
+  '- tests first: the cases below',
+  '- non-goals: changing the reader'
+];
+
 function artifactWith(metadataLines: readonly string[]): string {
-  return ['# RD Request', '', ...metadataLines, '', 'Real content here.'].join('\n');
+  return [
+    '# RD Request',
+    '',
+    ...metadataLines,
+    '',
+    'Real content here.',
+    '',
+    ...FILLED_QUALITY_CONTRACT
+  ].join('\n');
 }
 
 async function lint(): Promise<Awaited<ReturnType<typeof lintRequestArtifact>>> {

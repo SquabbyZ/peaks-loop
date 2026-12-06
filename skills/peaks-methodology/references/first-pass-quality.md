@@ -38,8 +38,13 @@ Keep it short. A contract a person cannot read in a minute is already too long.
 
 ## How it connects to RD / Build
 
-- **Before Build:** write the contract into the RD request / implementation plan;
-  the RD sub-agent treats it as a constraint, not a suggestion.
+- **Before Build:** write the contract to
+  `.peaks/_runtime/<sessionId>/rd/quality-contract-<rid>.md` with a
+  `## Quality contract` section: scope, inputs, outputs, size budget, states,
+  tests first, non-goals. Write it into the RD request too; the RD sub-agent
+  treats it as a constraint, not a suggestion. It is a hard `rd:qa-handoff`
+  prerequisite from v5.1.0; before that release a missing file is the named
+  `QUALITY_CONTRACT_GRACE` warning.
 - **During Build:** the first version must fit the boundary; if it cannot, stop
   and change the contract explicitly, not silently.
 - **After Build:** evaluate with tests, lint, mutation, performance budget and a

@@ -96,9 +96,9 @@ describe('Scenario: behavior — which table a type selects', () => {
     // The provenance label is not decoration: the type it reports is the one
     // the refusal below is built from.
     const effective: RequestType = extractMetadata(typelessCarrier()).requestType;
-    // 13 since P4 (`api-db-standards`) added the API contract and DB schema
-    // summaries; the count pins the feature table rather than "any table with rows".
-    expect(getPrerequisitesFor('rd', 'qa-handoff', effective).length).toBe(13);
+    // 14 since 5.0.5 added the feedforward quality contract; the count pins the
+    // feature table rather than "any table with rows".
+    expect(getPrerequisitesFor('rd', 'qa-handoff', effective).length).toBe(14);
     expect(getPrerequisitesFor('rd', 'qa-handoff', 'chore').length).toBe(0);
   });
 
@@ -311,11 +311,12 @@ describe('Scenario: integration — a real artifact, read, retagged, re-read', (
     });
     const before = await check('feature');
     expect(before.ok).toBe(false);
-    // Twelve entries are demanded at this row and three of them are inside a
-    // back-compat window, so they warn rather than fail: 9 hard, 3 soft. The
-    // v4.7.0 API/DB windows expired at 5.0.0, so those two are hard now.
-    expect(before.missing.length + before.warnings.length).toBe(12);
-    expect(before.warnings).toHaveLength(3);
+    // Thirteen entries are demanded at this row and four of them are inside a
+    // back-compat window, so they warn rather than fail: 9 hard, 4 soft. The
+    // v4.7.0 API/DB windows expired at 5.0.0, so those two are hard now; the
+    // quality contract's window closes at v5.1.0, so it is still soft.
+    expect(before.missing.length + before.warnings.length).toBe(13);
+    expect(before.warnings).toHaveLength(4);
 
     const retagged = await retagRequestArtifact({
       projectRoot: ws().path,

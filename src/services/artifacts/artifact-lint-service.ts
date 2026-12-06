@@ -153,6 +153,74 @@ function missingStateFinding(
   };
 }
 
+/** The stable name of the RD quality-contract warning the lint emits. */
+const QUALITY_CONTRACT_MISSING_CODE = 'RD_QUALITY_CONTRACT_MISSING';
+/** The RD-side quality-contract section anchor, as a real `##` heading. */
+const QUALITY_CONTRACT_HEADING = /^##\s+quality contract\s*$/i;
+
+/**
+ * True for a line that carries no real quality-contract content: blank, an HTML
+ * comment, a `- ...` stub, or a field whose value is still `...` / `<...>`.
+ * The template ships field bullets with `...` values, so a pristine RD request
+ * is this shape until the writer fills it.
+ */
+function isPlaceholderQualityLine(rawLine: string): boolean {
+  const trimmed = rawLine.trim();
+  if (trimmed === '' || trimmed.startsWith('<!--')) return true;
+  const withoutInlineCode = stripInlineCode(trimmed);
+  if (/^[-*]\s*\.\.\.\s*$/.test(withoutInlineCode)) return true;
+  const value = withoutInlineCode
+    .replace(/^[-*]\s*/, '')
+    .replace(/^[a-z][a-z -]*:\s*/i, '')
+    .trim();
+  return value === '' || value === '...' || /^<[^>]*>$/.test(value);
+}
+
+/**
+ * The `RD_QUALITY_CONTRACT_MISSING` warning for an RD artifact whose
+ * `## Quality contract` section is absent or still holds only placeholders, or
+ * `null` when the section carries real content.
+ *
+ * A WARNING, NEVER AN ERROR: `ok` is computed from error-severity findings
+ * only, so this never blocks the transition out of `draft`. The hard gate is
+ * the `rd/quality-contract-<rid>.md` prerequisite (from v5.1.0); this is the
+ * earlier, advisory notice that the section was never filled.
+ */
+function qualityContractFinding(
+  lines: ReadonlyArray<string>,
+  role: RequestArtifactRole
+): ArtifactLintFinding | null {
+  if (role !== 'rd') return null;
+  const headingIndex = lines.findIndex((line) => QUALITY_CONTRACT_HEADING.test(line.trim()));
+  if (headingIndex === -1) {
+    return {
+      line: 1,
+      text: '(no ## Quality contract section)',
+      reason: `${QUALITY_CONTRACT_MISSING_CODE}: the RD artifact has no \`## Quality contract\` section — add scope, inputs, outputs, size budget, states, tests first and non-goals.`,
+      severity: 'warning',
+      code: QUALITY_CONTRACT_MISSING_CODE
+    };
+  }
+  const body: string[] = [];
+  for (let index = headingIndex + 1; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    if (/^#{1,2}\s+/.test(line.trim())) break;
+    body.push(line);
+  }
+  // The field bullets are the contract; when present, section prose (the
+  // template's "write the same contract to …" line) is not filled content.
+  const bullets = body.filter((line) => /^[-*]\s+/.test(line.trim()));
+  const judged = bullets.length > 0 ? bullets : body;
+  if (judged.some((line) => !isPlaceholderQualityLine(line))) return null;
+  return {
+    line: headingIndex + 1,
+    text: lines[headingIndex]?.trim() ?? '## Quality contract',
+    reason: `${QUALITY_CONTRACT_MISSING_CODE}: the \`## Quality contract\` section holds only placeholders — fill scope, inputs, outputs, size budget, states, tests first and non-goals.`,
+    severity: 'warning',
+    code: QUALITY_CONTRACT_MISSING_CODE
+  };
+}
+
 /** The first placeholder rule this line violates, or null when it violates none. */
 function firstRule(rawLine: string): Rule | null {
   const testLine = stripInlineCode(rawLine);
@@ -209,6 +277,8 @@ export async function lintRequestArtifact(
   }
   const lines = artifact.content.split(/\r?\n/);
   const findings = scanLines(lines, options.role);
+  const qualityContract = qualityContractFinding(lines, options.role);
+  if (qualityContract !== null) findings.push(qualityContract);
   // F13: a PRD is a cross-field document — its placeholders can all be filled
   // while two sections contradict each other. The consistency pass reports
   // named WARNINGS (never errors), so a false positive cannot block a handoff.
