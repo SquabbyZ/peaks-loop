@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.6.13 — 2026-12-06
+
+**版本级别**：**patch**（设计动效门禁：把 peaks-design / peaks-race-design 的动效模式目录升级为 `peaks design check` 的确定性 G1 规则；不改变既有六条设计规则、G2/G3、red line 与 Human-NL-Choice-Only / Two-Forms-Only 规则）。
+
+- **G43 `design/motion.json` 契约**：新增可选的按 route 动效声明（`name` / `heavy` / `fallback` / `reducedMotion` / 可选 `acceptedRisk`），与其他 design 契约共用 2 MiB 读取上限；缺失为 not-applicable，超限具名拒绝 `DESIGN_MOTION_TOO_LARGE`，不可读阻断 `DESIGN_MOTION_INVALID`，未知字段与未知模式名只记 warning。
+- **G44 五个确定性规则**：`DESIGN_MOTION_STACKING`（同一 route 多个 heavy）、`DESIGN_MOTION_FALLBACK_MISSING`、`DESIGN_MOTION_REDUCED_MOTION_MISSING`、`DESIGN_MOTION_RED_LINE`（scroll hijacking / 视频或图片序列擦洗 / marquee / carousel 未同时声明 acceptedRisk 与 fallback）、`DESIGN_MOTION_UNKNOWN_PATTERN`（warn）；既有六条 `DesignRuleCode` 的 code/severity/输出不变。
+- **G45 scroll-hijack 源码扫描**：对变更集页面源码中的 `wheel`/`onWheel` + `preventDefault` 或已知 hijack 库导入（含 `@studio-freight/lenis`、`@studio-freight/react-lenis`）报 `DESIGN_MOTION_SCROLL_HIJACK`（file:line）；普通 wheel 监听不误报，注释被剥离，只扫变更集且不执行页面 JS。
+- **G46 G1 与 `--gate` 证据**：motion findings 合并进 G1，任一 fail 即 verdict=fail；`--gate` markdown 的 `## Findings` 携带稳定 code；没有 `design/` 的项目仍是 not-applicable，G2/G3 与 `--source-only`/`--gate` 语义不变。
+- **G47 文档与单一模式来源**：catalog 新增 `design/motion.json` 形状与规则表，peaks-design / peaks-race-design 的 SKILL 与 quick reference 同步；pattern registry 由 catalog 的六张模式表投影，测试双向断言两份名单一致，避免第二套名单漂移。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.101、peaks-loop-mut 0.1.115、peaks-loop-shared 0.0.150、peaks-loop-shared-channel 0.0.118、peaks-loop-workspace-runtime 0.0.35。
+- tracked-census 基线保持 fresh：population 1749/1749（门槛 row 与 enforced ceilings 不变，文件大小 ratchet 未上调）。
+
 ## 4.6.12 — 2026-12-06
 
 **版本级别**：**patch**（治理批次 5：F13、F14、F15、F17、F23、F6、F7、F18 八项 P2/P3 修复；不改变既有命令的默认语义，red line 与 Human-NL-Choice-Only / Two-Forms-Only 规则不变）。
