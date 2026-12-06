@@ -15,7 +15,7 @@
 </div>
 
 <p align="center">
-  <img src="./assets/readme/hero-en.svg" width="100%" alt="peaks-loop engineering orchestration layer: a five-stage delivery pipeline (audit, PRD, RD, QA, review) stops at the QA gate and asks you to choose A (keep and test) or B (exponential backoff); evidence comes from artifacts, tests, and the verdict."/>
+  <img src="https://raw.githubusercontent.com/SquabbyZ/peaks-loop/v5.0.0/assets/readme/hero-en.svg" width="100%" alt="peaks-loop engineering orchestration layer: a five-stage delivery pipeline (audit, PRD, RD, QA, review) stops at the QA gate and asks you to choose A (keep and test) or B (exponential backoff); evidence comes from artifacts, tests, and the verdict."/>
 </p>
 
 > **TL;DR** — A full engineering discipline, installed onto the AI coding tool you already use. You state the goal or make a choice; it runs audit → discovery → PRD → implementation → QA → final review gate by gate; a failed gate stops the line; a working flow sediments into a reusable skill.

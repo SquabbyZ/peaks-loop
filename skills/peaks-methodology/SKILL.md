@@ -108,7 +108,7 @@ skill (`peaks-code`, `peaks-prd`, `peaks-rd`, `peaks-qa`, `peaks-design`, …).
 
 - **In scope:** method selection, business-model canvases, evaluation rubrics,
   90-point scorecards, feedforward quality contracts, the builder loop.
-- **Out of scope:** writing product code, running RD/QA, release. Those belong to
+- **Out of scope:** writing product code, running RD/QA, shipping. Those belong to
   the domain skills.
 - **Standards:** read `.peaks/standards/loop-engineering-guidelines.md`; this skill
   is a method layer, not a code orchestrator (RL-8).
@@ -124,11 +124,11 @@ skill (`peaks-code`, `peaks-prd`, `peaks-rd`, `peaks-qa`, `peaks-design`, …).
 
 Ask five questions via `AskUserQuestion` (or let the person describe):
 
-1. **Stage:** 0→1, PMF, scale, mature.
-2. **Market:** B2B, B2C, internal tool.
-3. **Risk:** reversible or one-way door.
-4. **Constraint:** time, team, compliance.
-5. **Artifact:** page, API, data model, ops, business model.
+- **Stage:** 0→1, PMF, scale, mature.
+- **Market:** B2B, B2C, internal tool.
+- **Risk:** reversible or one-way door.
+- **Constraint:** time, team, compliance.
+- **Artifact:** page, API, data model, ops, business model.
 
 Then recommend a stack from `references/method-selector.md`, with the next three
 artifacts and the evidence each needs. Never dump the whole map; name the three
@@ -172,6 +172,21 @@ The person reads a self-contained HTML report, not a Markdown wall:
 - The design critique CLI writes both `design/critique-<rid>.md` and
   `design/critique-<rid>.html`. For other evaluations, write the HTML under the
   session runtime dir and open it for the person.
+
+## Workflow (inputs → artifacts)
+
+1. **Select** — input: the person's outcome plus stage / market / risk answers; output: one primary stack and the next three artifacts; artifact: `evaluation-<rid>.json` (draft).
+2. **Evaluate** — input: the artifact plus visible evidence; output: a weighted 90-point scorecard; artifact: `evaluation-<rid>.html` (human) and `.json` (machine).
+3. **Choose** — input: exactly three directions; output: one chosen direction and its trade-off; artifact: the decision record in the same JSON.
+4. **Dispatch** — input: the chosen direction; output: a handoff to the domain skill; artifact: the RD / QA request.
+
+**Failure branches (explicit):**
+
+- If a dimension cannot be judged from the evidence -> record it in `limitations`; do not invent a score.
+- If the person rejects all three directions -> return to Select; do not implement.
+- If the evidence is missing or a process did not run -> it is an ERROR, never a pass.
+
+**STOP before commit / push / publish / release.** Ask the person via `AskUserQuestion` for the keep / revert or ship / hold choice; the LLM never makes that call.
 
 ## Hard rules
 

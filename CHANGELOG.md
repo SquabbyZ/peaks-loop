@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.0.1 — 2026-12-06
+
+**版本级别**：**patch**（5.0.0 的质量与首屏修复；不改变命令语义）。
+
+- **npm README hero**：README / README-en 的 hero 改用指向 `v5.0.0` tag 的绝对 raw URL；`assets/` 不在 npm tarball 的 `files` 里，相对路径在 npm 页面会裂图。
+- **`peaks-methodology` 质量 100/100**：补显式 input/output/artifact 工作流、失败分支（无法判断 → limitations；拒绝三方向 → 回到选择；证据缺失 → ERROR）和不可逆动作前的 `STOP` / `AskUserQuestion` checkpoint；质量基线记录 100。
+- **分诊**：`peaks-solo` 的完整 triage reference 增加方法论 / 业务模型 / 评测 / 90 分 / 设计打分 → `peaks-methodology` 的路由（5 行高频摘要保持不变）。
+
 ## 5.0.0 — 2026-12-06
 
 **版本级别**：**major**（Builder 方法论 / 评测层；新增 `peaks-methodology` 技能与 `peaks design critique` 命令，不改既有 `design check` v1 语义）。

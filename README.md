@@ -15,7 +15,7 @@
 </div>
 
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="peaks-loop 工程编排层示意：五阶段交付流水线（审计、PRD、RD、QA、终审）在 QA 门禁停下，要求用 A（保留并补测试）或 B（改指数退避）拍板；证据来自产物、测试和 verdict。"/>
+  <img src="https://raw.githubusercontent.com/SquabbyZ/peaks-loop/v5.0.0/assets/readme/hero.svg" width="100%" alt="peaks-loop 工程编排层示意：五阶段交付流水线（审计、PRD、RD、QA、终审）在 QA 门禁停下，要求用 A（保留并补测试）或 B（改指数退避）拍板；证据来自产物、测试和 verdict。"/>
 </p>
 
 > **TL;DR** — 把一整套工程纪律装在你现有的 AI 编程工具上。你只说目标或做选择；它按 审计 → 需求 → PRD → 实现 → QA → 终审 逐道门禁执行；不过就停；跑通的流程沉淀成可复用技能。
