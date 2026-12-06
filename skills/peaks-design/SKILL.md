@@ -216,6 +216,13 @@ beautify it, do not jump to a restyle. Run the critique protocol in
   review, computes the weighted score and writes
   `design/critique-<yyyy-mm-dd>.md` plus a self-contained `.html` human view. The
   LLM supplies every score, finding and direction; the CLI never judges.
+- Add evidence without changing the judgment: `--url <url>` measures the live DOM
+  at 1280×800 (WCAG contrast pairs/failures, type sizes, spacing off the named
+  4px ladder, alignment edges) and `--before`/`--after` (both or neither) embed a
+  side-by-side visual validated through the screenshot inventory. Both are
+  **measured evidence**; the 8-dimension score and three directions stay judged
+  and advisory. A failed render is a blocked `DESIGN_CRITIQUE_URL_*` code with a
+  next action, never a pass or a zero.
 - The person picks; never pick for them. Implement one direction at a time, then
   re-screenshot and re-score.
 - It is advisory, not a gate. When the repo has no frontend app root,

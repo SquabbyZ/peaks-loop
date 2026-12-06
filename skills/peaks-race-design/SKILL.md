@@ -258,6 +258,10 @@ critique protocol in `../peaks-design/references/design-critique.md`:
   a.png,b.png --review design/critique-<rid>.json --json` validates the schema v2
   review, computes the weighted score and writes the Markdown report plus a
   self-contained HTML human view. The LLM supplies every score; the CLI never judges.
+- Optional measured evidence: `--url` adds live-DOM contrast/type/spacing facts at
+  1280×800; `--before`/`--after` (both or neither) embed a side-by-side visual. The
+  measured facts never change the judged 8-dimension score or the directions; a
+  failed render is a blocked `DESIGN_CRITIQUE_URL_*` code, never a pass.
 - The person picks; this window implements one direction at a time, then
   re-screenshots and re-scores.
 - It is advisory. **STOP before any commit**; never commit runtime screenshots.

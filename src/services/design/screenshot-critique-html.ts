@@ -7,6 +7,8 @@
  * remains the machine/LLM copy.
  */
 import type { CritiqueMatchedImage, CritiqueScore } from './screenshot-critique.js';
+import type { VisualComparison } from './critique-visual.js';
+import type { DomMeasurement } from './dom-measure.js';
 import {
   CRITIQUE_DIMENSIONS,
   type DesignCritique,
@@ -25,6 +27,8 @@ export type CritiqueReportContent = {
   critique: DesignCritique;
   images: readonly CritiqueMatchedImage[];
   score: CritiqueScore;
+  measured?: DomMeasurement | null | undefined;
+  visual?: VisualComparison | null | undefined;
 };
 
 const STYLE = `:root {
@@ -76,7 +80,11 @@ thead th { background: var(--surface); }
 .direction ul { margin: 6px 0; padding-left: 20px; }
 .meta { color: var(--muted); margin: 4px 0 0; }
 ol.findings { padding-left: 20px; }
-ol.findings li { margin-bottom: 12px; }`;
+ol.findings li { margin-bottom: 12px; }
+.visuals { display: flex; flex-wrap: wrap; gap: 16px; }
+.visuals figure { flex: 1 1 320px; margin: 0; }
+.visuals figcaption { color: var(--muted); font-size: 0.85rem; margin-bottom: 6px; }
+.visuals img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }`;
 
 function escapeHtml(value: string): string {
   return oneLine(value)
@@ -162,6 +170,52 @@ function limitationsHtml(images: readonly CritiqueMatchedImage[]): string {
   return `<ul>${items}</ul>`;
 }
 
+function measuredHtml(measured: DomMeasurement | null | undefined): string {
+  if (measured === null || measured === undefined) {
+    return '<p>Not measured: no <code>--url</code> was supplied.</p>';
+  }
+  const { contrast, type, spacing, alignment } = measured;
+  const items = [
+    `Viewport ${measured.viewport.width}×${measured.viewport.height}; ${measured.elements} visible element(s).`,
+    `Contrast: ${contrast.pairs} pair(s), ${contrast.failures} failing (AA normal 4.5, large 3.0).`,
+    `Type: ${type.sizes.length} size(s), ${type.weights.length} weight(s), ${type.lineHeights.length} line-height(s); body ${type.bodySize ?? 'n/a'}px, minimum ${type.minSize ?? 'n/a'}px.`,
+    `Spacing: ${spacing.values.length} distinct value(s); off the ${spacing.ladderName} ladder: ${
+      spacing.offScale.length === 0 ? 'none' : spacing.offScale.join(', ')
+    } (${spacing.offScaleSites} site(s)).`,
+    `Alignment: ${
+      alignment.measured ? `${alignment.distinctLeftEdges} distinct left edge(s)` : 'not measured'
+    }.`
+  ];
+  const list = items.map((text) => `<li>${escapeHtml(text)}</li>`).join('');
+  const notes =
+    measured.unmeasured.length === 0
+      ? ''
+      : `<p class="meta">Unmeasured:</p><ul>${measured.unmeasured
+          .map((note) => `<li>${escapeHtml(note)}</li>`)
+          .join('')}</ul>`;
+  return `<ul>${list}</ul>${notes}`;
+}
+
+function visualFigure(label: string, image: VisualComparison['before']): string {
+  // eslint-disable-next-line no-magic-numbers -- a 12-hex-char prefix is a display width.
+  const shortDigest = image.sha256.slice(0, 12);
+  const caption = `${label}: ${image.path} (sha256 ${shortDigest}…, ${String(image.bytes)} bytes)`;
+  const body =
+    image.dataUri === null ? '' : `<img alt="${escapeHtml(label)}" src="${image.dataUri}">`;
+  return `<figure><figcaption>${escapeHtml(caption)}</figcaption>${body}</figure>`;
+}
+
+function visualHtml(visual: VisualComparison | null | undefined): string {
+  if (visual === null || visual === undefined) return '';
+  const note = visual.note === null ? '' : `<p class="meta">${escapeHtml(visual.note)}</p>`;
+  return (
+    '<h2>Before / after visual</h2><div class="visuals">' +
+    visualFigure('Before', visual.before) +
+    visualFigure('After', visual.after) +
+    `</div>${note}`
+  );
+}
+
 /** The complete HTML document; `now` supplies the date stamp in the title. */
 export function renderCritiqueHtml(input: CritiqueReportContent, now: Date): string {
   const stamp = now.toISOString().slice(0, DATE_STAMP_LENGTH);
@@ -177,10 +231,13 @@ export function renderCritiqueHtml(input: CritiqueReportContent, now: Date): str
     '<body>',
     '<main>',
     '<h1>Design critique</h1>',
-    `<p class="status">Advisory, not a gate. Preset: ${escapeHtml(input.score.preset)}. Reviewed by: ${escapeHtml(input.critique.reviewedBy)}.</p>`,
+    `<p class="status">Advisory, not a gate. Preset: ${escapeHtml(input.score.preset)}. Reviewed by: ${escapeHtml(input.critique.reviewedBy)}. Measured facts are evidence; the 8-dimension score is judged.</p>`,
     `<p class="total">${input.score.total} / 100 <span>${input.score.ninety ? '90 reached' : 'not yet 90'}</span></p>`,
+    visualHtml(input.visual),
     '<h2>Score</h2>',
     scoreTable(input),
+    '<h2>Measured (DOM)</h2>',
+    measuredHtml(input.measured),
     '<h2>Top 3 findings</h2>',
     findingsHtml(input),
     '<h2>Three directions</h2>',

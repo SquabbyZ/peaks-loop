@@ -11,6 +11,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 import { repoRelativeKey } from '../../shared/path-utils.js';
+import type { VisualComparison } from './critique-visual.js';
+import type { AlignmentFacts, ContrastPair, DomMeasurement, SpacingFacts } from './dom-measure.js';
 import {
   CRITIQUE_DIMENSIONS,
   SCREENSHOT_CRITIQUE_CODES,
@@ -119,6 +121,66 @@ function beforeAfterLines(dimensions: DimensionScores): string[] {
   return lines;
 }
 
+function spacingSummary(spacing: SpacingFacts): string {
+  const offScale = spacing.offScale.length === 0 ? 'none' : spacing.offScale.join(', ');
+  return `- Spacing: ${spacing.values.length} distinct value(s); off the ${spacing.ladderName} ladder: ${offScale} (${spacing.offScaleSites} site(s)).`;
+}
+
+function alignmentSummary(alignment: AlignmentFacts): string {
+  const value = alignment.measured
+    ? `${alignment.distinctLeftEdges} distinct left edge(s)`
+    : 'not measured';
+  return `- Alignment: ${value}.`;
+}
+
+function contrastSampleLines(samples: readonly ContrastPair[]): string[] {
+  if (samples.length === 0) return [];
+  return [
+    '',
+    'Contrast failures:',
+    ...samples.map(
+      (sample) =>
+        `- ${cell(sample.selector)} — ${sample.ratio}:1 (needs ${sample.required}:1), ${cell(sample.text)}`
+    )
+  ];
+}
+
+function unmeasuredLines(notes: readonly string[]): string[] {
+  if (notes.length === 0) return [];
+  return ['', 'Unmeasured:', ...notes.map((note) => `- ${note}`)];
+}
+
+function measuredLines(measured: DomMeasurement | null | undefined): string[] {
+  if (measured === null || measured === undefined) {
+    return ['## Measured (DOM)', '', '- Not measured: no `--url` was supplied.'];
+  }
+  const { contrast, type, spacing, alignment } = measured;
+  return [
+    '## Measured (DOM)',
+    '',
+    `- Viewport: ${measured.viewport.width}×${measured.viewport.height}. Visible elements: ${measured.elements}.`,
+    `- Contrast: ${contrast.pairs} pair(s), ${contrast.failures} failing (AA normal 4.5, large 3.0).`,
+    `- Type: ${type.sizes.length} size(s), ${type.weights.length} weight(s), ${type.lineHeights.length} line-height(s); body ${type.bodySize ?? 'n/a'}px, minimum ${type.minSize ?? 'n/a'}px.`,
+    spacingSummary(spacing),
+    alignmentSummary(alignment),
+    ...contrastSampleLines(contrast.samples),
+    ...unmeasuredLines(measured.unmeasured),
+    ''
+  ];
+}
+
+function visualLines(visual: VisualComparison | null | undefined): string[] {
+  if (visual === null || visual === undefined) return [];
+  const lines = [
+    '## Visual comparison',
+    '',
+    `- Before: ${visual.before.path} (sha256 ${visual.before.sha256}, ${visual.before.bytes} bytes).`,
+    `- After: ${visual.after.path} (sha256 ${visual.after.sha256}, ${visual.after.bytes} bytes).`
+  ];
+  if (visual.note !== null) lines.push(`- Note: ${visual.note}`);
+  return lines;
+}
+
 function limitationLines(input: CritiqueReportInput): string[] {
   const recorded = limitationTexts(input.images);
   const items = recorded.length === 0 ? ['- (none recorded)'] : recorded.map((text) => `- ${text}`);
@@ -131,10 +193,13 @@ export function renderCritiqueReport(input: CritiqueReportInput, now: Date): str
   const lines = [
     `# Design critique — ${stamp}`,
     '',
-    `Status: advisory, not a gate. Preset: ${input.score.preset}. Reviewed by: ${oneLine(input.critique.reviewedBy)}.`,
+    `Status: advisory, not a gate. Preset: ${input.score.preset}. Reviewed by: ${oneLine(input.critique.reviewedBy)}. Measured facts are evidence; the 8-dimension score is judged.`,
     '',
     ...scoreLines(input),
     '',
+    ...measuredLines(input.measured),
+    '',
+    ...visualLines(input.visual),
     ...topFindingLines(input.score.topFindings),
     '',
     ...directionLines(input),

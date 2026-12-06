@@ -28,6 +28,10 @@ import {
 } from '../design/_critique-fixture.js';
 import { registerDesignCommands } from '../../../src/cli/commands/design-commands.js';
 import { runDesignCritique } from '../../../src/cli/commands/design-critique-command.js';
+import {
+  DOM_MEASURE_VIEWPORT,
+  summarizeDomMeasure
+} from '../../../src/services/design/dom-measure.js';
 import { checkDesign } from '../../../src/services/design/design-check.js';
 
 declareDimensions('tests/unit/cli/design-critique-command.test.ts', [
@@ -76,6 +80,9 @@ type Envelope = {
     preset: string;
     directions: unknown[];
     images: Array<{ width: number; height: number }>;
+    measured: unknown;
+    visualBefore: string | null;
+    visualAfter: string | null;
     reportPath: string;
     htmlReportPath: string;
   };
@@ -90,6 +97,9 @@ describe('Scenario: render — the registered command and the success envelope',
     expect(help).toContain('--project <path>');
     expect(help).toContain('--screenshots <paths>');
     expect(help).toContain('--review <json>');
+    expect(help).toContain('--url <url>');
+    expect(help).toContain('--before <path>');
+    expect(help).toContain('--after <path>');
     expect(help).toContain('--out <path>');
     expect(help).toContain('--json');
   });
@@ -227,5 +237,155 @@ describe('Scenario: a11y — blocked paths exit 1 with a stable code', () => {
     expect(envelope.ok).toBe(false);
     expect(envelope.code).toBe('DESIGN_CRITIQUE_OUT_PATH_UNSAFE');
     expect(process.exitCode).toBe(1);
+  });
+});
+
+describe('Scenario: behavior — measured DOM and before/after are evidence', () => {
+  const MEASURED = summarizeDomMeasure(
+    {
+      text: [
+        {
+          selector: 'p:nth-of-type(1)',
+          text: 'Quarterly report',
+          color: 'rgb(128, 128, 128)',
+          background: 'rgb(255, 255, 255)',
+          fontSize: 16,
+          fontWeight: 400,
+          lineHeight: 24
+        }
+      ],
+      spacing: [{ value: 14, count: 2 }],
+      leftEdges: [0, 8],
+      elements: 9
+    },
+    { url: 'http://localhost:3000/', viewport: DOM_MEASURE_VIEWPORT }
+  );
+
+  it('when a measurement is injected, should add it to the envelope and both reports', async () => {
+    // given: a valid critique and an injected successful measurement
+    // when: design critique runs with --url
+    // then: the envelope and the reports carry the measured block
+    const root = makeRoot();
+    const rel = writeScreenshot(root, 'a.png');
+    const review = writeReview(root, reviewDocument([reviewImage({ path: rel })]));
+    const { io, captured } = makeCapturedIo();
+    await runDesignCritique(
+      {
+        project: root,
+        screenshots: [rel],
+        review,
+        url: 'http://localhost:3000/',
+        out: 'design/report.md',
+        json: true
+      },
+      io,
+      { measureUrl: async () => ({ ok: true, measurement: MEASURED }) }
+    );
+    const envelope = JSON.parse(captured.text()) as Envelope;
+    expect(envelope.ok).toBe(true);
+    expect(envelope.data.measured).toEqual(MEASURED);
+    const html = readFileSync(join(root, 'design', 'report.html'), 'utf8');
+    expect(html).toContain('Measured (DOM)');
+    expect(html).toContain('Contrast:');
+    expect(readFileSync(join(root, 'design', 'report.md'), 'utf8')).toContain('## Measured (DOM)');
+  });
+
+  it('when the URL is not http(s), should block with the URL-invalid code', async () => {
+    // given: a URL the measurement refuses before launching a browser
+    // when: design critique runs
+    // then: the envelope is blocked and the exit code is 1
+    const root = makeRoot();
+    const rel = writeScreenshot(root, 'a.png');
+    const review = writeReview(root, reviewDocument([reviewImage({ path: rel })]));
+    const { io, captured } = makeCapturedIo();
+    await runDesignCritique(
+      { project: root, screenshots: [rel], review, url: 'not a url', json: true },
+      io
+    );
+    const envelope = JSON.parse(captured.text()) as Envelope;
+    expect(envelope.ok).toBe(false);
+    expect(envelope.code).toBe('DESIGN_CRITIQUE_URL_INVALID');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('when the injected browser fails, should block with the URL-navigate code', async () => {
+    // given: a measurement that fails to navigate
+    // when: design critique runs
+    // then: the failure is the URL-navigate code, never a score
+    const root = makeRoot();
+    const rel = writeScreenshot(root, 'a.png');
+    const review = writeReview(root, reviewDocument([reviewImage({ path: rel })]));
+    const { io, captured } = makeCapturedIo();
+    await runDesignCritique(
+      { project: root, screenshots: [rel], review, url: 'http://localhost:3000/', json: true },
+      io,
+      {
+        measureUrl: async () => ({
+          ok: false,
+          failure: {
+            code: 'DESIGN_CRITIQUE_URL_NAVIGATE',
+            message: 'The page could not be reached.',
+            nextActions: ['Retry.']
+          }
+        })
+      }
+    );
+    const envelope = JSON.parse(captured.text()) as Envelope;
+    expect(envelope.ok).toBe(false);
+    expect(envelope.code).toBe('DESIGN_CRITIQUE_URL_NAVIGATE');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('when only --before is supplied, should block with the image-pair code', async () => {
+    // given: a before image and no after image
+    // when: design critique runs
+    // then: the envelope is blocked with the image-pair code
+    const root = makeRoot();
+    const rel = writeScreenshot(root, 'a.png');
+    const review = writeReview(root, reviewDocument([reviewImage({ path: rel })]));
+    const { io, captured } = makeCapturedIo();
+    await runDesignCritique(
+      { project: root, screenshots: [rel], review, before: rel, json: true },
+      io
+    );
+    const envelope = JSON.parse(captured.text()) as Envelope;
+    expect(envelope.ok).toBe(false);
+    expect(envelope.code).toBe('DESIGN_CRITIQUE_IMAGE_PAIR');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('when a before/after pair is supplied, should embed it and name both paths', async () => {
+    // given: a valid critique and two tiny screenshots
+    // when: design critique runs with --before and --after
+    // then: the envelope names both paths and the HTML embeds a data URI
+    const root = makeRoot();
+    const rel = writeScreenshot(root, 'a.png');
+    const before = writeScreenshot(root, 'before.png');
+    const after = writeScreenshot(root, 'after.png');
+    const review = writeReview(root, reviewDocument([reviewImage({ path: rel })]));
+    const { io, captured } = makeCapturedIo();
+    await runDesignCritique(
+      {
+        project: root,
+        screenshots: [rel],
+        review,
+        before,
+        after,
+        out: 'design/report.md',
+        json: true
+      },
+      io
+    );
+    const envelope = JSON.parse(captured.text()) as Envelope;
+    expect(envelope.ok).toBe(true);
+    expect(envelope.data.measured).toBeNull();
+    expect(envelope.data.visualBefore).toBe('screens/before.png');
+    expect(envelope.data.visualAfter).toBe('screens/after.png');
+    expect(readFileSync(join(root, 'design', 'report.html'), 'utf8')).toContain(
+      'data:image/png;base64,'
+    );
+    expect(readFileSync(join(root, 'design', 'report.md'), 'utf8')).toContain(
+      '## Visual comparison'
+    );
   });
 });

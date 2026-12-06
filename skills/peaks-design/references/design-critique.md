@@ -131,6 +131,33 @@ mismatched — it never invents a score. It writes the Markdown report
 top findings and the three directions in the JSON envelope. It works with or
 without a frontend app root.
 
+Two optional evidence paths extend the same command:
+
+```bash
+peaks design critique --project . --screenshots a.png,b.png --review critique.json \
+  --url http://localhost:3000/ \
+  --before design/screenshots/before.png --after design/screenshots/after.png
+```
+
+- **`--url <url>` adds measured DOM facts** from a live render at 1280×800:
+  WCAG contrast pairs and failures, distinct type sizes/weights/line-heights, the
+  body and minimum text size, distinct spacing values and those off the named
+  `default-4px` ladder, sampled visible elements and distinct left edges. The
+  browser or navigation failing is a blocked `DESIGN_CRITIQUE_URL_*` code with a
+  next action (`npx playwright install chromium` when that is the cause), never a
+  pass and never a zero.
+- **`--before <path>` / `--after <path>` (both or neither) add a side-by-side
+  visual.** Both are validated through the same screenshot inventory. The HTML
+  report embeds them as base64 data URIs when the pair fits a 6 MiB cap; over the
+  cap it keeps the local paths and a named note instead of failing. The Markdown
+  report lists both paths and never needs the images.
+
+**Measured vs judged.** The measured DOM block is evidence only. The
+eight-dimension score, the top findings and the three directions are judged by
+the LLM from the supplied review; `--url` and `--before`/`--after` never change
+them. The review JSON schema stays judged-only — there is no measured field to
+author. The whole critique remains advisory.
+
 Write the review JSON:
 
 ```json
@@ -229,6 +256,15 @@ Status: advisory, not a gate. Preset: b2b-workbench.
 
 ## Score
 43 / 100 — not yet 90. Bottom two: hierarchy (2), density (2).
+
+## Measured (DOM)
+Viewport 1280×800. Contrast: 24 pair(s), 5 failing. Type: 4 sizes, 2 weights;
+body 16px, minimum 12px. Spacing: 9 distinct values; off the default-4px ladder:
+6, 14. Alignment: 3 distinct left edges.
+
+## Visual comparison
+Before: design/screenshots/before.png (sha256 …, 182 KB).
+After: design/screenshots/after.png (sha256 …, 184 KB).
 
 ## Top 3 findings
 1. Hierarchy — every KPI has equal weight; no entry point.

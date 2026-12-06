@@ -223,6 +223,9 @@ async function launchBrowser(): Promise<PlaywrightBrowser> {
   return resolvePlaywright().chromium.launch();
 }
 
+/** The same Chromium launch, for the DOM measurement adapter's own capture. */
+export const launchLayoutBrowser = (): Promise<PlaywrightBrowser> => launchBrowser();
+
 /** The rendered document that the measured elements were cut from. */
 export const LAYOUT_HTML_SCRIPT = 'document.documentElement.outerHTML';
 
