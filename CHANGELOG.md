@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.6.15 — 2026-12-06
+
+**版本级别**：**patch**（4.6.14 的替代发布：内容与 4.6.14 完全相同——三方依赖升级 + statusline 自动安装 + 截图设计复核——另含 J07 的 vitest major 上限修复；**4.6.14 从未发布到 npm**，其 tag 保留不动，4.6.15 是这批内容的首次发布）。
+
+- 内容同 4.6.14：三方依赖升级（vitest 5.1.2 + coverage 5.1.2 + c8 12.0.0 + stryker 10.1.1、eslint 10.16.0 flat config、commander 15.1.0、typescript 6.0.3、@types/node 24.19.4、vite 8.4.1、@changesets/cli 3.1.0、lint-staged 17.6.3、prettier 3.10.2、tsx 4.23.15、playwright 1.65.2、@colbymchenry/codegraph 1.6.7、@alibaba-group/open-code-review 1.14.9、@upstash/context7-mcp 4.9.5；TS 7.0.2 仍被 @typescript-eslint peer `<6.1.0` 阻塞）；`peaks skill presence:set` 自动安装项目级 statusline；`peaks design check --screenshots/--screenshot-review` 的独立截图复核 verdict。
+- **J07 vitest major 上限修复**：`src/services/capability-guard-runner/contracts/J07.ts` 的 `MAX_VITEST_MAJOR` 4 → 5；不变量改为“运行器不高于当前支持的 major”，不再冻结在上一发布版本。4.6.14 的 publish 在 capability guard 的 J07 处失败（`vitest major is <= 4 (saw 5)`），本版修复后重新发布。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.103、peaks-loop-mut 0.1.117、peaks-loop-shared 0.0.152、peaks-loop-shared-channel 0.0.120、peaks-loop-workspace-runtime 0.0.37。
+- tracked-census 基线保持 fresh（enforced ceilings 未上调）。
+
 ## 4.6.14 — 2026-12-06
 
 **版本级别**：**patch**（三方依赖升级到最新兼容集合 + statusline 自动安装 + 截图设计复核；不改变既有命令的默认语义，red line 与 Human-NL-Choice-Only / Two-Forms-Only 规则不变）。
