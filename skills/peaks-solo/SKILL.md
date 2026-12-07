@@ -238,7 +238,7 @@ LLM **bail out**(返回控制权给用户,不调任何 leaf,不进自规划兜�
 |---|---|---|
 | code / 代码 / 改 bug / 写功能 / 全流程 / 端到端 / PR / 改 src | → | /peaks-code |
 | 产品想法 / 需求分析 / 需求梳理 / PRD 之前 / 多个需求 / 需求文档 | → | /peaks-idea |
-| 设计治理 / UI 治理 / 设计系统 / 页面风格不一致 | → | /peaks-design |
+| 设计治理 / UI 治理 / 设计系统 / 页面风格不一致 / 设计 UI / 从零设计界面 / 还原原型 / 原型转代码 / 按设计稿实现 | → | /peaks-design |
 | 文档 / article / blog / 内容 / 写稿 / 内容工作流 / 公众号 / 长文 | → | /peaks-content |
 | 健康 / health / 体检 / audit / 报告 / doctor report / 项目诊断 | → | /peaks-doctor |
 

@@ -1,6 +1,6 @@
 ---
 name: peaks-race-design
-description: Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, "peaks race design", 直接改设计, 快速改 UI, 这个页面看着不对, 页面很丑, 帮我美化, 设计打分.
+description: Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction, a prototype restored into that one page, or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, "peaks race design", 直接改设计, 快速改 UI, 这个页面看着不对, 页面很丑, 帮我美化, 设计打分, 还原这个页面, 按原型改这个页面.
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 33. -->
@@ -275,6 +275,17 @@ governance lane — read `../peaks-design/references/fidelity-diff.md` — and r
 person's behalf; never hand them the command. The verdict is advisory, the hotspot grid
 points at the fix, and the pixel section never changes the judged critique score. It is a
 read: no source is touched.
+
+## Restoring one page from a prototype
+
+A prototype (HTML/screenshot/design draft) for a single page is in scope here: take the
+shared method in `../peaks-design/references/prototype-to-code.md` — inventory the section
+(tokens, regions, components, states, interactions), map it to the project's components and
+tokens, implement, then measure with `design fidelity` (geometry) and `design diff` (pixels).
+The honest target is structure + token + state/interaction parity with a recorded pixel
+budget, never "100% identical"; the reference names which differences are engine-caused and
+not to chase. A prototype spanning several routes or introducing shared components is not a
+fast-lane task — hand it to `peaks-design`.
 
 ## Per-route parallel read-only audit
 

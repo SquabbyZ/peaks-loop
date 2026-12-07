@@ -1,6 +1,6 @@
 ---
 name: peaks-design
-description: Design-governance orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, or bring a page back to the business style in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, "设计治理", "UI 治理", "设计系统", "页面风格不一致", "设计评审", "页面很丑", "帮我美化", "设计打分".
+description: Design orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, bring a page back to the business style, choose a visual direction for new UI, or turn a prototype (HTML / screenshot / design draft) into an implementation in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致 / 设计 UI / 还原原型). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, "设计治理", "UI 治理", "设计系统", "页面风格不一致", "设计评审", "页面很丑", "帮我美化", "设计打分", "设计 UI", "还原原型", "原型转代码", "按设计稿实现".
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 33. -->
@@ -111,10 +111,16 @@ business style. This skill imports `.peaks/standards/loop-engineering-guidelines
 sibling lane, never a subclass or variant of `peaks-code`.
 
 - **In scope:** the design truth layer (design init / status / uninit / refresh), the source
-  consistency audit, design-shaped requests, systematic UI remediation planning, and exemplar
+  consistency audit, design-shaped requests, **visual direction for new UI** (the three/five
+  direction choice in `references/directions.md`), **prototype-to-code fidelity** (turning an
+  HTML/screenshot/design-draft prototype into an implementation and measuring the match —
+  `references/prototype-to-code.md`), systematic UI remediation planning, and exemplar
   registration.
-- **Out of scope:** generating pages or design files, Figma sync, non-frontend projects,
-  absolute "beauty" scores, and brand, print or slide design.
+- **Out of scope:** hand-authoring `src/**` in this window (implementation is dispatched to
+  `peaks-rd`, with `peaks-ui` for the visual work), Figma sync, non-frontend projects,
+  absolute "beauty" scores, and brand, print or slide design. A "design a UI" or "restore this
+  prototype" request is **not** refused for being out of scope: it takes the direction /
+  prototype workflow, where this skill owns the decision and the fidelity acceptance.
 - **Sibling-lane boundary:** `peaks-code` owns feature development and dispatches `peaks-ui`
   inside it. `peaks-code` never dispatches `peaks-design`, and `peaks-design` never takes over
   a feature-development flow; when a request is the other lane's shape, each recommends the
@@ -139,9 +145,10 @@ Owned by this skill:
 
 Delegated, and never done here:
 
-- **`peaks-ui`** owns design direction, prototypes, page states and design artifacts —
+- **`peaks-ui`** owns the visual execution: prototypes, page states and design artifacts —
   aesthetics on top of the contract. Its general taste rules apply only when no contract
-  exists; they never override a project contract.
+  exists; they never override a project contract. Direction is a joint step: this skill frames
+  the named directions and the person picks; peaks-ui renders the chosen one.
 - **`peaks-rd`** owns every `src/**` and `tests/**` edit. This orchestrator never calls
   Edit/Write on source; it dispatches `peaks sub-agent dispatch rd` with the contract and the
   findings as hard constraints.
@@ -241,6 +248,25 @@ critique ... --design <png> --url <url>` on the person's behalf; the person neve
 command. Read `references/fidelity-diff.md` for when to use it, what it measures, how to
 read the hotspots back to the fix, and the named refusal codes. It is advisory: the pixel
 section never changes the critique score, the three directions or any gate verdict.
+
+## Prototype → code (direction + fidelity, not a refusal)
+
+A request to "design this UI" or "restore this prototype in React" is in scope: it takes the
+direction / prototype workflow, never a boundary refusal.
+
+- **Design a UI from nothing:** run the slop audit, then the direction matrix
+  (`references/directions.md`); the person picks one of the named directions and the same
+  inventory → implementation → fidelity loop follows.
+- **Restore a prototype:** an HTML page (including a large one), a screenshot set or a design
+  export is first inventoried (tokens, regions, components, states, interactions), mapped to
+  the project's components and tokens, implemented through `peaks-ui`/`peaks-rd`, and measured
+  section by section with `peaks design fidelity` (geometry), `peaks design diff` (pixels) and
+  `peaks design critique --design` (the eight dimensions).
+- **The honest target:** structure + token + state/interaction parity with a recorded pixel
+  budget — not "100% identical". Rendering stacks differ; the method says which differences
+  are engine-caused and not to chase. Read `references/prototype-to-code.md` for the full
+  method and `references/directions.md` for the direction cards. This skill owns the direction
+  decision and the fidelity acceptance; it never edits `src/**` itself.
 
 ## Per-route parallel read-only audit
 

@@ -1,13 +1,13 @@
 {
   "metadata": {
     "pluginRoot": ".",
-    "version": "5.0.15"
+    "version": "5.0.16"
   },
   "plugins": [
     {
       "name": "peaks-loop",
       "description": "Loop Engineering CLI — workflow primitive / loop guards / evaluators / slice orchestration",
-      "version": "5.0.15",
+      "version": "5.0.16",
       "author": {
         "name": "SquabbyZ"
       },
@@ -83,7 +83,7 @@
         {
           "name": "peaks-design",
           "path": "./skills/peaks-design",
-          "description": "Design-governance orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, or bring a page back to the business style in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, \"设计治理\", \"UI 治理\", \"设计系统\", \"页面风格不一致\", \"设计评审\", \"页面很丑\", \"帮我美化\", \"设计打分\"."
+          "description": "Design orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, bring a page back to the business style, choose a visual direction for new UI, or turn a prototype (HTML / screenshot / design draft) into an implementation in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致 / 设计 UI / 还原原型). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, \"设计治理\", \"UI 治理\", \"设计系统\", \"页面风格不一致\", \"设计评审\", \"页面很丑\", \"帮我美化\", \"设计打分\", \"设计 UI\", \"还原原型\", \"原型转代码\", \"按设计稿实现\"."
         },
         {
           "name": "peaks-doctor",
@@ -163,7 +163,7 @@
         {
           "name": "peaks-race-design",
           "path": "./skills/peaks-race-design",
-          "description": "Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, \"peaks race design\", 直接改设计, 快速改 UI, 这个页面看着不对, 页面很丑, 帮我美化, 设计打分."
+          "description": "Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction, a prototype restored into that one page, or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, \"peaks race design\", 直接改设计, 快速改 UI, 这个页面看着不对, 页面很丑, 帮我美化, 设计打分, 还原这个页面, 按原型改这个页面."
         },
         {
           "name": "peaks-race-idea",
