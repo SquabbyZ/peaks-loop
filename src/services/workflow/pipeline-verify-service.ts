@@ -13,15 +13,15 @@
  */
 
 import { markQaRequestGate, typeRequiresQaPhase } from './pipeline-verify-qa-phase.js';
-import { NO_SESSION_SCOPE, mayHonourSkip, resolveRequestType } from './request-type-resolution.js';
-import { readSkipState } from './workflow-state-store.js';
+import { NO_SESSION_SCOPE, resolveRequestType } from './request-type-resolution.js';
+import {
+  collectSkippedGateNames,
+  evaluateFeedbackGates,
+  finalizeSkippedGates
+} from './pipeline-verify-phases.js';
 
 import { getSessionIdCanonical } from '../session/session-manager.js';
 import { checkExpiredBackCompatCommitGate } from '../artifacts/artifact-prerequisites.js';
-import {
-  listPromotionExempt,
-  listUnpromotedFeedback
-} from '../feedback/feedback-promotion-service.js';
 import type { PipelineGate, PipelineVerification } from './pipeline-verify-types.js';
 import {
   QA_COMPLETE_STATES,
@@ -53,37 +53,15 @@ export async function verifyPipeline(options: {
   const qaGates = qaGatesForType(requestType);
   const qaPhaseRequired = typeRequiresQaPhase(requestType);
 
-  // and pre-mark matching gates as `status: 'skipped'`. We do this
-  // BEFORE evaluating evidence files, so a skipped gate never
-  // emits a "missing evidence" violation. The boolean `passed` is
-  // set to `true` so legacy consumers (which only check `passed`)
-  // treat skipped gates as satisfied; the new `status` field
-  // distinguishes the bypass from an actual pass.
-  const skippedGateNames = new Set<string>();
-  if (options.sessionId !== undefined && mayHonourSkip(requestType)) {
-    const skipState = readSkipState(options.projectRoot, options.sessionId, options.rid);
-    if (skipState !== null) {
-      for (const gateName of skipState.skippedGates) {
-        if (gateName === 'QA' || gateName === 'qa-phase' || gateName === 'qa') {
-          for (const g of qaGates) skippedGateNames.add(g.name);
-        } else if (gateName === 'RD' || gateName === 'rd-phase' || gateName === 'rd') {
-          for (const g of rdGates) skippedGateNames.add(g.name);
-        } else {
-          skippedGateNames.add(gateName);
-        }
-      }
-      nextActions.push(
-        `Skipped gates (via peaks workflow skip): [${skipState.skippedGates.join(', ')}] — reason: ${skipState.skipReason} (record says applied by ${skipState.skipAppliedBy} at ${skipState.skipAppliedAt}, caller: ${skipState.callerKind})`
-      );
-    }
-  }
-  function markIfSkipped(gate: PipelineGate): void {
-    if (skippedGateNames.has(gate.name)) {
-      gate.status = 'skipped';
-      gate.passed = true;
-      gate.detail = 'skipped via peaks workflow skip';
-    }
-  }
+  const skippedGateNames = collectSkippedGateNames({
+    projectRoot: options.projectRoot,
+    sessionId: options.sessionId,
+    rid: options.rid,
+    requestType,
+    rdGates,
+    qaGates,
+    nextActions
+  });
 
   // Resolve RD + QA on-disk locations via showRequestArtifact (the change-id
   // is whatever dir the file actually lives in, not the caller's session-id).
@@ -216,29 +194,7 @@ export async function verifyPipeline(options: {
   // A skipped gate counts as satisfied (`passed = true`); its `status: 'skipped'`
   // signals the bypass downstream, and its missing-evidence violations and
   // nextActions are filtered out because the user chose the skip.
-  for (const gate of [...rdGates, ...qaGates]) {
-    if (skippedGateNames.has(gate.name)) {
-      markIfSkipped(gate);
-    }
-  }
-  if (skippedGateNames.size > 0) {
-    const skippedViolations = new Set<string>();
-    for (const gate of [...rdGates, ...qaGates]) {
-      if (gate.status === 'skipped') {
-        skippedViolations.add(`RD evidence missing: ${gate.description}`);
-        skippedViolations.add(`QA evidence missing: ${gate.description}`);
-      }
-    }
-    for (let i = violations.length - 1; i >= 0; i -= 1) {
-      const v = violations[i]!;
-      for (const sv of skippedViolations) {
-        if (v.startsWith(sv)) {
-          violations.splice(i, 1);
-          break;
-        }
-      }
-    }
-  }
+  finalizeSkippedGates(rdGates, qaGates, skippedGateNames, violations);
 
   // Resolve the "RD invoked without QA" check now that markIfSkipped
   // has run. The check is suppressed when every QA gate is skipped
@@ -253,58 +209,10 @@ export async function verifyPipeline(options: {
     }
   }
 
-  // `.peaks/memory/*.md` for `metadata.type === 'feedback'` entries
-  // that lack a promotion marker (HTML comment or `.promotion.json`
-  // sidecar) OR whose marker is not backed by the layer's artifact
-  // found, the gate fails and the pipeline does not complete until the
-  // user promotes via `peaks feedback promote <memory-file> --layer
-  // <A|B|C>` — which now produces the artifact, not just the marker.
-  //
-  // The scan is intentionally non-throwing — a missing or unreadable
-  // memory dir is treated as "no feedback found, gate passes" so
-  // empty projects / pre-feedback-epoch projects don't false-positive.
-  const feedbackGates: PipelineGate[] = [
-    {
-      name: 'feedback-promotion',
-      description:
-        'Every feedback memory is promoted to at least one enforcement layer (sop / hooks / hard-floor)',
-      passed: false,
-      detail: ''
-    }
-  ];
-  try {
-    const unpromoted = listUnpromotedFeedback({ projectRoot: options.projectRoot });
-    // themselves out of the gate are reported, never dropped. An exemption the
-    // gate does not show would be indistinguishable from a fixed violation.
-    const exempt = listPromotionExempt({ projectRoot: options.projectRoot });
-    const exemptNote =
-      exempt.length === 0
-        ? ''
-        : `; ${exempt.length} declared not-to-be-promoted: ${exempt.map((e) => `${e.name} (${e.code})`).join('; ')}`;
-    if (unpromoted.length === 0) {
-      feedbackGates[0]!.passed = true;
-      feedbackGates[0]!.detail = `0 unpromoted feedback memories in .peaks/memory/${exemptNote}`;
-    } else {
-      // alone. `listUnpromotedFeedback` now also reports markers whose layer
-      // artifact is absent, so `unpromoted` mixes "never promoted" with
-      // "promoted on paper only" — the reason on each entry says which.
-      feedbackGates[0]!.detail = `${unpromoted.length} feedback memor${unpromoted.length === 1 ? 'y' : 'ies'} without a backed promotion: ${unpromoted.map((u) => `${u.name} (${u.reason})`).join('; ')}${exemptNote}`;
-      violations.push(
-        `Gate H feedback-promotion FAILED: ${unpromoted.length} feedback memor${unpromoted.length === 1 ? 'y is' : 'ies are'} not yet promoted to an enforcement layer with a real artifact (${unpromoted.map((u) => u.name).join(', ')})${exemptNote}. A marker alone does not count: layer A needs a registered SOP manifest, layer B a hook command that runs something named after the rule in .peaks/.claude-settings-template.json or the tracked .claude/settings.json, layer C a hard-floor category in src/services/code/mode-gate.ts. Run \`peaks feedback promote <memory-file> --layer <A|B|C>\` for each and read what it reports. See sops/feedback-promotion-sop.md.`
-      );
-      nextActions.push(
-        `Run \`peaks feedback promote <memory-file> --layer <A|B|C>\` for each feedback memory without a backed promotion to satisfy Gate H.`
-      );
-    }
-  } catch {
-    // listUnpromotedFeedback swallows IO errors internally; the
-    // outer catch is a belt-and-braces guard for unexpected
-    // failures (e.g. permission denied). Treat as "no feedback" —
-    // fail-open on gate infrastructure rather than blocking ship.
-    feedbackGates[0]!.passed = true;
-    feedbackGates[0]!.detail =
-      'feedback-promotion scan skipped (memory dir unreadable; treating as no feedback)';
-  }
+  // `.peaks/memory/*.md` feedback entries must be promoted to an enforcement
+  // layer with a real artifact; the scan is non-throwing so a missing or
+  // unreadable memory dir reads as "no feedback found, gate passes".
+  const feedbackGates = evaluateFeedbackGates(options.projectRoot, violations, nextActions);
   const allFeedbackGatesPassed = feedbackGates.every((g) => g.passed);
 
   const allRdGatesPassed = rdGates.every((g) => g.passed);

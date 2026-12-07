@@ -1,32 +1,28 @@
 /**
- * S1 / rid=api-diff-report — `peaks scan api-diff <doc>` (design
+ * `peaks scan api-diff <doc>` — the public entrypoint of the API-diff feature.
+ * Read-only: diffs an OpenAPI 3.x document against `mock-plan.md`, the recorded
+ * `*-api.types.ts` interfaces and the TXT handoff's endpoint list.
  *
- * Read-only. Parses an OpenAPI 3.x document (JSON or YAML — `yaml` is already a
- * runtime dependency) and diffs it against the three sources a consumer project
- * already produces: `mock-plan.md`, the recorded `*-api.types.ts` interfaces,
- * and the TXT handoff's `## API Migration` endpoint list.
+ * Rule 1: each document LOCATION is diffed against the interface that
+ * describes it — a `...Request` is never compared against a response.
+ * Rule 2: exactness requires BOTH sides fully known; any uncertainty on the
+ * recorded side SUPPRESSES the exact claim rather than annotating it.
  *
- * TWO RULES GOVERN EVERY LINE BELOW (QA repair, rid=api-diff-report):
- *
- *   1. Each document LOCATION is diffed against the recorded interface that
- *      actually describes it. An operation has independent locations (path /
- *      query / requestBody / per-status response) and a `...Request` interface
- *      must never be compared against a response. No shared consumption across
- *      locations.
- *   2. Exactness requires BOTH sides to be fully known. Any uncertainty on the
- *      recorded side SUPPRESSES the exact claim and says so — it is never
- *      merely annotated. A half-readable interface silently invents
- *      `added-in-document` / `removed-from-document` lines.
- *
- * This is the public entrypoint; parsing (`api-diff-openapi`), the recorded
- * sources (`api-diff-recorded`) and the shared types (`api-diff-types`) live in
- * sibling modules and are re-exported here.
+ * Parsing, sources, types, comparison and rendering live in sibling modules
+ * and are re-exported here.
  */
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { loadApiDocument, normalizeType } from './api-diff-openapi.js';
+import { loadApiDocument } from './api-diff-openapi.js';
+import {
+  compareLocation,
+  diffEndpoints,
+  locationLabel,
+  summarizeList,
+  unpairedNote
+} from './api-diff-compare.js';
 import {
   MAX_CANDIDATE_NAMES,
   findHandoffWithApiMigration,
@@ -34,7 +30,6 @@ import {
   findRecordedInterfaceFiles,
   grepCandidateMentions,
   locationsForRole,
-  normalizeEndpointPath,
   operationKey,
   pairingKey,
   parseHandoffEndpoints,
@@ -47,209 +42,16 @@ import {
   toDisplayPath,
   type ApiDiffReport,
   type DocOperation,
-  type EndpointEntry,
   type FieldEntry,
   type InterfaceRole,
-  type RecordedEndpoint,
   type RecordedInterface
 } from './api-diff-types.js';
 
-// The public surface of the whole api-diff feature, so callers (and the CLI)
-// need only ever import this one module.
+// The public surface of the whole api-diff feature.
 export * from './api-diff-openapi.js';
 export * from './api-diff-recorded.js';
 export * from './api-diff-types.js';
-
-const MAX_LISTED = 20;
-
-/** Bounded comma list for a note. Notes are read by humans, so they must not be unbounded. */
-function summarizeList(items: readonly string[]): string {
-  if (items.length === 0) return '(none)';
-  if (items.length <= MAX_LISTED) return items.join(', ');
-  return `${items.slice(0, MAX_LISTED).join(', ')}, +${items.length - MAX_LISTED} more`;
-}
-
-/** `GET /api/users/{id} response.200`, the unit a note has to be able to name. */
-function locationLabel(operation: DocOperation, location: string): string {
-  return `${operation.method.toUpperCase()} ${operation.path} ${location}`;
-}
-
-// ---------------------------------------------------------------------------
-// The diff
-// ---------------------------------------------------------------------------
-
-/**
- * Diffs ONE document location against ONE recorded interface.
- *
- * No state is shared between calls: an interface is only ever compared against
- * locations of its own role, so a member consumed at a response location can no
- * longer hide a request field (or vice versa).
- */
-function compareLocation(
-  operation: DocOperation,
-  location: string,
-  members: Map<string, string>,
-  out: FieldEntry[]
-): void {
-  const docFields = operation.locations.get(location)!;
-  const recordedNormalized = new Map<string, string>();
-  for (const [name, type] of members) recordedNormalized.set(name, normalizeType(type));
-
-  const docOnly: string[] = [];
-  const recordedOnly: string[] = [];
-  const consumedDoc = new Set<string>();
-  const consumedRecorded = new Set<string>();
-
-  // Pass 1 — same name on both sides.
-  for (const [name, type] of docFields) {
-    const before = recordedNormalized.get(name);
-    if (before === undefined) {
-      docOnly.push(name);
-      continue;
-    }
-    consumedDoc.add(name);
-    consumedRecorded.add(name);
-    const after = normalizeType(type);
-    if (before !== after) {
-      out.push({
-        confidence: 'exact',
-        kind: 'changed',
-        via: 'type-changed',
-        method: operation.method,
-        path: operation.path,
-        location,
-        before: { field: name, type: before },
-        after: { field: name, type: after }
-      });
-    }
-  }
-  for (const name of recordedNormalized.keys()) {
-    if (!docFields.has(name)) recordedOnly.push(name);
-  }
-
-  // Pass 2 — rename pairing for the leftovers, and ONLY when the type is
-  // identical and each side offers exactly one such candidate. Ambiguity is
-  // left alone: a guessed pairing is invisible, an unpaired field is not.
-  for (const docName of docOnly) {
-    const docType = normalizeType(docFields.get(docName)!);
-    const docCandidates = docOnly.filter(
-      (other) => normalizeType(docFields.get(other)!) === docType
-    );
-    const recordedCandidates = recordedOnly.filter(
-      (other) => recordedNormalized.get(other) === docType
-    );
-    if (docCandidates.length !== 1 || recordedCandidates.length !== 1) continue;
-    const recordedName = recordedCandidates[0]!;
-    consumedDoc.add(docName);
-    consumedRecorded.add(recordedName);
-    out.push({
-      confidence: 'exact',
-      kind: 'changed',
-      via: 'renamed',
-      method: operation.method,
-      path: operation.path,
-      location,
-      before: { field: recordedName, type: docType },
-      after: { field: docName, type: docType }
-    });
-  }
-
-  // Pass 3 — genuine one-sided fields are change sites, not silence.
-  for (const docName of docOnly) {
-    if (consumedDoc.has(docName)) continue;
-    consumedDoc.add(docName);
-    out.push({
-      confidence: 'exact',
-      kind: 'changed',
-      via: 'added-in-document',
-      method: operation.method,
-      path: operation.path,
-      location,
-      before: { field: docName, type: ABSENT },
-      after: { field: docName, type: normalizeType(docFields.get(docName)!) }
-    });
-  }
-  for (const recordedName of recordedOnly) {
-    if (consumedRecorded.has(recordedName)) continue;
-    consumedRecorded.add(recordedName);
-    out.push({
-      confidence: 'exact',
-      kind: 'changed',
-      via: 'removed-from-document',
-      method: operation.method,
-      path: operation.path,
-      location,
-      before: { field: recordedName, type: recordedNormalized.get(recordedName)! },
-      after: { field: recordedName, type: ABSENT }
-    });
-  }
-}
-
-/** Endpoint-level diff. Both sides parsed; `{id}` and `:id` are normalised to one spelling first. */
-function diffEndpoints(
-  operations: readonly DocOperation[],
-  recorded: readonly RecordedEndpoint[]
-): EndpointEntry[] {
-  const endpoints: EndpointEntry[] = [];
-  if (recorded.length === 0) return endpoints;
-  const key = (method: string, path: string): string => `${method} ${normalizeEndpointPath(path)}`;
-  const recordedKeys = new Set(recorded.map((entry) => key(entry.method, entry.path)));
-  const documentKeys = new Set<string>();
-  for (const operation of operations) {
-    const current = key(operation.method, operation.path);
-    documentKeys.add(current);
-    if (!recordedKeys.has(current)) {
-      endpoints.push({
-        confidence: 'exact',
-        kind: 'added',
-        method: operation.method,
-        path: operation.path
-      });
-    }
-  }
-  for (const entry of recorded) {
-    if (!documentKeys.has(key(entry.method, entry.path))) {
-      endpoints.push({
-        confidence: 'exact',
-        kind: 'removed',
-        method: entry.method,
-        path: entry.path
-      });
-    }
-  }
-  return endpoints;
-}
-
-/**
- * Why nothing paired, what the convention actually is, and which link is
- * missing — said with THIS document's own names so the fix is mechanical.
- * Deliberately no path-based or fuzzy fallback: a confident wrong pairing is
- * worse than an honest non-pairing, and the Exact label rests on that.
- */
-function unpairedNote(
-  operations: readonly DocOperation[],
-  interfaces: readonly RecordedInterface[]
-): string {
-  const operationIds = [
-    ...new Set(
-      operations
-        .map((operation) => operation.operationId)
-        .filter((id): id is string => id !== undefined)
-    )
-  ];
-  const exampleId = operationIds[0];
-  const convention =
-    exampleId === undefined
-      ? 'this document declares no `operationId`, so the pairing key falls back to `<method><path>`'
-      : `operationId \`${exampleId}\` would pair with an interface named \`${exampleId.charAt(0).toUpperCase()}${exampleId.slice(1)}Response\``;
-  return (
-    `0 of ${interfaces.length} recorded interface(s) paired with a document operation, so no field-level exact diff was produced. ` +
-    `Pairing is name-only — lowercased, punctuation stripped, one trailing Response/Request/Dto/Payload/Body removed — so ${convention}. ` +
-    `Document operationIds: ${summarizeList(operationIds)}. ` +
-    `Unpaired interfaces: ${summarizeList(interfaces.map((iface) => iface.name))}. ` +
-    'Rename one side so the two names match; this command will not guess a pairing.'
-  );
-}
+export { formatApiDiffText } from './api-diff-render.js';
 
 export function diffApiDocument(input: { projectRoot: string; docPath: string }): ApiDiffReport {
   // The doc path is the user's own argument, so a relative one resolves against
@@ -491,50 +293,4 @@ export function diffApiDocument(input: { projectRoot: string; docPath: string })
     notes,
     notDetectable: NOT_DETECTABLE
   };
-}
-
-// ---------------------------------------------------------------------------
-// Text rendering
-// ---------------------------------------------------------------------------
-
-function renderFieldLine(entry: FieldEntry): string {
-  const beforeRef =
-    entry.before.field === entry.after.field
-      ? `${entry.location}.${entry.before.field}`
-      : `${entry.location}.${entry.before.field} -> ${entry.location}.${entry.after.field}`;
-  return `  ${'CHANGED'.padEnd(9)} ${entry.method.toUpperCase()} ${entry.path}   ${beforeRef}   ${entry.before.type} -> ${entry.after.type}`;
-}
-
-export function formatApiDiffText(report: ApiDiffReport): string {
-  const lines: string[] = [];
-  // The header names the two parsed sides; the parenthetical fixes the direction
-  // of every `before -> after` line, which is otherwise ambiguous.
-  lines.push(
-    'Exact — document parsed vs recorded interfaces parsed (CHANGED reads recorded -> document)'
-  );
-  if (report.exact.endpoints.length === 0 && report.exact.fields.length === 0) {
-    lines.push('  (no exact differences)');
-  }
-  for (const entry of report.exact.endpoints) {
-    lines.push(
-      `  ${(entry.kind === 'added' ? 'ADDED' : 'REMOVED').padEnd(9)} ${entry.method.toUpperCase()} ${entry.path}`
-    );
-  }
-  for (const entry of report.exact.fields) lines.push(renderFieldLine(entry));
-  for (const note of report.notes) lines.push(`  note: ${note}`);
-
-  lines.push('');
-  lines.push('Candidate mentions — name-grep, may OVER- and UNDER-report');
-  if (report.candidates.length === 0) {
-    lines.push('  (none)');
-  }
-  for (const mention of report.candidates) {
-    const where = mention.hits.map((hit) => `${hit.file}:${hit.line}`).join('   ');
-    lines.push(`  ${mention.name}   ${where}`);
-  }
-
-  lines.push('');
-  lines.push('Not detectable by this command');
-  for (const item of report.notDetectable) lines.push(`  - ${item}`);
-  return lines.join('\n');
 }

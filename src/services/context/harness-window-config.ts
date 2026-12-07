@@ -11,12 +11,15 @@
  * and nothing else. The settings path and the env-var name are BOTH passed in
  * by the caller, from the IDE adapter's declarations: no IDE id, no `.claude`
  * literal, no registry import.
+ *
+ * Types live in `harness-window-types.ts`, the constants and pure helpers in
+ * `harness-window-values.ts`; this module keeps the read / sync / reset
+ * operations and re-exports the rest so every existing specifier resolves.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import { isUserHomeProjectRoot } from '../config/config-safety.js';
 // The link guard — the FILE and the DIRECTORY holding it — lives beside
 // `assertSafeSettingsFile`, the module this slice already trusts for settings
 // path safety. Imported for the write paths below and re-exported so every
@@ -24,365 +27,25 @@ import { isUserHomeProjectRoot } from '../config/config-safety.js';
 import { isLinkedSettingsFile } from '../ide/shared/safe-path.js';
 // The bounded vocabulary below (MED-2); one-way import, no cycle.
 import { boundedRawNote } from './harness-percent-ownership.js';
+import type {
+  HarnessWindowLocation,
+  HarnessWindowResetResult,
+  HarnessWindowSyncResult
+} from './harness-window-types.js';
+import { readHarnessWindow } from './harness-window-read.js';
+import {
+  envString,
+  HARNESS_WINDOW_SYNC_OPTOUT_KEY,
+  HARNESS_WINDOW_SYNC_OPTOUT_VALUE,
+  HARNESS_WINDOW_WRITTEN_KEY,
+  isEditable,
+  isHarnessWindowInRange,
+  isUserHome,
+  parseHarnessWindowTokens,
+  readSettingsObject
+} from './harness-window-values.js';
 
 export { isLinkedSettingsFile };
-
-/**
- * Peaks-owned opt-out flag, read from the SAME machine-local `env` block the
- * window key is written to.
- *
- * Why it exists: `resetHarnessWindow` must be a real rollback. Without a
- * durable opt-out, the next context probe would simply write the key back
- * and the user's "remove it" would last until the next tool call — a
- * rollback in name only. Absent (or any value other than `off`) = sync is
- * enabled, which keeps every project installed by an earlier release
- * unchanged.
- */
-export const HARNESS_WINDOW_SYNC_OPTOUT_KEY = 'PEAKS_HARNESS_WINDOW_SYNC';
-
-/** The one value that disables the sync. */
-export const HARNESS_WINDOW_SYNC_OPTOUT_VALUE = 'off';
-
-/**
- * Provenance marker: the window value peaks-loop ITSELF last wrote, recorded
- * in the same `env` block as the window key.
- *
- * The window key is shared — the harness reads it, the user may hand-edit it,
- * and peaks-loop writes it. This marker records what peaks-loop wrote, so a
- * mismatch means the human has taken the key over and the late 1M rescue must
- * stand down. Applied to a human's pin that rescue would silently destroy an
- * explicit setting; applied to peaks-loop's own earlier output it is
- * self-correction. It travels in the same write as the value, so the two can
- * never disagree about which write they belong to.
- */
-export const HARNESS_WINDOW_WRITTEN_KEY = 'PEAKS_HARNESS_WINDOW_WRITTEN';
-
-/**
- * The harness's OWN accepted band for its auto-compact window (`autoCompactWindow`
- * / its `CLAUDE_CODE_AUTO_COMPACT_WINDOW` shadow: "in tokens from 100000 to
- * 1000000"). Outside it the value is not the window the harness compacts on —
- * below the minimum it is ignored, above it the harness caps it to the model's
- * own window — so peaks-loop would divide its ratio by a number the harness is
- * not using. A positive integer is therefore NOT sufficient; the band is part of
- * what the value means. Clamping was rejected: a clamped write would put a
- * DIFFERENT number in the file from the one the probe divided by.
- */
-export const HARNESS_WINDOW_MIN_TOKENS = 100_000;
-/** See `HARNESS_WINDOW_MIN_TOKENS`. */
-export const HARNESS_WINDOW_MAX_TOKENS = 1_000_000;
-
-/** True when `tokens` is a window the harness will actually compact on. */
-export function isHarnessWindowInRange(tokens: number | null): boolean {
-  return (
-    tokens !== null && tokens >= HARNESS_WINDOW_MIN_TOKENS && tokens <= HARNESS_WINDOW_MAX_TOKENS
-  );
-}
-
-/** Where the harness key lives + which key it is. Both caller-supplied. */
-export interface HarnessWindowLocation {
-  /** Absolute path of the machine-local settings file. */
-  readonly settingsPath: string;
-  /** Env var / settings key the harness reads its auto-compact window from. */
-  readonly envVar: string;
-  /**
-   * The project root `settingsPath` was derived from, when the caller knows it.
-   *
-   * Why the writer wants it: `--project .` with the shell sitting in the user's
-   * home directory resolves the "project root" to `$HOME` itself, which puts
-   * this file at `$HOME/.claude/settings.local.json` — the user's PERSONAL
-   * harness settings, shared by every project they own and outside any repo
-   * peaks-loop has business editing. A new terminal starts in `$HOME`, so that
-   * combination is the ordinary one, not an exotic one. The writer refuses it
-   * (reason `unsafe-project-root`) and says so instead of writing.
-   *
-   * Optional: callers that legitimately operate on a temp directory or on a
-   * path they built themselves simply omit it, and no check is made. The
-   * comparison lives in `isUserHomeProjectRoot` (`config-safety.ts`) and is
-   * never string equality — a `--project` argument may arrive as `C:/Users/x`
-   * where `homedir()` yields `C:\Users\x`.
-   */
-  readonly projectRoot?: string;
-}
-
-/** Which artifact a value was read from. */
-export type HarnessWindowValueSource = 'process-env' | 'settings-file';
-
-export interface HarnessWindowReadResult {
-  /** Parsed window in tokens, or null when absent / not a positive integer. */
-  readonly tokens: number | null;
-  /** Where the value came from; null when neither side carries it. */
-  readonly source: HarnessWindowValueSource | null;
-  /**
-   * The SETTINGS FILE's window, parsed — the value the harness will carry
-   * tomorrow, independent of the frozen process env. `null` when the file is
-   * silent or its value is unparseable.
-   *
-   * This is the T1 number, and it is deliberately separate from `tokens`:
-   * `tokens` answers "what is in force in the running session?" (env-first,
-   * for the status read), while `fileTokens` answers "what is configured for
-   * the harness?" — the one artifact peaks-loop can keep consistent with its
-   * own ratio. See `resolveHarnessRatioWindow` in `auto-compact-reader.ts`.
-   */
-  readonly fileTokens: number | null;
-  /**
-   * A BOUNDED note about the source's value, present only when that source
-   * carried the key — never the raw string (MED-2).
-   *
-   * Needed because "the file says 150000" and "the file says something
-   * unparseable" must both be distinguishable from "the file is silent": the
-   * first two are values peaks-loop must not overwrite, the third is an empty
-   * slot it may fill. `tokens` cannot express that (a typo parses to null,
-   * exactly like an absent key), so the note's PRESENCE is the missing bit.
-   */
-  readonly rawNote?: string;
-  /** The SAME bounded note for the settings file's value. */
-  readonly fileRawNote?: string;
-  /** True when `settings.local.json` opts out of peaks-loop managing it. */
-  readonly optedOut: boolean;
-  /**
-   * True when peaks-loop is the current writer of this key — the file's window
-   * value still matches the `HARNESS_WINDOW_WRITTEN_KEY` marker peaks-loop
-   * wrote with it. False when the key is unset, or when its value differs from
-   * the marker, i.e. a human has taken the key over.
-   *
-   * Deliberately decided from the FILE's value, not from whichever copy
-   * (`process-env` / `settings-file`) supplied `tokens` this time. A running
-   * session freezes its env at start-up, so after peaks-loop raises the file
-   * the env still hands back the superseded number; judging by that copy would
-   * report "a human set this" about peaks-loop's own value and switch the late
-   * 1M rescue off on the next probe.
-   *
-   * The caller uses this to decide whether the late 1M rescue may overrule the
-   * harness layer: peaks-loop's own output may be corrected, a human's pin may
-   * not. See `resolveContextWindowTokens`.
-   */
-  readonly peakWritten: boolean;
-}
-
-export type HarnessWindowSyncAction = 'written' | 'unchanged' | 'skipped';
-
-export interface HarnessWindowSyncResult {
-  readonly settingsPath: string;
-  /** The key written / read (the adapter-declared `autoCompactWindowEnvVar`). */
-  readonly key: string;
-  readonly action: HarnessWindowSyncAction;
-  /**
-   * Why the sync did nothing. Present only when `action === 'skipped'`:
-   *   - `no-window-resolved`  — the caller had no token window to write
-   *                             (percent-only probe sources carry none)
-   *   - `opted-out`           — the user ran the rollback
-   *   - `unreadable-settings` — the file exists but is not a JSON object we
-   *                             can safely edit
-   *   - `not-peaks-owned`     — the file already carries a value that
-   *                             peaks-loop did not write (a human's pin, or
-   *                             another tool's). peaks-loop never rewrites it
-   *                             and never re-arms its provenance marker for
-   *                             it; the value wins over peaks-loop's own
-   *                             resolution instead. This is the B1 guard —
-   *                             without it a stale process env (or any
-   *                             re-resolution) silently reverts a human's
-   *                             hand-edited window and re-claims ownership.
-   *   - `file-configures-window` — a PROBE-driven call (`onlyFillEmptySlot`)
-   *                             found the file already carrying a value it may
-   *                             not replace. The file is the project's
-   *                             configuration; a probe is an observation and
-   *                             may only FILL an empty slot. Nothing was
-   *                             written; `requestedTokens` vs `previousTokens`
-   *                             names the disagreement the caller must report.
-   *   - `symlinked-settings`  — the file, or the `.claude` directory holding it,
-   *                             is a symlink or junction, so a write would
-   *                             follow it into whatever it points at.
-   *   - `unsafe-project-root` — the resolved project root IS the user's home
-   *                             directory, so this write would land in their
-   *                             personal `~/.claude/settings.local.json`
-   *                             (`--project .` from a fresh terminal). The H1
-   *                             guard; `--reset` is deliberately still allowed
-   *                             there, because removing a key an earlier
-   *                             release put in `$HOME` is the user's explicit
-   *                             recovery path.
-   */
-  readonly reason?: string;
-  /** The value in force after the call. */
-  readonly tokens: number | null;
-  /**
-   * The value the SETTINGS FILE held before the call (null when absent — or
-   * when the file is unreadable). Deliberately the file's value, not the
-   * process env's: the file is what the next session reads, so it is what the
-   * caller must quote back to the user ("was 200000") and what decides whether
-   * a write is needed at all.
-   */
-  readonly previousTokens: number | null;
-  /**
-   * The window the caller ASKED to materialize — the denominator it computed
-   * that probe's ratio against (`probe.capacityTokens`). `null` when the
-   * caller carried no token window at all.
-   *
-   * Why it is reported rather than left at the call site: the interesting
-   * outcome is a DISAGREEMENT, and a disagreement takes two numbers. A result
-   * that carried only "what is in force" left every consumer unable to name
-   * what it disagrees WITH — the notice for a refused write could say that
-   * nothing was written and never which two numbers were apart. See
-   * `describeHarnessWindowSync`.
-   */
-  readonly requestedTokens: number | null;
-  /**
-   * A BOUNDED description of the file's value before the call (MED-2), present
-   * only when the file carried the key — never the raw string, not a prefix.
-   *
-   * The one case `previousTokens` cannot express: a hand-typed `500k` parses to
-   * `null`, exactly like an absent key, yet the two need opposite notices — an
-   * absent key is a slot peaks-loop may fill, a typo is a value it must not
-   * touch. The note's PRESENCE tells them apart; its text is what the notices
-   * print.
-   */
-  readonly previousRawNote?: string;
-  /**
-   * True when the window in the file after the call is peaks-loop's own write
-   * (its value matches the provenance marker).
-   *
-   * Reported because "the file already holds the number we wanted" has two very
-   * different meanings and only this flag tells them apart: peaks-loop's own
-   * earlier output, which the ratio rescue may use to raise the DENOMINATOR,
-   * versus a value a human pinned, which it never will. Without it, `unchanged`
-   * reads as "all good" for a key peaks-loop has permanently stopped managing —
-   * the state a user upgrading from a pre-marker release is silently in.
-   *
-   * Always `true` for `action: 'written'`: the write that produced the result
-   * is what sets the marker.
-   */
-  readonly peakWritten: boolean;
-}
-
-export type HarnessWindowResetResult = {
-  readonly settingsPath: string;
-  readonly action: 'removed' | 'absent';
-  readonly previousTokens: number | null;
-};
-
-/**
- * Parse a candidate window value. Positive finite integers only — a number,
- * or a numeric string (the env block is JSON, so the value on disk is always
- * a string there). The harness's own documentation is explicit that the
- * variable "accepts only the plain token count" and NOT a `850k` suffix, so
- * anything non-integral is refused here rather than written and silently
- * ignored downstream.
- */
-export function parseHarnessWindowTokens(raw: unknown): number | null {
-  if (typeof raw !== 'number' && typeof raw !== 'string') return null;
-  if (typeof raw === 'string' && raw.trim().length === 0) return null;
-  const parsed = typeof raw === 'number' ? raw : Number(raw.trim());
-  return Number.isFinite(parsed) && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
-export interface SettingsFileShape {
-  readonly env?: Record<string, unknown>;
-}
-
-/**
- * Read the settings file as a JSON object. Returns null when the file is
- * absent, unparseable, or not an object — the caller treats that as "cannot
- * manage" rather than throwing, because a corrupt local settings file must
- * never break a context probe.
- */
-export function readSettingsObject(settingsPath: string): SettingsFileShape | null {
-  if (!existsSync(settingsPath)) return null;
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(settingsPath, 'utf8'));
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-/** True when the file is absent (editable) or a parseable JSON object. */
-function isEditable(settingsPath: string): boolean {
-  if (!existsSync(settingsPath)) return true;
-  return readSettingsObject(settingsPath) !== null;
-}
-
-/**
- * True when `candidate` is the user's home directory itself.
- *
- * Delegates to the shared `isUserHomeProjectRoot` — this guard used to carry
- * its own copy of the predicate, and `resolveWritableProjectRoot` /
- * `assertWritableProjectRoot` now need the same answer on every write path. Two
- * definitions of "the user's home" is one too many: they are compared against
- * the same `homedir()` under the same case-folding rules or they disagree about
- * some path eventually. Tolerating a probe of a *subdirectory* of `$HOME` is
- * deliberate — `~/proj` is an ordinary project — so this is an exact match, not
- * `isInsidePath`.
- */
-function isUserHome(candidate: string): boolean {
-  return isUserHomeProjectRoot(candidate);
-}
-
-function envString(settings: SettingsFileShape | null, key: string): unknown {
-  const env = settings?.env;
-  if (typeof env !== 'object' || env === null || Array.isArray(env)) return undefined;
-  return env[key];
-}
-
-/**
- * Read the window the harness is currently using for auto-compact.
- *
- * Order: the process env FIRST (that is the value the RUNNING session
- * captured at start-up, so it is what the harness is actually compacting
- * against right now), then the settings file (what the next session will
- * read). When the two disagree, the FILE is the configured value; a probe
- * reports the disagreement rather than replacing it, and the process env
- * cannot be changed from inside a running session.
- */
-export function readHarnessWindow(input: {
-  readonly location: HarnessWindowLocation;
-  readonly env?: NodeJS.ProcessEnv | undefined;
-}): HarnessWindowReadResult {
-  const settings = readSettingsObject(input.location.settingsPath);
-  const optedOut =
-    envString(settings, HARNESS_WINDOW_SYNC_OPTOUT_KEY) === HARNESS_WINDOW_SYNC_OPTOUT_VALUE;
-
-  // Provenance is a property of the KEY — "is peaks-loop the current writer of
-  // this key?" — so it is decided by the FILE's value against the marker,
-  // never by whichever copy happens to be in force.
-  //
-  // That distinction is load-bearing. A running session freezes the process
-  // env at start-up, so after peaks-loop refreshes the file the env still
-  // carries the PREVIOUS value. Comparing the marker against the in-force copy
-  // would then report "a human set this" for peaks-loop's own superseded
-  // number, switch the late 1M rescue off, and re-pin the ratio at 1.0 on the
-  // very next probe — the self-lock, restored through the back door. Against
-  // the file value the answer is stable: still ours, so still correctable.
-  const marker = parseHarnessWindowTokens(envString(settings, HARNESS_WINDOW_WRITTEN_KEY));
-  const fileRaw = envString(settings, input.location.envVar);
-  const fileTokens = parseHarnessWindowTokens(fileRaw);
-  const peakWritten = fileTokens !== null && marker === fileTokens;
-  // Bounded at the source (MED-2): no result here can carry the plaintext, and
-  // the note's presence is what says the file's slot was not empty.
-  const fileRawNote = fileRaw === undefined ? undefined : boundedRawNote(fileRaw);
-
-  const fromEnv = input.env?.[input.location.envVar];
-  if (fromEnv !== undefined)
-    return {
-      tokens: parseHarnessWindowTokens(fromEnv),
-      source: 'process-env',
-      optedOut,
-      peakWritten,
-      fileTokens,
-      ...(fileRawNote === undefined ? {} : { fileRawNote }),
-      rawNote: boundedRawNote(fromEnv)
-    };
-  if (fileRaw !== undefined)
-    return {
-      tokens: fileTokens,
-      source: 'settings-file',
-      optedOut,
-      peakWritten,
-      fileTokens,
-      fileRawNote: boundedRawNote(fileRaw),
-      rawNote: boundedRawNote(fileRaw)
-    };
-  return { tokens: null, source: null, optedOut, peakWritten: false, fileTokens: null };
-}
 
 /**
  * Write `tokens` as the harness's auto-compact window. Idempotent: a re-run
@@ -593,3 +256,26 @@ export { disableHarnessWindowSync, reenableHarnessWindowSync } from './harness-w
  * cause as the verbs there. Re-exported so every import path stays put.
  */
 export { describeHarnessWindowSync, harnessWindowSyncWarning } from './harness-window-opt-out.js';
+
+export { readHarnessWindow } from './harness-window-read.js';
+
+export type {
+  HarnessWindowLocation,
+  HarnessWindowReadResult,
+  HarnessWindowResetResult,
+  HarnessWindowSyncAction,
+  HarnessWindowSyncResult,
+  HarnessWindowValueSource,
+  SettingsFileShape
+} from './harness-window-types.js';
+
+export {
+  HARNESS_WINDOW_MAX_TOKENS,
+  HARNESS_WINDOW_MIN_TOKENS,
+  HARNESS_WINDOW_SYNC_OPTOUT_KEY,
+  HARNESS_WINDOW_SYNC_OPTOUT_VALUE,
+  HARNESS_WINDOW_WRITTEN_KEY,
+  isHarnessWindowInRange,
+  parseHarnessWindowTokens,
+  readSettingsObject
+} from './harness-window-values.js';

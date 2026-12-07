@@ -15,9 +15,13 @@
  *     one.
  *   - **`routeOp` is exported and takes the manager as an argument**, so the
  *     whole op surface is testable without a listening socket.
+ *
+ * The HTTP plumbing lives in `./web-daemon-http`, the envelope helpers in
+ * `./web-daemon-envelope`, and the op router in `./web-daemon-route`; their
+ * public functions are re-exported here.
  */
-import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { getErrorMessage } from 'peaks-loop-shared/result';
 
 import { acquireChromium, type AcquiredChromium } from './browser-acquire.js';
@@ -28,20 +32,25 @@ import {
 } from './browser-session-manager.js';
 import { removeDaemonInfo, writeDaemonInfo } from './daemon-registry.js';
 import type { PwBrowser } from './playwright-loader.js';
-import { PROTOCOL_VERSION, type WebOp, type WebOpResponse } from './web-protocol.js';
+import {
+  failureResponse,
+  isTransientAcquireFailure,
+  reportTeardownFailure,
+  succeeded
+} from './web-daemon-envelope.js';
+import {
+  DAEMON_HOST,
+  isAuthorized,
+  listen,
+  parseOpRequest,
+  readBody,
+  sendJson,
+  stopListening
+} from './web-daemon-http.js';
+import { routeOp } from './web-daemon-route.js';
+import { PROTOCOL_VERSION, type WebOpResponse } from './web-protocol.js';
 
-/** Loopback only: the bearer token is the second lock, not the only one. */
-export const DAEMON_HOST = '127.0.0.1';
-
-/**
- * Largest `/op` body we will buffer. Args are a URL, a selector and a
- * dispatch id; 64 KiB is orders of magnitude above the real payload and stops
- * an unrelated local process from growing the daemon's heap.
- */
-const MAX_REQUEST_BYTES = 64 * 1024;
-
-/** The request's `dispatchId` when the caller sent none — same default as the CLI. */
-const DEFAULT_DISPATCH_ID = 'current';
+export { DAEMON_HOST, routeOp };
 
 export interface WebDaemonConfig {
   readonly projectRoot: string;
@@ -265,219 +274,4 @@ export async function startWebDaemon(config: WebDaemonConfig): Promise<RunningWe
     `peaks web daemon listening on ${DAEMON_HOST}:${String(port)} (pid ${String(process.pid)}, session ${sessionId})\n`
   );
   return { port, token, close };
-}
-
-/**
- * Serve one op. Exported separately from the server so every verb's payload
- * shape and failure code are unit-testable without a socket.
- *
- * The manager arrives as a PROVIDER, not a value: acquiring it is what launches
- * chromium, so it must happen only for ops that actually need a page. An op the
- * daemon does not serve (`install`, `login`, a typo) must answer without
- * starting a browser at all.
- */
-export async function routeOp(
-  op: WebOp,
-  args: Readonly<Record<string, unknown>>,
-  managerFor: () => Promise<BrowserSessionManager>
-): Promise<WebOpResponse> {
-  const dispatchId = stringArg(args['dispatchId']) || DEFAULT_DISPATCH_ID;
-  try {
-    switch (op) {
-      case 'open': {
-        const manager = await managerFor();
-        // The ONLY verb that accepts a profile (design §2). The name is passed
-        // down raw and validated again in the manager: it arrives off the wire,
-        // so the CLI's own check is not evidence here (same rule as S1's
-        // `assertUnder` / sid-slug pair). A mistyped optional arg means "not
-        // provided", never `[object Object]` — like every other optional arg.
-        return succeeded(
-          await manager.open(dispatchId, stringArg(args['url']), optionalArg(args['profile']))
-        );
-      }
-      case 'text': {
-        const manager = await managerFor();
-        return succeeded(await manager.text(dispatchId, optionalArg(args['selector'])));
-      }
-      case 'snap': {
-        const manager = await managerFor();
-        return succeeded(await manager.snap(dispatchId, optionalArg(args['selector'])));
-      }
-      case 'click': {
-        const manager = await managerFor();
-        return succeeded(await manager.click(dispatchId, stringArg(args['selector'])));
-      }
-      case 'shot': {
-        const manager = await managerFor();
-        return succeeded(await manager.shot(dispatchId, optionalArg(args['selector'])));
-      }
-      case 'metrics': {
-        const manager = await managerFor();
-        return succeeded(await manager.metrics(dispatchId));
-      }
-      default:
-        // `install` / `login` are S3/S4's; the slot exists so they can be
-        // added here as one `case` each rather than by reshaping the router.
-        return failureResponse(
-          new Error(`WEB_OP_UNSUPPORTED: the daemon does not serve '${op}' yet`)
-        );
-    }
-  } catch (error) {
-    // Covers both the op itself and chromium acquisition (a missing download,
-    // a resolvable-but-broken playwright).
-    return failureResponse(error);
-  }
-}
-
-/**
- * The failure codes that mean "try again later", not "this can never work".
- *
- * `acquireChromium` raises the first when the browser simply is not installed
- * yet and the second when another process holds the install lock — both are
- * facts about this minute, not about this machine (R5). Everything else
- * (`PLAYWRIGHT_NOT_RESOLVABLE`, a broken package) is permanent for the daemon's
- * lifetime and is latched.
- */
-const TRANSIENT_ACQUIRE_FAILURE_RE =
-  /^(WEB_INSTALL_REQUIRED|WEB_INSTALL_BUSY|WEB_INSTALL_TIMEOUT)\b/;
-
-function isTransientAcquireFailure(error: unknown): boolean {
-  return TRANSIENT_ACQUIRE_FAILURE_RE.test(getErrorMessage(error));
-}
-
-/**
- * A bounded teardown step that ran out of budget must not abort the rest of the
- * teardown — the record removal and the exit are what stop a wedged daemon from
- * becoming invisible — but it must not be silent either, so it says so on the
- * daemon's stderr (= `daemon.log`).
- */
-function reportTeardownFailure(error: unknown): void {
-  process.stderr.write(`peaks web daemon: teardown step failed: ${getErrorMessage(error)}\n`);
-}
-
-/** `{ok:true}` with the op payload as `data`. */
-function succeeded(data: unknown): WebOpResponse {
-  return { ok: true, data, code: null, message: null, warnings: [], nextActions: [] };
-}
-
-/**
- * Map a thrown error onto the envelope. S1's modules signal their failure code
- * as a `CODE: detail` prefix, so the code survives the trip to the CLI instead
- * of collapsing every daemon failure into one opaque `WEB_OP_FAILED`.
- */
-function failureResponse(error: unknown): WebOpResponse {
-  const message = getErrorMessage(error);
-  const match = /^([A-Z][A-Z0-9_]{0,63}):\s*([\s\S]*)$/.exec(message);
-  return {
-    ok: false,
-    data: null,
-    code: match?.[1] ?? 'WEB_OP_FAILED',
-    message: match?.[2] ?? message,
-    warnings: [],
-    nextActions: []
-  };
-}
-
-/**
- * Constant-time bearer check. `timingSafeEqual` needs equal byte lengths, so
- * the length is compared first — a length mismatch is not a secret (the token
- * is a fixed 64 hex chars) and the comparison is otherwise byte-for-byte.
- */
-function isAuthorized(request: IncomingMessage, token: string): boolean {
-  const header = request.headers.authorization ?? '';
-  const presented = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : '';
-  const expected = Buffer.from(token, 'utf8');
-  const actual = Buffer.from(presented, 'utf8');
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
-/** Read the body, refusing anything past `MAX_REQUEST_BYTES`. */
-async function readBody(request: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    const bytes = chunk as Buffer;
-    size += bytes.length;
-    if (size > MAX_REQUEST_BYTES) {
-      throw new Error(`WEB_DAEMON_BODY_TOO_LARGE: body exceeds ${String(MAX_REQUEST_BYTES)} bytes`);
-    }
-    chunks.push(bytes);
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
-
-/** `{op, args}` or `null` when the body is not shaped like a `WebOpRequest`. */
-function parseOpRequest(body: string): { op: WebOp; args: Record<string, unknown> } | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    return null;
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return null;
-  }
-  const { op, args } = parsed as { op?: unknown; args?: unknown };
-  if (typeof op !== 'string' || op.length === 0) {
-    return null;
-  }
-  return {
-    op: op as WebOp,
-    args:
-      typeof args === 'object' && args !== null && !Array.isArray(args)
-        ? (args as Record<string, unknown>)
-        : {}
-  };
-}
-
-function stringArg(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-
-/** An absent OR mistyped optional argument means "not provided", never `[object Object]`. */
-function optionalArg(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined;
-}
-
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  if (response.headersSent) {
-    response.end();
-    return;
-  }
-  const payload = JSON.stringify(body);
-  response.writeHead(status, {
-    'content-type': 'application/json',
-    'content-length': Buffer.byteLength(payload, 'utf8')
-  });
-  response.end(payload);
-}
-
-/** Bind, and report the OS-assigned port. */
-function listen(server: Server): Promise<number> {
-  return new Promise<number>((settle, reject) => {
-    server.once('error', reject);
-    server.listen(0, DAEMON_HOST, () => {
-      server.removeListener('error', reject);
-      const address = server.address();
-      if (address === null || typeof address === 'string') {
-        reject(new Error('WEB_DAEMON_BIND_FAILED: no TCP address after listen'));
-        return;
-      }
-      settle(address.port);
-    });
-  });
-}
-
-/**
- * Stop accepting work and release the socket. Idle keep-alive connections are
- * dropped first: `fetch` keeps its connection open, and `server.close()` alone
- * would wait for it until its own timeout.
- */
-function stopListening(server: Server): Promise<void> {
-  return new Promise<void>((settle) => {
-    server.close(() => {
-      settle();
-    });
-    server.closeAllConnections();
-  });
 }

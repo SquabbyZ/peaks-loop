@@ -237,10 +237,16 @@ describe('Scenario: behavior — the row refuses to rise', () => {
       expect(breached.code, breached.out).toBe(1);
       expect(rowFor(breached.out, ROW).mark, breached.out).toBe('✗');
       expect(breached.out).toContain(`${ROW}: ${ceiling + 1} > ceiling ${ceiling} (+1)`);
-      // THE WAVE-6 SHADE, INVERTED. This run's file COUNT is one, far under the
-      // over-cap ceiling, so `fileSizeOverCap` holds while the excess row breaks —
-      // the two quantities wave 6 moved in opposite directions, now watched apart.
-      expect(rowFor(breached.out, OVER_CAP_ROW).mark, breached.out).toBe('✓');
+      // AT CEILING 0 THE COUNT COLLAPSES WITH THE SUM. The fixture is ONE file and
+      // that file is over cap, so the one-file count breaches `fileSizeOverCap`'s
+      // own 0 ceiling as well: with every file split, any over-cap file reddens
+      // both rows. The excess row's `(+1)` text above is what still names the delta;
+      // this assertion pins that the count is no longer measured against a stale
+      // 51-file ceiling, and that both rows tell the same story about one breach.
+      const overCap = rowFor(breached.out, OVER_CAP_ROW);
+      expect(overCap.mark, breached.out).toBe('✗');
+      expect(overCap.actual, breached.out).toBe(1);
+      expect(overCap.ceiling, breached.out).toBe(publishedCeilings()[OVER_CAP_KEY]);
     }
   );
 

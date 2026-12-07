@@ -133,8 +133,13 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/audit/red-lines-service.ts",
-      "occurrences": 9,
+      "path": "src/services/audit/red-lines-service-findings-project.ts",
+      "occurrences": 5,
+      "versions": ["v2.14.0"]
+    },
+    {
+      "path": "src/services/audit/red-lines-service-findings-skills.ts",
+      "occurrences": 4,
       "versions": ["v2.14.0"]
     },
     {
@@ -153,7 +158,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/config/config-safety.ts",
+      "path": "src/services/config/config-safety-root.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -278,8 +283,23 @@
       "versions": ["v2.14.0"]
     },
     {
+      "path": "src/services/session/session-binding-bridge-io.ts",
+      "occurrences": 1,
+      "versions": ["v2.14.0"]
+    },
+    {
       "path": "src/services/session/session-binding-bridge.ts",
-      "occurrences": 7,
+      "occurrences": 1,
+      "versions": ["v2.14.0"]
+    },
+    {
+      "path": "src/services/session/session-ensure-support.ts",
+      "occurrences": 2,
+      "versions": ["v2.14.0"]
+    },
+    {
+      "path": "src/services/session/session-outer-resolution.ts",
+      "occurrences": 1,
       "versions": ["v2.14.0"]
     },
     {
@@ -348,7 +368,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/tech/tech-service.ts",
+      "path": "src/services/tech/tech-service-artifacts.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -363,7 +383,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/workflow/plan-refresher.ts",
+      "path": "src/services/workflow/plan-body-builders.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },

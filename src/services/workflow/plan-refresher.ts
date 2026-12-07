@@ -7,22 +7,19 @@
  * Determinism: inputs (file list, dependency list) are sorted before
  * being rendered; the body is then `normalizePlanBody`-ed before hashing
  * so re-running with no input change returns the same hash.
+ *
+ * The deterministic body builders live in `plan-body-builders.ts`; this
+ * module owns the write path and the refresh envelope.
  */
-import {
-  existsSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  statSync,
-  writeFileSync,
-  mkdirSync,
-  type Dirent
-} from 'node:fs';
+import { existsSync, realpathSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { fail, ok, type ResultEnvelope } from 'peaks-loop-shared/result';
 
 import { getSessionDir } from '../session/getSessionDir.js';
 import { hashNormalizedBody, normalizePlanBody, type PlanType } from './plan-reader.js';
+import { buildPerfPlanBody, buildSecurityPlanBody } from './plan-body-builders.js';
+
+export { buildPerfPlanBody, buildSecurityPlanBody } from './plan-body-builders.js';
 
 export interface RefreshPlanArgs {
   readonly type: PlanType;
@@ -49,178 +46,6 @@ const PLAN_FILE: Record<PlanType, string> = {
   security: 'security-test-plan.md',
   perf: 'perf-baseline.md'
 };
-
-const SENSITIVE_SERVICE_DIRS = ['auth', 'security', 'secrets', 'payments', 'filesystem'] as const;
-
-interface PackageJsonShape {
-  readonly dependencies?: Record<string, string>;
-  readonly optionalDependencies?: Record<string, string>;
-  readonly devDependencies?: Record<string, string>;
-}
-
-function readPackageJson(projectRoot: string): PackageJsonShape | null {
-  const path = join(projectRoot, 'package.json');
-  if (!existsSync(path)) return null;
-  try {
-    return JSON.parse(readFileSync(path, 'utf8')) as PackageJsonShape;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    return null;
-  }
-}
-
-function listAuthTsFiles(projectRoot: string): string[] {
-  const out: string[] = [];
-  const roots = [join(projectRoot, 'src')];
-  for (const root of roots) {
-    if (!existsSync(root)) continue;
-    const stack = [root];
-    while (stack.length > 0) {
-      const dir = stack.pop();
-      if (dir === undefined) continue;
-      let entries: Dirent[];
-      try {
-        entries = readdirSync(dir, { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const entry of entries) {
-        if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist')
-          continue;
-        const full = join(dir, entry.name);
-        if (entry.isDirectory()) {
-          stack.push(full);
-        } else if (
-          entry.isFile() &&
-          /auth.*\.ts$|\.ts$/i.test(entry.name) &&
-          /auth/i.test(entry.name)
-        ) {
-          out.push(full);
-        }
-      }
-    }
-  }
-  return [...new Set(out)].sort();
-}
-
-function listSensitiveServiceFiles(projectRoot: string): Record<string, string[]> {
-  const result: Record<string, string[]> = {};
-  for (const dir of SENSITIVE_SERVICE_DIRS) {
-    const root = join(projectRoot, 'src', 'services', dir);
-    if (!existsSync(root)) {
-      result[dir] = [];
-      continue;
-    }
-    const files: string[] = [];
-    const stack = [root];
-    while (stack.length > 0) {
-      const cur = stack.pop();
-      if (cur === undefined) continue;
-      let entries: Dirent[];
-      try {
-        entries = readdirSync(cur, { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const entry of entries) {
-        const full = join(cur, entry.name);
-        if (entry.isDirectory()) {
-          stack.push(full);
-        } else if (entry.isFile() && entry.name.endsWith('.ts')) {
-          files.push(full);
-        }
-      }
-    }
-    result[dir] = files.sort();
-  }
-  return result;
-}
-
-function listCliCommands(projectRoot: string): string[] {
-  const root = join(projectRoot, 'src', 'cli', 'commands');
-  if (!existsSync(root)) return [];
-  try {
-    return readdirSync(root, { withFileTypes: true })
-      .filter((e) => e.isFile() && e.name.endsWith('-commands.ts'))
-      .map((e) => e.name)
-      .sort();
-  } catch {
-    return [];
-  }
-}
-
-/** Build the security-test-plan body deterministically. */
-export function buildSecurityPlanBody(projectRoot: string): string {
-  const pkg = readPackageJson(projectRoot);
-  const deps = pkg?.dependencies ? Object.keys(pkg.dependencies).sort() : [];
-  const optDeps = pkg?.optionalDependencies ? Object.keys(pkg.optionalDependencies).sort() : [];
-  const sensitive = listSensitiveServiceFiles(projectRoot);
-  const authFiles = listAuthTsFiles(projectRoot);
-
-  const sections: string[] = [];
-  sections.push(`# Security Test Plan (project-level)`);
-  sections.push(`Generated: ${new Date('2026-01-01T00:00:00Z').toISOString()}`);
-  sections.push(`## Threat Model`);
-  sections.push(
-    `Asset inventory: auth boundary, secret storage, external API surface, file system writes.`
-  );
-  sections.push(`## Sensitive Service Files`);
-  for (const dir of [...SENSITIVE_SERVICE_DIRS].sort()) {
-    const files = sensitive[dir] ?? [];
-    sections.push(`### ${dir}`);
-    if (files.length === 0) {
-      sections.push('- (none)');
-    } else {
-      for (const f of files) sections.push(`- ${f}`);
-    }
-  }
-  sections.push(`## Auth Surface (*auth*.ts files repo-wide)`);
-  if (authFiles.length === 0) {
-    sections.push('- (none)');
-  } else {
-    for (const f of authFiles) sections.push(`- ${f}`);
-  }
-  sections.push(`## Runtime Dependencies`);
-  sections.push(`### dependencies`);
-  if (deps.length === 0) {
-    sections.push('- (none)');
-  } else {
-    for (const d of deps) sections.push(`- ${d}`);
-  }
-  sections.push(`### optionalDependencies`);
-  if (optDeps.length === 0) {
-    sections.push('- (none)');
-  } else {
-    for (const d of optDeps) sections.push(`- ${d}`);
-  }
-  sections.push(`## Test Matrix`);
-  sections.push(`- Auth boundary: covered by peaks-qa per-slice diff scan.`);
-  sections.push(`- Secret storage: covered by peaks-qa per-slice diff scan.`);
-  sections.push(`- External API surface: covered by peaks-qa per-slice diff scan.`);
-  sections.push(`- File system writes: covered by peaks-qa per-slice diff scan.`);
-  return sections.join('\n');
-}
-
-/** Build the perf-baseline body deterministically. */
-export function buildPerfPlanBody(projectRoot: string): string {
-  const commands = listCliCommands(projectRoot);
-  const sections: string[] = [];
-  sections.push(`# Performance Baseline (project-level)`);
-  sections.push(`Generated: ${new Date('2026-01-01T00:00:00Z').toISOString()}`);
-  sections.push(`## CLI Command Inventory`);
-  if (commands.length === 0) {
-    sections.push('- (none)');
-  } else {
-    for (const c of commands) sections.push(`- ${c}`);
-  }
-  sections.push(`## Routes / Hooks`);
-  sections.push(`- All routes are CLI subcommands; no HTTP listeners.`);
-  sections.push(`## Baseline Measurements`);
-  sections.push(`- TBD: lighthouse / k6 / autocannon — project-local measurement.`);
-  sections.push(`## Thresholds`);
-  sections.push(`- TBD: per-route threshold (p95 latency / throughput).`);
-  return sections.join('\n');
-}
 
 function planPath(args: { projectRoot: string; sessionId: string; type: PlanType }): string {
   return join(getSessionDir(args.projectRoot, args.sessionId), 'qa', PLAN_FILE[args.type]);

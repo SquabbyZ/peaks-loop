@@ -2,10 +2,10 @@
 //
 // The pure exclude repair plan (`repairCodegraphExclude`) and the writer that
 // applies it to this project's codegraph config in ONE atomic rewrite, plus
-// the byte-exact `<config>.bak` copy it keeps for rollback and
-// `rollbackCodegraphConfig`, that copy's reader (slice A1 of
-// `2026-09-17-session-607ead`: the reverse write, so the rollback the `.bak`
-// has always promised is reachable).
+// the byte-exact `<config>.bak` copy it keeps for rollback. The rollback that
+// reads that copy back lives in `codegraph-config-repair-rollback.ts`; the
+// atomic file primitives live in `codegraph-config-file-io.ts`. Both are
+// re-exported here, so every existing import site keeps resolving unchanged.
 //
 // WHICH FILE that is comes from `codegraph-project-config.ts` — upstream reads
 // `<root>/codegraph.json` from 1.6.x and `<root>/.codegraph/config.json`
@@ -18,35 +18,25 @@
 // to mean "force INTO the index even when `.gitignore` drops it", so appending
 // every supported extension would have told upstream to index gitignored
 // source. See `codegraph-exclude-repair.ts` for the disposition.
-//
-// Extracted verbatim from `codegraph-exclude-repair.ts` (rid
-// line is byte-identical and no behaviour changed; `codegraph-exclude-repair.ts`
-// re-exports this module's public surface, so every existing import site
-// (`applyCodegraphConfigRepair`, `repairCodegraphExclude`,
-// `CODEGRAPH_CONFIG_BACKUP_SUFFIX`, and the two plan/outcome types) keeps
-// working unchanged.
-//
-// The dependency edge is ONE-WAY and must stay that way: this module must not
-// import `codegraph-exclude-repair.ts`, which imports this one.
 
-import { randomBytes } from 'node:crypto';
-import {
-  chmodSync,
-  lstatSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync
-} from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
 
 import { assertStringArray } from './codegraph-exclude-reconciler.js';
+import {
+  CODEGRAPH_CONFIG_BACKUP_SUFFIX,
+  PERMISSION_BITS_MASK,
+  linkOrDirectoryAt,
+  serializeConfig,
+  writeConfigAtomic
+} from './codegraph-config-file-io.js';
 import { resolveCodegraphConfigSource } from './codegraph-project-config.js';
 import { assertCodegraphDirContained } from './codegraph-service.js';
 
-/** Suffix of the byte-exact pre-repair copy kept next to the config. */
-export const CODEGRAPH_CONFIG_BACKUP_SUFFIX = '.bak';
+export { CODEGRAPH_CONFIG_BACKUP_SUFFIX } from './codegraph-config-file-io.js';
+export {
+  rollbackCodegraphConfig,
+  type CodegraphConfigRollbackResult
+} from './codegraph-config-repair-rollback.js';
 
 // ─────────────────────────────────────────────────────────────────────
 // Pure plans
@@ -117,125 +107,6 @@ export type CodegraphConfigRepairOutcome =
     };
 
 /**
- * Detect the indentation the config already uses so the rewrite keeps
- * the file's shape instead of reformatting a third-party tool's file.
- *
- * A single-line (minified) config has no indentation to copy: `0` tells
- * `JSON.stringify` to emit compact JSON, so the file comes back as the
- * one-liner it went in as. `0` is NOT the same as "not set" here — an
- * omitted indent would also be compact, but returning a number keeps the
- * intent explicit at the call site.
- *
- * Falls back to two spaces when the file spans lines but has no indented
- * member.
- */
-function detectIndent(text: string): string | number {
-  if (!text.trimEnd().includes('\n')) {
-    return 0;
-  }
-  const match = /\n([ \t]+)"/.exec(text);
-  return match?.[1] ?? 2;
-}
-
-function serializeConfig(config: Record<string, unknown>, originalText: string): string {
-  const body = JSON.stringify(config, null, detectIndent(originalText));
-  return originalText.endsWith('\n') ? `${body}\n` : body;
-}
-
-/**
- * Write `content` to `filePath` atomically: same-directory temp file,
- * then `renameSync` over the target.
- *
- * The file being written belongs to a THIRD-PARTY tool, so a crash or a
- * full disk mid-`writeFileSync` must never leave a half-written config
- * behind. `rename` within one directory is atomic, so a reader sees
- * either the old bytes or the new ones, never a prefix of the new ones.
- * The temp file lives next to the target (same directory ⇒ same
- * filesystem ⇒ the rename cannot degrade to a cross-device copy) and is
- * removed if the write or the rename fails.
- *
- * N5: the temp name carries the pid plus 6 random bytes. A FIXED
- * `${filePath}.tmp` is single-writer only, and this writer has three
- * reachable concurrent callers — a fresh `peaks codegraph init` (which
- * repairs then indexes), the pre-dispatch preflight, and the post-slice
- * autorefresh. Two overlapping writers sharing one temp name let one
- * `renameSync` publish a file the other was still writing, which is
- * exactly the half-written config the temp file exists to prevent. The
- * suffix keeps the temp in the SAME directory, so the rename stays
- * within one filesystem and therefore stays atomic.
- */
-function writeConfigAtomic(filePath: string, content: string, mode?: number): void {
-  const tempPath = `${filePath}.${String(process.pid)}.${randomBytes(6).toString('hex')}.tmp`;
-  try {
-    writeFileSync(tempPath, content, 'utf8');
-    if (mode !== undefined) {
-      // The mode is applied to the TEMP, before the rename, so the
-      // published file has it in the same atomic step — a `chmod` after
-      // the rename would leave a window in which the file exists at the
-      // process umask instead of the original's mode.
-      chmodSync(tempPath, mode);
-      // Windows cannot REPLACE a read-only destination: `renameSync` over
-      // The only destination this branch ever sees read-only is this
-      // writer's own previous `.bak`, which under A4 carries the original
-      // config's mode — so a read-only config would make the SECOND repair
-      // fail at the rename. Clear the bit and let the rename plus the mode
-      // above put it back. A destination that is not a regular file is left
-      // alone: `writeConfigBackup`'s link/directory guard has already
-      // refused those before this function is reached.
-      const existing = lstatSync(filePath, { throwIfNoEntry: false });
-      if (existing !== undefined && existing.isFile() && (existing.mode & 0o200) === 0) {
-        chmodSync(filePath, existing.mode | 0o200);
-      }
-    }
-    renameSync(tempPath, filePath);
-  } catch (error) {
-    rmSync(tempPath, { force: true });
-    throw error;
-  }
-}
-
-/**
- * The shared shape of the two refusals this module makes at the FIXED,
- * therefore guessable, `config.json.bak` path: a symbolic link (bytes land in
- * whatever it points at), a directory (there is nowhere for them to land), or
- * a hard link (`nlink > 1` — another name shares this inode). Returns `null`
- * when the path is absent or is a plain regular file, the only two states both
- * ends of the rollback contract may act on.
- *
- * ONE predicate, two callers, and that is the point: `writeConfigBackup`
- * WRITES this copy and `rollbackCodegraphConfig` READS it back. A guard that
- * drifted between the two would leave the rollback trusting a path the writer
- * would have refused, so the refusal is the same at both ends because the
- * trust premise is the same at both ends.
- *
- * `lstat`, never `stat`: `stat` follows a link and reports the victim's
- * regular-file type, which is exactly the case both callers must refuse.
- */
-function linkOrDirectoryAt(
-  path: string
-): { readonly preposition: 'at' | 'through'; readonly kind: string } | null {
-  const existing = lstatSync(path, { throwIfNoEntry: false });
-
-  if (
-    existing === undefined ||
-    (!existing.isSymbolicLink() && !existing.isDirectory() && existing.nlink <= 1)
-  ) {
-    return null;
-  }
-
-  return {
-    // "through" for a link (the bytes land in whatever it points at), "at" for
-    // a directory (there is nowhere for them to land).
-    preposition: existing.isDirectory() ? 'at' : 'through',
-    kind: existing.isSymbolicLink()
-      ? 'a symbolic link'
-      : existing.isDirectory()
-        ? 'a directory'
-        : `a hard link (link count ${String(existing.nlink)})`
-  };
-}
-
-/**
  * Copy the config's ORIGINAL bytes to `config.json.bak`, refusing to write
  * through a link that already occupies that path.
  *
@@ -279,12 +150,12 @@ function linkOrDirectoryAt(
  * succeeded, so a refusal leaves the config BYTES UNTOUCHED — the throw
  * propagates out of `applyCodegraphConfigRepair` before the rewrite.
  *
- * slice-002's S1): the copy carries the ORIGINAL CONFIG'S MODE, because the
- * mode is part of what a rollback restores. The `.bak` exists so an operator
- * can put the previous config back with a `mv`, and a restore that hands
- * back a file whose permissions were decided by this process's umask is not
- * a restore: a `0600` config would come back as `0644` — group- and
- * world-readable, a permission the project never granted it.
+ * The copy carries the ORIGINAL CONFIG'S MODE, because the mode is part of
+ * what a rollback restores. The `.bak` exists so an operator can put the
+ * previous config back with a `mv`, and a restore that hands back a file
+ * whose permissions were decided by this process's umask is not a restore: a
+ * `0600` config would come back as `0644` — group- and world-readable, a
+ * permission the project never granted it.
  *
  * The mode is read with `statSync` on the config (not `lstatSync`, and not
  * from the caller): the caller has just read that file's bytes, so it
@@ -309,30 +180,26 @@ function writeConfigBackup(configPath: string, originalText: string): string {
     );
   }
 
-  // A4: the ORIGINAL config's mode travels with the copy. `& 0o777` drops
-  // the file-type bits `statSync` packs above the permission bits — `chmod`
-  // takes permission bits only.
-  writeConfigAtomic(backupPath, originalText, statSync(configPath).mode & 0o777);
+  // The ORIGINAL config's mode travels with the copy. `PERMISSION_BITS_MASK`
+  // drops the file-type bits `statSync` packs above the permission bits —
+  // `chmod` takes permission bits only.
+  writeConfigAtomic(backupPath, originalText, statSync(configPath).mode & PERMISSION_BITS_MASK);
 
   return backupPath;
 }
 
 /**
- * Apply BOTH config repairs to `<projectRoot>/.codegraph/config.json` in one
- * atomic rewrite.
+ * Apply the exclude repair to this project's codegraph config in one atomic
+ * rewrite.
  *
- * No-op (and no write, no mtime change, no backup) when both lists are
+ * No-op (and no write, no mtime change, no backup) when the rule list is
  * empty. Otherwise: back up the original bytes to `config.json.bak`, then
  * rewrite the file with `exclude` reduced by exactly the rules that were
- * both requested and present, and `include` extended by exactly the
- * patterns that were both requested and absent.
+ * both requested and present.
  *
- * ONE rewrite, not two. A caller that widened `include` in one write and
- * dropped the newly-offending `exclude` rules in a second would leave a
- * window in which the config on disk is worse than it started (the widened
- * include admits a file that a surviving rule then hides from the index),
- * and would need two backups to stay rollback-exact. One rewrite through
- * the same-directory temp file has neither property.
+ * ONE rewrite, not two. A caller that dropped the offending `exclude` rules
+ * in separate writes would need two backups to stay rollback-exact. One
+ * rewrite through the same-directory temp file has neither property.
  *
  * Throws only on real fs/parse failures and on the containment refusal
  * above — the caller decides whether that is fatal (`repair-exclude` /
@@ -391,98 +258,4 @@ export function applyCodegraphConfigRepair(
     excludeCountBefore: exclude.length,
     excludeCountAfter: excludePlan.exclude.length
   };
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// Rollback — the read side of the `.bak`
-// ─────────────────────────────────────────────────────────────────────
-
-/** Local, because this module must not import `codegraph-exclude-repair.ts`. */
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-export type CodegraphConfigRollbackResult =
-  | {
-      readonly rolledBack: true;
-      readonly configPath: string;
-      readonly backupPath: string;
-    }
-  | {
-      readonly rolledBack: false;
-      readonly configPath: string;
-      readonly backupPath: string;
-      /** Why the rollback did not happen. Never `null` on this arm. */
-      readonly error: string;
-    };
-
-/**
- * Put `configPath` back to the bytes `writeConfigBackup` saved beside it, and
- * back to the mode those bytes were saved with.
- *
- * This is the reverse of `applyCodegraphConfigRepair`'s write half and the only
- * reason the `.bak` exists: until this function, the backup had no reader
- * anywhere in the repository, so "byte-exact rollback" described a file nobody
- * ever restored.
- *
- * The guard is `linkOrDirectoryAt` — the SAME predicate that refuses to WRITE
- * through a link at the backup path refuses to READ through one here. The
- * attack it closes is the mirror image of the writer's: `config.json.bak` is
- * fixed and committable, so a repository that ships it as a link would
- * otherwise have the link's target's bytes published into `.codegraph/config.json`
- * as if they were the pre-repair config — attacker-chosen content, written
- * under the operator's own config path, from a file the operator never
- * reviewed. A refusal is a refusal and not a repair, at both ends.
- *
- * The restore runs through `writeConfigAtomic` (same-directory CSPRNG temp +
- * `renameSync`) for the same reason the backup write does: a crash mid-write
- * must leave the repaired config intact rather than a prefix of the restored
- * one, and the mode is applied to the TEMP before the rename so the published
- * file never exists at the process umask. The mode comes from `statSync` of the
- * backup, symmetrical with the write end: the copy carries the original
- * config's mode, so handing that mode back to the config restores what the
- * project had granted rather than this process's umask.
- *
- * A refusal, or a backup that cannot be read, is RETURNED rather than thrown:
- * the caller reports it as a field and must keep going — the forced rebuild it
- * was asked for still has to run. `writeConfigAtomic`'s own fs throw is left to
- * propagate, and the caller catches that too.
- */
-export async function rollbackCodegraphConfig(
-  configPath: string
-): Promise<CodegraphConfigRollbackResult> {
-  const backupPath = `${configPath}${CODEGRAPH_CONFIG_BACKUP_SUFFIX}`;
-
-  const occupied = linkOrDirectoryAt(backupPath);
-  if (occupied !== null) {
-    return {
-      rolledBack: false,
-      configPath,
-      backupPath,
-      error:
-        `codegraph config rollback ${backupPath}: refusing to restore ${occupied.preposition} ${occupied.kind} occupying ` +
-        'this path. A backup this writer did not create is not a rollback point, and restoring through it ' +
-        'would publish bytes nobody reviewed. Restore it by hand and re-run.'
-    };
-  }
-
-  let originalText: string;
-  let originalMode: number;
-  try {
-    originalText = readFileSync(backupPath, 'utf8');
-    // `& 0o777` drops the file-type bits `statSync` packs above the permission
-    // bits — `chmod` takes permission bits only.
-    originalMode = statSync(backupPath).mode & 0o777;
-  } catch (error) {
-    return {
-      rolledBack: false,
-      configPath,
-      backupPath,
-      error: `codegraph config rollback: cannot read ${backupPath}: ${errorMessage(error)}`
-    };
-  }
-
-  writeConfigAtomic(configPath, originalText, originalMode);
-
-  return { rolledBack: true, configPath, backupPath };
 }

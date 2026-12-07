@@ -45,6 +45,7 @@ import {
   HOOKS_EXCESS_KEY,
   HOOKS_OVER_CAP_KEY,
   HOOKS_WHOLE_SCOPE_SOURCE,
+  MAIN_EXCESS_KEY,
   MAIN_OVER_CAP_KEY,
   createFixture,
   publishedHooksCeilings,
@@ -70,6 +71,15 @@ declareDimensions(
 );
 
 const fixture = createFixture('hooks-seeding');
+// THE FIXTURE'S MAIN SCOPE MIRRORS THE PUBLISHED ONE. The real repository's main
+// ceilings are 0/0 after the split campaign, and the arm at the bottom states that
+// the hooks rows must not move them. A fixture carrying its own over-cap main file
+// (the harness writes one at cap + 3) measures 1 against that 0 ceiling — a
+// different premise, and one the old `<=` assertion only passed while the published
+// count was 51. Removing the file seeds the fixture's main rows at the published
+// 0/0, so a hooks file leaking into the main count would show up as 1 > 0 and redden
+// the arm instead of passing by accident.
+fixture.removeMainFile('src/big-main.ts');
 const MONOTONIC_REL = join('.husky', 'peaks-gate-baseline-monotonic.mjs');
 
 afterAll(() => {
@@ -375,8 +385,18 @@ describe('Scenario: a11y — the published rows agree with the real .husky, walk
       expect(isPolicyMeasuredFile(file.file), file.file).toBe(false);
       expect(file.file.startsWith('.husky/'), file.file).toBe(true);
     }
-    expect(ceilingsOf(fixture.artifactDocument())[MAIN_OVER_CAP_KEY]).toBeLessThanOrEqual(
-      main.overCap
+    // The fixture's main rows were seeded from a main scope that carries no over-cap
+    // file — the published shape — so they are the real ceilings themselves; a hooks
+    // file measured into the main scope would make the count 1 and this arm would
+    // red against the real 0. Both rows are checked, read off the fixture's artifact
+    // rather than retyped here.
+    const seededMain = ceilingsOf(fixture.artifactDocument());
+    expect(
+      seededMain[MAIN_OVER_CAP_KEY],
+      'the hooks rows moved the main count'
+    ).toBeLessThanOrEqual(main.overCap);
+    expect(seededMain[MAIN_EXCESS_KEY], 'the hooks rows moved the main excess').toBeLessThanOrEqual(
+      main.excessLines
     );
     expect(env.scope.dirs).not.toContain('.husky');
     expect(env.hooks.scope.dirs).not.toContain('src');

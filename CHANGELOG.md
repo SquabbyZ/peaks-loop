@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.13 — 2026-12-07
+
+**版本级别**：**patch**（债务清零 + 状态栏空目录修复；公共 API 与行为不变）。
+
+- **剩余 51 个 `src/**` 超帽文件全部拆分完毕**：每个原文件变为 re-export 入口 + 同目录内聚模块，全部 ≤300 原始行；导出面不变，外部 importer 零改动。census：**超帽 51 → 0，多余行 10,369 → 0**。gate baseline 只降不升：ESLint findings 1,449 → 1,254、errors 467 → 395、silent-warning empty-catch 56 → 53、comment narrative 20 → 19。
+- **状态栏空目录 "Peaks ○ empty" 修复**：`findProjectRoot` 现在识别 `peaks workspace init` 在非 git 目录里创建的安全运行时标记（`.peaks/_runtime/<sid>/session.json`，拒绝符号链接、HOME 边界不变），因此空目录里 presence 正常时状态栏会显示活动 skill 与项目名，而不是 idle/empty。另修 `statusline render --project` 子命令丢失 flag 的问题（改用 `optsWithGlobals`）。
+- 8 个静态不变量测试按拆分后的真实路径重定向（vendor-neutral KNOWN_DEBT、gratuitous-async PINNED_SITES、expired-grace 行、file-size 控制臂与 baseline 行），expired-grace 总数 122 → 120；没有删除或弱化任何断言。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.117、peaks-loop-mut 0.1.131、peaks-loop-shared 0.0.166、peaks-loop-shared-channel 0.0.134、peaks-loop-workspace-runtime 0.0.51。
+
 ## 5.0.12 — 2026-12-07
 
 **版本级别**：**patch**（新增设计像素级 fidelity 与两条代码 lane 的共享并行写能力）。

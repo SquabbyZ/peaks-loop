@@ -14,24 +14,16 @@
  * `upgrade-commands.ts`, `init-command.ts`, plus 2 test files) keep
  * their import path.
  * Body of every function moved verbatim per Karpathy #3 (Surgical Changes).
+ *
+ * The filesystem helpers, outer-session resolution and per-caller binding
+ * lookup live in the `-io`, `session-outer-resolution` and `session-ensure-support`
+ * siblings; every public symbol is re-exported here.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { randomBytes } from 'node:crypto';
-import { defaultStateRoot } from 'peaks-loop-workspace-runtime';
 import { initWorkspace } from '../workspace/workspace-service.js';
-import { projectRootsMatch, stableRealPath } from '../../shared/path-utils.js';
-import { tryParseJson } from '../../shared/json-parse.js';
-import {
-  SessionBindingSchema,
-  SessionFileSchema,
-  type SessionBinding
-} from './session-file-schema.js';
-import { resolveCallerBinding, setCallerBinding } from './caller-binding-service.js';
 import type { CallerBinding } from './caller-id-types.js';
+import { setCallerBinding } from './caller-binding-service.js';
 import { resolveCallerProjection } from './resolve-caller-id.js';
-import { getSessionDir, tryGetSessionDir } from './getSessionDir.js';
 import {
   getSessionId,
   getSessionIdCanonical,
@@ -39,274 +31,29 @@ import {
   rotateSessionBinding,
   setSessionMeta
 } from './session-manager.js';
-
-// --- Lower-level helpers the bridge needs (moved verbatim) ---
-
-const SESSION_FILE = 'session.json';
-const LEGACY_SESSION_FILE = '.session.json';
-const META_FILE = 'session.json';
-// outer (Claude Code / Trae / IDE) session id. Written by the
-// SessionStart hook via `peaks outer-cache write` so that peaks CLI
-// sub-processes (which do NOT inherit CLAUDE_CODE_SESSION_ID) can still
-// resolve the current outer session. Lives under the gitignored
-// `.peaks/_runtime/` tree, so no .gitignore change is required.
-const OUTER_SESSION_CACHE_FILE = '.outer-session-cache.json';
-
-function getLegacySessionFilePath(projectRoot: string): string {
-  return join(projectRoot, '.peaks', LEGACY_SESSION_FILE);
-}
-
-function generateSessionId(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const date = `${year}-${month}-${day}`;
-  const random = randomBytes(3).toString('hex');
-  return `${date}-session-${random}`;
-}
-
-function getSessionFilePath(projectRoot: string): string {
-  return join(defaultStateRoot(projectRoot), SESSION_FILE);
-}
-
-function readSessionFile(projectRoot: string): SessionBinding | null {
-  const sessionFile = getSessionFilePath(projectRoot);
-  const legacyFile = getLegacySessionFilePath(projectRoot);
-  const pathToRead = existsSync(sessionFile) ? sessionFile : legacyFile;
-  if (!existsSync(pathToRead)) return null;
-
-  try {
-    const parsed = tryParseJson(readFileSync(pathToRead, 'utf8'), SessionBindingSchema);
-    if (parsed.ok && projectRootsMatch(parsed.value.projectRoot, projectRoot)) {
-      return parsed.value;
-    }
-    return null;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    return null;
-  }
-}
-
-function readSessionFileCanonical(projectRoot: string): SessionBinding | null {
-  const sessionFile = getSessionFilePath(projectRoot);
-  const legacyFile = getLegacySessionFilePath(projectRoot);
-  const pathToRead = existsSync(sessionFile) ? sessionFile : legacyFile;
-  if (!existsSync(pathToRead)) return null;
-
-  try {
-    const parsed = tryParseJson(readFileSync(pathToRead, 'utf8'), SessionBindingSchema);
-    if (parsed.ok && projectRootsMatch(parsed.value.projectRoot, projectRoot)) {
-      return parsed.value;
-    }
-    return null;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    return null;
-  }
-}
-
-function writeSessionFile(
-  projectRoot: string,
-  info: { sessionId: string; createdAt: string; projectRoot: string }
-): void {
-  const sessionFile = getSessionFilePath(projectRoot);
-  const dir = dirname(sessionFile);
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
-  }
-  let canonicalProjectRoot: string;
-  try {
-    canonicalProjectRoot = stableRealPath(info.projectRoot);
-  } catch {
-    canonicalProjectRoot = info.projectRoot;
-  }
-  const canonicalInfo = { ...info, projectRoot: canonicalProjectRoot };
-  writeFileSync(sessionFile, JSON.stringify(canonicalInfo, null, 2), 'utf8');
-}
-
-function getMetaFilePath(projectRoot: string, sessionId: string): string | null {
-  const resolved = tryGetSessionDir(projectRoot, sessionId);
-  return resolved.ok ? join(resolved.dir, META_FILE) : null;
-}
-
-function readSessionMeta(
-  projectRoot: string,
-  sessionId: string
-): {
-  sessionId: string;
-  projectRoot: string;
-  createdAt: string;
-  // `| undefined` for the same reason as `SessionMeta`: the value now comes
-  // from a zod `.optional()` field (see `session-file-schema.ts`).
-  outerSessionId?: string | undefined;
-  [k: string]: unknown;
-} | null {
-  const metaPath = getMetaFilePath(projectRoot, sessionId);
-  if (metaPath === null || !existsSync(metaPath)) return null;
-
-  try {
-    const parsed = tryParseJson(readFileSync(metaPath, 'utf8'), SessionFileSchema);
-    return parsed.ok ? parsed.value : null;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    return null;
-  }
-}
-
-function writeSessionMeta(
-  projectRoot: string,
-  sessionId: string,
-  meta: {
-    sessionId: string;
-    projectRoot: string;
-    createdAt: string;
-    outerSessionId?: string;
-    [k: string]: unknown;
-  }
-): void {
-  const metaPath = join(getSessionDir(projectRoot, sessionId), META_FILE);
-  const metaDir = dirname(metaPath);
-  if (!existsSync(metaDir)) {
-    mkdirSync(metaDir, { recursive: true });
-  }
-  writeFileSync(metaPath, JSON.stringify(meta, null, 2), 'utf8');
-}
-
-// every non-throw `getCurrentOuterSessionId` call. The 4th rotation
-// guard in `ensureSessionWithRotation` short-circuits when both
-// `currentOuterSessionId` and `boundOuter` equal the last-resolved
-// value in this process — a common case for long-running presence-
-// lease writers that re-resolve the outer session id within the same
-// process. Each CLI invocation is a fresh process, so this guard is
-// per-invocation and cannot leak across processes.
-let lastResolvedOuter: { value: string | undefined; resolvedAt: number } | null = null;
-
-function getCurrentOuterSessionId(projectRoot?: string): string | undefined {
-  let resolved: string | undefined;
-  const peaks = process.env.PEAKS_OUTER_SESSION_ID;
-  if (typeof peaks === 'string' && peaks.length > 0) {
-    resolved = peaks;
-  } else {
-    const claude = process.env.CLAUDE_CODE_SESSION_ID;
-    if (typeof claude === 'string' && claude.length > 0) {
-      resolved = claude;
-    } else {
-      // as a sub-process of Claude Code (or any IDE that does not export
-      // CLAUDE_CODE_SESSION_ID into the child env), the env vars above are
-      // undefined. Fall back to the per-project file cache written by the
-      // SessionStart hook via `peaks outer-cache write`. The file lives
-      // under `.peaks/_runtime/` (gitignored) so no .gitignore change is
-      // required. Any IO error or non-string `outerSessionId` field is
-      // treated as a cache miss — never throw.
-      if (projectRoot !== undefined) {
-        const cachePath = join(defaultStateRoot(projectRoot), OUTER_SESSION_CACHE_FILE);
-        if (existsSync(cachePath)) {
-          try {
-            const raw = readFileSync(cachePath, 'utf8');
-            const parsed: unknown = JSON.parse(raw);
-            if (
-              parsed !== null &&
-              typeof parsed === 'object' &&
-              typeof (parsed as { outerSessionId?: unknown }).outerSessionId === 'string' &&
-              (parsed as { outerSessionId: string }).outerSessionId.length > 0
-            ) {
-              resolved = (parsed as { outerSessionId: string }).outerSessionId;
-            }
-          } catch {
-            // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-            // fall through — file missing / malformed JSON / IO error → undefined
-          }
-        }
-      }
-    }
-  }
-  // Record the resolved value on every non-throw call (env hit,
-  // cache hit, or undefined fallback). The 4th rotation guard reads
-  // this field to short-circuit same-process re-resolves.
-  lastResolvedOuter = { value: resolved, resolvedAt: Date.now() };
-  return resolved;
-}
+import {
+  generateSessionId,
+  readSessionFile,
+  writeSessionFile,
+  writeSessionMeta
+} from './session-binding-bridge-io.js';
+import { getCurrentOuterSessionId, getLastResolvedOuterValue } from './session-outer-resolution.js';
+import {
+  resolveCallerBindingForEnsure,
+  type EnsureSessionOptions,
+  type EnsureSessionResult
+} from './session-ensure-support.js';
 
 /**
- * Test-only seam: reset the module-scoped `lastResolvedOuter` so
- * individual tests start with a clean slate. NOT exported as part
- * of the public API; marked TODO(g2) for the v2.14.0 grace window.
+ * (1) per-caller binding (caller-keyed, primary), (2) legacy
+ * `session.json`, (3) fresh-generate. The per-caller lookup is
+ * preferred when `resolveCallerProjection` succeeds AND the
+ * per-caller file exists. When `resolveCallerProjection` throws
+ * `PEAKS_CALLER_NOT_RESOLVED` we fall through to the session.json
+ * path; the legacy fallback preserves existing CLI behaviour for
+ * projects without an active IDE adapter.
  */
-export function _resetLastResolvedOuterForTest(): void {
-  lastResolvedOuter = null;
-}
-
-// --- Public types and functions (moved verbatim) ---
-
-export type EnsureSessionOptions = {
-  /**
-   * When `true`, suppress the outer-session-mismatch auto-rotation.
-   * The caller wants today's "stamp the field, do not rotate" behaviour
-   * even when the outer session id has changed. Used by
-   * `peaks workspace init --no-rotate-on-outer-mismatch`.
-   */
-  skipRotateOnOuterMismatch?: boolean;
-};
-
-/**
- * Result of `ensureSessionWithRotation`. When the bound session was
- * rotated because the outer session id had changed, `previousSessionId`
- * is the id of the unbound session and `rotationReason` is the structured
- * reason code the CLI surfaces in its JSON envelope.
- */
-export type EnsureSessionResult = {
-  sessionId: string;
-  previousSessionId: string | null;
-  rotationReason: 'outer-session-mismatch' | null;
-};
-
-/**
- * (if any) and look up the per-caller binding. Returns the bound
- * sessionId + creation timestamp, or `null` when caller-id
- * resolution fails (`PEAKS_CALLER_NOT_RESOLVED`) or no per-caller
- * file exists. The per-caller file is the 4.0.8 source of truth;
- * `ensureSession` consults it BEFORE `readSessionFile` so a binding
- * written by a previous call from the same caller is preferred over
- * a stale `session.json` (the legacy single-file binding).
- *
- * usable when its bound session directory still exists
- * (`resolveCallerBinding`). A binding pointing at a deleted session
- * directory is treated as absent, so `ensureSession` falls through and
- * rolls a fresh session instead of returning an id whose tree is gone.
- */
-function resolveCallerBindingForEnsure(
-  projectRoot: string
-): { sessionId: string; createdAt: string; callerId: string } | null {
-  let projection;
-  try {
-    projection = resolveCallerProjection({ projectRoot, env: process.env });
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    return null;
-  }
-  try {
-    const resolution = resolveCallerBinding(projectRoot, projection.callerId);
-    if (resolution.status !== 'bound') return null;
-    return {
-      sessionId: resolution.binding.peakSessionId,
-      createdAt: resolution.binding.createdAt,
-      callerId: projection.callerId
-    };
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    return null;
-  }
-}
-
 export async function ensureSession(projectRoot: string): Promise<string> {
-  // (1) per-caller binding (caller-keyed, primary), (2) legacy
-  // `session.json`, (3) fresh-generate. The per-caller lookup is
-  // preferred when `resolveCallerProjection` succeeds AND the
-  // per-caller file exists. When `resolveCallerProjection` throws
-  // `PEAKS_CALLER_NOT_RESOLVED` we fall through to the session.json
-  // path; the legacy fallback preserves existing CLI behaviour for
-  // projects without an active IDE adapter.
   const callerBinding = resolveCallerBindingForEnsure(projectRoot);
   if (callerBinding !== null) {
     // Already-bound path via caller-binding (primary). Stamp the
@@ -495,10 +242,11 @@ export async function ensureSessionWithRotation(
     // is a defined string (undefined last-resolved values fall
     // through to the legacy comparison path so the first-ever
     // resolve still works).
+    const lastResolved = getLastResolvedOuterValue();
     if (
-      lastResolvedOuter?.value !== undefined &&
-      lastResolvedOuter.value === currentOuterSessionId &&
-      lastResolvedOuter.value === boundOuter
+      lastResolved !== undefined &&
+      lastResolved === currentOuterSessionId &&
+      lastResolved === boundOuter
     ) {
       const sessionId = await ensureSession(projectRoot);
       return {
@@ -530,3 +278,7 @@ export async function ensureSessionWithRotation(
     rotationReason
   };
 }
+
+export { _resetLastResolvedOuterForTest } from './session-outer-resolution.js';
+
+export type { EnsureSessionOptions, EnsureSessionResult } from './session-ensure-support.js';

@@ -47,23 +47,19 @@
 //                  baseline artifact
 //   - a11y:        the exit codes a commit sees (0 held, 1 breach, 1 refusal)
 
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
 import {
-  BASELINE_PATH,
   CENSUS_TOOL_PATH,
   REPO_ROOT,
   gateModulePaths,
   gateModuleText,
   generatorModulePathsUnder,
   generatorModuleTextUnder,
-  overCapFixture,
   runCensus
 } from '../standards/_file-size-cap-scan.js';
 import {
@@ -74,60 +70,25 @@ import {
   FILE_SIZE_SCOPE_EXTENSIONS
 } from '../../../src/services/scan/file-size-policy.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
+import {
+  GATE,
+  ROW,
+  SCRATCH,
+  SHARED_LEG,
+  cleanupScratch,
+  overCapPaths,
+  publishedArtifact,
+  publishedCeiling,
+  rowFor,
+  runLeg,
+  underCapPath
+} from './_file-size-gate-leg-helpers.js';
 
 declareDimensions(
   'tests/unit/lint/file-size-gate-leg.test.ts',
   ['render', 'behavior', 'integration', 'a11y'],
   []
 );
-
-const GATE = join('.husky', 'peaks-gate.mjs');
-const SHARED_LEG = join('.husky', 'peaks-gate-file-size.mjs');
-const ROW = 'file-size over cap';
-const CEILING_KEY = 'fileSizeOverCap';
-const CONTROL_ARM = '--control-arm';
-
-const SCRATCH = mkdtempSync(join(tmpdir(), 'peaks-file-size-gate-leg-'));
-
-/** The published artifact, read once per arm — the gate's own input, not a copy. */
-type BaselineArtifact = {
-  ceilings: Record<string, unknown>;
-  fileSizePolicyInputs?: unknown;
-  fileSizeLineConvention?: string;
-};
-
-function publishedArtifact(): BaselineArtifact {
-  return JSON.parse(readFileSync(BASELINE_PATH, 'utf8')) as BaselineArtifact;
-}
-
-/** The ceiling the gate itself compares against, read off the artifact. */
-function publishedCeiling(): number {
-  const value = publishedArtifact().ceilings[CEILING_KEY];
-  if (typeof value !== 'number' || !Number.isInteger(value)) {
-    throw new Error(
-      `the baseline has no integer ceiling at "${CEILING_KEY}": run node .husky/peaks-gate-baseline.mjs`
-    );
-  }
-  return value;
-}
-
-type LegRun = { readonly code: number; readonly out: string };
-
-function runLeg(fileArgs: readonly string[] = [], controlArm = false): LegRun {
-  const argv = controlArm ? [CONTROL_ARM, ...fileArgs] : fileArgs;
-  try {
-    const out = execFileSync('node', [GATE, 'file-size', ...argv], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
-    });
-    return { code: 0, out };
-  } catch (err) {
-    const e = err as { status?: number; stdout?: string; stderr?: string };
-    return { code: e.status ?? 1, out: `${e.stdout ?? ''}${e.stderr ?? ''}` };
-  }
-}
 
 /** The artifact's own record of what produced the number it ratchets (F2). */
 function publishedPolicyInputs(): Record<string, unknown> {
@@ -154,26 +115,7 @@ function publishedConvention(): string {
   return value;
 }
 
-function rowFor(out: string): { mark: string; actual: number; ceiling: number } {
-  const hit = new RegExp(`^\\s+(✓|✗)\\s+${ROW}\\s+(\\d+)\\s+\\(ceiling (\\d+)\\)`, 'm').exec(out);
-  if (hit === null) throw new Error(`no '${ROW}' row in the leg output:\n${out}`);
-  return { mark: hit[1] ?? '?', actual: Number(hit[2]), ceiling: Number(hit[3]) };
-}
-
-/** `count` over-cap files in OS tmp, as the leg's explicit path list. */
-function overCapPaths(count: number): string[] {
-  const paths: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const path = join(SCRATCH, `over-${String(i).padStart(4, '0')}.ts`);
-    writeFileSync(path, overCapFixture(FILE_SIZE_CAP_DEFAULT), 'utf8');
-    paths.push(path);
-  }
-  return paths;
-}
-
-afterAll(() => {
-  rmSync(SCRATCH, { recursive: true, force: true });
-});
+afterAll(cleanupScratch);
 
 describe('Scenario: behavior — the verdict, against the real ceiling', () => {
   it(
@@ -195,8 +137,10 @@ describe('Scenario: behavior — the verdict, against the real ceiling', () => {
     () => {
       const ceiling = publishedCeiling();
       // given: exactly the ceiling's worth of over-cap files — the before
-      //        measurement, which must still be held.
-      const held = runLeg(overCapPaths(ceiling), true);
+      //        measurement, which must still be held. At ceiling 0 that is zero
+      //        over-cap files; the under-cap file keeps the named list non-empty so
+      //        the control arm measures those files instead of the census scope.
+      const held = runLeg([underCapPath(), ...overCapPaths(ceiling)], true);
       expect(held.code, held.out).toBe(0);
       expect(rowFor(held.out).actual).toBe(ceiling);
 
@@ -210,45 +154,6 @@ describe('Scenario: behavior — the verdict, against the real ceiling', () => {
       expect(breached.out).toContain(`${ROW}: ${ceiling + 1} > ceiling ${ceiling} (+1)`);
       expect(breached.out).toContain('file-size CONTROL ARM breached');
       expect(breached.out).toContain('do not raise the ceiling');
-    }
-  );
-});
-
-describe('Scenario: behavior — a named-file subset is not the row (repair cycle F1)', () => {
-  it(
-    'when handed one existing in-scope file with no control-arm flag, should refuse, print no row, and exit 1',
-    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
-    () => {
-      // THE DEFECT THIS ARM KILLS, reproduced 2026-09-30: this exact command printed
-      // `✓ file-size over cap 0 (ceiling 174)` and `file-size ceiling held` and
-      // exited 0. A run that names one file cannot contain an over-cap file the
-      // whole-tree row does not already count, so its `0` was never a measurement
-      // of the row — it was the absence of one, reported as a pass.
-      const run = runLeg(['src/services/scan/file-size-policy.ts']);
-      expect(run.code, run.out).toBe(1);
-      expect(run.out).toContain('REFUSING to report the fileSizeOverCap row');
-      expect(run.out).toContain('a subset cannot fail a whole-tree row');
-      expect(run.out).toContain(CONTROL_ARM);
-      expect(run.out).not.toMatch(/[✓✗] file-size over cap/);
-      expect(run.out).not.toContain('ceiling held');
-    }
-  );
-
-  it(
-    'when a control arm measures files the policy does not count, should say so and never claim the row',
-    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
-    () => {
-      // The scoped run is still allowed — it is how the +1 arm above works — but it
-      // may not speak in the row's voice. The fixtures are OS-tmp paths, outside
-      // `git ls-files <policy dirs>`, so this run measures exactly what it names.
-      const run = runLeg(overCapPaths(1), true);
-      expect(run.code, run.out).toBe(0);
-      expect(run.out).toContain('CONTROL ARM');
-      expect(run.out).toContain('NOT THE REPO ROW');
-      expect(run.out).toContain('Do not read this exit code as the repo holding');
-      expect(run.out).not.toContain('file-size ceiling held');
-      // The whole-scope `scope note:` line belongs to a run that measured the row.
-      expect(run.out).not.toContain('scope note');
     }
   );
 });

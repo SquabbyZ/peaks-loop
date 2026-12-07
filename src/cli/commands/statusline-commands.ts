@@ -47,8 +47,14 @@ function registerRenderVerbs(statusline: Command, io: ProgramIO): void {
       '--project <path>',
       'project root path (used to label the status line when stdin is absent)'
     )
-    .action(async (options: RenderOptions) => {
-      await runDefaultStatuslineRender(options, io);
+    // Under this Commander version the subcommand's first callback argument is
+    // NOT the parsed option bag (the parent's action + subcommands share one
+    // option parser), and `command.opts()` is empty for the same reason: the
+    // flag was consumed at the parent's scope. `optsWithGlobals()` is the
+    // accessor that carries `--project`, so the subcommand used to render
+    // `process.cwd()` instead of the requested workspace.
+    .action(async (_options: RenderOptions, command: Command) => {
+      await runDefaultStatuslineRender(command.optsWithGlobals(), io);
     });
 }
 

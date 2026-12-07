@@ -204,13 +204,26 @@ const KNOWN_DEBT: readonly {
 }[] = [
   {
     file: 'src/services/skills/hooks-codegate-superpowers.ts',
-    comparisons: 4,
+    comparisons: 2,
     ideValues: 0,
     settingsPaths: 0,
     reason:
       'picks the hook shell + the codegate entry per IDE; pre-existing, and ' +
       'changing it risks the `peaks hooks install` byte-stability contract ' +
-      "(same class as the fixed dispatcher sites, out of this slice's scope)"
+      "(same class as the fixed dispatcher sites, out of this slice's scope). " +
+      'The two `resolveLegacySentinels` comparisons moved to ' +
+      'hooks-codegate-entries.ts in the 5.0.13 split, so this row drops 4 -> 2'
+  },
+  {
+    file: 'src/services/skills/hooks-codegate-entries.ts',
+    comparisons: 2,
+    ideValues: 0,
+    settingsPaths: 0,
+    reason:
+      '`resolveLegacySentinels` picks the legacy sentinel set per IDE ' +
+      "(`ide === 'trae'`, `ide === 'claude-code'`), moved verbatim out of " +
+      'hooks-codegate-superpowers.ts by the 5.0.13 split — the same ' +
+      'pre-existing debt, re-homed rather than added (4 total across both rows)'
   },
   {
     file: 'src/services/skills/hooks-settings-service.ts',

@@ -56,24 +56,30 @@
  * first choice, why it is not. Silently using a different shell is how this
  * confusion started.
  */
-import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync
-} from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { getErrorMessage } from 'peaks-loop-shared/result';
 
-import { probeShell, type ShellProbeRunner } from '../env/shell-probe.js';
 import { isProcessAlive } from '../web/daemon-registry.js';
-import { resolveNpxInvocation } from './npx-resolver.js';
 import { OCR_18_PACKAGE } from './ocr-multilang-adapter.js';
+import { resolveAcquireShell } from './ocr-18-acquire-shell.js';
+import { failure, runOcrAcquire, spawnFailure } from './ocr-18-acquire-runners.js';
+import type { AcquireOcr18Options, AcquireOutcome } from './ocr-18-acquire-types.js';
+
+export type {
+  AcquireOcr18Options,
+  AcquireOutcome,
+  AcquireShell,
+  AcquireShellKind,
+  ResolveAcquireShellOptions
+} from './ocr-18-acquire-types.js';
+export {
+  acquireCommandArgs,
+  acquireCommandLine,
+  resolveAcquireShell
+} from './ocr-18-acquire-shell.js';
 
 /**
  * The network wait, named BEFORE it starts and never skipped silently.
@@ -106,32 +112,6 @@ const LOCK_FILE_MODE = 0o600;
 interface AcquireLockBody {
   readonly pid: number;
   readonly startedAt: string;
-}
-
-/** Which shell the acquisition runs through, in preference order. */
-export type AcquireShellKind = 'bash' | 'powershell' | 'direct';
-
-export interface AcquireShell {
-  readonly kind: AcquireShellKind;
-  /** Absolute path to the shell, or `null` for `direct` (nothing is spawned). */
-  readonly path: string | null;
-  /**
-   * ALWAYS populated: which shell was chosen, and when it is not the first
-   * choice, why. A caller that drops this makes the choice silent again.
-   */
-  readonly note: string;
-}
-
-export interface AcquireOutcome {
-  readonly ok: boolean;
-  /** `''` on success, else `OCR18_ACQUIRE_BUSY` | `OCR18_ACQUIRE_FAILED` | `OCR18_ACQUIRE_TIMEOUT`. */
-  readonly code: string;
-  readonly message: string;
-  /** Which shell ran it, and whether that was the preferred one. */
-  readonly shell: AcquireShell;
-  readonly durationMs: number;
-  /** `[ACQUIRE_NETWORK_WARNING]` whenever this call actually spawned the installer. */
-  readonly warnings: readonly string[];
 }
 
 /**
@@ -258,112 +238,6 @@ function readLock(target: string): AcquireLockBody | null {
   }
 }
 
-export interface ResolveAcquireShellOptions {
-  /** Override `process.platform` (tests simulate a host without Git Bash). */
-  readonly platform?: NodeJS.Platform;
-  /** Override `process.env` (the `PEAKS_GIT_BASH` pin and `SystemRoot` live here). */
-  readonly env?: NodeJS.ProcessEnv;
-  /**
-   * Test seam for BOTH lookups: it answers the Git Bash default paths inside
-   * `probeShell` and the PowerShell path below, so one injected map can
-   * simulate "Windows with no Git Bash" on a host that has it.
-   */
-  readonly probeFile?: (absPath: string) => boolean | Promise<boolean>;
-  /** Test seam forwarded to `probeShell` for its `where bash` PATH sweep. */
-  readonly runner?: ShellProbeRunner;
-}
-
-/**
- * Resolve the shell the acquisition runs through: Git Bash → PowerShell →
- * no shell. Never throws, and never returns a shell without a `note`.
- */
-export async function resolveAcquireShell(
-  options: ResolveAcquireShellOptions = {}
-): Promise<AcquireShell> {
-  const platform = options.platform ?? process.platform;
-  const env = options.env ?? process.env;
-  const probeFile = options.probeFile ?? existsSync;
-
-  const probe = await probeShell({
-    platform,
-    env,
-    probeFile,
-    ...(options.runner !== undefined ? { runner: options.runner } : {})
-  });
-  if (probe.available && probe.path !== null) {
-    return { kind: 'bash', path: probe.path, note: `bash: ${probe.path} (${probe.reason})` };
-  }
-
-  const powershell = await findPowershell(platform, env, probeFile);
-  if (powershell !== null) {
-    return {
-      kind: 'powershell',
-      path: powershell,
-      note: `PowerShell: ${powershell} — Git Bash is absent on this host (${probe.reason})`
-    };
-  }
-
-  return {
-    kind: 'direct',
-    path: null,
-    note: 'no shell: this host has neither Git Bash nor PowerShell, so npx is launched directly'
-  };
-}
-
-/**
- * The Windows PowerShell that ships with the OS, or `null`.
- *
- * Its location is not searched for on PATH: `%SystemRoot%\System32\
- * WindowsPowerShell\v1.0\powershell.exe` is where Windows has put it since
- * Windows 7, and a PATH that cannot see it is a PATH problem the `direct`
- * branch below already survives.
- */
-async function findPowershell(
-  platform: NodeJS.Platform,
-  env: NodeJS.ProcessEnv,
-  probeFile: (absPath: string) => boolean | Promise<boolean>
-): Promise<string | null> {
-  if (platform !== 'win32') {
-    return null;
-  }
-  const root = env['SystemRoot'] ?? env['windir'] ?? 'C:\\Windows';
-  const candidate = join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  return (await probeFile(candidate)) ? candidate : null;
-}
-
-/**
- * The exact argv of the one-time acquisition. Exported so a unit test can
- * assert the arguments WITHOUT spawning anything — an install is not a test's
- * side effect (same rule as `installCommandLine`).
- *
- * `--yes` is what makes this non-interactive: without it `npx` stops to ask
- * "Ok to proceed?" on a machine that has not cached the package, which is the
- * hang this verb exists to avoid.
- */
-export function acquireCommandArgs(): readonly string[] {
-  return ['--yes', '--package', OCR_18_PACKAGE, '--', 'ocr', 'version'];
-}
-
-/**
- * The same argv as ONE shell line, for the bash / PowerShell branches.
- *
- * Every token is double-quoted, and that is load-bearing rather than
- * cosmetic: a bare `@alibaba-group/…` is PowerShell's array syntax. Every
- * token here is a module constant built from `OCR_18_PACKAGE`, so quoting is
- * sufficient — no token carries a `"`, `\`, `$` or backtick that the two
- * shells would escape differently, and none is caller-supplied.
- */
-export function acquireCommandLine(): string {
-  return ['npx', ...acquireCommandArgs()].map((token) => `"${token}"`).join(' ');
-}
-
-export interface AcquireOcr18Options {
-  /** True when the caller prints a JSON envelope to stdout and must not be handed npm's. */
-  readonly asJson?: boolean;
-  /** Pre-resolved shell. Production callers omit it; tests inject one. */
-  readonly shell?: AcquireShell;
-}
-
 /**
  * Run the acquisition once, under the lock. Returns an outcome on every path —
  * a held lock, a non-zero exit, a timeout, a thrown spawn — so no caller ever
@@ -387,7 +261,7 @@ export async function acquireOcr18(options: AcquireOcr18Options = {}): Promise<A
     // R2's discipline, mirrored: name the network wait BEFORE the block, on the
     // channel a human reads, so the pause is never unexplained.
     process.stderr.write(`peaks code-review: ${ACQUIRE_NETWORK_WARNING}\n`);
-    const result = runOcrAcquire(shell, options.asJson === true);
+    const result = runOcrAcquire(shell, options.asJson === true, ACQUIRE_TIMEOUT_MS);
     if (result.error !== undefined && result.error !== null) {
       return spawnFailure(result.error, shell, startedAt);
     }
@@ -417,48 +291,4 @@ export async function acquireOcr18(options: AcquireOcr18Options = {}): Promise<A
       releaseOcrLock();
     }
   }
-}
-
-/**
- * One blocking acquisition. See the module docstring for why `stdio` is the
- * visibility switch and why `windowsHide` complements rather than hides it.
- */
-function runOcrAcquire(shell: AcquireShell, asJson: boolean): ReturnType<typeof spawnSync> {
-  const stdio: SpawnSyncOptions['stdio'] = asJson ? ['ignore', 'ignore', 'inherit'] : 'inherit';
-  const options: SpawnSyncOptions = { stdio, timeout: ACQUIRE_TIMEOUT_MS, windowsHide: true };
-  if (shell.kind === 'powershell' && shell.path !== null) {
-    return spawnSync(
-      shell.path,
-      ['-NoProfile', '-NonInteractive', '-Command', acquireCommandLine()],
-      options
-    );
-  }
-  if (shell.kind === 'bash' && shell.path !== null) {
-    return spawnSync(shell.path, ['-c', acquireCommandLine()], options);
-  }
-  // No shell at all: bypass the Windows `npx.cmd` shim the way every other
-  // spawn in this repo does (see `resolveNpxInvocation`). `shell: true` is NOT
-  // an alternative — it concatenates and splits the `--package` argv.
-  const invocation = resolveNpxInvocation(acquireCommandArgs());
-  return spawnSync(invocation.command, [...invocation.args], {
-    ...options,
-    env: invocation.baseEnv
-  });
-}
-
-function spawnFailure(error: Error, shell: AcquireShell, startedAt: number): AcquireOutcome {
-  const code =
-    (error as NodeJS.ErrnoException).code === 'ETIMEDOUT'
-      ? 'OCR18_ACQUIRE_TIMEOUT'
-      : 'OCR18_ACQUIRE_FAILED';
-  return failure(code, `the acquisition did not complete: ${error.message}`, shell, startedAt);
-}
-
-function failure(
-  code: string,
-  message: string,
-  shell: AcquireShell,
-  startedAt: number
-): AcquireOutcome {
-  return { ok: false, code, message, shell, durationMs: Date.now() - startedAt, warnings: [] };
 }

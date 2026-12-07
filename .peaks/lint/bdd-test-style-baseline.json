@@ -10,7 +10,7 @@
   },
   "totals": {
     "violatingFiles": 615,
-    "violations": 4798
+    "violations": 4796
   },
   "files": [
     {
@@ -1743,9 +1743,9 @@
     },
     {
       "path": "tests/unit/lint/file-size-gate-leg.test.ts",
-      "violations": 13,
+      "violations": 11,
       "reason": "missing-given-when-then",
-      "line": 183
+      "line": 125
     },
     {
       "path": "tests/unit/lint/file-size-hooks-gate-leg.test.ts",

@@ -2,25 +2,32 @@ import { join } from 'node:path';
 // was removed with the change-id axis. Path-safety helpers now live
 // at `shared/path-safety.ts` if this module ever needs them.
 import { WORKSPACE_UNAVAILABLE_NEXT_ACTIONS } from '../../shared/planner-response.js';
-import { getLocalArtifactPath, hasValidArtifactWorkspace } from '../artifacts/workspace-service.js';
 import { createCapabilityMapPlan } from '../recommendations/capability-map-service.js';
-import type {
-  CapabilityAvailabilityStatus,
-  CapabilityItemType
-} from '../recommendations/recommendation-types.js';
+import type { CapabilityItemType } from '../recommendations/recommendation-types.js';
 import { createRdSwarmPlan, type RdPlanResult } from '../rd/rd-service.js';
 import { createWorkflowRouterPlan, type WorkflowRouterPlan } from './workflow-router-service.js';
+import {
+  AUTONOMOUS_CONSTRAINTS,
+  CAPABILITY_SURFACES,
+  createCapabilitySurfaceSummary,
+  createGoalCommand,
+  createGoalPackage,
+  getCapabilityActivation,
+  getCapabilitySurface,
+  hasArtifactWorkspace,
+  normalizeGoal,
+  resolveArtifactWorkspacePath,
+  RESUME_ARTIFACTS_INVALID_NEXT_ACTIONS,
+  RESUME_ARTIFACTS_MISSING_NEXT_ACTIONS,
+  uniqueStrings
+} from './workflow-autonomous-helpers.js';
 import type {
   AutonomousCapabilityPlan,
-  AutonomousGoalCommand,
-  AutonomousGoalPackage,
   AutonomousMvpPackage,
   AutonomousWorkflowPlan,
   AutonomousWorkflowRequest,
-  CapabilityActivation,
   CapabilityCandidate,
   CapabilityPurpose,
-  CapabilitySurface,
   CapabilityTrustLevel
 } from './workflow-autonomous-types.js';
 
@@ -42,8 +49,6 @@ export {
   createResumePlan
 } from './workflow-autonomous-resume-helpers.js';
 
-// split). Re-export them verbatim under their original names so existing
-// import paths compile unchanged.
 export type {
   AutonomousCapabilityPlan,
   AutonomousGoalCommand,
@@ -59,98 +64,6 @@ export type {
   CapabilitySurface,
   CapabilityTrustLevel
 } from './workflow-autonomous-types.js';
-
-const AUTONOMOUS_CONSTRAINTS = Object.freeze([
-  'dry-run-only',
-  'do-not-launch-workers',
-  'do-not-install-capabilities',
-  'do-not-mutate-claude-settings',
-  'do-not-mutate-target-repo',
-  'artifact-backed-resume-required',
-  'evidence-before-resume'
-]);
-
-const RESUME_ARTIFACTS_MISSING_NEXT_ACTIONS = Object.freeze([
-  'Persist autonomous goal package, RD plan, checkpoint, validation evidence, and resume instructions before autonomous resume.'
-]);
-
-const RESUME_ARTIFACTS_INVALID_NEXT_ACTIONS = Object.freeze([
-  'Refresh autonomous resume artifacts with matching change ids, valid JSON state, and passed validation evidence before autonomous resume.'
-]);
-
-function normalizeGoal(goal: string): string {
-  const normalized = goal.trim();
-  if (!normalized) {
-    throw new Error('Goal must be non-empty');
-  }
-  return normalized;
-}
-
-function resolveArtifactWorkspacePath(request: AutonomousWorkflowRequest): string | undefined {
-  return (
-    request.artifactWorkspacePath ??
-    (request.workspace ? getLocalArtifactPath(request.workspace) : undefined)
-  );
-}
-
-function hasArtifactWorkspace(
-  request: AutonomousWorkflowRequest,
-  artifactWorkspacePath: string | undefined
-): boolean {
-  return (
-    !!request.workspace &&
-    !!artifactWorkspacePath &&
-    hasValidArtifactWorkspace(request.workspace, artifactWorkspacePath)
-  );
-}
-
-function createGoalPackage(sessionId: string, goal: string): AutonomousGoalPackage {
-  return {
-    sessionId,
-    goal,
-    nonGoals: [
-      'Change product behavior without explicit approval.',
-      'Install MCP servers, hooks, agents, or router configuration during dry-run planning.',
-      'Store API keys or provider credentials in Peaks artifacts.'
-    ],
-    preservedBehavior: [
-      'Existing product behavior remains stable unless the accepted goal explicitly changes it.',
-      'Existing repository source files are not mutated by dry-run planning.',
-      'Intermediate artifacts remain outside the target repository source tree.'
-    ],
-    acceptanceCriteria: [
-      'A resumable autonomous RD plan exists with checkpoints, worker queue, and validation evidence requirements.',
-      'Curated capabilities from docs/accessRepo.md and docs/mcpServer.md are considered before custom implementation.',
-      'Resume after compact verifies checkpoints and evidence before continuing.',
-      'All execution remains dry-run until explicitly approved.'
-    ],
-    doneCondition: `The ${sessionId} autonomous plan is complete when all acceptance criteria pass, the worker queue is empty or blocked with next actions, and validation evidence is recorded.`,
-    resumeCondition: `Resume ${sessionId} only after checkpoint artifacts, worker queue state, and validation evidence requirements have been verified.`,
-    riskNotes: [
-      'Claude Code /goal is session-scoped and cannot be the only durable state source.',
-      'External capabilities may require installation, credentials, network access, or settings changes.',
-      'Large swarms need conflict groups and reducer evidence to avoid unsafe parallel edits.'
-    ]
-  };
-}
-
-const CAPABILITY_SURFACES: readonly CapabilitySurface[] = ['skill', 'mcp', 'plugin', 'expert'];
-
-function createCapabilitySurfaceSummary(): Record<CapabilitySurface, number> {
-  return {
-    skill: 0,
-    mcp: 0,
-    plugin: 0,
-    expert: 0
-  };
-}
-
-function getCapabilitySurface(itemType: CapabilityItemType): CapabilitySurface {
-  if (itemType === 'skill') return 'skill';
-  if (itemType === 'mcp') return 'mcp';
-  if (itemType === 'agent') return 'expert';
-  return 'plugin';
-}
 
 function getCapabilityTrustLevel(sourceId: string): CapabilityTrustLevel {
   if (sourceId === 'skills/*/SKILL.md' || sourceId === 'local-peaks-skills') {
@@ -213,23 +126,6 @@ function getCapabilityPurpose(item: {
       return item.category;
     default:
       return item.itemType === 'mcp' ? 'docs-lookup' : 'workflow-guidance';
-  }
-}
-
-function getCapabilityActivation(
-  status: CapabilityAvailabilityStatus,
-  itemType: CapabilityItemType
-): CapabilityActivation {
-  switch (status) {
-    case 'available':
-      return 'available';
-    case 'installable':
-      return itemType === 'mcp' ? 'needs-credentials' : 'needs-install';
-    case 'disabled':
-      return 'not-active';
-    case 'unknown':
-    default:
-      return itemType === 'mcp' ? 'needs-credentials' : 'not-active';
   }
 }
 
@@ -307,19 +203,6 @@ function createMvpPackage(
     capabilityCountBySurface: { ...capabilityPlan.surfaceSummary },
     ready
   };
-}
-
-function createGoalCommand(goalPackage: AutonomousGoalPackage): AutonomousGoalCommand {
-  return {
-    command: `/goal ${goalPackage.doneCondition}`,
-    durable: false,
-    reason:
-      'Claude Code /goal can help continue across turns in the current session, but Peaks artifacts remain the durable state.'
-  };
-}
-
-function uniqueStrings(values: readonly string[]): string[] {
-  return [...new Set(values)];
 }
 
 export function createAutonomousWorkflowPlan(

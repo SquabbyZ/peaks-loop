@@ -21,97 +21,30 @@
  *   - Companion: `src/services/audit-independent/security-audit-service.ts`
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
-import { REQUEST_ID_PATTERN } from '../artifacts/request-artifact-service.js';
 import { resolveHandoffPath } from '../prd/handoff-service.js';
-import { getSessionDir } from '../session/getSessionDir.js';
 import { handoffMissingRefusal } from './handoff-missing-refusal.js';
+import type {
+  HandoffFrontmatter,
+  PerfAuditDetectResult,
+  PerfAuditEnvelope,
+  PerfAuditVerdict
+} from './perf-audit-service-types.js';
+import { renderPerfAuditArtifact, writePerfAuditArtifact } from './perf-audit-service-artifact.js';
+import { isPerfAuditEnvelope } from './perf-audit-service-validate.js';
 
-/**
- * 5-state detection result. Mirrors `SecurityAuditDetectState` and
- * the ecc-bridge `detectEcc` shape (slice 7 Group D).
- *
- *   - `ready`              — handoff + template + project all present
- *   - `handoff-missing`    — `.peaks/_runtime/<sid>/prd/handoff.md` absent
- *   - `template-missing`   — `.peaks/project-scan/perf-template.md` absent
- *   - `dispatch-failed`    — parent LLM threw before returning the audit envelope
- *   - `envelope-malformed` — parent LLM returned a value that fails `isPerfAuditEnvelope`
- */
-export type PerfAuditDetectState =
-  'ready' | 'handoff-missing' | 'template-missing' | 'dispatch-failed' | 'envelope-malformed';
-
-export interface PerfAuditDetectResult {
-  readonly state: PerfAuditDetectState;
-  readonly handoffPresent: boolean;
-  readonly templatePresent: boolean;
-  readonly warnings: readonly string[];
-  readonly nextActions: readonly string[];
-}
-
-export type PerfAuditVerdict = 'pass' | 'warn' | 'block';
-
-export interface PerfAuditViolation {
-  readonly dimension: string;
-  readonly severity: 'CRITICAL' | 'HIGH' | 'MED' | 'LOW';
-  readonly file: string;
-  readonly line: number;
-  readonly hint: string;
-}
-
-export interface PerfAuditEnvelope {
-  readonly verdict: PerfAuditVerdict;
-  readonly violations: ReadonlyArray<PerfAuditViolation>;
-  readonly summary: string;
-}
-
-/**
- * Validate a raw value as a PerfAuditEnvelope. Mirrors the
- * `isSecurityAuditEnvelope` strict-shape pattern.
- */
-export function isPerfAuditEnvelope(value: unknown): value is PerfAuditEnvelope {
-  if (value === null || typeof value !== 'object') return false;
-  const obj = value as Record<string, unknown>;
-  if (typeof obj.verdict !== 'string') return false;
-  if (obj.verdict !== 'pass' && obj.verdict !== 'warn' && obj.verdict !== 'block') {
-    return false;
-  }
-  if (!Array.isArray(obj.violations)) return false;
-  if (typeof obj.summary !== 'string') return false;
-  for (const v of obj.violations) {
-    if (v === null || typeof v !== 'object') return false;
-    const vo = v as Record<string, unknown>;
-    if (typeof vo.dimension !== 'string') return false;
-    if (typeof vo.severity !== 'string') return false;
-    if (
-      vo.severity !== 'CRITICAL' &&
-      vo.severity !== 'HIGH' &&
-      vo.severity !== 'MED' &&
-      vo.severity !== 'LOW'
-    ) {
-      return false;
-    }
-    if (typeof vo.file !== 'string') return false;
-    if (typeof vo.line !== 'number' || !Number.isFinite(vo.line)) return false;
-    if (typeof vo.hint !== 'string') return false;
-  }
-  return true;
-}
-
-/**
- * Handoff frontmatter — minimal projection of peaks-prd v2.11.0 handoff
- * frontmatter. We only need sha256 for verification; the rest of the
- * handoff body is consumed by the parent LLM, not by this service.
- *
- * Symmetric to `HandoffFrontmatter` in `security-audit-service.ts`.
- * We duplicate the type (rather than share) so the two services
- * can be independently type-evolved.
- */
-export interface HandoffFrontmatter {
-  readonly sha256: string;
-  readonly schemaVersion: number;
-}
+export type {
+  HandoffFrontmatter,
+  PerfAuditDetectResult,
+  PerfAuditDetectState,
+  PerfAuditEnvelope,
+  PerfAuditVerdict,
+  PerfAuditViolation
+} from './perf-audit-service-types.js';
+export { renderPerfAuditArtifact, writePerfAuditArtifact } from './perf-audit-service-artifact.js';
+export { isPerfAuditEnvelope } from './perf-audit-service-validate.js';
 
 /**
  * Read the peaks-prd handoff frontmatter + body, verify sha256 matches
@@ -284,112 +217,6 @@ export function detectPerfAudit(input: {
     warnings,
     nextActions
   };
-}
-
-/**
- * Render a PerfAuditEnvelope to the canonical audit artifact body
- * (markdown). Mirrors `renderSecurityAuditArtifact` in
- * `security-audit-service.ts` and `adaptEccEnvelopeToRdCodeReview`
- * in ecc-bridge.ts: produce a markdown body with all required
- * sections, ready to write to
- * `.peaks/_runtime/<sid>/audit/perf-<rid>.md`.
- */
-export function renderPerfAuditArtifact(
-  env: PerfAuditEnvelope,
-  opts: { rid: string; handoffHash: string; generatedAt: string }
-): { body: string; violationsCount: number; verdict: PerfAuditVerdict } {
-  const counts: Record<string, number> = {};
-  for (const v of env.violations) {
-    counts[v.severity] = (counts[v.severity] ?? 0) + 1;
-  }
-  const criticalCount = counts['CRITICAL'] ?? 0;
-
-  const findingsBullets =
-    env.violations.length === 0
-      ? '- (none)'
-      : env.violations
-          .map((v) => `- [${v.severity}] ${v.dimension} @ ${v.file}:${v.line} — ${v.hint}`)
-          .join('\n');
-
-  const requiredFixes =
-    env.violations.length === 0
-      ? ''
-      : [
-          '## Required fixes',
-          '',
-          ...env.violations.map((v) => `- [${v.severity}] ${v.file}:${v.line} — ${v.hint}`),
-          ''
-        ].join('\n');
-
-  const body = [
-    '## Summary',
-    '',
-    env.summary,
-    '',
-    '## Baseline reference',
-    '',
-    'N/A — no prior baseline (slice v2.12.0 first-run bootstrap)',
-    `audited at: ${opts.generatedAt}`,
-    `verdict: ${env.verdict}`,
-    `handoffHash: ${opts.handoffHash}`,
-    '',
-    '## Measurement result',
-    '',
-    '(see Findings; per-dimension method declared in template)',
-    '',
-    '## Threshold check',
-    '',
-    '(see Findings; per-dimension threshold table declared in template)',
-    '',
-    '## Findings',
-    '',
-    findingsBullets,
-    '',
-    requiredFixes,
-    '## Verdict',
-    '',
-    `verdict: ${env.verdict}`,
-    `CRITICAL: ${criticalCount}`,
-    ''
-  ]
-    .filter((s) => s.length > 0)
-    .join('\n');
-
-  return {
-    body,
-    violationsCount: env.violations.length,
-    verdict: env.verdict
-  };
-}
-
-/**
- * Write the rendered audit artifact to `.peaks/_runtime/<sid>/audit/perf-<rid>.md`.
- *
- * Atomic write (tmp + rename); returns the absolute path on success.
- */
-export function writePerfAuditArtifact(
-  projectRoot: string,
-  sessionId: string,
-  rid: string,
-  body: string
-): string {
-  // The rid is a filename below, and the write is tmp+rename, so an
-  // unvalidated rid can OVERWRITE an arbitrary `.md` rather than merely create
-  // one. Guarded here (not only at the CLI boundary) so no caller can skip it.
-  if (!REQUEST_ID_PATTERN.test(rid)) {
-    throw new Error(
-      `Invalid request id: ${rid} (expected letters, digits, dots, underscores, or dashes)`
-    );
-  }
-  const targetDir = join(getSessionDir(projectRoot, sessionId), 'audit');
-  mkdirSync(targetDir, { recursive: true });
-  const targetPath = join(targetDir, `perf-${rid}.md`);
-  // tmp + rename for atomicity
-  const tmpPath = `${targetPath}.tmp`;
-  writeFileSync(tmpPath, body, 'utf8');
-  // Sync rename: on Windows, fs.renameSync overwrites if target exists (Node 22+)
-  renameSync(tmpPath, targetPath);
-  return targetPath;
 }
 
 /**

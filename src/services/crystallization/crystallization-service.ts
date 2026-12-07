@@ -1,37 +1,36 @@
-import { transaction, type SqliteDatabase } from '../sqlite/sqlite-driver.js';
-import { z, ZodError } from 'zod';
+import type { SqliteDatabase } from '../sqlite/sqlite-driver.js';
+import { ZodError } from 'zod';
+import type { CrystallizationEvent, CrystallizationEventStatus } from './crystallization-types.js';
 import {
-  CrystallizationEventSchema,
-  EvidenceBriefSchema,
-  type CrystallizationEvent,
-  type CrystallizationEventInput,
-  type CrystallizationEventStatus,
-  type EvidenceBrief
-} from './crystallization-types.js';
-import { BriefSectionError } from './evidence-brief-builder.js';
-import {
-  CRYSTALLIZATION_SCHEMA_VERSION,
   ensureCrystallizationEventTable,
   getCrystallizationEvent,
   listCrystallizationEvents,
   newCrystallizationId,
   updateCrystallizationEventStatus
 } from './crystallization-store.js';
-// Loop domain (loop-release / loop-bee-relation) lives in the main
-// peaks-loop package. Slice-4 (crystallization split) injects the
-// loop-side Zod schemas + insert helpers via CrystallizationOptions
-// at call-site in src/cli/commands/asset-commands.ts, so this
-// subpackage stays standalone and does NOT depend on the main
-// peaks-loop package (avoiding workspace:* circular trap).
-type LoopReleaseRow = Record<string, unknown> & { id: string };
-type LoopBeeRelationRow = Record<string, unknown> & { id?: number; created_at?: string };
-type LoopReleaseZodSchema = { parse: (input: unknown) => unknown };
-type LoopBeeRelationZodSchema = {
-  parse: (input: unknown) => unknown;
-  omit: (keys: Record<string, true>) => { parse: (input: unknown) => unknown };
-};
-type InsertLoopReleaseFn = (db: SqliteDatabase, row: unknown) => void;
-type InsertLoopBeeRelationFn = (db: SqliteDatabase, row: unknown) => unknown;
+import {
+  BeeCrystallizeInputSchema,
+  CrystallizationIntegrityError,
+  CrystallizationTaskStateSchema,
+  type CrystallizePayload,
+  type CrystallizationOptions,
+  type CrystallizationResult,
+  type CrystallizationTaskState
+} from './crystallization-service-schemas.js';
+import { executeCrystallization, parseEvidenceBrief } from './crystallization-service-persist.js';
+
+export {
+  CRYSTALLIZATION_TASK_STATUSES,
+  CrystallizationIntegrityError,
+  CrystallizationTaskStateSchema,
+  type BeeCrystallizeInput,
+  type CrystallizationIntegrityErrorCode,
+  type CrystallizationOptions,
+  type CrystallizationResult,
+  type CrystallizationTaskState,
+  type CrystallizationTaskStatus,
+  type CrystallizePayload
+} from './crystallization-service-schemas.js';
 
 /**
  * CrystallizationService — spec §5 (post-run crystallization)
@@ -71,166 +70,6 @@ type InsertLoopBeeRelationFn = (db: SqliteDatabase, row: unknown) => unknown;
  *     richer domain errors first; this is the catch-all for
  *     unexpected SQL errors.
  */
-
-/* ---------------------------------------------------------------------- */
-/* ---------------------------------------------------------------------- */
-
-export const CRYSTALLIZATION_TASK_STATUSES = [
-  'completed',
-  'in_progress',
-  'scratch',
-  'blocked',
-  'failed'
-] as const;
-export type CrystallizationTaskStatus = (typeof CRYSTALLIZATION_TASK_STATUSES)[number];
-
-/**
- * The pre-run task state the service requires. Crystallization is
- * GATED on these three flags. The validator rejects any input that
- * does not match. Adding a new flag means a schema-version bump; for
- * now the three are required.
- */
-export const CrystallizationTaskStateSchema = z.object({
-  task_id: z.string().trim().min(1).max(256),
-  task_status: z.literal('completed', {
-    error: () => "task_status must be 'completed' for crystallization (AC-4 / RL-2)"
-  }),
-  gates_passed: z.literal(true, {
-    error: () => 'gates_passed must be true for crystallization (AC-4 / RL-2)'
-  }),
-  evidence_collected: z.literal(true, {
-    error: () => 'evidence_collected must be true for crystallization (AC-4 / RL-2)'
-  })
-});
-export type CrystallizationTaskState = z.infer<typeof CrystallizationTaskStateSchema>;
-
-/* ---------------------------------------------------------------------- */
-/* Domain error                                                           */
-/* ---------------------------------------------------------------------- */
-
-export type CrystallizationIntegrityErrorCode =
-  | 'CRYSTALLIZATION_PRE_RUN'
-  | 'CRYSTALLIZATION_INVALID_TASK_STATE'
-  | 'CRYSTALLIZATION_TX_FAILED'
-  | 'MISSING_BRIEF_SECTION';
-
-export class CrystallizationIntegrityError extends Error {
-  readonly code: CrystallizationIntegrityErrorCode | 'MISSING_BRIEF_SECTION';
-  readonly findings: ReadonlyArray<{ path: string; message: string }>;
-
-  constructor(
-    code: CrystallizationIntegrityErrorCode,
-    message: string,
-    findings: ReadonlyArray<{ path: string; message: string }> = []
-  ) {
-    super(message);
-    this.name = 'CrystallizationIntegrityError';
-    this.code = code;
-    this.findings = findings;
-  }
-}
-
-/* ---------------------------------------------------------------------- */
-/* Service                                                                */
-/* ---------------------------------------------------------------------- */
-
-export interface CrystallizePayload {
-  /** The candidate task state. Must satisfy the pre-run gate. */
-  task: CrystallizationTaskState;
-  /** The loop_release to create (new). Must include main bee via relation. */
-  loop_input: unknown;
-  /**
-   * The main bee_release to create. Note: bee_release requires a
-   * manifest row to keep the existing 4.x schema consistent;
-   * `bee_input` here carries ONLY the manifest-level fields the
-   * service uses. A future slice will swap in the full
-   * retainRelease() flow.
-   */
-  bee_input: BeeCrystallizeInput;
-  /**
-   * Optional NL reason the LLM authored; surfaced on the
-   * loop_bee_relation row (spec §4.6 `reason`).
-   */
-  bee_relation_reason: string;
-  /**
-   * The 4-section evidence brief (spec §4.7).
-   */
-  evidence_brief: EvidenceBrief;
-  /** Optional structured bullets (RL-7: counts may support the brief, not replace it). */
-  evidence_bullets?: string[];
-  /** Source trace pointers for the brief (spec §4.5). */
-  source_trace_pointers?: string[];
-  /** Optional evaluator summary (independent scorers — spec §4.5). */
-  evaluator_summary?: string;
-  /** Optional user decision summary (spec §4.5). */
-  user_decision_summary?: string;
-  /** Trigger classification (spec §5.4). */
-  trigger: CrystallizationEventInput['trigger'];
-}
-
-/**
- * Minimum bee_release payload the service needs to create a main bee
- * alongside a loop. The full bee_release schema (see
- * `src/services/skillhub/release-retain.ts`) carries manifest rows,
- * segment refs, file rows, etc.; M5 only writes the bee_release header
- * + a single bee_manifest row sufficient to keep the 4.x FK
- * constraints green. Full bee retaining lands in a future slice.
- *
- * Schema definition is hoisted above the interface so the typed
- * interface can reference the inferred Zod type without forward-
- * reference gymnastics.
- */
-const BeeNameSchema = z
-  .string()
-  .trim()
-  .min(1, 'bee_name is required')
-  .max(200)
-  .regex(/^[a-z0-9][a-z0-9._-]*$/, {
-    message: 'bee_name must be kebab-/snake-case starting with a lowercase letter or digit'
-  });
-
-const BeeCrystallizeInputSchema = z.object({
-  bee_name: BeeNameSchema,
-  version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/, {
-    message: 'version must be a semver string (e.g. 0.1.0)'
-  }),
-  description: z.string().trim().min(1).max(4000),
-  user_intent_raw: z.string().trim().max(4000).optional(),
-  parent_version: z.string().trim().max(64).optional(),
-  changelog: z.string().trim().max(8000).optional()
-});
-
-export interface BeeCrystallizeInput {
-  bee_name: z.infer<typeof BeeNameSchema>;
-  version: string;
-  description: string;
-  user_intent_raw?: string;
-  parent_version?: string;
-  changelog?: string;
-}
-
-/**
- * The crystallization result. The brief is returned AS PERSISTED
- * (re-parsed through the schema) so callers receive the canonical
- * shape, not the loose payload.
- */
-export interface CrystallizationResult {
-  loop_release_id: string;
-  bee_release_id: number;
-  loop_bee_relation_id: number;
-  crystallization_event_id: string;
-  loop_release_lifecycle_status: CrystallizationEventStatus;
-}
-
-/**
- * Service interface for the post-run crystallization flow.
- */
-export interface CrystallizationOptions {
-  loopReleaseSchema: LoopReleaseZodSchema;
-  loopBeeRelationSchema: LoopBeeRelationZodSchema;
-  insertLoopRelease: InsertLoopReleaseFn;
-  insertLoopBeeRelation: InsertLoopBeeRelationFn;
-}
 
 export class CrystallizationService {
   private readonly db: SqliteDatabase;
@@ -353,32 +192,7 @@ export class CrystallizationService {
    */
   crystallize(payload: CrystallizePayload): CrystallizationResult {
     const task = this.assertReady(payload.task);
-
-    // Re-validate the 4-section brief up-front; the schema refines
-    // gate.
-    let brief: EvidenceBrief;
-    try {
-      brief = payload.evidence_brief;
-      // Defensive re-parse even though the input is typed; ensures
-      // `parse()` runs the .refine() guard.
-      EvidenceBriefSchema.parse(brief);
-    } catch (err) {
-      if (err instanceof ZodError || err instanceof BriefSectionError) {
-        const findings =
-          err instanceof ZodError
-            ? err.issues.map((i) => ({
-                path: i.path.join('.'),
-                message: i.message
-              }))
-            : err.findings;
-        throw new CrystallizationIntegrityError(
-          'MISSING_BRIEF_SECTION',
-          'evidence_brief is missing at least one of the 4 required sections (spec §4.7 / RL-7)',
-          [...findings]
-        );
-      }
-      throw err;
-    }
+    const brief = parseEvidenceBrief(payload.evidence_brief);
 
     // Re-validate loop_input via Zod so a hand-crafted caller input
     // cannot bypass the schema. (M8 dogfood follow-up.)
@@ -408,175 +222,32 @@ export class CrystallizationService {
 
     const eventId = newCrystallizationId();
     const eventCreatedAt = new Date().toISOString();
-
-    let loopReleaseId = loopRow.id;
-    let beeReleaseId = -1;
-    let relationId = -1;
-    let eventPersistedId = eventId;
-
-    const tx = transaction(this.db, () => {
-      // 1. Insert loop_release.
-      this.opts.insertLoopRelease(this.db, loopRow);
-
-      // 2. Insert bee_release header. The existing
-      // `retainRelease` adds segment_ref / file / change rows; the
-      // minimal crystallization write here only opens the bee_release
-      // header row + a bee_manifest row. Future slices can promote
-      // the bee retain path to a richer flow.
-      const beeInsert = this.db.prepare(
-        `INSERT INTO bee_release (
-           bee_name, version, source, archived_at, archived_by,
-           user_intent_raw, description, parent_version, changelog,
-           shareable, desktop_visible
-         ) VALUES (?, ?, 'user', ?, ?, ?, ?, ?, ?, 1, 1)`
-      );
-      const beeInfo = beeInsert.run(
-        beeRow.bee_name,
-        beeRow.version,
-        eventCreatedAt,
-        'llm',
-        beeRow.user_intent_raw ?? null,
-        beeRow.description,
-        beeRow.parent_version ?? null,
-        beeRow.changelog ?? null
-      );
-      beeReleaseId = Number(beeInfo.lastInsertRowid);
-
-      // Update the bee_release_pointer row so the latest version is
-      // discoverable via list tooling.
-      this.db
-        .prepare(
-          `INSERT OR REPLACE INTO bee_release_pointer (bee_name, latest_version, released_at) VALUES (?, ?, ?)`
-        )
-        .run(beeRow.bee_name, beeRow.version, eventCreatedAt);
-
-      // 3. Insert bee_manifest stub. Mirrors `retainRelease` minimum
-      // surface: promotion = 'candidate', requires_human = 0,
-      // requires_smoke = 0. Min-cycles left NULL.
-      this.db
-        .prepare(
-          `INSERT INTO bee_manifest (
-             release_id, schema_version, description, segments_json,
-             entrypoint_preamble, promotion, min_cycles,
-             requires_human, requires_smoke, retire_on_misses
-           ) VALUES (?, ?, ?, '[]', '', 'candidate', NULL, 0, 0, NULL)`
-        )
-        .run(beeReleaseId, 'peaks.bee/1', beeRow.description);
-
-      // 4. Insert the loop_bee_relation row (FKs now valid). Re-parse
-      // through the input schema so the bee_release_id is validated
-      // too — defense in depth. `id` is autoincrement (not in input).
-      const fullRelation = this.opts.loopBeeRelationSchema
-        .omit({
-          id: true,
-          created_at: true
-        })
-        .parse({
-          loop_release_id: relationInputShape.loop_release_id,
-          bee_release_id: beeReleaseId,
-          role: relationInputShape.role,
-          reason: relationInputShape.reason
-        }) as { loop_release_id: string; bee_release_id: number; role: string; reason: string };
-      const relationRow = this.opts.insertLoopBeeRelation(this.db, fullRelation) as { id: number };
-      relationId = relationRow.id;
-
-      // 5. Persist the crystallization_event row with the brief inline
-      const eventInput: CrystallizationEventInput = {
-        trigger: payload.trigger,
-        evidence_brief: brief,
-        evidence_bullets: payload.evidence_bullets ?? [],
-        source_trace_pointers: payload.source_trace_pointers ?? [],
-        evaluator_summary: payload.evaluator_summary ?? '',
-        user_decision_summary: payload.user_decision_summary ?? '',
-        created_loop_release_id: loopReleaseId,
-        created_bee_release_id: beeReleaseId,
-        // updated_* are not set on a CREATE crystallization; they will
-        // be set on future UPDATE crystallizations.
-        lifecycle_status: 'candidate'
-      };
-      const persisted = insertCrystallizationEventRaw(this.db, eventInput, eventId, eventCreatedAt);
-      eventPersistedId = persisted.id;
+    const result = executeCrystallization({
+      db: this.db,
+      opts: this.opts,
+      loopRow,
+      beeRow,
+      relationInputShape,
+      brief,
+      eventId,
+      eventCreatedAt,
+      trigger: payload.trigger,
+      evidenceBullets: payload.evidence_bullets ?? [],
+      sourceTracePointers: payload.source_trace_pointers ?? [],
+      evaluatorSummary: payload.evaluator_summary ?? '',
+      userDecisionSummary: payload.user_decision_summary ?? ''
     });
-
-    try {
-      tx();
-    } catch (err) {
-      // Map known SQLite constraint errors to friendlier codes; raise
-      // CrystallizationIntegrityError so the CLI can render the JSON
-      // envelope.
-      if (err instanceof CrystallizationIntegrityError || err instanceof BriefSectionError) {
-        throw err;
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      throw new CrystallizationIntegrityError(
-        'CRYSTALLIZATION_TX_FAILED',
-        `crystallization transaction failed: ${message}`,
-        [
-          {
-            path: 'tx',
-            message: 'transaction rolled back; verify loop/bee ids are unique and FK targets exist'
-          }
-        ]
-      );
-    }
 
     // Silence the unused-variable lint; the parsed task is the source
     // of truth at the entry boundary.
     void task;
 
     return {
-      loop_release_id: loopReleaseId,
-      bee_release_id: beeReleaseId,
-      loop_bee_relation_id: relationId,
-      crystallization_event_id: eventPersistedId,
+      loop_release_id: loopRow.id,
+      bee_release_id: result.beeReleaseId,
+      loop_bee_relation_id: result.relationId,
+      crystallization_event_id: result.eventPersistedId,
       loop_release_lifecycle_status: 'candidate'
     };
   }
-}
-
-/* ---------------------------------------------------------------------- */
-/* Internal: thin writer that injects the deterministic eventId +         */
-/*           created_at so the crystallization flow can land all rows in  */
-/*           one tx before any non-idempotent residue lands.              */
-/* ---------------------------------------------------------------------- */
-
-function insertCrystallizationEventRaw(
-  db: SqliteDatabase,
-  row: CrystallizationEventInput,
-  id: string,
-  createdAt: string
-): CrystallizationEvent {
-  const persisted = CrystallizationEventSchema.parse({
-    ...row,
-    id,
-    schema_version: CRYSTALLIZATION_SCHEMA_VERSION,
-    created_at: createdAt
-  });
-  const stmt = db.prepare(
-    `INSERT INTO crystallization_event (
-       id, trigger, evidence_brief_json, evidence_bullets_json,
-       source_trace_pointers_json, evaluator_summary,
-       user_decision_summary,
-       created_loop_release_id, updated_loop_release_id,
-       created_bee_release_id, updated_bee_release_id,
-       lifecycle_status, schema_version, created_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
-  stmt.run(
-    persisted.id,
-    persisted.trigger,
-    JSON.stringify(persisted.evidence_brief),
-    JSON.stringify(persisted.evidence_bullets),
-    JSON.stringify(persisted.source_trace_pointers),
-    persisted.evaluator_summary,
-    persisted.user_decision_summary,
-    persisted.created_loop_release_id ?? null,
-    persisted.updated_loop_release_id ?? null,
-    persisted.created_bee_release_id ?? null,
-    persisted.updated_bee_release_id ?? null,
-    persisted.lifecycle_status,
-    persisted.schema_version,
-    persisted.created_at
-  );
-  return persisted;
 }
