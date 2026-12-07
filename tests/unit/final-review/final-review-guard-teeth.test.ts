@@ -308,7 +308,9 @@ describe('guard C teeth — the out-of-band review four attacks (R-B)', () => {
     // visible (the §2.28 amputation). Grew 16 -> 17 on 2026-10-13 with
     // `final-review-evidence-records.ts`, the record builders extracted from
     // `final-review-evidence-collect.ts` — a deliberate module, and the guard
-    // scans it like any other, which is what this arm is for.
-    expect(everyFileBelow(GUARDED_DIR)).toHaveLength(17);
+    // scans it like any other, which is what this arm is for. Grew 17 -> 22 on
+    // 2026-12-07 when `pre-post-diff.ts` was split into five modules; the exact
+    // count is incidental, the rule is that the untouched copy reports nothing.
+    expect(everyFileBelow(GUARDED_DIR)).toHaveLength(22);
   });
 });

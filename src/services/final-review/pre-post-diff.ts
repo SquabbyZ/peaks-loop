@@ -44,343 +44,38 @@
  * reviewer got the answer" a property of the bytes received.
  */
 
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import {
   API_DIFF_ARTIFACT_SEGMENTS,
-  PRE_POST_DIFF_VERDICT_MARKER,
-  PRE_POST_DIFF_NO_DRIFT,
-  PRE_POST_DIFF_ADDITIONS_ONLY,
-  PRE_POST_DIFF_DRIFT_DETECTED,
   type PrePostDiffResult,
   type ProducePrePostDiffOptions
 } from './final-review-contract.js';
+import { buildPrePostDiffArtifact, type ArtifactSurface } from './pre-post-diff-artifact.js';
+import { resolveBaseRef, runGit } from './pre-post-diff-git.js';
+import {
+  collectUntrackedExports,
+  countExportStatements,
+  countTestCases,
+  readFileSets,
+  type ExportEntry
+} from './pre-post-diff-scan.js';
+import {
+  API_SOURCE_GLOBS,
+  EXPORT_LIST_OPEN_RE,
+  extractExportedNames
+} from './pre-post-diff-surface.js';
 
-/** Test-file globs — the single definition both the file count and the case
- *  count use, so the two can never disagree about what a "test file" is. */
-export const TEST_FILE_GLOBS = ['*.test.ts', '*.test.tsx', '*.spec.ts', '*.spec.tsx'] as const;
+// The test/export surface helpers now live in pre-post-diff-surface.ts;
+// re-exported so every name that was importable from this module still is.
+export {
+  API_SOURCE_GLOBS,
+  TEST_FILE_GLOBS,
+  extractExportedNames
+} from './pre-post-diff-surface.js';
 
-/** Source globs for the public-API surface. */
-export const API_SOURCE_GLOBS = ['*.ts', '*.tsx'] as const;
-
-const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx)$/;
-
-/** A `.ts` / `.tsx` file that is not a test file — the file-level source surface. */
-function isSourcePath(path: string): boolean {
-  return /\.(ts|tsx)$/.test(path) && !TEST_FILE_RE.test(path);
-}
-
-/**
- * One `it(` / `test(` declaration per matching LINE — the same unit `git grep -c`
- * counts on the base side. Counting raw matches instead would double-count a
- * line holding two of them, and the two sides of the delta would then disagree
- * about a file neither of them changed.
- *
- * Modifiers count (`it.skip(`, `it.only(`, `test.each(`, `test.concurrent(`…),
- * and they count on BOTH sides — the JS regex and the POSIX ERE below are the
- * same expression. Missing them made a plain rewrite (`it(` -> `test.each(`)
- * read as two deleted cases; a class that is half-counted is worse than a class
- * that is not counted at all.
- *
- * Word-boundary simulation, not `\b`. The JS regex could spell this as `\b`
- * directly, but the POSIX ERE side of the count has to run on macOS too —
- * where `git grep -E` is BSD grep, and BSD grep's POSIX ERE has no `\b`
- * (it is a literal `b`). The two expressions therefore both spell the boundary
- * as `(^|[^A-Za-z0-9_])`: start of line OR a non-word character. The two
- * sides MUST agree, and `git grep -c` counts matched lines (not occurrences)
- * so the extra prefix group does not shift the count.
- *
- * What is deliberately NOT modelled: an occurrence inside a comment or a string
- * literal still matches. That is symmetric — the same expression is evaluated on
- * both sides — so it cancels out of the DELTA, which is the only thing a removal
- * is ever derived from.
- */
-const TEST_CASE_LINE_RE = /(?:^|[^A-Za-z0-9_])(it|test)(\.[A-Za-z]+)*\(/;
-const TEST_CASE_ERE = '(^|[^A-Za-z0-9_])(it|test)(\\.[A-Za-z]+)*\\(';
-/**
- * Column-0 `export` — an export STATEMENT, not a type-checked symbol.
- *
- * Deliberately a literal space rather than a character class: `[ \t]` is a tab
- * in JS and "backslash or t" in POSIX ERE, so a pattern that spells the two
- * differently would make the two sides of the count silently disagree.
- */
-const EXPORT_LINE_RE = /^export /;
-const EXPORT_LINE_ERE = '^export ';
-
-const EXPORT_DECL_RE =
-  /^export\s+(?:declare\s+)?(?:async\s+)?(?:abstract\s+)?(?:function|class|interface|type|enum|const|let|var)\s+([A-Za-z_$][\w$]*)/;
-/**
- * `export type { T }` — a TYPE-ONLY re-export list.
- *
- * It has to be parsed on its own because `EXPORT_LIST_RE` below anchors `{`
- * immediately after `export`, so `export type { T }` matched neither rule and
- * bound NO name — while the inline spelling `export { type T }` was parsed and
- * DID bind `T`. One construct, two spellings, opposite conclusions: the
- * approximation has to pick a direction and hold it. Both spellings now bind
- * `T`: a type-only export IS an export.
- */
-const EXPORT_TYPE_LIST_RE = /^export\s+type\s*\{([^}]*)\}/;
-const EXPORT_LIST_RE = /^export\s*\{([^}]*)\}/;
-const EXPORT_DEFAULT_RE = /^export\s+default\b/;
-/**
- * An `export { … }` list OPENED on this line and closed on a LATER one.
- *
- * `EXPORT_LIST_RE` above requires the closing `}` on the same line, so a block
- * written across several lines matched nothing at all. The miss is ASYMMETRIC,
- * which is what makes it a false-positive source rather than a mere blind spot:
- * reformatting a one-line `export { A, B, C };` into a five-line block left the
- * before side binding three names and the after side binding NONE, so `A`, `B`
- * and `C` were reported REMOVED while all three were still exported. A
- * line-oriented reader cannot see such a block, so the statement is accumulated
- * until the line carrying its closing brace (see the diff loop).
- */
-const EXPORT_LIST_OPEN_RE = /^export\s*(?:type\s*)?\{[^}]*$/;
-
-interface GitRun {
-  readonly ok: boolean;
-  readonly stdout: string;
-  readonly detail: string;
-}
-
-/**
- * Run git read-only. Exit code 1 is `grep`-found-nothing and `merge-base`-no-
- * common-ancestor, which are answers rather than failures — every caller
- * therefore checks the CONTENT it needs (`ok` alone is never enough for a ref).
- */
-function runGit(cwd: string, args: readonly string[]): GitRun {
-  try {
-    const stdout = execFileSync('git', [...args], {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      maxBuffer: 32 * 1024 * 1024,
-      windowsHide: true
-    });
-    return { ok: true, stdout, detail: '' };
-  } catch (error) {
-    const failure = error as {
-      status?: number;
-      stdout?: Buffer | string;
-      stderr?: Buffer | string;
-      message?: string;
-    };
-    const stdout = failure.stdout === undefined ? '' : String(failure.stdout);
-    const stderr = failure.stderr === undefined ? '' : String(failure.stderr);
-    if (failure.status === 1) return { ok: true, stdout, detail: stderr.trim() };
-    return { ok: false, stdout: '', detail: (stderr || failure.message || '').trim() };
-  }
-}
-
-function lines(text: string): readonly string[] {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-}
-
-function isTestPath(path: string): boolean {
-  return TEST_FILE_RE.test(path);
-}
-
-/**
- * The names bound by one `{ ... }` re-export list. The `type` marker is
- * stripped, so `export { type T }` and `export type { T }` agree — see
- * `EXPORT_TYPE_LIST_RE`.
- */
-function namesInExportList(body: string): readonly string[] {
-  return body
-    .split(',')
-    .map((part) => part.replace(/^\s*type\s+/, '').trim())
-    .filter((part) => part.length > 0)
-    .map((part) => {
-      const alias = /\s+as\s+([A-Za-z_$][\w$]*)$/.exec(part);
-      return alias === null ? part : (alias[1] as string);
-    })
-    .filter((name) => /^[A-Za-z_$][\w$]*$/.test(name));
-}
-
-/**
- * The exported NAMES bound by one source line. Approximate by design: the
- * column-0 anchor is what keeps it to top-level declarations, and
- * `export { a as b }` binds `b` (the name importers get).
- */
-export function extractExportedNames(line: string): readonly string[] {
-  if (EXPORT_DEFAULT_RE.test(line)) return ['default'];
-  const typedList = EXPORT_TYPE_LIST_RE.exec(line);
-  if (typedList !== null) return namesInExportList(typedList[1] ?? '');
-  const list = EXPORT_LIST_RE.exec(line);
-  if (list !== null) return namesInExportList(list[1] ?? '');
-  const declaration = EXPORT_DECL_RE.exec(line);
-  return declaration === null ? [] : [declaration[1] as string];
-}
-
-/** Sum of the `N` in `git grep -c`'s `<rev>:<path>:N` / `<path>:N` lines. */
-function sumGrepCounts(stdout: string): number {
-  let total = 0;
-  for (const line of lines(stdout)) {
-    const count = Number.parseInt(line.slice(line.lastIndexOf(':') + 1), 10);
-    if (Number.isInteger(count)) total += count;
-  }
-  return total;
-}
-
-/** Lines of `source` matching `re` — never raw occurrences; see the regexes. */
-function countMatchingLines(source: string, re: RegExp): number {
-  let total = 0;
-  for (const line of source.split(/\r?\n/)) if (re.test(line)) total += 1;
-  return total;
-}
-
-/**
- * Count on the WORKING TREE by reading the files `afterFiles` already lists.
- *
- * This cannot be delegated to `git grep --untracked`: with that flag git greps
- * through its directory walker, and a TRACKED file that also matches
- * `.gitignore` is dropped from the walk without a word. Measured on this repo —
- * `.gitignore` carries `best-practice/`, and `src/services/best-practice/*.ts`
- * is tracked, so `git grep --untracked -- '*.ts'` silently omitted all three of
- * its files while `git grep -- '*.ts'` (index-based) found them. A count that
- * quietly loses files makes a delta that looks like drift.
- */
-function countFilesMatching(repoRoot: string, paths: readonly string[], re: RegExp): number {
-  let total = 0;
-  for (const path of paths) {
-    try {
-      total += countMatchingLines(readFileSync(join(repoRoot, path), 'utf8'), re);
-    } catch {
-      // Unreadable working-tree file: it is already excluded from the file
-      // count by the existence filter, so counting it as 0 is consistent.
-    }
-  }
-  return total;
-}
-
-interface BaseResolution {
-  readonly ok: boolean;
-  readonly ref: string;
-  readonly label: string;
-  readonly reason: string;
-}
-
-/**
- * The baseline. An explicit `--base` wins; otherwise the merge-base with the
- * upstream default branch (the point the current work forked from), and
- * `HEAD~1` only as a last resort for a repo with no upstream.
- *
- * `origin/main` alone was not enough: a repository whose default branch is
- * `master` (still the default `git init` name on many installs), or a
- * `clone --depth 1` that never writes `origin/HEAD`, resolved NOTHING — and
- * with the availability gate in place that means the dimension can never pass
- * for reasons that have nothing to do with the work under review. `origin/master`
- * is therefore tried too, and when every candidate fails the reason names the
- * way out instead of leaving the operator with a silent dead end.
- */
-function resolveBaseRef(repoRoot: string, explicit?: string): BaseResolution {
-  if (explicit !== undefined && explicit.trim() !== '') {
-    const requested = explicit.trim();
-    const resolved = runGit(repoRoot, [
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      `${requested}^{commit}`
-    ]);
-    if (resolved.stdout.trim() !== '') {
-      return { ok: true, ref: resolved.stdout.trim(), label: requested, reason: '' };
-    }
-    return {
-      ok: false,
-      ref: '',
-      label: requested,
-      reason: `the requested --base ref "${requested}" does not resolve to a commit in this repository`
-    };
-  }
-
-  const tried: string[] = [];
-  for (const upstream of ['origin/HEAD', 'origin/main', 'origin/master']) {
-    tried.push(`${upstream} (merge-base)`);
-    const mergeBase = runGit(repoRoot, ['merge-base', 'HEAD', upstream]);
-    if (mergeBase.stdout.trim() !== '') {
-      return { ok: true, ref: mergeBase.stdout.trim(), label: upstream, reason: '' };
-    }
-  }
-
-  tried.push('HEAD~1');
-  const previous = runGit(repoRoot, ['rev-parse', '--verify', '--quiet', 'HEAD~1^{commit}']);
-  if (previous.stdout.trim() !== '') {
-    return { ok: true, ref: previous.stdout.trim(), label: 'HEAD~1', reason: '' };
-  }
-
-  return {
-    ok: false,
-    ref: '',
-    label: '',
-    reason:
-      `no usable base ref: none of ${tried.join(', ')} resolved against HEAD. ` +
-      'Pass an explicit base with --base <ref> (a branch, a tag, or a commit sha) ' +
-      'to compare against the point this work started from'
-  };
-}
-
-/** `  + name (path)` lines, ordered and de-duplicated. */
-function renderNameList(
-  entries: readonly { name: string; path: string }[],
-  sign: '+' | '-'
-): string {
-  const seen = new Set<string>();
-  const rendered: string[] = [];
-  for (const entry of entries) {
-    const line = `  ${sign} ${entry.name} (${entry.path})`;
-    if (seen.has(line)) continue;
-    seen.add(line);
-    rendered.push(line);
-  }
-  return rendered.join('\n');
-}
-
-/** `1→2 (delta +1)` — the shape a reviewer (and a test) can read at a glance. */
-function delta(before: number, after: number): string {
-  const change = after - before;
-  return `${String(before)} -> ${String(after)} (delta ${change >= 0 ? '+' : ''}${String(change)})`;
-}
-
-/**
- * The per-path file lists, rendered by NET direction.
- *
- * A set of removed paths on its own is not a removal: `git mv` produces one
- * removed path and one added path with no net change, and printing
- * "Removed test files (1)" above a verdict that says nothing was removed is the
- * exact contradiction this renderer must not create. The lists therefore follow
- * the net delta, and an offsetting pair is reported for what it is — a path
- * change, not a loss.
- */
-function renderFileList(
-  label: string,
-  added: readonly string[],
-  removed: readonly string[],
-  netDelta: number
-): readonly string[] {
-  const lines: string[] = [];
-  if (netDelta < 0 && removed.length > 0) {
-    lines.push(`Removed ${label} (${String(removed.length)}):`, ...removed.map((p) => `  - ${p}`));
-  }
-  if (netDelta > 0 && added.length > 0) {
-    lines.push(`Added ${label} (${String(added.length)}):`, ...added.map((p) => `  + ${p}`));
-  }
-  if (netDelta === 0 && (added.length > 0 || removed.length > 0)) {
-    lines.push(
-      `${label}: ${String(removed.length)} path(s) gone / ${String(added.length)} new, with NO net change — so this is a path change (a move or a rename), not a removal.`
-    );
-  }
-  return lines;
-}
-
-/**
- * Produce the diff, or say why it could not be produced. Total: it never
- * throws, because a final review must not die on a missing git binary — it
- * must report a dimension it could not assess.
- */
+/** Produce the diff or say why it could not be produced. Total: never throws, so a final review cannot die on a missing git binary. */
 export function producePrePostDiff(opts: ProducePrePostDiffOptions): PrePostDiffResult {
   const absolutePath = join(
     opts.projectRoot,
@@ -454,59 +149,13 @@ export function producePrePostDiff(opts: ProducePrePostDiffOptions): PrePostDiff
     };
   }
 
-  // ---- file sets -----------------------------------------------------------
-  const baseFiles = lines(
-    runGit(repoRoot, ['ls-tree', '-r', '--name-only', '--full-tree', base.ref]).stdout
-  );
-  const trackedFiles = lines(runGit(repoRoot, ['ls-files', '-co', '--exclude-standard']).stdout);
-  const untrackedFiles = lines(
-    runGit(repoRoot, ['ls-files', '--others', '--exclude-standard']).stdout
-  );
-  // `ls-files` lists INDEX entries, and an entry can outlive its file on disk.
-  const afterFiles = trackedFiles.filter((path) => existsSync(join(repoRoot, path)));
+  // ---- file sets and counted surfaces --------------------------------------
+  const fileSets = readFileSets(repoRoot, base.ref);
+  const testCases = countTestCases(repoRoot, base.ref, fileSets);
+  const exportCounts = countExportStatements(repoRoot, base.ref, fileSets.afterFiles);
 
-  const testFilesBefore = baseFiles.filter(isTestPath);
-  const testFilesAfter = afterFiles.filter(isTestPath);
-  const addedTestFiles = testFilesAfter.filter((path) => !baseFiles.includes(path));
-  const removedTestFiles = testFilesBefore.filter((path) => !afterFiles.includes(path));
-
-  // F4 — the SOURCE FILE lists, so a deleted module is visible even when the
-  // counts it would have moved do not move at all: a `.ts` module with no
-  // top-level `export ` line leaves the export count untouched, and a module
-  // with no `it(` leaves the case count untouched, so a deleted file used to
-  // produce four identical counts and a "NO STRUCTURAL DRIFT" that was simply
-  // false. The file lists are the structural fact that does not depend on
-  // either approximation. Test files are excluded here because they have their
-  // own list above — the two surfaces stay disjoint, so one deleted file is
-  // never counted twice.
-  const sourceFilesBefore = baseFiles.filter(isSourcePath);
-  const sourceFilesAfter = afterFiles.filter(isSourcePath);
-  const addedSourceFiles = sourceFilesAfter.filter((path) => !baseFiles.includes(path));
-  const removedSourceFiles = sourceFilesBefore.filter((path) => !afterFiles.includes(path));
-
-  // ---- test surface --------------------------------------------------------
-  // Before: the base TREE (a tree grep cannot hit the ignore-walk trap above).
-  // After: the working tree, read from the files `afterFiles` lists.
-  const testCasesBefore = sumGrepCounts(
-    runGit(repoRoot, ['grep', '-c', '-E', TEST_CASE_ERE, base.ref, '--', ...TEST_FILE_GLOBS]).stdout
-  );
-  const testCasesAfter = countFilesMatching(repoRoot, testFilesAfter, TEST_CASE_LINE_RE);
-
-  // ---- public API surface (changed .ts / .tsx files only) ------------------
-  // The COUNT keeps the `*.ts` / `*.tsx` glob semantics on both sides — the base
-  // side is a `git grep` over the same globs, so it cannot exclude test files
-  // and the working-tree side must not either, or the two sides would count
-  // different file sets. The FILE LISTS (`sourceFiles*`) are the disjoint
-  // non-test surface used for the artifact and the removal rule.
-  const countedSourceAfter = afterFiles.filter((path) => /\.(ts|tsx)$/.test(path));
-  const exportsBefore = sumGrepCounts(
-    runGit(repoRoot, ['grep', '-c', '-E', EXPORT_LINE_ERE, base.ref, '--', ...API_SOURCE_GLOBS])
-      .stdout
-  );
-  const exportsAfter = countFilesMatching(repoRoot, countedSourceAfter, EXPORT_LINE_RE);
-
-  const addedExports: { name: string; path: string }[] = [];
-  const removedExports: { name: string; path: string }[] = [];
+  const addedExports: ExportEntry[] = [];
+  const removedExports: ExportEntry[] = [];
   let currentPath = '';
   const diffText = runGit(repoRoot, [
     'diff',
@@ -584,149 +233,33 @@ export function producePrePostDiff(opts: ProducePrePostDiffOptions): PrePostDiff
     const preexisting = namesRemovedByPath.get(path) ?? new Set<string>();
     for (const name of names) if (!preexisting.has(name)) addedExports.push({ name, path });
   }
-  // Untracked files are invisible to `git diff`, and in this repo's workflow the
-  // slice's new files are exactly the ones still untracked.
-  for (const path of untrackedFiles.filter((path) => /\.(ts|tsx)$/.test(path))) {
-    try {
-      for (const name of readFileSync(join(repoRoot, path), 'utf8')
-        .split(/\r?\n/)
-        .flatMap((line) => extractExportedNames(line))) {
-        addedExports.push({ name, path });
-      }
-    } catch {
-      // Unreadable new file: its exports simply do not appear in the added list.
-    }
-  }
+  addedExports.push(...collectUntrackedExports(repoRoot, fileSets.untrackedFiles));
 
-  // ---- verdict -------------------------------------------------------------
-  const caseDelta = testCasesAfter - testCasesBefore;
-  const testFileDelta = testFilesAfter.length - testFilesBefore.length;
-  const sourceFileDelta = sourceFilesAfter.length - sourceFilesBefore.length;
-  const exportStatementDelta = exportsAfter - exportsBefore;
-
-  // Every entry here is a NET LOSS, and the list is exhaustive over the counted
-  // quantities: a negative delta that has no entry would let the verdict say
-  // "nothing was removed" directly above a count that says otherwise. Two rules
-  // follow from that, and both favour UNDER-reporting:
-  //   - a file that was removed while an equal number was added is a MOVE, not a
-  //     deletion, so the net delta (not the per-path lists) decides;
-  //   - an unresolved name is still a loss (`export {}` binds nothing to name),
-  //     so it is reported as a count rather than dropped.
-  const removals: string[] = [];
-  if (removedExports.length > 0) {
-    removals.push(`${String(removedExports.length)} export name(s)`);
-  } else if (exportStatementDelta < 0) {
-    removals.push(
-      `${String(-exportStatementDelta)} export statement(s) (the removed names could not be resolved — an \`export {}\` list or a deleted module)`
-    );
-  }
-  if (sourceFileDelta < 0) removals.push(`${String(-sourceFileDelta)} source file(s)`);
-  if (testFileDelta < 0) removals.push(`${String(-testFileDelta)} test file(s)`);
-  if (caseDelta < 0) {
-    removals.push(
-      `${String(-caseDelta)} test case declaration line(s) (\`it(\` / \`test(\` — a data-driven rewrite such as \`it.each(\` lowers this line count without losing a case, so confirm it is a loss before treating it as one)`
-    );
-  }
-
-  const changed =
-    addedExports.length +
-    removedExports.length +
-    Math.abs(sourceFileDelta) +
-    Math.abs(testFileDelta) +
-    Math.abs(caseDelta) +
-    Math.abs(exportStatementDelta);
-
-  const verdict =
-    changed === 0
-      ? `${PRE_POST_DIFF_VERDICT_MARKER}${PRE_POST_DIFF_NO_DRIFT} — the test file count, the test case count, the source file count, the top-level export statement count and the export name set are all IDENTICAL before and after.`
-      : removals.length === 0
-        ? `${PRE_POST_DIFF_VERDICT_MARKER}${PRE_POST_DIFF_ADDITIONS_ONLY} — the structural surface grew and nothing was removed; the deltas above are the whole change.`
-        : `${PRE_POST_DIFF_VERDICT_MARKER}${PRE_POST_DIFF_DRIFT_DETECTED} — the following structural removals were detected: ${removals.join('; ')}. A removal is not automatically wrong, but it is exactly the "unintended drift" this dimension exists to catch: judge whether each removal was authorized by the approved scope.`;
-
-  // The verdict is the FIRST thing in the file — above the metadata, the method
-  // notes and the counts — because a consumer may legitimately receive only the
-  // head of it (the per-file evidence cap) and, when it did, the head used to be
-  // a comment block: every truncation deterministically dropped the conclusion,
-  // so a truncated delivery could not be told from "nothing drifted". Putting
-  // the conclusion first makes "the reviewer received the verdict" a fact the
-  // bytes themselves can be asked about, and it costs nothing to read.
-  const content = [
-    '# Pre/post baseline diff — existing-functionality-intact',
-    '#',
-    '## Verdict',
-    verdict,
-    '',
-    "# The verdict above is repeated nowhere: it is the file's conclusion. The method",
-    '# and the raw counts it rests on follow, for a human who wants to check it.',
-    '#',
-    `# Base ref : ${base.label} (${base.ref})`,
-    `# After    : working tree${headSha === '' ? ' (unborn HEAD)' : ` at HEAD ${headSha}`} — uncommitted changes included`,
-    `# Generated: ${new Date().toISOString()}`,
-    '#',
-    '# METHOD — test surface',
-    `#   Test files : the file lists from \`git ls-tree --full-tree <base>\` and`,
-    `#                \`git ls-files -co --exclude-standard\` (working tree, untracked`,
-    `#                files included), matched against ${TEST_FILE_GLOBS.join(', ')}.`,
-    '#   Test cases : declaration lines matching `it(` / `test(`, MODIFIERS INCLUDED',
-    '#                (`it.skip(`, `test.each(`, `test.concurrent(`...) — counted',
-    '#                with `git grep -c` against the base tree, and by reading the',
-    '#                working-tree files with the same expression.',
-    '#',
-    '# METHOD — public API surface (changed .ts / .tsx files only)',
-    '#   Top-level `export` statements (lines anchored at column 0) are counted with',
-    '#   `git grep -c` on both sides. The added/removed NAMES come from the changed',
-    "#   lines of `git diff -U0 <base> -- '*.ts' '*.tsx'`, plus any untracked file",
-    '#   read from disk. The FILE lists below cover non-test `.ts` / `.tsx` files.',
-    '#',
-    '# HONEST BOUNDARY',
-    '#   Export detection is APPROXIMATE — a line-anchored regex, NOT a type checker.',
-    '#   It detects a structural loss (an export that was removed or renamed). It',
-    '#   CANNOT detect a changed signature, a narrowed type, or a behaviour change',
-    '#   inside a function body. `export { a, b }` counts as ONE export statement.',
-    '#   Type-only exports ARE counted, both spellings: `export type { T }` and',
-    '#   `export { type T }` both bind `T`. Read this as a drift DETECTOR, not as',
-    '#   proof that the API is unchanged.',
-    '#   File DELETIONS are visible: a removed test file or a removed non-test',
-    '#   `.ts` / `.tsx` module is reported from the file LISTS, independently of the',
-    '#   counts — which a deleted module can leave unchanged (a module with no',
-    '#   top-level `export ` line has no exports to lose, and no `it(` to lose',
-    '#   either, so all four counts would have stayed identical). A path that was',
-    '#   removed while an equal number of files was added is reported as the NET',
-    '#   change only, so a `git mv` is not read as a deletion.',
-    '#   Test-case counting is a LINE count of `it(` / `test(` declaration lines.',
-    '#   The same expression is evaluated on both sides, so an occurrence inside a',
-    '#   comment or a string literal is counted on BOTH sides and cancels out of the',
-    '#   delta instead of skewing it. A data-driven `*.each(...)` line stands for',
-    '#   many cases: folding several `it(` lines into one `.each(` line lowers the',
-    '#   count without losing a case, so a case-count drop is a signal to inspect,',
-    '#   not proof of a lost test.',
-    '#   IDEMPOTENCE: two runs over the same base differ on exactly one line — the',
-    '#   `Generated:` timestamp above. A wall-clock timestamp is not drift.',
-    '',
-    '## Test surface',
-    `Test files: before ${String(testFilesBefore.length)}, after ${String(testFilesAfter.length)}, delta ${testFilesAfter.length - testFilesBefore.length >= 0 ? '+' : ''}${String(testFilesAfter.length - testFilesBefore.length)}`,
-    `Test cases: before ${String(testCasesBefore)}, after ${String(testCasesAfter)}, delta ${caseDelta >= 0 ? '+' : ''}${String(caseDelta)}`,
-    ...renderFileList('test files', addedTestFiles, removedTestFiles, testFileDelta),
-    '',
-    '## Public API surface (changed .ts / .tsx files only)',
-    `Source files (non-test): before ${String(sourceFilesBefore.length)}, after ${String(sourceFilesAfter.length)}, delta ${sourceFileDelta >= 0 ? '+' : ''}${String(sourceFileDelta)}`,
-    ...renderFileList('source files', addedSourceFiles, removedSourceFiles, sourceFileDelta),
-    `Top-level export statements: before ${String(exportsBefore)}, after ${String(exportsAfter)}, delta ${exportStatementDelta >= 0 ? '+' : ''}${String(exportStatementDelta)}`,
-    ...(addedExports.length === 0
-      ? ['Added exports: none']
-      : [`Added exports (${String(addedExports.length)}):`, renderNameList(addedExports, '+')]),
-    ...(removedExports.length === 0
-      ? ['Removed exports: none']
-      : [
-          `Removed exports (${String(removedExports.length)}):`,
-          renderNameList(removedExports, '-')
-        ]),
-    ''
-  ].join('\n');
+  // ---- artifact ------------------------------------------------------------
+  const surface: ArtifactSurface = {
+    baseLabel: base.label,
+    baseRef: base.ref,
+    headSha,
+    testFilesBefore: fileSets.testFilesBefore,
+    testFilesAfter: fileSets.testFilesAfter,
+    addedTestFiles: fileSets.addedTestFiles,
+    removedTestFiles: fileSets.removedTestFiles,
+    testCasesBefore: testCases.before,
+    testCasesAfter: testCases.after,
+    sourceFilesBefore: fileSets.sourceFilesBefore,
+    sourceFilesAfter: fileSets.sourceFilesAfter,
+    addedSourceFiles: fileSets.addedSourceFiles,
+    removedSourceFiles: fileSets.removedSourceFiles,
+    exportsBefore: exportCounts.before,
+    exportsAfter: exportCounts.after,
+    addedExports,
+    removedExports
+  };
+  const artifact = buildPrePostDiffArtifact(surface);
 
   try {
     mkdirSync(dirname(absolutePath), { recursive: true });
-    writeFileSync(absolutePath, content, 'utf8');
+    writeFileSync(absolutePath, artifact.content, 'utf8');
   } catch (error) {
     return {
       status: 'unavailable',
@@ -737,18 +270,13 @@ export function producePrePostDiff(opts: ProducePrePostDiffOptions): PrePostDiff
     };
   }
 
-  const summary =
-    `Pre/post baseline diff ${base.label} (${base.ref.slice(0, 8)}) -> working tree: ` +
-    `test files ${delta(testFilesBefore.length, testFilesAfter.length)}, ` +
-    `test cases ${delta(testCasesBefore, testCasesAfter)}, ` +
-    `non-test source files ${delta(sourceFilesBefore.length, sourceFilesAfter.length)}, ` +
-    `top-level export statements ${delta(exportsBefore, exportsAfter)}, ` +
-    `+${String(addedExports.length)} / -${String(removedExports.length)} export names. ` +
-    (removals.length === 0
-      ? 'No structural removal detected.'
-      : `Structural removals: ${removals.join('; ')}.`);
-
-  return { status: 'computed', summary, relativePath, absolutePath, content };
+  return {
+    status: 'computed',
+    summary: artifact.summary,
+    relativePath,
+    absolutePath,
+    content: artifact.content
+  };
 }
 
 // The artifact's contract now lives in final-review-contract.ts; re-exported so

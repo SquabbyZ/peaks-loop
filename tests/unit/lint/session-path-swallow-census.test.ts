@@ -92,7 +92,11 @@ async function analyze(source: string, file: string): Promise<readonly Violation
  */
 const SURFACE = [
   'src/services/session/getSessionDir.ts',
-  'src/services/code/auto-compact-lifecycle.ts',
+  // `auto-compact-lifecycle.ts` was split into these modules (2026-12-07); the
+  // swallowing frames moved with the code, so the surface follows them.
+  'src/services/code/auto-compact-lifecycle-event-settle.ts',
+  'src/services/code/auto-compact-lifecycle-publisher.ts',
+  'src/services/code/auto-compact-lifecycle-settle.ts',
   'src/services/code/auto-compact-orchestrator.ts',
   'src/services/compact-statusline/compact-lifecycle-store.ts',
   'src/services/observability/observability-service.ts',
@@ -116,25 +120,25 @@ type Entry = {
  */
 const CENSUS: readonly Entry[] = [
   {
-    file: 'src/services/code/auto-compact-lifecycle.ts',
+    file: 'src/services/code/auto-compact-lifecycle-publisher.ts',
     rule: 'empty-catch',
     frame: 'CompactLifecyclePublisher.write',
     reason: 'an observer is a passive listener; a throwing observer must not change the envelope'
   },
   {
-    file: 'src/services/code/auto-compact-lifecycle.ts',
+    file: 'src/services/code/auto-compact-lifecycle-settle.ts',
     rule: 'empty-catch',
     frame: 'emitLifecycleStage (ex-settleOpenLifecycleRun emit)',
     reason: 'same observer contract as above, on the probe settle path'
   },
   {
-    file: 'src/services/code/auto-compact-lifecycle.ts',
+    file: 'src/services/code/auto-compact-lifecycle-event-settle.ts',
     rule: 'empty-catch',
     frame: 'settleOpenLifecycleRunOnCompactEvent',
     reason: 'same observer contract, on the harness-event settle path'
   },
   {
-    file: 'src/services/code/auto-compact-lifecycle.ts',
+    file: 'src/services/code/auto-compact-lifecycle-event-settle.ts',
     rule: 'catch-return-null',
     frame: 'fillEventSettledMeasurement',
     reason:
@@ -229,7 +233,7 @@ describe('Scenario: behavior — the swallow census on the session-path surface'
     expect(
       nulls,
       `measured catch-return-null files (paste-ready): ${JSON.stringify(nulls)}`
-    ).toEqual(['src/services/code/auto-compact-lifecycle.ts']);
+    ).toEqual(['src/services/code/auto-compact-lifecycle-event-settle.ts']);
   });
 
   it('when scanned, should find NO swallow at all in the frames that resolve a session id', async () => {

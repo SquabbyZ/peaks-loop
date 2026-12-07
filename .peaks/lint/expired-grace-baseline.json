@@ -103,7 +103,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/artifacts/request-artifact-service.ts",
+      "path": "src/services/artifacts/request-artifact-read.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -168,7 +168,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/dispatch/dispatch-record-writer.ts",
+      "path": "src/services/dispatch/dispatch-record-lifecycle.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -184,6 +184,11 @@
     },
     {
       "path": "src/services/doctor/doctor-service/checks/gateguard-conflict.ts",
+      "occurrences": 1,
+      "versions": ["v2.14.0"]
+    },
+    {
+      "path": "src/services/feedback/feedback-not-to-promote.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -248,7 +253,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/rd/rd-service.ts",
+      "path": "src/services/rd/rd-plan-target-areas.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -260,11 +265,6 @@
     {
       "path": "src/services/reviewer/reviewer-service.ts",
       "occurrences": 1,
-      "versions": ["v2.14.0"]
-    },
-    {
-      "path": "src/services/sc/sc-service.ts",
-      "occurrences": 3,
       "versions": ["v2.14.0"]
     },
     {
@@ -283,11 +283,6 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/session/session-manager.ts",
-      "occurrences": 6,
-      "versions": ["v2.14.0"]
-    },
-    {
       "path": "src/services/session/session-resume-service.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
@@ -298,8 +293,13 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/skills/skill-presence-service.ts",
-      "occurrences": 2,
+      "path": "src/services/skills/skill-presence-clearing.ts",
+      "occurrences": 1,
+      "versions": ["v2.14.0"]
+    },
+    {
+      "path": "src/services/skills/skill-presence-session.ts",
+      "occurrences": 1,
       "versions": ["v2.14.0"]
     },
     {
@@ -398,13 +398,18 @@
       "versions": ["v2.14.0"]
     },
     {
+      "path": "src/services/workspace/reconcile-lifecycle.ts",
+      "occurrences": 3,
+      "versions": ["v2.14.0"]
+    },
+    {
       "path": "src/services/workspace/reconcile-migrate.ts",
       "occurrences": 2,
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/workspace/reconcile-service.ts",
-      "occurrences": 3,
+      "path": "src/services/workspace/reconcile-orchestrator.ts",
+      "occurrences": 1,
       "versions": ["v2.14.0"]
     },
     {

@@ -1,5 +1,4 @@
 /**
- *
  * Owns the on-disk format of `.peaks/_sub_agents/<sid>/dispatch-<rid>-<ts>.json`:
  *   - G2: atomic write helper (mkdirSync recursive + tmp + rename) and
  *     R-2 guard (path must live under `.peaks/_sub_agents/<sid>/`).
@@ -20,29 +19,28 @@
  * G6 fields (backward compat) and the G5 schema fields default to
  * `null` / `false` / `'no-execution'` if the file was written by an
  * older peaks build.
+ *
+ * The read path, heartbeat append, lifecycle transitions, and lease release
+ * live in siblings (`dispatch-record-read.ts` / `-heartbeat.ts` /
+ * `-lifecycle.ts` / `-lease.ts`); this module re-exports them so every
+ * existing importer keeps its path.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import {
   assertSafeDispatchRecordPath,
   dispatchRecordPath
 } from '../security/safe-settings-path.js';
-import { withFileLockSync } from 'peaks-loop-shared-channel';
-import { registerActiveDispatch, unregisterActiveDispatch } from './active-dispatch-index.js';
+import { registerActiveDispatch } from './active-dispatch-index.js';
 import { reapStaleQueuedEntries } from './ledger-reaper.js';
-import { isStageLabel, type StageLabel } from './stage-enum.js';
-import { emitLeaseEvent } from '../observability/observability-service.js';
-import { upgradeRecord } from './dispatch-record-upgrade.js';
-import { pickControlFields } from './dispatch-record-control-fields.js';
 import { writeAtomic } from './dispatch-record-atomic-write.js';
-import { MAX_PROMPT_BYTES, MS_PER_DAY, NOTE_MAX_CHARS } from './dispatch-record-types.js';
-import type {
-  AppendHeartbeatInput,
-  DispatchRecord,
-  DispatchRecordStatus,
-  Heartbeat,
-  HeartbeatStatus,
-  LifecycleInput,
-  WriteInitialDispatchInput
+import { readRecord } from './dispatch-record-read.js';
+import { markCompleted } from './dispatch-record-lifecycle.js';
+import { pickControlFields } from './dispatch-record-control-fields.js';
+import {
+  MAX_PROMPT_BYTES,
+  MS_PER_DAY,
+  type DispatchRecord,
+  type WriteInitialDispatchInput
 } from './dispatch-record-types.js';
 
 export type {
@@ -62,7 +60,7 @@ export function writeInitialDispatchRecord(input: WriteInitialDispatchInput): {
   path: string;
   record: DispatchRecord;
 } {
-  const { projectRoot, sessionId, requestId, role, prompt, toolCall, batchId } = input;
+  const { projectRoot, sessionId, requestId, role, prompt, batchId } = input;
   const now = input.now ?? (() => new Date());
   if (prompt.length > MAX_PROMPT_BYTES) {
     const err = new Error(
@@ -75,7 +73,6 @@ export function writeInitialDispatchRecord(input: WriteInitialDispatchInput): {
 
   const path = dispatchRecordPath(projectRoot, sessionId, requestId, now());
   const safePath = assertSafeDispatchRecordPath(path, projectRoot);
-
   const record = { ...buildInitialDispatchRecord(input, now), auditPlan: input.auditPlan ?? null };
   writeAtomic(safePath, record);
   // session's active-dispatches index so a future restart can
@@ -296,455 +293,7 @@ export function isOrphanDispatchRecord(opts: {
   return ageMs > ttlMs;
 }
 
-/** Append a heartbeat (G6). Idempotent on (at, status) — append-only. */
-export function appendHeartbeat(input: AppendHeartbeatInput): {
-  record: DispatchRecord;
-  truncated: boolean;
-} {
-  const { recordPath, status, progress, note } = input;
-  const now = input.now ?? (() => new Date());
-  if (!Number.isInteger(progress) || progress < 0 || progress > 100) {
-    const err = new Error(`progress must be integer 0..100 (got ${progress})`) as Error & {
-      code: string;
-    };
-    err.code = 'INVALID_PROGRESS';
-    throw err;
-  }
-  if (note !== undefined && note.length > NOTE_MAX_CHARS) {
-    const err = new Error(`note must be ≤ 200 chars (got ${note.length})`) as Error & {
-      code: string;
-    };
-    err.code = 'NOTE_TOO_LONG';
-    throw err;
-  }
-
-  const existing = readRecord(recordPath);
-  const entry: Heartbeat = {
-    at: now().toISOString(),
-    status,
-    progress,
-    note: note ?? null
-  };
-
-  const { heartbeats, truncated } = applyTruncation([...existing.heartbeats, entry]);
-  const next: DispatchRecord = {
-    ...existing,
-    heartbeats,
-    lastBeatAt: entry.at,
-    status: mapStatusToAggregate(status, existing.status)
-  };
-  // lock. Without the lock, a heartbeat arriving 100ms before
-  // markCompleted can be silently discarded — the parent's view of the
-  // sub-agent shows "completed" but the last progress update is lost.
-  return withFileLockSync(recordPath, () => {
-    // Re-read under the lock — the file may have been mutated between
-    // our pre-lock `readRecord` above and lock acquisition (heartbeats
-    // and markCompleted share the same record file).
-    const lockedExisting = readRecord(recordPath);
-    const lockedHeartbeats = applyTruncation([...lockedExisting.heartbeats, entry]).heartbeats;
-    const lockedNext: DispatchRecord = {
-      ...lockedExisting,
-      heartbeats: lockedHeartbeats,
-      lastBeatAt: entry.at,
-      status: mapStatusToAggregate(status, lockedExisting.status)
-    };
-    writeAtomic(recordPath, lockedNext);
-    // Recompute truncated flag from the locked-read result so the
-    // caller sees the actual post-lock truncation state.
-    return {
-      record: lockedNext,
-      truncated: lockedHeartbeats.length < lockedExisting.heartbeats.length + 1
-    };
-  });
-}
-
-/** Apply truncation: keep most recent 100, mark truncated flag. */
-export function applyTruncation(entries: readonly Heartbeat[]): {
-  heartbeats: Heartbeat[];
-  truncated: boolean;
-} {
-  if (entries.length <= 100) {
-    return { heartbeats: [...entries], truncated: false };
-  }
-  return { heartbeats: entries.slice(-100), truncated: true };
-}
-
-function mapStatusToAggregate(
-  latest: HeartbeatStatus,
-  current: DispatchRecordStatus
-): DispatchRecordStatus {
-  // 'stale' is a poller-driven warning and must not be overwritten by
-  // a normal heartbeat that arrives after the stale flag was set.
-  if (current === 'stale') {
-    return 'stale';
-  }
-  return latest;
-}
-
-/**
- * auto-release for the lease owned by a dispatch. Called from
- * `markCompleted` (terminal status) and from the heartbeat CLI
- * (`--status done`).
- *
- * Design:
- * - The release subprocess is spawned ASYNC and detached. The
- *   finalize-time caller (heartbeat / share / dispatch reducer)
- *   does NOT await it; the caller's job is to record the
- *   finalization, not to wait for the lease cleanup.
- * - Failures are swallowed (best-effort, same as `git worktree
- *   remove` inside `peaks worktree release` itself). The next
- *   `peaks worktree gc` pass is the safety net.
- * - Idempotent: re-calling with the same leaseId is a no-op on
- *   the release side (the CLI refuses to re-release an already-
- *   released lease; see Part 1 release command).
- * - The leaseId MUST be 16-hex (same regex the gate uses). Any
- *   other value is silently ignored — we never shell out to
- *   `peaks worktree release` with attacker-controlled input.
- */
-export function tryAutoReleaseLease(args: {
-  projectRoot: string;
-  sessionId: string;
-  leaseId: string;
-  /** Best-effort logging hook (e.g. logger.writeLogEntry). Returns null on failure. */
-  logger?: (line: string) => void;
-}): void {
-  if (typeof args.leaseId !== 'string' || !/^[a-f0-9]{16}$/.test(args.leaseId)) {
-    return;
-  }
-  if (typeof args.projectRoot !== 'string' || args.projectRoot.length === 0) {
-    return;
-  }
-  // Spawn detached. The CLI itself runs `git worktree remove` and
-  // marks the lease released; we trust its at-least-once semantics.
-  // `node:child_process` is loaded via dynamic import so this module
-  // remains ESM-compatible (the compiled heartbeat CLI throws
-  // `require is not defined` if we use `require` here).
-  void spawnLeaseReleaseChild(args);
-  // NB: we deliberately do NOT log per-call here — every heartbeat
-  // that reports done in a busy session would otherwise spam the
-  // log. The release CLI itself emits a structured envelope on
-  // success; that's the audit record.
-  if (args.logger !== undefined) {
-    args.logger(`peaks.worktree.autoRelease leaseId=${args.leaseId} sessionId=${args.sessionId}`);
-  }
-}
-
-/**
- * Spawn the detached `peaks worktree release` subprocess.
- * PRD-002b slice 6: extracted from `tryAutoReleaseLease` so the
- * public wrapper stays under the `max-lines-per-function: 50`
- * ESLint ceiling. Behavior is byte-identical to the previous
- * inline IIFE.
- */
-async function spawnLeaseReleaseChild(args: {
-  projectRoot: string;
-  sessionId: string;
-  leaseId: string;
-}): Promise<void> {
-  let spawned = false;
-  try {
-    const cp = await import('node:child_process');
-    const child = cp.spawn(
-      process.execPath,
-      [
-        process.argv[1] ?? '',
-        'worktree',
-        'release',
-        '--lease-id',
-        args.leaseId,
-        '--project',
-        args.projectRoot,
-        '--session',
-        args.sessionId,
-        '--json'
-      ],
-      // `pipe` rather than `ignore` so a spawn failure (e.g. ENOENT
-      // on process.argv[1] in a test) shows up on stderr instead
-      // of vanishing into the void. The release CLI is short-lived
-      // so buffering is irrelevant.
-      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: true }
-    );
-    spawned = true;
-    if (process.env.PEAKS_WORKTREE_LEASE_DEBUG) {
-      child.stderr?.on('data', (d: Buffer) =>
-        process.stderr.write(`[release] ${d.toString('utf8')}`)
-      );
-      child.stdout?.on('data', (d: Buffer) =>
-        process.stderr.write(`[release] ${d.toString('utf8')}`)
-      );
-      child.on('error', (e) => process.stderr.write(`[release error] ${e.message}\n`));
-      child.on('exit', (code) => process.stderr.write(`[release exit] code=${code}\n`));
-    } else {
-      child.stderr?.on('data', () => {
-        /* drain */
-      });
-      child.stdout?.on('data', () => {
-        /* drain */
-      });
-      child.on('error', () => {
-        /* detached best-effort */
-      });
-    }
-    child.unref();
-  } catch (e) {
-    // auto-release failures to the observability stream so the
-    // dashboard can alert. The spawn-attempt itself threw (not
-    // a child-process exit-code failure — those are not
-    // catchable from the parent because the child is detached
-    // and unref'd). emitLeaseEvent is fire-and-forget; it
-    // returns a result we don't inspect.
-    emitLeaseEvent({
-      sessionId: args.sessionId,
-      projectRoot: args.projectRoot,
-      kind: 'autoRelease-failed',
-      leaseId: args.leaseId,
-      reason: (e as Error).message
-    });
-  }
-  if (spawned) {
-    // Record the success path. Idempotent with the manual
-    // `peaks worktree release` metric — the release CLI itself
-    // emits a 'release' event when it runs and lands. Two
-    // events for one logical release is acceptable; the
-    // dashboard can dedup or count both under
-    // lease.autoRelease.count.
-    emitLeaseEvent({
-      sessionId: args.sessionId,
-      projectRoot: args.projectRoot,
-      kind: 'autoRelease',
-      leaseId: args.leaseId
-    });
-  }
-}
-
-/** Mark a record as completed (success / failed / cancelled / no-execution). */
-export function markCompleted(input: LifecycleInput): { record: DispatchRecord } {
-  // heartbeat arriving just before markCompleted is preserved in the
-  // final record.
-  const result = withFileLockSync(input.recordPath, () => {
-    const existing = readRecord(input.recordPath);
-    const next: DispatchRecord = {
-      ...existing,
-      completedAt: (input.now ?? (() => new Date()))().toISOString(),
-      outcome: input.outcome,
-      status: input.status,
-      artifactPaths: input.artifactPaths ?? existing.artifactPaths
-    };
-    writeAtomic(input.recordPath, next);
-    return { record: next };
-  });
-  // Slice 4.0.8 RD §4 D4c: after validating the artifact/envelope
-  // association with `dispatchRef`, automatically transition the
-  // bound graph node to `envelope-received` with
-  // `ackStatus=pending`. This is the auto-transition the parent
-  // ack protocol relies on — the canonical dispatch chain is
-  // `prepare -> dispatched -> running -> envelope-received -> consumed-by-parent`.
-  // The transition runs through `workflow-node-lifecycle.writeEnvelope`
-  // so the same typed error contract (PEAKS_ENVELOPE_GRAPH_MISMATCH,
-  // PEAKS_GRAPH_REF_BROKEN, etc.) is reused. Failures are swallowed
-  // (best-effort; the dispatch record itself is the source of truth
-  // and the transition is observable through the graph store).
-  if (
-    result.record.workflowId !== null &&
-    result.record.graphNodeId !== null &&
-    result.record.graphRef !== null
-  ) {
-    scheduleGraphEnvelopeTransition(input, result.record);
-  }
-  // index. Best-effort (the on-disk record is the source of truth);
-  // we only attempt the update when the trusted projectRoot is
-  // available so a malicious recordPath cannot redirect the index
-  // write (audit-3rd #1 anti-pattern).
-  if (typeof input.projectRoot === 'string' && input.projectRoot.length > 0) {
-    try {
-      unregisterActiveDispatch({
-        projectRoot: input.projectRoot,
-        sessionId: result.record.sessionId,
-        recordPath: input.recordPath,
-        status: input.status
-      });
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-      /* best-effort */
-    }
-  }
-  // lease release. The terminal status (done/failed/cancelled/
-  // no-execution) means the sub-agent is no longer using the
-  // worktree; auto-release closes the loop. The release is detached
-  // and best-effort; a crash here cannot roll back the markCompleted
-  // write (we already returned from the lock). The next gc pass is
-  // the safety net.
-  if (
-    result.record.leaseId !== null &&
-    typeof input.projectRoot === 'string' &&
-    input.projectRoot.length > 0
-  ) {
-    try {
-      tryAutoReleaseLease({
-        projectRoot: input.projectRoot,
-        sessionId: result.record.sessionId,
-        leaseId: result.record.leaseId
-      });
-    } catch {
-      // best-effort; release is async anyway
-      /* swallow */
-    }
-  }
-  return result;
-}
-
-/**
- * Schedule a detached graph-envelope transition for a completed dispatch.
- * PRD-002b slice 6: extracted from `markCompleted` to keep that function
- * under the `max-lines-per-function: 50` ESLint ceiling. Behavior is
- * byte-identical to the previous inline block:
- *   - skip when graph binding fields are all non-null on the record;
- *   - dynamic ESM import the lifecycle + store modules (not on hot path);
- *   - best-effort; failures swallowed so the dispatch record write is
- *     load-bearing and the next CLI call can observe the transition.
- */
-function scheduleGraphEnvelopeTransition(input: LifecycleInput, record: DispatchRecord): void {
-  try {
-    // Lazy ESM dynamic import: the graph lifecycle service is not
-    // on the dispatch hot path; it would be wasteful to import it
-    // for non-graph-bound dispatches. ESM dynamic import returns
-    // a promise; we do not await (best-effort) — the dispatch
-    // record write is the load-bearing artifact, and the graph
-    // node transition is observable to the next CLI call.
-    void (async () => {
-      try {
-        const lifecycleMod = await import('../workflow/workflow-node-lifecycle.js');
-        const storeMod = await import('../workflow/workflow-graph-store.js');
-        const sessionRoot = (() => {
-          try {
-            return storeMod.graphPathFor({
-              projectRoot: input.projectRoot ?? '',
-              sessionId: record.sessionId,
-              graphRef: record.graphRef ?? '',
-              workflowId: record.workflowId ?? ''
-            });
-          } catch {
-            return null;
-          }
-        })();
-        if (sessionRoot === null) return;
-        const graph = storeMod.readGraph({
-          projectRoot: input.projectRoot ?? '',
-          sessionId: record.sessionId,
-          graphRef: record.graphRef ?? '',
-          workflowId: record.workflowId ?? ''
-        });
-        const node = graph.nodes.find((n) => n.id === record.graphNodeId);
-        if (node === undefined) return;
-        // Use the dispatch record's path as the dispatchRef. The
-        // record itself is the load-bearing artifact; the
-        // graph-node transition is a derived side-effect.
-        const dispatchRef = input.recordPath;
-        lifecycleMod.writeEnvelope({
-          graphNode: node,
-          dispatchRef,
-          envelopeDispatchRef: dispatchRef
-        });
-      } catch {
-        /* best-effort graph transition */
-      }
-    })();
-  } catch {
-    /* best-effort */
-  }
-}
-
-/** Mark a record as disposed (reducer ran). */
-export function markDisposed(
-  recordPath: string,
-  now: () => Date = () => new Date()
-): { record: DispatchRecord } {
-  // Lock + re-read (see markCompleted).
-  return withFileLockSync(recordPath, () => {
-    const existing = readRecord(recordPath);
-    const next: DispatchRecord = {
-      ...existing,
-      disposed: true,
-      disposedAt: now().toISOString()
-    };
-    writeAtomic(recordPath, next);
-    return { record: next };
-  });
-}
-
-/**
- * the record's `stage` field. Rejects unknown values with
- * `INVALID_STAGE`; the LLM-side runner surfaces the error so the
- * sub-agent can pick from the bounded enum in ./stage-enum.ts.
- *
- * Atomic via the same `withFileLockSync` lock as `appendHeartbeat` /
- * `markCompleted`. `null` is a valid argument ("clear the stage")
- * but unknown strings are not.
- */
-export function setStage(input: {
-  recordPath: string;
-  stage: StageLabel | null;
-  now?: () => Date;
-}): { record: DispatchRecord } {
-  if (input.stage !== null && !isStageLabel(input.stage)) {
-    const err = new Error(
-      `stage must be one of the bounded stage labels (got: ${JSON.stringify(input.stage)})`
-    ) as Error & { code: string };
-    err.code = 'INVALID_STAGE';
-    throw err;
-  }
-  return withFileLockSync(input.recordPath, () => {
-    const existing = readRecord(input.recordPath);
-    const next: DispatchRecord = {
-      ...existing,
-      stage: input.stage
-    };
-    writeAtomic(input.recordPath, next);
-    return { record: next };
-  });
-}
-
-/**
- * Read a dispatch record with backward-compat defaults. Old records
- * missing G5 / G6 fields are upgraded on read (no error, no overwrite).
- */
-export function readRecord(recordPath: string): DispatchRecord {
-  if (!existsSync(recordPath)) {
-    const err = new Error(`Dispatch record not found: ${recordPath}`) as Error & {
-      code: string;
-      path: string;
-    };
-    err.code = 'RECORD_NOT_FOUND';
-    (err as unknown as { path: string }).path = recordPath;
-    throw err;
-  }
-  const raw = readFileSync(recordPath, 'utf8');
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (error: unknown) {
-    const err = new Error(`Invalid dispatch record JSON: ${(error as Error).message}`) as Error & {
-      code: string;
-    };
-    err.code = 'INVALID_RECORD_JSON';
-    throw err;
-  }
-  return upgradeRecord(parsed);
-}
-
-/** Read multiple records from a list of paths. Tolerates missing files. */
-export function readRecords(paths: readonly string[]): DispatchRecord[] {
-  const out: DispatchRecord[] = [];
-  for (const p of paths) {
-    try {
-      out.push(readRecord(p));
-    } catch (error: unknown) {
-      const code = (error as { code?: string }).code;
-      if (code === 'RECORD_NOT_FOUND') {
-        continue;
-      }
-      throw error;
-    }
-  }
-  return out;
-}
+export { appendHeartbeat, applyTruncation } from './dispatch-record-heartbeat.js';
+export { markCompleted, markDisposed, setStage } from './dispatch-record-lifecycle.js';
+export { tryAutoReleaseLease } from './dispatch-record-lease.js';
+export { readRecord, readRecords } from './dispatch-record-read.js';

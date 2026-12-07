@@ -182,7 +182,7 @@ describe('spawn hygiene — `windowsHide: true` on every child_process call site
         ['value + type in one import', 'src/services/codegraph/codegraph-process-runner.ts'],
         ['CJS `require` destructuring', 'src/services/workflow/workflow-skip-service.ts'],
         ['dynamic `await import` destructuring', 'src/cli/commands/loop-commands.ts'],
-        ['dynamic `await import` namespace', 'src/services/dispatch/dispatch-record-writer.ts'],
+        ['dynamic `await import` namespace', 'src/services/dispatch/dispatch-record-lease.ts'],
         ['same-file alias (`deps.spawnFn ?? spawn`)', 'src/cli/commands/test-commands.ts']
       ];
       const missed = shapes.filter(([, file]) => !SCAN.protectedFiles.includes(file));

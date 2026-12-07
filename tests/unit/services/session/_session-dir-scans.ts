@@ -31,7 +31,13 @@ export const ALLOWED_LEGACY_READ_PATHS: ReadonlyArray<string> = [
   // Intentional legacy read, top-level probe of a 3-umbrella search
   // (`.peaks/<sid>`, `.peaks/retrospective/<sid>`, `.peaks/_dogfood/<sid>`).
   // The other two umbrellas are separate trees, not the session workspace.
-  'src/services/sc/sc-service.ts',
+  // Moved here from `sc-service.ts` when the session resolver split out.
+  'src/services/sc/sc-service-session-resolver.ts',
+  // Intentional legacy read: the migration's SOURCE path. `context.peaksRoot`
+  // is the `.peaks` root, so `join(context.peaksRoot, sessionId)` is exactly
+  // the pre-F3 `.peaks/<sid>` directory a migration moves FROM — the same shape
+  // `reconcile-migrate.ts` records below, split out of `migrate-service.ts`.
+  'src/services/workspace/migrate-runtime.ts',
   // Intentional legacy read: `legacyMisplacedQaDir` is the pre-1.3.0
   // `.peaks/<sessionId>/qa/` fallback, tagged `'legacy'` so Gate C can warn.
   'src/services/workflow/artifact-paths.ts',
