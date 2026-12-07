@@ -8,9 +8,14 @@
  * as informational (fresh clone, not broken) so the check does not
  * flip the summary to red on a clean checkout.
  *
- * IMPORTANT: the on-disk path is `dist/shared/version.js` (NOT
- * `dist/src/shared/version.js`) because `tsconfig.build.json#rootDir
- * = "src"` trims the `src/` segment from emitted output.
+ * IMPORTANT: `CLI_VERSION` now ships from the workspace package
+ * `peaks-loop-shared`, so the built value lives at
+ * `packages/peaks-loop-shared/dist/version.js` (source:
+ * `packages/peaks-loop-shared/src/version.ts`). A linked install also
+ * exposes the same file through
+ * `node_modules/peaks-loop-shared/dist/version.js`, which is the
+ * fallback the reader tries when the workspace copy is absent. The old
+ * root-level `dist/shared/version.js` is never emitted.
  *
  * The pure compare helper is exported as `compareDistVersion` so
  * tests can drive the filesystem reads without monkey-patching
@@ -63,14 +68,24 @@ function safeRead(reader: () => string | null): string | null {
   }
 }
 
+const SHARED_DIST_VERSION_PATHS = [
+  join('packages', 'peaks-loop-shared', 'dist', 'version.js'),
+  join('node_modules', 'peaks-loop-shared', 'dist', 'version.js')
+] as const;
+
 function defaultDistVersionReader(projectRoot: string): string | null {
-  const distPath = join(projectRoot, 'dist', 'shared', 'version.js');
-  if (!existsSync(distPath)) {
-    return null;
+  for (const relativePath of SHARED_DIST_VERSION_PATHS) {
+    const distPath = join(projectRoot, relativePath);
+    if (!existsSync(distPath)) {
+      continue;
+    }
+    const body = readFileSync(distPath, 'utf8');
+    const match = /export\s+const\s+CLI_VERSION\s*=\s*["']([^"']+)["']/.exec(body);
+    if (match?.[1] !== undefined) {
+      return match[1];
+    }
   }
-  const body = readFileSync(distPath, 'utf8');
-  const match = /export\s+const\s+CLI_VERSION\s*=\s*["']([^"']+)["']/.exec(body);
-  return match?.[1] ?? null;
+  return null;
 }
 
 function defaultSourceVersionReader(projectRoot: string): string | null {
@@ -100,7 +115,7 @@ function run({ options, projectRootResolver }: DoctorContext): readonly DoctorCh
         {
           id: 'build:dist-version-matches-source',
           ok: true,
-          message: `dist/ is not present; run \`pnpm build\` to populate dist/shared/version.js (source version ${result.source})`
+          message: `dist/ is not present; run \`pnpm build\` to populate packages/peaks-loop-shared/dist/version.js (source version ${result.source})`
         }
       ];
     }
@@ -109,7 +124,7 @@ function run({ options, projectRootResolver }: DoctorContext): readonly DoctorCh
         {
           id: 'build:dist-version-matches-source',
           ok: true,
-          message: `dist/shared/version.js ships CLI_VERSION ${result.dist} matching source ${result.source}`
+          message: `packages/peaks-loop-shared/dist/version.js ships CLI_VERSION ${result.dist} matching source ${result.source}`
         }
       ];
     }
@@ -117,7 +132,7 @@ function run({ options, projectRootResolver }: DoctorContext): readonly DoctorCh
       {
         id: 'build:dist-version-matches-source',
         ok: false,
-        message: `dist/shared/version.js ships CLI_VERSION ${result.dist} but source ${result.source} is in src/shared/version.ts; run \`pnpm build\` to refresh dist/`
+        message: `packages/peaks-loop-shared/dist/version.js ships CLI_VERSION ${result.dist} but source ${result.source} is in packages/peaks-loop-shared/src/version.ts; run \`pnpm build\` to refresh dist/`
       }
     ];
   } catch (error) {

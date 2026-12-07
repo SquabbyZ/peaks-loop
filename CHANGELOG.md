@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.0.15 — 2026-12-07
+
+**版本级别**：**patch**（修复 `peaks doctor` 的一条过期检查）。
+
+- **`build:dist-version-matches-source` 不再误报 "dist/ is not present"**：该检查仍去读 `dist/shared/version.js`，但 `CLI_VERSION` 早已随 workspace 包发布（`packages/peaks-loop-shared/dist/version.js`，代码里以 `peaks-loop-shared/version` 导入），所以每次 build 成功后它仍显示 dist 缺失。现在按真实路径顺序读取（workspace 包优先、node_modules 兜底），消息也改为指向真实文件；真正未见 dist 时仍是 informational 的 ok，版本不匹配仍是 fail。
+- 新增 10 个针对性测试（workspace/node_modules 两条路径、优先级、缺失、版本不匹配、row 形状与消息）；`peaks doctor` 实测 101 passed / 0 failed / 1 warning。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.119、peaks-loop-mut 0.1.133、peaks-loop-shared 0.0.168、peaks-loop-shared-channel 0.0.136、peaks-loop-workspace-runtime 0.0.53。
+
 ## 5.0.14 — 2026-12-07
 
 **版本级别**：**patch**（清零被容忍的 ESLint error；不改变产品行为）。
