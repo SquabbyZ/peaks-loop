@@ -100,14 +100,14 @@ function only(checkList: readonly DoctorCheck[]): DoctorCheck {
 describe('(behavior) compareDistVersion resolves the shared package dist', () => {
   it('when the workspace package dist exists, should read it and match source', () => {
     // given: a project whose built shared package holds the source version
+    // when: the comparison runs
+    // then: the dist is readable, matches, and carries the version
     const root = makeTempRoot('workspace');
     writeSourcePackageJson(root);
     writeDistVersion(root, WORKSPACE_DIST, SOURCE_VERSION);
 
-    // when: the comparison runs
     const result = compareDistVersion({ projectRoot: root });
 
-    // then: the dist is readable, matches, and carries the version
     expect(result).toEqual({
       dist: SOURCE_VERSION,
       source: SOURCE_VERSION,
@@ -118,14 +118,14 @@ describe('(behavior) compareDistVersion resolves the shared package dist', () =>
 
   it('when only the node_modules link exists, should fall back to it and match', () => {
     // given: a linked install with no workspace build
+    // when: the comparison runs
+    // then: the fallback path is read and matches
     const root = makeTempRoot('linked');
     writeSourcePackageJson(root);
     writeDistVersion(root, LINKED_DIST, SOURCE_VERSION);
 
-    // when: the comparison runs
     const result = compareDistVersion({ projectRoot: root });
 
-    // then: the fallback path is read and matches
     expect(result.match).toBe(true);
     expect(result.distReadable).toBe(true);
     expect(result.dist).toBe(SOURCE_VERSION);
@@ -133,28 +133,28 @@ describe('(behavior) compareDistVersion resolves the shared package dist', () =>
 
   it('when both paths exist, should prefer the workspace package copy', () => {
     // given: a workspace copy and a linked copy that disagree
+    // when: the comparison runs
+    // then: the workspace copy wins and matches
     const root = makeTempRoot('precedence');
     writeSourcePackageJson(root);
     writeDistVersion(root, WORKSPACE_DIST, SOURCE_VERSION);
     writeDistVersion(root, LINKED_DIST, '0.0.1');
 
-    // when: the comparison runs
     const result = compareDistVersion({ projectRoot: root });
 
-    // then: the workspace copy wins and matches
     expect(result.dist).toBe(SOURCE_VERSION);
     expect(result.match).toBe(true);
   });
 
   it('when neither path exists, should report the dist as unreadable', () => {
     // given: a fresh clone with no build output
+    // when: the comparison runs
+    // then: dist is absent, so the informational state applies
     const root = makeTempRoot('absent');
     writeSourcePackageJson(root);
 
-    // when: the comparison runs
     const result = compareDistVersion({ projectRoot: root });
 
-    // then: dist is absent, so the informational state applies
     expect(result).toEqual({
       dist: null,
       source: SOURCE_VERSION,
@@ -165,14 +165,14 @@ describe('(behavior) compareDistVersion resolves the shared package dist', () =>
 
   it('when the shared package dist is stale, should report a mismatch', () => {
     // given: a built version that is behind the source package.json
+    // when: the comparison runs
+    // then: the dist is readable but does not match
     const root = makeTempRoot('stale');
     writeSourcePackageJson(root);
     writeDistVersion(root, WORKSPACE_DIST, '5.0.13');
 
-    // when: the comparison runs
     const result = compareDistVersion({ projectRoot: root });
 
-    // then: the dist is readable but does not match
     expect(result.distReadable).toBe(true);
     expect(result.match).toBe(false);
   });
@@ -181,14 +181,14 @@ describe('(behavior) compareDistVersion resolves the shared package dist', () =>
 describe('(render) dist-source-version row shape', () => {
   it('when the check runs, should emit exactly one row with the build id', () => {
     // given: a project with a matching workspace build
+    // when: the check runs
+    // then: exactly one row is emitted with the expected id
     const root = makeTempRoot('render');
     writeSourcePackageJson(root);
     writeDistVersion(root, WORKSPACE_DIST, SOURCE_VERSION);
 
-    // when: the check runs
     const rows = runCheck(root);
 
-    // then: exactly one row is emitted with the expected id
     expect(rows).toHaveLength(1);
     expect(only(rows).id).toBe('build:dist-version-matches-source');
   });
@@ -197,12 +197,12 @@ describe('(render) dist-source-version row shape', () => {
 describe('(a11y) dist-source-version messages', () => {
   it('when dist is absent, should stay informational and name the real path', () => {
     // given: a fresh clone
+    // when: the check runs
+    // then: it is not red, and the remedy names the shared package dist
     const root = makeTempRoot('absent-message');
 
-    // when: the check runs
     const row = only(runCheck(root));
 
-    // then: it is not red, and the remedy names the shared package dist
     expect(row.ok).toBe(true);
     expect(row.message).toContain(REAL_PATH);
     expect(row.message).not.toContain('dist/shared/version.js');
@@ -210,14 +210,14 @@ describe('(a11y) dist-source-version messages', () => {
 
   it('when dist matches, should say the shared package ships the version', () => {
     // given: a matching workspace build
+    // when: the check runs
+    // then: the pass row names the path and the version
     const root = makeTempRoot('match-message');
     writeSourcePackageJson(root);
     writeDistVersion(root, WORKSPACE_DIST, SOURCE_VERSION);
 
-    // when: the check runs
     const row = only(runCheck(root));
 
-    // then: the pass row names the path and the version
     expect(row.ok).toBe(true);
     expect(row.message).toContain(REAL_PATH);
     expect(row.message).toContain(SOURCE_VERSION);
@@ -225,14 +225,14 @@ describe('(a11y) dist-source-version messages', () => {
 
   it('when dist is stale, should fail and point at the shared package source', () => {
     // given: a stale workspace build
+    // when: the check runs
+    // then: the red row names both the built path and the source file
     const root = makeTempRoot('stale-message');
     writeSourcePackageJson(root);
     writeDistVersion(root, WORKSPACE_DIST, '5.0.13');
 
-    // when: the check runs
     const row = only(runCheck(root));
 
-    // then: the red row names both the built path and the source file
     expect(row.ok).toBe(false);
     expect(row.message).toContain(REAL_PATH);
     expect(row.message).toContain('packages/peaks-loop-shared/src/version.ts');
@@ -243,9 +243,9 @@ describe('(integration) dist-source-version filesystem boundary', () => {
   it('when the project root cannot be resolved, should stay informational', () => {
     // given: a context whose resolver returns no root
     // when: the check runs
+    // then: no filesystem read happens and the row is not red
     const row = only(runCheck(null));
 
-    // then: no filesystem read happens and the row is not red
     expect(row.ok).toBe(true);
     expect(row.message).toContain(REAL_PATH);
   });

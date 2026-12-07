@@ -46,7 +46,7 @@ const SESSION_ID = 'rid-532-applied-criteria';
  * record write; under Stryker's sandbox that occasionally crosses vitest's 5 s
  * default. The budget is a guard on harness latency, not on the assertion.
  */
-const DISPATCH_TEST_TIMEOUT_MS = 15_000;
+const DISPATCH_TEST_TIMEOUT_MS = 30_000;
 
 let project: string;
 
