@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.0.9 — 2026-12-07
+
+**版本级别**：**patch**（债务削减；内部模块拆分，公共 API 与行为不变）。
+
+- **拆分 25 个最大的 `src/**` 超帽文件**：每个都变成同目录内聚模块 + re-export 入口，25 个原文件 → 155 个文件，每个 ≤300 原始行。所有原有导出保持不变，外部 importer 零改动；行为、错误码、消息与顺序不变。
+- **census**：超帽 76 → **51** 文件，多余行 20,991 → **10,369**（-10,622）。gate baseline 只降不升：ESLint findings 1,655 → 1,449、errors 544 → 467、silent-warning 43/59 → 41/56、narrative 21 → 20。
+- 8 个仍按旧文件布局断言的集成不变量（动态 import 形态、final-review 拷贝计数、session-path swallow census、expired-grace rows、session-dir allow-list）改指向拆分后的文件，未删除或弱化任何断言；expired-grace 总数 129 → 122。
+- 剩余 51 个 `src/**` 超帽文件留给 5.0.10 / 5.0.11。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.113、peaks-loop-mut 0.1.127、peaks-loop-shared 0.0.162、peaks-loop-shared-channel 0.0.130、peaks-loop-workspace-runtime 0.0.47。
+
 ## 5.0.8 — 2026-12-07
 
 **版本级别**：**patch**（债务削减；只改测试与脚本，不改产品源码）。
