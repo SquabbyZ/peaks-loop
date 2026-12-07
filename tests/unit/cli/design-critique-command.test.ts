@@ -81,6 +81,7 @@ type Envelope = {
     directions: unknown[];
     images: Array<{ width: number; height: number }>;
     measured: unknown;
+    fidelity: { status: string } | null;
     visualBefore: string | null;
     visualAfter: string | null;
     reportPath: string;
@@ -98,6 +99,7 @@ describe('Scenario: render — the registered command and the success envelope',
     expect(help).toContain('--screenshots <paths>');
     expect(help).toContain('--review <json>');
     expect(help).toContain('--url <url>');
+    expect(help).toContain('--design <png>');
     expect(help).toContain('--before <path>');
     expect(help).toContain('--after <path>');
     expect(help).toContain('--out <path>');

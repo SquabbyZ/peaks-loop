@@ -266,6 +266,16 @@ critique protocol in `../peaks-design/references/design-critique.md`:
   re-screenshots and re-scores.
 - It is advisory. **STOP before any commit**; never commit runtime screenshots.
 
+## Fidelity diff (fast lane)
+
+When a design draft exists and this window built or polished the page, a measured pixel
+diff is the quickest honest check of how close the build is. Use the same rules as the
+governance lane — read `../peaks-design/references/fidelity-diff.md` — and run
+`peaks design diff` (or `peaks design critique --design <png> --url <url>`) on the
+person's behalf; never hand them the command. The verdict is advisory, the hotspot grid
+points at the fix, and the pixel section never changes the judged critique score. It is a
+read: no source is touched.
+
 ## Per-route parallel read-only audit
 
 When the check spans two or more routes (the page plus a redirect target, or a shared shell

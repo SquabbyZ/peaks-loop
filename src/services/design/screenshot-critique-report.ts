@@ -13,6 +13,8 @@ import { dirname } from 'node:path';
 import { repoRelativeKey } from '../../shared/path-utils.js';
 import type { VisualComparison } from './critique-visual.js';
 import type { AlignmentFacts, ContrastPair, DomMeasurement, SpacingFacts } from './dom-measure.js';
+import type { FidelitySection } from './image-diff-model.js';
+import { renderFidelityMarkdown } from './image-diff-report.js';
 import {
   CRITIQUE_DIMENSIONS,
   SCREENSHOT_CRITIQUE_CODES,
@@ -181,6 +183,11 @@ function visualLines(visual: VisualComparison | null | undefined): string[] {
   return lines;
 }
 
+function fidelityLines(fidelity: FidelitySection | null | undefined): string[] {
+  if (fidelity === null || fidelity === undefined) return [];
+  return renderFidelityMarkdown(fidelity);
+}
+
 function limitationLines(input: CritiqueReportInput): string[] {
   const recorded = limitationTexts(input.images);
   const items = recorded.length === 0 ? ['- (none recorded)'] : recorded.map((text) => `- ${text}`);
@@ -198,6 +205,8 @@ export function renderCritiqueReport(input: CritiqueReportInput, now: Date): str
     ...scoreLines(input),
     '',
     ...measuredLines(input.measured),
+    '',
+    ...fidelityLines(input.fidelity),
     '',
     ...visualLines(input.visual),
     ...topFindingLines(input.score.topFindings),

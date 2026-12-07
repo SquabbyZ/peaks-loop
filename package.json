@@ -1,6 +1,6 @@
 {
   "name": "peaks-loop",
-  "version": "5.0.11",
+  "version": "5.0.12",
   "description": "Loop Engineering CLI — workflow primitive / loop guards / evaluators / slice orchestration",
   "author": "SquabbyZ",
   "keywords": [
@@ -189,6 +189,8 @@
     "peaks-loop-shared-channel": "workspace:*",
     "peaks-loop-workspace-runtime": "workspace:*",
     "picomatch": "4.0.7",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
@@ -200,6 +202,7 @@
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^24.19.4",
     "@types/picomatch": "4.0.3",
+    "@types/pngjs": "^6.0.5",
     "@typescript-eslint/eslint-plugin": "8.74.0",
     "@typescript-eslint/parser": "8.74.0",
     "@vitest/coverage-istanbul": "^5.1.2",

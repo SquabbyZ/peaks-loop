@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.12 — 2026-12-07
+
+**版本级别**：**patch**（新增设计像素级 fidelity 与两条代码 lane 的共享并行写能力）。
+
+- **像素级设计还原度**：新增 `peaks design diff --expected <设计稿.png> --actual <实现截图.png>`，用 `pixelmatch` + `pngjs`（纯 JS，无原生依赖）输出 `diff.png`、`report.md/html`、`result.json`：mismatch%、8×4 热点网格、Top 5 区域；非 PNG / 尺寸不一致 / 解码失败都有具名拒绝。`peaks design critique --url --design <png>` 会按设计稿尺寸渲染页面并追加 **Measured fidelity (pixels)** 段（advisory，渲染失败是具名 blocked，不影响评审分数）。`sharp` / `jimp` 评估后未引入（原生/体积代价），先支持 PNG。
+- **race 快车道边界**：探测上限从 ≤2 子任务 / ≤7 文件放宽到 **≤4 / ≤11**（`RACE_MAX_SUBTASKS` 3→5、`RACE_MAX_FILES` 8→12），注释写明这是单窗口单提交的可审阅预算，不是写并发；`fast-lane-norm.md` 读不到时两条 fast lane 都 fail-closed（同步一次、重读，仍缺则升级/回退完整流程）。
+- **并行写成为两条 lane 的共享能力**：新增单一契约 `skills/peaks-code/references/parallel-write-dispatch.md`——`--from-dag --lane fast`（每节点声明 `files[]`、两两不相交、不建 rid/contract/lease）→ `verify-files`（outside 必须为空）→ 一次统一 gate → 一次提交；文件重叠时用 `--isolation worktree` 兜底。race 探测新增 `parallelWriteEligible`：只有数量超限、无 risk surface 时，本 lane 可走自己的文件集派发，而不是被迫切 peaks-code。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.116、peaks-loop-mut 0.1.130、peaks-loop-shared 0.0.165、peaks-loop-shared-channel 0.0.133、peaks-loop-workspace-runtime 0.0.50。
+
 ## 5.0.11 — 2026-12-07
 
 **版本级别**：**patch**（CI 修复收尾；只改测试编码，不改 README 或产品行为）。

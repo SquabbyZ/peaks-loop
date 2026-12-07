@@ -7,15 +7,30 @@
  * signals against named thresholds and reports a routing verdict.
  *
  * Crossing a threshold is a routing decision, never a failure. The verdict
- * carries `mustHandoff: true` while the command's envelope stays `ok`, so
- * the caller hands the task to `peaks-code` instead of reporting an error.
+ * carries `mustHandoff: true` while the command's envelope stays `ok`. A
+ * size-only crossing also carries `parallelWriteEligible: true`, because the
+ * file-set parallel-write dispatch both code lanes share can carry it; a risk
+ * surface instead sends the task to `peaks-code`.
  */
 
-/** Independent subtasks at or above this count leave the race lane. */
-export const RACE_MAX_SUBTASKS = 3;
+/**
+ * Independent subtasks at or above this count leave the race lane.
+ *
+ * This is a context and reviewability budget for ONE direct-edit window and
+ * ONE commit — not a write-concurrency limit. Four scoped items still fit one
+ * small transaction; beyond that, a size-only crossing may still be carried by
+ * the file-set parallel-write dispatch both code lanes share.
+ */
+export const RACE_MAX_SUBTASKS = 5;
 
-/** Expected changed files at or above this count leave the race lane. */
-export const RACE_MAX_FILES = 8;
+/**
+ * Expected changed files at or above this count leave the race lane.
+ *
+ * Same budget as {@link RACE_MAX_SUBTASKS}: 11 files is still one reviewable
+ * direct-edit transaction. Past it, a size-only crossing may still be carried
+ * by the file-set parallel-write dispatch.
+ */
+export const RACE_MAX_FILES = 12;
 
 /** Risk surfaces the fast lane refuses to carry; any hit leaves the lane. */
 export const RACE_RISK_SURFACES = [
@@ -49,8 +64,16 @@ export interface RaceLaneInput {
 
 export interface RaceVerdict {
   readonly lane: 'race';
-  /** True when any threshold is crossed; the task belongs to peaks-code. */
+  /** True when any threshold is crossed: the task does not fit a direct-edit window. */
   readonly mustHandoff: boolean;
+  /**
+   * True when the ONLY crossed thresholds are `subtasks` / `files` and no risk
+   * surface was hit. It means "do not direct-edit this; you may still carry it
+   * in this lane via the file-set dispatch, provided the declared file sets are
+   * disjoint — the DAG assertion is the real check." A clean task and a risk
+   * hit both report false.
+   */
+  readonly parallelWriteEligible: boolean;
   /** Named thresholds that fired, e.g. `subtasks` or `risk:auth`. */
   readonly exceeded: readonly string[];
   readonly thresholds: RaceThresholds;
@@ -138,9 +161,11 @@ export function evaluateRaceLane(input: RaceLaneInput): RaceVerdict {
       exceeded.push(`risk:${surface}`);
     }
   }
+  const sizeOnly = exceeded.length > 0 && !exceeded.some((signal) => signal.startsWith('risk:'));
   return {
     lane: 'race',
     mustHandoff: exceeded.length > 0,
+    parallelWriteEligible: sizeOnly,
     exceeded,
     thresholds: RACE_THRESHOLDS
   };

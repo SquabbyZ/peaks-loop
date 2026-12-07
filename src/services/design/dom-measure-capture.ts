@@ -29,6 +29,7 @@ const INSTALL_ACTION = 'Run `npx playwright install chromium`, then retry the cr
 type MeasurePage = {
   goto(url: string): Promise<unknown>;
   evaluate<T>(expression: string): Promise<T>;
+  screenshot?(options: { path: string; type: 'png' }): Promise<unknown>;
   close(): Promise<void>;
 };
 
@@ -44,6 +45,8 @@ export type DomMeasureResult =
 export type DomMeasureInput = {
   url: string;
   viewport?: Viewport;
+  /** When set, save a PNG of the settled page at that viewport before closing. */
+  screenshotPath?: string;
   /** Injected by a test so no unit test launches a browser. */
   launch?: () => Promise<PlaywrightBrowser>;
 };
@@ -88,6 +91,7 @@ async function closeQuietly(close: () => Promise<void>): Promise<void> {
 /** Measure one live page at 1280×800; every failure is a value, never a throw. */
 export async function captureDomMeasure(input: DomMeasureInput): Promise<DomMeasureResult> {
   const safeUrl = sanitizeUrlForMessage(input.url);
+  const viewport = input.viewport ?? DOM_MEASURE_VIEWPORT;
   if (!isHttpUrl(input.url)) {
     return blocked(
       SCREENSHOT_CRITIQUE_CODES.urlInvalid,
@@ -108,7 +112,7 @@ export async function captureDomMeasure(input: DomMeasureInput): Promise<DomMeas
   try {
     let page: MeasurePage;
     try {
-      page = await browser.newPage({ viewport: input.viewport ?? DOM_MEASURE_VIEWPORT });
+      page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
     } catch (error) {
       return blocked(
         SCREENSHOT_CRITIQUE_CODES.urlLaunch,
@@ -126,7 +130,7 @@ export async function captureDomMeasure(input: DomMeasureInput): Promise<DomMeas
           ['Check that the page renders and the URL is reachable, then retry.']
         );
       }
-      return await evaluate(page, safeUrl, input.viewport ?? DOM_MEASURE_VIEWPORT);
+      return await evaluate(page, safeUrl, viewport, input.screenshotPath);
     } finally {
       await closeQuietly(() => page.close());
     }
@@ -138,11 +142,14 @@ export async function captureDomMeasure(input: DomMeasureInput): Promise<DomMeas
 async function evaluate(
   page: MeasurePage,
   safeUrl: string,
-  viewport: Viewport
+  viewport: Viewport,
+  screenshotPath: string | undefined
 ): Promise<DomMeasureResult> {
   try {
     await settlePage(page, false);
     const raw = await page.evaluate<RawDomMeasure>(DOM_MEASURE_SCRIPT);
+    if (screenshotPath !== undefined)
+      await page.screenshot?.({ path: screenshotPath, type: 'png' });
     return { ok: true, measurement: summarizeDomMeasure(raw, { url: safeUrl, viewport }) };
   } catch (error) {
     return blocked(

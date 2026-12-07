@@ -9,6 +9,8 @@
 import type { CritiqueMatchedImage, CritiqueScore } from './screenshot-critique.js';
 import type { VisualComparison } from './critique-visual.js';
 import type { DomMeasurement } from './dom-measure.js';
+import type { FidelitySection } from './image-diff-model.js';
+import { renderFidelityHtmlSection } from './image-diff-html.js';
 import {
   CRITIQUE_DIMENSIONS,
   type DesignCritique,
@@ -29,6 +31,7 @@ export type CritiqueReportContent = {
   score: CritiqueScore;
   measured?: DomMeasurement | null | undefined;
   visual?: VisualComparison | null | undefined;
+  fidelity?: FidelitySection | null | undefined;
 };
 
 const STYLE = `:root {
@@ -238,6 +241,9 @@ export function renderCritiqueHtml(input: CritiqueReportContent, now: Date): str
     scoreTable(input),
     '<h2>Measured (DOM)</h2>',
     measuredHtml(input.measured),
+    ...(input.fidelity === null || input.fidelity === undefined
+      ? []
+      : [renderFidelityHtmlSection(input.fidelity)]),
     '<h2>Top 3 findings</h2>',
     findingsHtml(input),
     '<h2>Three directions</h2>',

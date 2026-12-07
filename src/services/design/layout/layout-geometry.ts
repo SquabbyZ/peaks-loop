@@ -73,11 +73,12 @@ export type LayoutPageResult =
 type PlaywrightPage = {
   goto(url: string): Promise<unknown>;
   evaluate<T>(expression: string): Promise<T>;
+  screenshot?(options: { path: string; type: 'png' }): Promise<unknown>;
   close(): Promise<void>;
 };
 
 export type PlaywrightBrowser = {
-  newPage(options: { viewport: Viewport }): Promise<PlaywrightPage>;
+  newPage(options: { viewport: Viewport; deviceScaleFactor?: number }): Promise<PlaywrightPage>;
   close(): Promise<void>;
 };
 

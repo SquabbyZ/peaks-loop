@@ -18,6 +18,12 @@ in `fast-lane-norm.md` — the single source, shared with the other fast lane.
 Use fast mode only when the user explicitly opts in (default stays
 conservative).
 
+**If that file cannot be read, do not use fast mode.** A missing copy is usually
+canonical-store / IDE-tree drift — `peaks doctor`'s `skills:reference-parity` check
+names it, and `peaks skill sync` is the repair. Run the sync once and re-read; if it
+is still unreadable, fall back to the full workflow. "Read nothing, then proceed" is
+the failure this paragraph exists to stop.
+
 ## Karpathy-4 in fast mode
 
 = condensed 1-paragraph version (not the full 4-block injection).

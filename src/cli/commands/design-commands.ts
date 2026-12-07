@@ -15,6 +15,7 @@ import { readDesignStatus, removeDesignContract } from '../../services/design/de
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
 import { registerDesignAuditCommand } from './design-audit-command.js';
 import { registerDesignCritiqueCommand } from './design-critique-command.js';
+import { registerDesignDiffCommand } from './design-diff-command.js';
 import { registerDesignLayoutCommand } from './design-layout-command.js';
 import {
   acceptanceFor,
@@ -242,6 +243,7 @@ function registerDesignSurfaces(design: Command, io: ProgramIO): void {
   registerDesignAuditCommand(design, io);
   registerDesignLayoutCommand(design, io);
   registerDesignCritiqueCommand(design, io);
+  registerDesignDiffCommand(design, io);
 }
 
 export function registerDesignCommands(program: Command, io: ProgramIO): void {

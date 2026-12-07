@@ -397,6 +397,10 @@ Before handing off to `peaks-rd`, scan the project and record findings to `.peak
 
 When the project has no live backend (no swagger.json, no API server), Code must activate frontend-only mode. The CLI is authoritative — read `frontendOnly` and `frontendOnlyReason` from `peaks scan archetype --json`. → `references/frontend-only-mode.md`.
 
+## Peaks-Loop Measured fidelity diff (after implementing a page)
+
+When the implementation followed a design draft, do not sign off on a visual read alone: run the measured pixel diff and feed its hotspots into the fix before the QA handoff. `peaks design diff --expected <draft.png> --actual <screenshot.png>` reports the mismatch percentage, an advisory verdict and the hottest grid cells; `peaks design critique ... --design <draft.png> --url <url>` adds the same measured section beside the judged score. The LLM runs both on the person's behalf — the person never types the command. The diff is advisory evidence, not a gate, and it never changes the critique score. Rules and refusal codes live once, in `../peaks-design/references/fidelity-diff.md`.
+
 ## Peaks-Loop Step 2.5: Best-practice scan (BPS) (NEW 2026-08-12)
 
 Inserted between current Step 2 (PRD) and Step 3 (RD). Sub-step does a **business-aware,
@@ -460,6 +464,10 @@ The 6-type table + 11-step order + 7 transition gates (A-G) live in `references/
 > **Slice 5:** when the slice DAG has ≥ 2 leaves at one topological level, dispatch via `peaks sub-agent dispatch --from-dag <dag-file>` (wall-time ≈ max, not sum).
 
 Write DAG → `.peaks/_runtime/<sessionId>/sc/slice-dag.json`, run `peaks sub-agent dispatch --from-dag <dag-file> --batch-id <id>` once; orchestrator emits N parallel `buildToolCall` (`dispatchCount === N`). 主路径 = 唯一蜂群;config/docs/chore 跳过不打断。详见 `.peaks/memory/peaks-cli-24h-ai-programmer-positioning.md`。
+
+### Fast-lane file-set dispatch (disjoint files, no rid)
+
+When the work is two or more independent items over pairwise-disjoint files and no risk surface is hit, both code lanes use the same primitive: `peaks sub-agent dispatch --from-dag <dag-file> --lane fast`, then `peaks sub-agent verify-files`, then one acceptance gate and one commit. The contract — when it applies, the full sequence, what it does not create and the overlap fallback — lives once, in `references/parallel-write-dispatch.md`; read it there, and do not restate the steps in a second place.
 
 ### Hard constraint: fan-out is mandatory (slice 2026-06-24-audit-5th-p2)
 

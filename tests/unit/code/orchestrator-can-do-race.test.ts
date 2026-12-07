@@ -63,9 +63,9 @@ describe('Scenario: render — the named thresholds and the verdict shape', () =
   it('when invoked, should pin the three named thresholds', () => {
     // given: the race-lane module's exported threshold constants
     // when: they are read directly
-    // then: they are pinned at 3 subtasks, 8 files and the five named risk surfaces
-    expect(RACE_MAX_SUBTASKS).toBe(3);
-    expect(RACE_MAX_FILES).toBe(8);
+    // then: they are pinned at 5 subtasks, 12 files and the five named risk surfaces
+    expect(RACE_MAX_SUBTASKS).toBe(5);
+    expect(RACE_MAX_FILES).toBe(12);
     expect(RACE_RISK_SURFACES).toEqual([
       'auth',
       'filesystem',
@@ -74,16 +74,17 @@ describe('Scenario: render — the named thresholds and the verdict shape', () =
       'release'
     ]);
     expect(RACE_THRESHOLDS).toEqual({
-      maxSubtasks: 3,
-      maxFiles: 8,
+      maxSubtasks: 5,
+      maxFiles: 12,
       riskSurfaces: RACE_RISK_SURFACES
     });
   });
 
-  it('when invoked, should echo lane, mustHandoff, exceeded and thresholds', () => {
+  it('when invoked, should echo lane, mustHandoff, parallelWriteEligible, exceeded and thresholds', () => {
     // given: a payload with one subtask, two files and an auth risk
     // when: evaluateRaceLane is called
-    // then: the verdict echoes lane race, mustHandoff=true, risk:auth and the thresholds
+    // then: the verdict echoes lane race, mustHandoff=true, eligibility=false for a
+    //       risk hit, risk:auth and the thresholds
     const verdict = evaluateRaceLane({
       subtasks: 1,
       files: 2,
@@ -91,46 +92,48 @@ describe('Scenario: render — the named thresholds and the verdict shape', () =
     });
     expect(verdict.lane).toBe('race');
     expect(verdict.mustHandoff).toBe(true);
+    expect(verdict.parallelWriteEligible).toBe(false);
     expect(verdict.exceeded).toEqual(['risk:auth']);
     expect(verdict.thresholds).toEqual(RACE_THRESHOLDS);
   });
 });
 
-describe('Scenario: behavior — subtasks threshold (at or above 3 hands off)', () => {
+describe('Scenario: behavior — subtasks threshold (at or above 5 hands off)', () => {
   it('when subtasks are below the threshold, should not hand off', () => {
-    // given: payloads with zero and two subtasks
+    // given: payloads with zero and four subtasks
     // when: evaluateRaceLane runs with no files and no risks
     // then: neither payload hands off
     expect(evaluateRaceLane({ subtasks: 0, files: 0, risks: [] }).mustHandoff).toBe(false);
-    expect(evaluateRaceLane({ subtasks: 2, files: 0, risks: [] }).mustHandoff).toBe(false);
+    expect(evaluateRaceLane({ subtasks: 4, files: 0, risks: [] }).mustHandoff).toBe(false);
   });
 
   it('when subtasks equal or exceed the threshold, should hand off', () => {
-    // given: payloads at three and nine subtasks
+    // given: payloads at five and nine subtasks
     // when: evaluateRaceLane runs with no files and no risks
     // then: both hand off and report subtasks as the exceeded threshold
-    const atThreshold = evaluateRaceLane({ subtasks: 3, files: 0, risks: [] });
+    const atThreshold = evaluateRaceLane({ subtasks: 5, files: 0, risks: [] });
     expect(atThreshold.mustHandoff).toBe(true);
     expect(atThreshold.exceeded).toEqual(['subtasks']);
     expect(evaluateRaceLane({ subtasks: 9, files: 0, risks: [] }).exceeded).toEqual(['subtasks']);
   });
 });
 
-describe('Scenario: behavior — files threshold (at or above 8 hands off)', () => {
+describe('Scenario: behavior — files threshold (at or above 12 hands off)', () => {
   it('when expected files are below the threshold, should not hand off', () => {
-    // given: a payload with seven expected files
+    // given: a payload with eleven expected files
     // when: evaluateRaceLane runs with no subtasks and no risks
     // then: it does not hand off
-    expect(evaluateRaceLane({ subtasks: 0, files: 7, risks: [] }).mustHandoff).toBe(false);
+    expect(evaluateRaceLane({ subtasks: 0, files: 11, risks: [] }).mustHandoff).toBe(false);
   });
 
   it('when expected files equal or exceed the threshold, should hand off', () => {
-    // given: a payload with eight expected files and no other signal
+    // given: payloads with twelve and thirteen expected files and no other signal
     // when: evaluateRaceLane runs
-    // then: it hands off and reports files as the exceeded threshold
-    const atThreshold = evaluateRaceLane({ subtasks: 0, files: 8, risks: [] });
+    // then: both hand off and report files as the exceeded threshold
+    const atThreshold = evaluateRaceLane({ subtasks: 0, files: 12, risks: [] });
     expect(atThreshold.mustHandoff).toBe(true);
     expect(atThreshold.exceeded).toEqual(['files']);
+    expect(evaluateRaceLane({ subtasks: 0, files: 13, risks: [] }).exceeded).toEqual(['files']);
   });
 });
 
@@ -158,7 +161,7 @@ describe('Scenario: behavior — any risk surface hands off', () => {
     // when: evaluateRaceLane runs
     // then: exceeded lists subtasks, files, then the risks ordered auth before release
     expect(
-      evaluateRaceLane({ subtasks: 3, files: 8, risks: ['release', 'auth'] }).exceeded
+      evaluateRaceLane({ subtasks: 5, files: 12, risks: ['release', 'auth'] }).exceeded
     ).toEqual(['subtasks', 'files', 'risk:auth', 'risk:release']);
   });
 
@@ -173,6 +176,40 @@ describe('Scenario: behavior — any risk surface hands off', () => {
   });
 });
 
+describe('Scenario: behavior — parallel-write eligibility', () => {
+  it('when only a size threshold is crossed, should hand off direct edit but stay parallel-write eligible', () => {
+    // given: a subtasks-only crossing and a files-only crossing
+    // when: evaluateRaceLane runs with no risk surface
+    // then: both hand off direct edit and both stay eligible for the file-set dispatch
+    const bySubtasks = evaluateRaceLane({ subtasks: 5, files: 0, risks: [] });
+    expect(bySubtasks.mustHandoff).toBe(true);
+    expect(bySubtasks.parallelWriteEligible).toBe(true);
+    const byFiles = evaluateRaceLane({ subtasks: 0, files: 12, risks: [] });
+    expect(byFiles.mustHandoff).toBe(true);
+    expect(byFiles.parallelWriteEligible).toBe(true);
+  });
+
+  it('when a risk surface is hit, should hand off and not be parallel-write eligible', () => {
+    // given: each named risk surface, presented one at a time
+    // when: evaluateRaceLane runs with a size crossing as well
+    // then: every one hands off and none is eligible for the file-set dispatch
+    for (const surface of RACE_RISK_SURFACES) {
+      const verdict = evaluateRaceLane({ subtasks: 5, files: 12, risks: [surface] });
+      expect(verdict.mustHandoff, surface).toBe(true);
+      expect(verdict.parallelWriteEligible, surface).toBe(false);
+    }
+  });
+
+  it('when nothing is crossed, should neither hand off nor be parallel-write eligible', () => {
+    // given: every signal at the largest value still below its threshold
+    // when: evaluateRaceLane runs
+    // then: the task stays a direct edit and the file-set path is not offered
+    const verdict = evaluateRaceLane({ subtasks: 4, files: 11, risks: [] });
+    expect(verdict.mustHandoff).toBe(false);
+    expect(verdict.parallelWriteEligible).toBe(false);
+  });
+});
+
 describe('Scenario: integration — the CLI --lane race branch', () => {
   it('when a threshold is crossed, should stay ok with mustHandoff and a --from-dag next action', async () => {
     // given: the CLI is invoked with --lane race and every threshold crossed
@@ -182,23 +219,57 @@ describe('Scenario: integration — the CLI --lane race branch', () => {
       '--lane',
       'race',
       '--race-subtasks',
-      '3',
+      '5',
       '--race-files',
-      '8',
+      '12',
       '--race-risk',
       'auth',
       '--json'
     ]);
     const envelope = JSON.parse(run.stdout) as {
       ok: boolean;
-      data: { raceVerdict: { mustHandoff: boolean; exceeded: string[] } };
+      data: {
+        raceVerdict: {
+          mustHandoff: boolean;
+          parallelWriteEligible: boolean;
+          exceeded: string[];
+        };
+      };
       nextActions: string[];
     };
     expect(envelope.ok).toBe(true);
     expect(envelope.data.raceVerdict.mustHandoff).toBe(true);
+    expect(envelope.data.raceVerdict.parallelWriteEligible).toBe(false);
     expect(envelope.data.raceVerdict.exceeded).toEqual(['subtasks', 'files', 'risk:auth']);
     expect(envelope.nextActions[0]).toContain('peaks sub-agent dispatch --from-dag');
     // a routing decision is not a failure
+    expect(run.exitCode).toBe(0);
+  });
+
+  it('when only size is crossed, should offer the file-set dispatch instead of a handoff', async () => {
+    // given: the CLI is invoked with --lane race and a size-only crossing
+    // when: it dispatches the race verdict as JSON
+    // then: the envelope is ok, parallel-write eligible, and names the fast-lane dispatch
+    const run = await runCli([
+      '--lane',
+      'race',
+      '--race-subtasks',
+      '5',
+      '--race-files',
+      '0',
+      '--race-risk',
+      '',
+      '--json'
+    ]);
+    const envelope = JSON.parse(run.stdout) as {
+      ok: boolean;
+      data: { raceVerdict: { mustHandoff: boolean; parallelWriteEligible: boolean } };
+      nextActions: string[];
+    };
+    expect(envelope.ok).toBe(true);
+    expect(envelope.data.raceVerdict.mustHandoff).toBe(true);
+    expect(envelope.data.raceVerdict.parallelWriteEligible).toBe(true);
+    expect(envelope.nextActions[0]).toContain('--lane fast');
     expect(run.exitCode).toBe(0);
   });
 
@@ -210,19 +281,22 @@ describe('Scenario: integration — the CLI --lane race branch', () => {
       '--lane',
       'race',
       '--race-subtasks',
-      '2',
+      '4',
       '--race-files',
-      '7',
+      '11',
       '--race-risk',
       '',
       '--json'
     ]);
     const envelope = JSON.parse(run.stdout) as {
       ok: boolean;
-      data: { raceVerdict: { mustHandoff: boolean; exceeded: string[] } };
+      data: {
+        raceVerdict: { mustHandoff: boolean; parallelWriteEligible: boolean; exceeded: string[] };
+      };
     };
     expect(envelope.ok).toBe(true);
     expect(envelope.data.raceVerdict.mustHandoff).toBe(false);
+    expect(envelope.data.raceVerdict.parallelWriteEligible).toBe(false);
     expect(envelope.data.raceVerdict.exceeded).toEqual([]);
     expect(run.exitCode).toBe(0);
   });

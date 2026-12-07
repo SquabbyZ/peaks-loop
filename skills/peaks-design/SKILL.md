@@ -230,6 +230,18 @@ beautify it, do not jump to a restyle. Run the critique protocol in
   supplies the measured inventory and the v1 six-dimension evidence; the critique
   adds alignment/density, the three directions and the before/after.
 
+## Measured fidelity diff (advisory)
+
+When the person asks "how close is this build to the design draft?" — a draft vs
+implementation check, or a before/after of one edit — run the measured pixel diff instead
+of eyeballing the two screenshots. It answers with a mismatch percentage, an advisory
+verdict and a hotspot grid that localises the drift a DOM/geometry score misses (type
+rendering, colour, shadow, spacing). The LLM runs `peaks design diff` and `peaks design
+critique ... --design <png> --url <url>` on the person's behalf; the person never types the
+command. Read `references/fidelity-diff.md` for when to use it, what it measures, how to
+read the hotspots back to the fix, and the named refusal codes. It is advisory: the pixel
+section never changes the critique score, the three directions or any gate verdict.
+
 ## Per-route parallel read-only audit
 
 The audit and the fidelity check are reads, so they may fan out; the page write never does.

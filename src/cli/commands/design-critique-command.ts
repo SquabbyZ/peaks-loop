@@ -15,12 +15,17 @@ import type { Command } from 'commander';
 
 import { fail, ok } from 'peaks-loop-shared/result';
 
+import {
+  measureCritiqueFidelity,
+  type CritiqueFidelityDeps
+} from '../../services/design/critique-fidelity.js';
 import { resolveVisualPair, type VisualComparison } from '../../services/design/critique-visual.js';
 import {
   captureDomMeasure,
   type DomMeasureFailure,
   type DomMeasureResult
 } from '../../services/design/dom-measure-capture.js';
+import { compactFidelity, type FidelitySection } from '../../services/design/image-diff-model.js';
 import type { DomMeasurement } from '../../services/design/dom-measure.js';
 import {
   buildDesignCritique,
@@ -29,6 +34,7 @@ import {
   type DesignCritique,
   type DesignCritiqueBuild
 } from '../../services/design/screenshot-critique.js';
+import { SCREENSHOT_CRITIQUE_CODES } from '../../services/design/screenshot-critique-schema.js';
 import { writeCritiqueReport } from '../../services/design/screenshot-critique-report.js';
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
 import { collectList } from './design-check-input.js';
@@ -38,6 +44,7 @@ export type DesignCritiqueCliOptions = {
   screenshots: string[];
   review: string;
   url?: string;
+  design?: string;
   before?: string;
   after?: string;
   out?: string;
@@ -47,6 +54,8 @@ export type DesignCritiqueCliOptions = {
 export type DesignCritiqueDeps = {
   /** Injected by a test so no unit test launches a browser. */
   measureUrl?: (url: string) => Promise<DomMeasureResult>;
+  /** The fidelity capture and clock; injected so no test launches a browser. */
+  fidelity?: CritiqueFidelityDeps;
 };
 
 const COMMAND = 'design.critique';
@@ -76,10 +85,11 @@ type SuccessInput = {
   written: { reportPath: string; htmlReportPath: string };
   measured: DomMeasurement | null;
   visual: VisualComparison | null;
+  fidelity: FidelitySection | null;
 };
 
 function successData(input: SuccessInput): Record<string, unknown> {
-  const { critique, images, score, written, measured, visual } = input;
+  const { critique, images, score, written, measured, visual, fidelity } = input;
   return {
     verdict: 'critique',
     advisory: true,
@@ -92,6 +102,7 @@ function successData(input: SuccessInput): Record<string, unknown> {
     directions: critique.directions,
     images,
     measured,
+    fidelity: fidelity === null ? null : compactFidelity(fidelity),
     visualBefore: visual?.before.path ?? null,
     visualAfter: visual?.after.path ?? null,
     reportPath: written.reportPath,
@@ -119,8 +130,30 @@ type Prepared =
       built: Extract<DesignCritiqueBuild, { ok: true }>;
       visual: VisualComparison | null;
       measured: DomMeasurement | null;
+      fidelity: FidelitySection | null;
     }
   | { ok: false; failure: CliFailure };
+
+async function measureFidelity(
+  options: DesignCritiqueCliOptions,
+  deps: DesignCritiqueDeps
+): Promise<FidelitySection | null | CliFailure> {
+  const design = options.design;
+  const url = options.url;
+  if (design === undefined) return null;
+  if (url === undefined) {
+    return {
+      code: SCREENSHOT_CRITIQUE_CODES.designRequiresUrl,
+      message: '--design requires --url: the URL is what gets rendered for the pixel diff.'
+    };
+  }
+  return measureCritiqueFidelity({
+    projectRoot: options.project,
+    url,
+    designPath: design,
+    deps: deps.fidelity
+  });
+}
 
 async function prepare(
   options: DesignCritiqueCliOptions,
@@ -139,7 +172,9 @@ async function prepare(
   if (!visual.ok) return { ok: false, failure: visual.failure };
   const measured = await measureUrl(options, deps);
   if (measured !== null && isFailure(measured)) return { ok: false, failure: measured };
-  return { ok: true, built, visual: visual.visual, measured };
+  const fidelity = await measureFidelity(options, deps);
+  if (fidelity !== null && !('status' in fidelity)) return { ok: false, failure: fidelity };
+  return { ok: true, built, visual: visual.visual, measured, fidelity };
 }
 
 export async function runDesignCritique(
@@ -153,7 +188,7 @@ export async function runDesignCritique(
       failWith(io, options.json, prepared.failure, options.project);
       return;
     }
-    const { built, visual, measured } = prepared;
+    const { built, visual, measured, fidelity } = prepared;
     const written = await writeCritiqueReport({
       projectRoot: options.project,
       out: options.out,
@@ -161,7 +196,8 @@ export async function runDesignCritique(
       images: built.images,
       score: built.score,
       measured,
-      visual
+      visual,
+      fidelity
     });
     if (!written.ok) {
       failWith(io, options.json, written.failure, options.project);
@@ -173,7 +209,8 @@ export async function runDesignCritique(
       score: built.score,
       written,
       measured,
-      visual
+      visual,
+      fidelity
     });
     printResult(io, ok(COMMAND, data, [], [PICK_DIRECTION]), options.json === true);
   } catch (error) {
@@ -204,6 +241,7 @@ export function registerDesignCritiqueCommand(design: Command, io: ProgramIO): v
       )
       .requiredOption('--review <json>', 'judged critique JSON (schemaVersion 2)')
       .option('--url <url>', 'render this URL and add measured DOM facts (evidence only)')
+      .option('--design <png>', 'design draft PNG for a measured pixel diff (requires --url)')
       .option('--before <path>', 'before screenshot for the side-by-side visual comparison')
       .option('--after <path>', 'after screenshot for the side-by-side visual comparison')
       .option('--out <path>', 'report path (default design/critique-<yyyy-mm-dd>.md)')

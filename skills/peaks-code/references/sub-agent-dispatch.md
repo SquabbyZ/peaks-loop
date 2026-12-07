@@ -352,6 +352,16 @@ This was added in slice 2026-07-17-D21 after 13 stale records were
 observed in the peaks-loop repo (`active-dispatches.json` would have
 grown unboundedly without this fix).
 
+## Fast-lane file-set dispatch
+
+A DAG run with `--lane fast` is the file-set parallel-write path that both code
+lanes share: every node declares a non-empty `files[]`, the CLI statically refuses
+pairwise overlap, and the run writes no rid, no artifact contract and no worktree
+lease. Its full contract — when it applies, the dispatch → `verify-files` → one
+gate → one commit sequence, and the `--isolation worktree` fallback — lives once,
+in `skills/peaks-code/references/parallel-write-dispatch.md`. This file does not
+restate it; read that one before the first dispatch.
+
 ## How to apply
 
 When writing a SKILL.md that fans out sub-agents:

@@ -63,11 +63,13 @@ export function registerCodeOrchestratorCanDoCommand(code: Command, io: ProgramI
       .option('--lane <lane>', 'optional lane probe; the only supported value is "race"')
       .option(
         '--race-subtasks <n>',
-        'race lane: independent subtasks; at or above 3 the task hands off'
+        'race lane: independent subtasks; at or above 5 direct edit hands off ' +
+          '(size-only crossings stay parallel-write eligible)'
       )
       .option(
         '--race-files <n>',
-        'race lane: expected changed files; at or above 8 the task hands off'
+        'race lane: expected changed files; at or above 12 direct edit hands off ' +
+          '(size-only crossings stay parallel-write eligible)'
       )
       .option(
         '--race-risk <list>',
@@ -168,6 +170,13 @@ function runRaceLaneProbe(io: ProgramIO, opts: OrchestratorCanDoOptions): void {
 function raceNextActions(verdict: RaceVerdict): string[] {
   if (!verdict.mustHandoff) {
     return ['no race threshold crossed; stay in the race lane'];
+  }
+  if (verdict.parallelWriteEligible) {
+    return [
+      `direct edit is over budget (crossed ${verdict.exceeded.join(', ')}); carry the task ` +
+        'in this lane via the file-set dispatch: ' +
+        'peaks sub-agent dispatch --from-dag <dag-file> --lane fast'
+    ];
   }
   return [
     `hand off to peaks-code (crossed ${verdict.exceeded.join(', ')}): ` +

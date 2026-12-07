@@ -1,6 +1,6 @@
 ---
 name: peaks-race-code
-description: Fast lane for code work — this window edits source directly, with no sub-agents and no paperwork. Use it when a code task is small enough that opening a second context window is the whole cost, i.e. trivial and everyday small features and bug fixes whose diff you can hold in your head. Not for a task that touches one of the risk surfaces the fast-lane norm names (`../peaks-code/references/fast-lane-norm.md`), and not for work that needs a durable audit trail — those belong to peaks-code; read the norm before you decide. Triggers on "/peaks-race-code", "peaks race", "race this", "fast lane", "直接改，别走全流程".
+description: Fast lane for code work — this window edits source directly, with no sub-agents except the read-only batch fan-out and the file-set parallel-write dispatch, and no paperwork. Use it when a code task is small enough that opening a second context window is the whole cost, i.e. trivial and everyday small features and bug fixes whose diff you can hold in your head. Not for a task that touches one of the risk surfaces the fast-lane norm names (`../peaks-code/references/fast-lane-norm.md`), and not for work that needs a durable audit trail — those belong to peaks-code; read the norm before you decide. Triggers on "/peaks-race-code", "peaks race", "race this", "fast lane", "直接改，别走全流程".
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 33. -->
@@ -193,6 +193,16 @@ gate machinery behind you to catch it.
    directly and it skips the transition checks, so "it can be undone" is the only backstop
    left. Say the command out loud rather than assuming it.
 
+## Design fidelity diff (when the lane built a page from a draft)
+
+If this window implemented or polished a page against a design draft, run the measured
+pixel diff before calling the work done — `peaks design diff` (or `peaks design critique
+--design <png> --url <url>`) on the person's behalf, never as a command they type. The
+mismatch percentage, advisory verdict and hotspot grid are the fastest way to see whether
+the fix landed on the right pixels. The rules, the advisory scope and the refusal codes
+live once, in `../peaks-design/references/fidelity-diff.md`; do not restate them here. The
+diff is a read: it changes no source.
+
 ## Risk surfaces — where this lane stops
 
 The list of changes that do not belong in a fast lane lives in
@@ -200,10 +210,23 @@ The list of changes that do not belong in a fast lane lives in
 before you start, and again once a diff exists. It is not restated here, and a second copy
 here would be exactly the drift the norm exists to prevent.
 
+**If the norm cannot be read, this lane stops.** A missing
+`../peaks-code/references/fast-lane-norm.md` is usually canonical-store / IDE-tree drift —
+`peaks doctor`'s `skills:reference-parity` check names it, and `peaks skill sync` is the
+repair. Run the sync once and re-read. If it is still unreadable, do **not** proceed on a
+remembered version of the rule: hand the task to `peaks-code`. A norm you could not read is
+not a norm you may assume, and "read nothing, then act" is the failure this paragraph exists
+to stop.
+
 **Probe before you start.** The norm's size row carries no number, but the probe does:
 `peaks code orchestrator-can-do --lane race --race-subtasks <n> --race-files <n> --race-risk <list>`
-returns `raceVerdict.mustHandoff`. When it is true, stop and hand the task to `peaks-code` —
-that is a routing decision, not a failure, so the probe's envelope is still `ok`.
+returns `raceVerdict.mustHandoff` and `raceVerdict.parallelWriteEligible`. When
+`mustHandoff` is false, direct edit fits this window. When `mustHandoff` is true and
+`parallelWriteEligible` is true, direct edit is over budget but the task may still be
+carried in this lane through the file-set parallel-write dispatch (below). When
+`parallelWriteEligible` is false, a risk surface was hit — stop and hand the task to
+`peaks-code`; that is a routing decision, not a failure, so the probe's envelope is still
+`ok`.
 
 Two things that section says about itself, and that you must not paper over on its behalf: it
 is a judgement list rather than a gate, and its size row has no threshold behind it yet, so a
@@ -258,6 +281,15 @@ why, and nothing dropped in the project root.
 This window implements the change itself. That removes a handoff, not the parallelism: a
 lane that edits directly still reads, diagnoses and verifies in parallel.
 
+**There is no numeric concurrency cap in this lane.** The only `maxConcurrent` default in the
+family belongs to *detached dispatch* (`--max-concurrent`, default 8 OS processes); it
+protects the host's RSS/CPU and is a per-dispatch flag, not a limit on how this lane works.
+In the plain case the **write** serialises here: one window owns the edits and the single
+commit. The file-set parallel-write dispatch (below) is the one path that leaves this
+window — it also creates no rid, no artifact contract and no worktree lease, and its
+disjointness check plus `verify-files` are what make those writers safe. Reads, diagnosis
+and verification still fan out.
+
 - **One task, parallel reads.** Issue the file reads, the scoped test run, the codegraph
   query and the `git log` probe in one turn; merge them into one diagnosis before the first
   edit. "No diagnosis fan-out" in batch mode means no reader agents — never one read after
@@ -265,8 +297,9 @@ lane that edits directly still reads, diagnoses and verifies in parallel.
 - **Batch mode is already the fan-out.** The read-only diagnosis phase runs one reader per
   item; the fix step may run in parallel only over pairwise-disjoint files; the acceptance
   gate runs **once over the union**, never per item.
-- **Parallel write keeps its two proofs.** The probe must return `mustHandoff === false`,
-  and `verify-files` must report an empty `outside` before the single commit.
+- **Parallel write keeps its two proofs.** The probe must report `parallelWriteEligible: true`
+  (or `mustHandoff: false` for a plain direct edit), and `verify-files` must report an empty
+  `outside` before the single commit.
 - **The write and the commit stay in this window.** Parallel units are read-only unless the
   task says otherwise; a referenced document goes to its own reader so a slow fetch never
   holds the fan-out.
@@ -280,6 +313,10 @@ requirements in one go. That is the whole trigger — nothing to configure, no t
 clear. **One item is not a batch:** a single task takes exactly the path it takes today —
 no diagnosis fan-out, no rule pre-read, no topology step — and none of the machinery below
 applies to it. Batch mode is an addition to this lane, never a substitute for it.
+
+The probe's caps bound one **direct-edit** transaction — up to 4 independent items / 11
+files. Past that with no risk surface, this lane may still carry the batch through the
+file-set dispatch (see *Parallel write* below); a risk hit hands off to `peaks-code`.
 
 **The four phases.**
 
@@ -295,12 +332,17 @@ applies to it. Batch mode is an addition to this lane, never a substitute for it
    sets are disjoint may proceed together, and an item that collides with another is
    deferred behind it.
 3. **Fix.** Each item is fixed from its own diagnosis rather than from a fresh one, and
-   every item runs its scoped test as soon as it is fixed.
+   every item runs its scoped test as soon as it is fixed. Items whose declared file sets
+   are pairwise disjoint may be carried together by the file-set parallel-write dispatch
+   (see *Parallel write* below); an item that collides with another stays serial in this
+   window.
 4. **One unified verification.** The whole batch goes through the acceptance gate
    **once** — the gate that §1 of `../peaks-code/references/fast-lane-norm.md` names, the
-   same one a single task runs. Only the count changes; the strictness does not. A red
-   unified verification points at the integration between items rather than at one item:
-   an item's own breakage is caught by its own scoped test.
+   same one a single task runs. Only the count changes; the strictness does not. When the
+   write ran through the file-set dispatch, `peaks sub-agent verify-files` must report an
+   empty `outside` before the single commit. A red unified verification points at the
+   integration between items rather than at one item: an item's own breakage is caught by
+   its own scoped test.
 
 **The diagnosis phase is read-only.** A diagnostician reads and reports; it does not edit.
 `Edit`, `Write` and `MultiEdit` are forbidden there, and the reason is mechanical rather
@@ -338,31 +380,25 @@ here; read it, judge each item against it, and pull the ones that hit it. A batc
 way to carry a task that does not belong in this lane.
 
 **Where this lane leaves the window.** Two places only. Batch mode's read-only diagnosis
-fan-out leaves it to read and write nothing. Parallel write leaves it to write, and only after
-the probe and the static file check pass; its writes are trusted only after `verify-files`
-proves the declared union was not escaped, and the single commit and the merge stay in this
-window.
+fan-out leaves it to read and write nothing. Parallel write leaves it to write, and only
+after the probe marks it parallel-write eligible and the static file check passes; its
+writes are trusted only after `verify-files` proves the declared union was not escaped, and
+the single commit and the merge stay in this window.
 
 ## Parallel write (并行写)
 
-Batch mode's diagnosis phase is read-only. **Parallel write** is the write-capable rung: several
-independent items whose fixes touch **pairwise-disjoint** files, dispatched together on a fast
-lane that creates no rid, writes no artifact contract and takes no worktree lease.
+Batch mode's diagnosis phase is read-only. **Parallel write** is the write-capable rung:
+several independent items whose fixes touch **pairwise-disjoint** files, dispatched
+together on a fast lane that creates no rid, writes no artifact contract and takes no
+worktree lease.
 
-**Precondition — the probe must not have asked for a handoff.** Parallel write is available
-only when the over-threshold probe of the risk-surface section returns `mustHandoff === false`:
-`peaks code orchestrator-can-do --lane race --race-subtasks <n> --race-files <n> --race-risk <list>`.
-When it is true, stop — the task belongs to `peaks-code`, exactly as the risk-surface rule says.
+The contract lives once, in `../peaks-code/references/parallel-write-dispatch.md` — when
+it applies, the DAG → dispatch → `verify-files` → one gate → one commit sequence, what it
+does not create, and the `--isolation worktree` fallback for file sets that overlap. Read
+it before the first dispatch; do not re-derive the steps from this file, and do not
+restate them here.
 
-**Dispatch — the static check.** Put every intended file in its node's `files[]` and run
-`peaks sub-agent dispatch <role> --from-dag <file> --lane fast`. The CLI refuses before any work
-when a node declares no `files[]` (`FAST_LANE_FILES_REQUIRED`) or when two nodes share a file
-(`FAST_LANE_FILES_OVERLAP`, naming the file and the node ids). A clean dispatch does not prove
-the writes stayed inside the declared set.
-
-**Verify — the actual check, then one commit.** After the run, the main window runs
-`peaks sub-agent verify-files --dag <file> --project . --json`. It reports `declared`, `changed`
-and `outside`. A non-empty `outside` is `FAST_LANE_FILES_ESCAPED`: **abort the merge**, keep the
-work in the main window, and settle the escaped file by hand. Only a clean `verify-files` may be
-followed by **one** commit from this window; the lane never commits per item and never merges an
-escaped run.
+The precondition this lane adds: the probe above must report `parallelWriteEligible: true`
+(a size-only crossing) or `mustHandoff: false` (plain direct edit). When it reports
+`mustHandoff: true` with `parallelWriteEligible: false`, a risk surface was hit — stop and
+hand the task to `peaks-code`.
