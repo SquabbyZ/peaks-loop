@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.0.11 — 2026-12-07
+
+**版本级别**：**patch**（CI 修复收尾；只改测试编码，不改 README 或产品行为）。
+
+- README 重写为 10 节落地页后，`tests/lint/readme-parity.test.ts` 仍钉着旧的 8 节用法文档结构。5.0.10 修好 `Test workspace packages` 后，CI 的 `Lint README/doc contracts` 第一次真正执行，报 “README.md has 10 H2 sections, expected 8”。已把 `H2_PAIRS` 更新为当前 10 个中英章节（顺序一致）、同步计数 pin 与重命名断言臂；不改 README，不删除或弱化任何断言。`pnpm test:lint` 8/8。
+- 5.0.10 的 coverage floor 修复已在 CI 实测通过（job 10m41s，1,855 个 src 文件、65.39% 行覆盖 vs 45.68 floor），`Test workspace packages` 也在三个 OS 上转绿。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.115、peaks-loop-mut 0.1.129、peaks-loop-shared 0.0.164、peaks-loop-shared-channel 0.0.132、peaks-loop-workspace-runtime 0.0.49。
+
 ## 5.0.10 — 2026-12-07
 
 **版本级别**：**patch**（修复两条长期红灯的 CI job；不改变产品命令语义）。
