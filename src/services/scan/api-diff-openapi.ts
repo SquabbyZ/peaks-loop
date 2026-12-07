@@ -19,6 +19,7 @@ import {
   HTTP_METHODS,
   isRecord,
   type DocOperation,
+  type Method,
   type ParsedDocument
 } from './api-diff-types.js';
 import {
@@ -148,6 +149,20 @@ function collectFields(schema: unknown, doc: Record<string, unknown>): SchemaRea
 }
 
 export function parseOpenApiDocument(file: string, doc: Record<string, unknown>): ParsedDocument {
+  const { version, paths } = validateOpenApiDocument(file, doc);
+  const operations = collectOperations(file, version, paths, doc);
+
+  const info = doc['info'];
+  const title = isRecord(info) && typeof info['title'] === 'string' ? info['title'] : undefined;
+  return title === undefined
+    ? { openapi: version, operations }
+    : { openapi: version, title, operations };
+}
+
+function validateOpenApiDocument(
+  file: string,
+  doc: Record<string, unknown>
+): { version: string; paths: Record<string, unknown> } {
   const version = doc['openapi'];
   if (typeof version !== 'string' || !/^3\.\d+/.test(version.trim())) {
     throw new ApiDiffInputError(
@@ -164,7 +179,15 @@ export function parseOpenApiDocument(file: string, doc: Record<string, unknown>)
       `${file} declares openapi ${version} but has no \`paths\` object — nothing to diff`
     );
   }
+  return { version, paths };
+}
 
+function collectOperations(
+  file: string,
+  version: string,
+  paths: Record<string, unknown>,
+  doc: Record<string, unknown>
+): DocOperation[] {
   const operations: DocOperation[] = [];
   for (const [path, pathItemRaw] of Object.entries(paths)) {
     const pathItem = deref(pathItemRaw, doc, 0);
@@ -172,41 +195,7 @@ export function parseOpenApiDocument(file: string, doc: Record<string, unknown>)
     for (const method of HTTP_METHODS) {
       const opRaw = pathItem[method];
       if (!isRecord(opRaw)) continue;
-      const locations = new Map<string, Map<string, string>>();
-      const locationIssues = new Map<string, string>();
-      const record = (location: string, read: SchemaRead): void => {
-        if (read.fields.size === 0 && read.incompleteReason === null) return;
-        locations.set(location, read.fields);
-        if (read.incompleteReason !== null) locationIssues.set(location, read.incompleteReason);
-      };
-
-      const shared = parametersOf(pathItem);
-      const own = parametersOf(opRaw);
-      collectParameters([...shared, ...own], locations);
-
-      const requestBody = opRaw['requestBody'];
-      const bodySchema = schemaOf(
-        jsonContent(isRecord(requestBody) ? requestBody['content'] : undefined)
-      );
-      if (bodySchema !== undefined) record('request', collectFields(bodySchema, doc));
-
-      const responses = opRaw['responses'];
-      if (isRecord(responses)) {
-        for (const [status, responseRaw] of Object.entries(responses)) {
-          if (!isRecord(responseRaw)) continue;
-          const responseSchema = schemaOf(jsonContent(responseRaw['content']));
-          if (responseSchema === undefined) continue;
-          record(`response.${status}`, collectFields(responseSchema, doc));
-        }
-      }
-
-      const operationId =
-        typeof opRaw['operationId'] === 'string' ? opRaw['operationId'] : undefined;
-      operations.push(
-        operationId === undefined
-          ? { method, path, locations, locationIssues }
-          : { method, path, operationId, locations, locationIssues }
-      );
+      operations.push(buildOperation(path, method, opRaw, pathItem, doc));
     }
   }
 
@@ -216,78 +205,48 @@ export function parseOpenApiDocument(file: string, doc: Record<string, unknown>)
       `${file} is an OpenAPI ${version} document but declares no operations — refusing to print an empty diff`
     );
   }
-
-  const info = doc['info'];
-  const title = isRecord(info) && typeof info['title'] === 'string' ? info['title'] : undefined;
-  return title === undefined
-    ? { openapi: version, operations }
-    : { openapi: version, title, operations };
+  return operations;
 }
 
-/** Splits on a separator that sits at bracket depth 0, leaving `("a" | "b")[]` and `Record<string, number>` intact. */
-function splitTopLevel(text: string, separator: string): string[] {
-  const parts: string[] = [];
-  let current = '';
-  let inString: string | null = null;
-  let depth = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i]!;
-    if (inString !== null) {
-      if (ch === '\\') {
-        current += ch + (text[i + 1] ?? '');
-        i += 1;
-        continue;
-      }
-      if (ch === inString) inString = null;
-      current += ch;
-      continue;
+function buildOperation(
+  path: string,
+  method: Method,
+  opRaw: Record<string, unknown>,
+  pathItem: Record<string, unknown>,
+  doc: Record<string, unknown>
+): DocOperation {
+  const locations = new Map<string, Map<string, string>>();
+  const locationIssues = new Map<string, string>();
+  const record = (location: string, read: SchemaRead): void => {
+    if (read.fields.size === 0 && read.incompleteReason === null) return;
+    locations.set(location, read.fields);
+    if (read.incompleteReason !== null) locationIssues.set(location, read.incompleteReason);
+  };
+
+  const shared = parametersOf(pathItem);
+  const own = parametersOf(opRaw);
+  collectParameters([...shared, ...own], locations);
+
+  const requestBody = opRaw['requestBody'];
+  const bodySchema = schemaOf(
+    jsonContent(isRecord(requestBody) ? requestBody['content'] : undefined)
+  );
+  if (bodySchema !== undefined) record('request', collectFields(bodySchema, doc));
+
+  const responses = opRaw['responses'];
+  if (isRecord(responses)) {
+    for (const [status, responseRaw] of Object.entries(responses)) {
+      if (!isRecord(responseRaw)) continue;
+      const responseSchema = schemaOf(jsonContent(responseRaw['content']));
+      if (responseSchema === undefined) continue;
+      record(`response.${status}`, collectFields(responseSchema, doc));
     }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      inString = ch;
-      current += ch;
-      continue;
-    }
-    if (ch === '<' || ch === '(' || ch === '[' || ch === '{') depth += 1;
-    else if (ch === '>' || ch === ')' || ch === ']' || ch === '}') depth = Math.max(0, depth - 1);
-    if (depth === 0 && text.startsWith(separator, i)) {
-      parts.push(current);
-      current = '';
-      i += separator.length - 1;
-      continue;
-    }
-    current += ch;
   }
-  parts.push(current);
-  return parts;
+
+  const operationId = typeof opRaw['operationId'] === 'string' ? opRaw['operationId'] : undefined;
+  return operationId === undefined
+    ? { method, path, locations, locationIssues }
+    : { method, path, operationId, locations, locationIssues };
 }
 
-/**
- * Normalizes type text so `Array<string>`, `string[]`, `string | null` and
- * `string|null` compare equal.
- *
- * Quote style is unified because it is a RENDERING artifact, not a change: the
- * document renders enums via `JSON.stringify` (`"a"`) while hand-written
- * recorded types use single quotes (`'a'`), so the same project written with
- * double quotes emitted nothing and with single quotes emitted an exact
- * CHANGED. Duplicate union members are collapsed for the same reason — a
- * recorded `a?: X` normalises to `X | undefined`, which against a document's
- * `X | undefined` used to become `X | undefined | undefined`.
- */
-export function normalizeType(text: string): string {
-  let out = text
-    .trim()
-    .replace(/[;,]\s*$/, '')
-    .replace(/\s+/g, ' ');
-  out = out.replace(/'([^'\\]*)'/g, '"$1"');
-  out = out.replace(/\s*\|\s*/g, ' | ').replace(/\s*&\s*/g, ' & ');
-  const union = splitTopLevel(out, ' | ');
-  if (union.length > 1) out = [...new Set(union)].join(' | ');
-  out = out.replace(/\s*\[\s*\]/g, '[]');
-  for (let pass = 0; pass < 3; pass += 1) {
-    out = out.replace(/Array<([^<>]*)>/g, (_all, inner: string) =>
-      /[|&]/.test(inner) ? `(${inner})[]` : `${inner}[]`
-    );
-  }
-  out = out.replace(/\s*<\s*/g, '<').replace(/\s*>\s*/g, '>');
-  return out.trim();
-}
+export { normalizeType } from './api-diff-openapi-normalize.js';

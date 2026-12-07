@@ -155,8 +155,8 @@ export function detectLegacy(projectRoot: string, dir: string = 'src'): LegacyRe
     findings.push(...scanFile(f));
   }
   // Re-key console-log to match the union
-  const mapped = findings.map((f) =>
-    f.kind === 'console-log' ? { ...f, kind: 'console-log' as LegacyKind } : f
+  const mapped = findings.map((f): LegacyFinding =>
+    f.kind === 'console-log' ? { ...f, kind: 'console-log' } : f
   );
   const summary: Record<LegacyKind, number> = {
     todo: 0,

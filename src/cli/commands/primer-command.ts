@@ -64,77 +64,81 @@ export type PrimerOptions = {
  * can apply the exit code uniformly. NEVER calls `process.exit` —
  * exits are the responsibility of the CLI wrapper.
  */
-export async function runPrimerAction(
+function printPrimerEmptyProject(io: ProgramIO, opts: PrimerOptions): void {
+  printResult(
+    io,
+    fail(
+      'session.primer',
+      'PRIMER_EMPTY_PROJECT',
+      '--project <path> required and must be non-empty',
+      { project: opts.project },
+      ['Pass a non-empty absolute path to --project']
+    ),
+    opts.json
+  );
+}
+
+function printPrimerInvalidProjectRoot(
+  io: ProgramIO,
   opts: PrimerOptions,
-  io: ProgramIO
-): Promise<{ exitCode: 0 | 1 }> {
-  // Explicit empty / whitespace-only guard BEFORE the strict
-  // resolver. Commander's requiredOption checks presence, not
-  // emptiness; node's `resolve('')` returns cwd (silent
-  // fall-through), so we must short-circuit explicitly.
-  if (!opts.project || opts.project.trim() === '') {
-    printResult(
-      io,
-      fail(
-        'session.primer',
-        'PRIMER_EMPTY_PROJECT',
-        '--project <path> required and must be non-empty',
-        { project: opts.project },
-        ['Pass a non-empty absolute path to --project']
-      ),
-      opts.json
-    );
-    return { exitCode: 1 };
-  }
-  // P1 H1 option A: use NEW strict helper. Throws on NUL /
-  // non-canonical / non-existent path. The fail-open
-  // `resolveCanonicalProjectRoot` is not safe here because primer
-  // is invoked from a SessionStart hook on a path pulled from
-  // `${CLAUDE_PROJECT_DIR}` — the env var is user-controlled and
-  // may contain path traversal payloads.
-  let projectRoot: string;
+  error: InvalidProjectRootError
+): void {
+  printResult(
+    io,
+    fail(
+      'session.primer',
+      `PRIMER_INVALID_PROJECT_ROOT_${error.reason.replace(/-/g, '_').toUpperCase()}`,
+      error.message,
+      { project: opts.project, reason: error.reason },
+      ['Pass a non-empty absolute canonical path to --project']
+    ),
+    opts.json
+  );
+}
+
+function resolvePrimerProjectRoot(io: ProgramIO, opts: PrimerOptions): string | null {
   try {
-    projectRoot = resolveCanonicalProjectRootStrict(opts.project);
+    return resolveCanonicalProjectRootStrict(opts.project);
   } catch (error) {
     if (error instanceof InvalidProjectRootError) {
-      printResult(
-        io,
-        fail(
-          'session.primer',
-          `PRIMER_INVALID_PROJECT_ROOT_${error.reason.replace(/-/g, '_').toUpperCase()}`,
-          error.message,
-          { project: opts.project, reason: error.reason },
-          ['Pass a non-empty absolute canonical path to --project']
-        ),
-        opts.json
-      );
-      return { exitCode: 1 };
+      printPrimerInvalidProjectRoot(io, opts, error);
+      return null;
     }
     throw error;
   }
-  // Real rotation entry point (verified
-  // src/services/session/session-binding-bridge.ts:461-527).
-  // NOT the invented `runRotationCheck` from cycle-2 RD.
-  const rotation = await ensureSessionWithRotation(projectRoot);
-  const rotationOccurred =
-    rotation.previousSessionId !== null && rotation.rotationReason === 'outer-session-mismatch';
-  let clearOutcome: { cleared: boolean; reason: string | null; recordedOuter?: string } | null =
-    null;
-  if (rotationOccurred) {
-    // VERIFIED single-options-object signature (see
-    // skill-presence-service.ts:584-588). Mirror the real caller
-    // pattern at init-command.ts:324-329 with all 3 fields
-    // populated. NOTE: on 4.0.11-A sid-scoped leases this is a
-    // legacy-compat no-op (clearSkillPresence only unlinks legacy
-    // single-slot files; the real cleanup mechanism is rotation
-    // itself).
-    clearOutcome = clearStalePresenceOnRotation({
-      projectRootOverride: projectRoot,
-      currentOuterSessionId:
-        process.env.PEAKS_OUTER_SESSION_ID ?? process.env.CLAUDE_CODE_SESSION_ID,
-      rotatedOutSessionId: rotation.previousSessionId
-    });
-  }
+}
+
+type PrimerRotation = Awaited<ReturnType<typeof ensureSessionWithRotation>>;
+
+type PrimerClearOutcome = {
+  cleared: boolean;
+  reason: string | null;
+  recordedOuter?: string;
+} | null;
+
+function clearPrimerPresence(projectRoot: string, rotation: PrimerRotation): PrimerClearOutcome {
+  // VERIFIED single-options-object signature (see
+  // skill-presence-service.ts:584-588). Mirror the real caller
+  // pattern at init-command.ts:324-329 with all 3 fields
+  // populated. NOTE: on 4.0.11-A sid-scoped leases this is a
+  // legacy-compat no-op (clearSkillPresence only unlinks legacy
+  // single-slot files; the real cleanup mechanism is rotation
+  // itself).
+  return clearStalePresenceOnRotation({
+    projectRootOverride: projectRoot,
+    currentOuterSessionId: process.env.PEAKS_OUTER_SESSION_ID ?? process.env.CLAUDE_CODE_SESSION_ID,
+    rotatedOutSessionId: rotation.previousSessionId
+  });
+}
+
+function printPrimerResult(
+  io: ProgramIO,
+  opts: PrimerOptions,
+  projectRoot: string,
+  rotation: PrimerRotation,
+  rotationOccurred: boolean,
+  clearOutcome: PrimerClearOutcome
+): void {
   // Sync call (verified presence-lease-service.ts:383-414) —
   // documented as legacy-compat no-op on 4.0.11-A sid-scoped
   // data; iterates `input.leases ?? []` and gets `[]` on the
@@ -160,6 +164,38 @@ export async function runPrimerAction(
     }),
     opts.json
   );
+}
+
+export async function runPrimerAction(
+  opts: PrimerOptions,
+  io: ProgramIO
+): Promise<{ exitCode: 0 | 1 }> {
+  // Explicit empty / whitespace-only guard BEFORE the strict
+  // resolver. Commander's requiredOption checks presence, not
+  // emptiness; node's `resolve('')` returns cwd (silent
+  // fall-through), so we must short-circuit explicitly.
+  if (!opts.project || opts.project.trim() === '') {
+    printPrimerEmptyProject(io, opts);
+    return { exitCode: 1 };
+  }
+  // P1 H1 option A: use NEW strict helper. Throws on NUL /
+  // non-canonical / non-existent path. The fail-open
+  // `resolveCanonicalProjectRoot` is not safe here because primer
+  // is invoked from a SessionStart hook on a path pulled from
+  // `${CLAUDE_PROJECT_DIR}` — the env var is user-controlled and
+  // may contain path traversal payloads.
+  const projectRoot = resolvePrimerProjectRoot(io, opts);
+  if (projectRoot === null) {
+    return { exitCode: 1 };
+  }
+  // Real rotation entry point (verified
+  // src/services/session/session-binding-bridge.ts:461-527).
+  // NOT the invented `runRotationCheck` from cycle-2 RD.
+  const rotation = await ensureSessionWithRotation(projectRoot);
+  const rotationOccurred =
+    rotation.previousSessionId !== null && rotation.rotationReason === 'outer-session-mismatch';
+  const clearOutcome = rotationOccurred ? clearPrimerPresence(projectRoot, rotation) : null;
+  printPrimerResult(io, opts, projectRoot, rotation, rotationOccurred, clearOutcome);
   return { exitCode: 0 };
 }
 

@@ -48,18 +48,10 @@ const PER_CHANGE_ID_PATTERN = /^\d{3}-\d{4}-\d{2}-\d{2}-[a-z][a-z0-9-]*[a-z0-9]$
 // is REMOVED from LEGACY_DOTFILES (the file should not exist on
 // healthy post-4.0.11 projects; treating it as a generic legacy
 // dotfile is misleading). The new single-slot presence file
-// `.peaks/_runtime/active-skill.json` is reported separately under
-// `STALE_SINGLE_SLOT_FILES` so the operator gets a clear "stale
+// `.peaks/_runtime/active-skill.json` is reported separately by the
+// stale single-slot scanner so the operator gets a clear "stale
 // single-slot presence" message instead of a generic legacy warning.
 const LEGACY_DOTFILES: ReadonlyArray<string> = ['.session.json'];
-
-// Top-level single-slot presence files that are stale after the
-// sid-scoped lease projection (slice 4.0.8) shipped. Reported
-// separately from LEGACY_DOTFILES so the doctor message names the
-// specific issue ("stale single-slot presence") and the operator
-// can delete the file. The canonical sid-scoped lease at
-// `.peaks/_runtime/<sid>/leases/presence-*.json` is the source of truth.
-const STALE_SINGLE_SLOT_FILES: ReadonlyArray<string> = ['active-skill.json', '.active-skill.json'];
 
 /**
  * Pure helper that inspects the on-disk workspace layout for

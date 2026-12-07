@@ -50,6 +50,7 @@ const MAX_RESUME_ARTIFACT_BYTES = 256_000;
 // existing call sites compile unchanged, but it is no longer embedded
 // in the returned strings.
 export function getResumeRequiredArtifacts(_sessionId: string): string[] {
+  void _sessionId;
   return [
     'prd/autonomous-goal-package.json',
     'rd/swarm/autonomous-rd-plan.json',
@@ -80,12 +81,60 @@ function readFully(fd: number, size: number): string | null {
 }
 
 function normalizeRoleRelativePath(artifact: string, _sessionId: string): string {
+  void _sessionId;
   // returns role-relative sub-paths (e.g.
   // `rd/swarm/checkpoints/checkpoint-1.json`). The helper normalises
   // the path separators and strips any leading `/`; the `sessionId`
   // argument is preserved on the signature for backward call-site
   // compatibility but is no longer embedded in the path.
   return normalizePath(artifact).replace(/^\/+/, '');
+}
+
+/** The real root a role's artifacts may live under; `null` if it is a symlink. */
+function resolveAllowedRoot(roleRootPath: string, roleSegment: string): string | null {
+  if (roleSegment === 'rd') {
+    const swarmRootPath = resolve(roleRootPath, 'swarm');
+    if (lstatSync(swarmRootPath).isSymbolicLink()) return null;
+    return realpathSync(swarmRootPath);
+  }
+  return realpathSync(roleRootPath);
+}
+
+/** Both the workspace→allowed and allowed→artifact containment checks. */
+function isArtifactContained(
+  allowedRootRealPath: string,
+  artifactWorkspaceRealPath: string,
+  artifactRealPath: string
+): boolean {
+  return (
+    isInsidePath(allowedRootRealPath, artifactWorkspaceRealPath) &&
+    isInsidePath(artifactRealPath, allowedRootRealPath)
+  );
+}
+
+/** Read the artifact through a stable descriptor (size + identity re-checked). */
+function readStableFile(
+  artifactPath: string,
+  artifactStat: NonNullable<ReturnType<typeof lstatSync>>
+): string | null {
+  const fd = openSync(artifactPath, 'r');
+  try {
+    const openedStat = fstatSync(fd);
+    const currentStat = statSync(artifactPath);
+    if (
+      !openedStat.isFile() ||
+      openedStat.size > MAX_RESUME_ARTIFACT_BYTES ||
+      openedStat.dev !== artifactStat.dev ||
+      openedStat.ino !== artifactStat.ino ||
+      openedStat.dev !== currentStat.dev ||
+      openedStat.ino !== currentStat.ino
+    ) {
+      return null;
+    }
+    return readFully(fd, openedStat.size);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function readResumeArtifact(
@@ -110,50 +159,21 @@ function readResumeArtifact(
       return null;
     }
 
-    const sessionRootPath = sessionScopeRoot;
-    const roleRootPath = resolve(sessionRootPath, normalizedArtifact.split('/')[0] ?? '');
-    if (lstatSync(sessionRootPath).isSymbolicLink() || lstatSync(roleRootPath).isSymbolicLink()) {
+    const roleRootPath = resolve(sessionScopeRoot, normalizedArtifact.split('/')[0] ?? '');
+    if (lstatSync(sessionScopeRoot).isSymbolicLink() || lstatSync(roleRootPath).isSymbolicLink()) {
       return null;
     }
 
     const roleSegment = normalizedArtifact.split('/')[0] ?? '';
-    let allowedRootRealPath: string;
-    if (roleSegment === 'rd') {
-      const swarmRootPath = resolve(roleRootPath, 'swarm');
-      if (lstatSync(swarmRootPath).isSymbolicLink()) {
-        return null;
-      }
-      allowedRootRealPath = realpathSync(swarmRootPath);
-    } else {
-      allowedRootRealPath = realpathSync(roleRootPath);
-    }
+    const allowedRootRealPath = resolveAllowedRoot(roleRootPath, roleSegment);
+    if (allowedRootRealPath === null) return null;
 
     const artifactRealPath = realpathSync(artifactPath);
-    if (
-      !isInsidePath(allowedRootRealPath, artifactWorkspaceRealPath) ||
-      !isInsidePath(artifactRealPath, allowedRootRealPath)
-    ) {
+    if (!isArtifactContained(allowedRootRealPath, artifactWorkspaceRealPath, artifactRealPath)) {
       return null;
     }
 
-    const fd = openSync(artifactPath, 'r');
-    try {
-      const openedStat = fstatSync(fd);
-      const currentStat = statSync(artifactPath);
-      if (
-        !openedStat.isFile() ||
-        openedStat.size > MAX_RESUME_ARTIFACT_BYTES ||
-        openedStat.dev !== artifactStat.dev ||
-        openedStat.ino !== artifactStat.ino ||
-        openedStat.dev !== currentStat.dev ||
-        openedStat.ino !== currentStat.ino
-      ) {
-        return null;
-      }
-      return readFully(fd, openedStat.size);
-    } finally {
-      closeSync(fd);
-    }
+    return readStableFile(artifactPath, artifactStat);
   } catch {
     // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
     return null;

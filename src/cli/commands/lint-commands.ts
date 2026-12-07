@@ -124,13 +124,22 @@ function populationWarnings(result: EslintRunResult): string[] {
   ];
 }
 
-export function registerLintCommands(program: Command, io: ProgramIO): void {
-  const lint = program
-    .command('lint')
-    .description(
-      'Read-only ESLint verifier (peaks-rd Gate B5). Soft-fails when the toolchain is missing.'
-    );
+function reportInvalidTimeout(
+  io: ProgramIO,
+  options: LintOptions,
+  commandId: string,
+  error: unknown
+): void {
+  printResult(
+    io,
+    fail(commandId, 'INVALID_TIMEOUT', getErrorMessage(error), { state: 'execution-failed' }, [
+      'Re-run with --timeout-ms <positive integer>.'
+    ]),
+    options.json
+  );
+}
 
+function registerDetectEslintCommand(lint: Command, io: ProgramIO): void {
   addJsonOption(
     lint
       .command('detect-eslint', { isDefault: false })
@@ -154,7 +163,9 @@ export function registerLintCommands(program: Command, io: ProgramIO): void {
       process.exitCode = 0; // soft-fail
     }
   });
+}
 
+function registerCheckCommand(lint: Command, io: ProgramIO): void {
   addJsonOption(
     lint
       .command('check', { isDefault: true })
@@ -172,17 +183,7 @@ export function registerLintCommands(program: Command, io: ProgramIO): void {
     try {
       timeoutMs = parseTimeoutMs(options.timeoutMs);
     } catch (error: unknown) {
-      printResult(
-        io,
-        fail(
-          'code.lint',
-          'INVALID_TIMEOUT',
-          getErrorMessage(error),
-          { state: 'execution-failed' },
-          ['Re-run with --timeout-ms <positive integer>.']
-        ),
-        options.json
-      );
+      reportInvalidTimeout(io, options, 'code.lint', error);
       return;
     }
     const cwd = process.cwd();
@@ -205,7 +206,9 @@ export function registerLintCommands(program: Command, io: ProgramIO): void {
           );
     printResult(io, envelope, options.json);
   });
+}
 
+function registerBaselineCommand(lint: Command, io: ProgramIO): void {
   addJsonOption(
     lint
       .command('baseline')
@@ -225,22 +228,14 @@ export function registerLintCommands(program: Command, io: ProgramIO): void {
     try {
       timeoutMs = parseTimeoutMs(options.timeoutMs);
     } catch (error: unknown) {
-      printResult(
-        io,
-        fail(
-          'code.lint.baseline',
-          'INVALID_TIMEOUT',
-          getErrorMessage(error),
-          { state: 'execution-failed' },
-          ['Re-run with --timeout-ms <positive integer>.']
-        ),
-        options.json
-      );
+      reportInvalidTimeout(io, options, 'code.lint.baseline', error);
       return;
     }
     emitBaseline(io, options, timeoutMs);
   });
+}
 
+function registerRulesCommand(lint: Command, io: ProgramIO): void {
   addJsonOption(
     lint
       .command('rules')
@@ -252,4 +247,16 @@ export function registerLintCommands(program: Command, io: ProgramIO): void {
   ).action((options: RulesOptions) => {
     emitRules(io, options);
   });
+}
+
+export function registerLintCommands(program: Command, io: ProgramIO): void {
+  const lint = program
+    .command('lint')
+    .description(
+      'Read-only ESLint verifier (peaks-rd Gate B5). Soft-fails when the toolchain is missing.'
+    );
+  registerDetectEslintCommand(lint, io);
+  registerCheckCommand(lint, io);
+  registerBaselineCommand(lint, io);
+  registerRulesCommand(lint, io);
 }

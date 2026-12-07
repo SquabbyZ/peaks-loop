@@ -25,7 +25,6 @@
  * name flows through the returned `data.toolCall` at runtime.
  *
  */
-import { existsSync, readFileSync } from 'node:fs';
 
 // Slice `b1-filesplit-campaign` (wave 3) — two verbatim extractions keep this
 // module (the dispatch engine) under the 300 raw-line cap: the six contract
@@ -33,9 +32,7 @@ import { existsSync, readFileSync } from 'node:fs';
 // back-compat `awaitBatch` wrappers moved to `./sub-agent-batch-await.ts`. Both
 // sets are re-exported from THIS path below, so no importer changed, the
 // envelope schema the dispatcher tests pin is the same schema, and the
-// dispatch-record / heartbeat file layout read by `readDispatchOutcome` (which
-// stayed here, next to the in-process awaiter queue it belongs to) is unchanged
-// byte for byte.
+// dispatch-record / heartbeat file layout is unchanged byte for byte.
 import {
   type SubAgentBatchResult,
   type SubAgentDispatcher,
@@ -224,27 +221,6 @@ export class SubAgentNotSupportedError extends Error {
  * MVP-scope only: 1.3 / 1.4 may replace with cross-process heartbeat polling.
  */
 const claudeCodeBatchAwaiters = new Map<string, Promise<readonly SubAgentBatchResult[]>>();
-
-/** Best-effort outcome read for a dispatch record. Returns null if pending. */
-function readDispatchOutcome(
-  recordPath: string
-): { status: SubAgentBatchResult['status']; note: string | null } | null {
-  if (!recordPath) return null;
-  try {
-    if (!existsSync(recordPath)) return null;
-    const raw = readFileSync(recordPath, 'utf8');
-    const obj = JSON.parse(raw) as { status?: string; outcome?: string; lastBeatAt?: string };
-    const s = obj.status;
-    if (s === 'done' || s === 'success') return { status: 'done', note: null };
-    if (s === 'failed') return { status: 'failed', note: obj.outcome ?? null };
-    if (s === 'cancelled') return { status: 'cancelled', note: null };
-    if (s === 'stale') return { status: 'timeout', note: 'stale' };
-    return null;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    return null;
-  }
-}
 
 /**
  * In-process awaiter registration hook (used by `peaks sub-agent dispatch`

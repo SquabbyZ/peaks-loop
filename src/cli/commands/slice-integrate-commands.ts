@@ -64,6 +64,98 @@ function loadContractsForSlices(
   return result;
 }
 
+type SliceIntegrateContext = {
+  projectRoot: string;
+  sessionId: string;
+  sliceIds: string[];
+};
+
+function printSliceIntegrateTooFew(
+  io: ProgramIO,
+  context: SliceIntegrateContext,
+  json: boolean | undefined
+): void {
+  printResult(
+    io,
+    fail(
+      'slice-integrate',
+      'TOO_FEW_SLICES',
+      'need at least 2 slice ids to verify integration',
+      context,
+      ['Pass --slices id1,id2,id3 (at least 2).']
+    ),
+    json
+  );
+  process.exitCode = 1;
+}
+
+function printSliceIntegrateNoContracts(
+  io: ProgramIO,
+  context: SliceIntegrateContext,
+  json: boolean | undefined
+): void {
+  printResult(
+    io,
+    fail(
+      'slice-integrate',
+      'NO_CONTRACTS',
+      `no contracts found for the given slice ids under session ${context.sessionId}`,
+      context,
+      ['Run `peaks contract write` first, or check --session-id.']
+    ),
+    json
+  );
+  process.exitCode = 1;
+}
+
+function printSliceIntegrateReport(
+  io: ProgramIO,
+  context: SliceIntegrateContext,
+  report: ReturnType<typeof integrateSlices>,
+  json: boolean | undefined
+): void {
+  printResult(
+    io,
+    ok(
+      'slice-integrate',
+      { projectRoot: context.projectRoot, sessionId: context.sessionId, report },
+      [],
+      report.ok
+        ? []
+        : [
+            `${report.summary.errors} integration error(s) found.`,
+            'Address duplicate exports / signature drift before merging slices.'
+          ]
+    ),
+    json
+  );
+  if (!report.ok) process.exitCode = 1;
+}
+
+function runSliceIntegrate(
+  io: ProgramIO,
+  opts: { slices: string; sessionId?: string; project?: string; json?: boolean }
+): void {
+  const projectRoot = opts.project ?? resolve(process.cwd());
+  const sessionId = opts.sessionId ?? getCurrentSessionId(projectRoot) ?? 'unknown-sid';
+  const sliceIds = opts.slices
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  const context = { projectRoot, sessionId, sliceIds };
+  if (sliceIds.length < 2) {
+    printSliceIntegrateTooFew(io, context, opts.json ?? false);
+    return;
+  }
+  const contracts = loadContractsForSlices(projectRoot, sessionId, sliceIds);
+  if (contracts.length === 0) {
+    printSliceIntegrateNoContracts(io, context, opts.json ?? false);
+    return;
+  }
+  const report = integrateSlices({ contracts });
+  printSliceIntegrateReport(io, context, report, opts.json ?? false);
+}
+
 export function registerSliceIntegrateCommands(program: Command, io: ProgramIO): void {
   addJsonOption(
     program
@@ -78,60 +170,7 @@ export function registerSliceIntegrateCommands(program: Command, io: ProgramIO):
       .requiredOption('--slices <list>', 'comma-separated slice ids to integrate-verify')
       .option('--session-id <sid>', 'session id (default: read from .peaks/_runtime/session.json)')
       .option('--project <path>', 'project root (default: cwd)')
-  ).action((opts: { slices: string; sessionId?: string; project?: string; json?: boolean }) => {
-    const projectRoot = opts.project ?? resolve(process.cwd());
-    const sessionId = opts.sessionId ?? getCurrentSessionId(projectRoot) ?? 'unknown-sid';
-    const sliceIds = opts.slices
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-    if (sliceIds.length < 2) {
-      printResult(
-        io,
-        fail(
-          'slice-integrate',
-          'TOO_FEW_SLICES',
-          'need at least 2 slice ids to verify integration',
-          { projectRoot, sessionId, sliceIds },
-          ['Pass --slices id1,id2,id3 (at least 2).']
-        ),
-        opts.json ?? false
-      );
-      process.exitCode = 1;
-      return;
-    }
-    const contracts = loadContractsForSlices(projectRoot, sessionId, sliceIds);
-    if (contracts.length === 0) {
-      printResult(
-        io,
-        fail(
-          'slice-integrate',
-          'NO_CONTRACTS',
-          `no contracts found for the given slice ids under session ${sessionId}`,
-          { projectRoot, sessionId, sliceIds },
-          ['Run `peaks contract write` first, or check --session-id.']
-        ),
-        opts.json ?? false
-      );
-      process.exitCode = 1;
-      return;
-    }
-    const report = integrateSlices({ contracts });
-    printResult(
-      io,
-      ok(
-        'slice-integrate',
-        { projectRoot, sessionId, report },
-        [],
-        report.ok
-          ? []
-          : [
-              `${report.summary.errors} integration error(s) found.`,
-              'Address duplicate exports / signature drift before merging slices.'
-            ]
-      ),
-      opts.json ?? false
-    );
-    if (!report.ok) process.exitCode = 1;
-  });
+  ).action((opts: { slices: string; sessionId?: string; project?: string; json?: boolean }) =>
+    runSliceIntegrate(io, opts)
+  );
 }

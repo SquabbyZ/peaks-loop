@@ -31,8 +31,6 @@ export type WorkflowSkipState = {
   callerKind: 'human' | 'llm' | 'script';
 };
 
-const STATE_FILE_NAME = 'workflow-state.json';
-
 /** C0/C1 controls and DEL. A newline or escape in a printed field is a spoofed line. */
 export function hasControlChars(value: string): boolean {
   for (const char of value) {

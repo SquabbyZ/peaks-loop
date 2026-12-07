@@ -74,6 +74,49 @@ const MAX_BUFFER_BYTES = 32 * 1024 * 1024;
  *   - fzf exits 130 (Esc) → returns `{ picked: [], outputPath, fzfVersion }` (NOT thrown).
  *   - parseLine returns null for a line → silently dropped (line ignored).
  */
+/** Run the fzf binary (or the test override); Esc exits 130 and yields `''`. */
+function runFzf(
+  fzfBin: string,
+  args: string[],
+  input: string,
+  projectRoot: string,
+  overrideStdin: string | undefined
+): string {
+  if (overrideStdin !== undefined) return overrideStdin;
+  try {
+    return execFileSync(fzfBin, args, {
+      input,
+      cwd: projectRoot,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+      shell: false,
+      timeout: SPAWN_TIMEOUT_MS,
+      maxBuffer: MAX_BUFFER_BYTES
+    }).toString('utf8');
+  } catch (error: unknown) {
+    const err = error as { status?: number };
+    if (err.status === 130) return ''; // user pressed Esc
+    throw error;
+  }
+}
+
+/** Parse the multi-selection, dropping unparseable and duplicate lines. */
+function parseSelection<T>(stdout: string, parseLine: (line: string) => T | null): T[] {
+  const selectedLines = stdout.split('\n').filter((l) => l.trim().length > 0);
+  const seen = new Set<string>();
+  const picked: T[] = [];
+  for (const line of selectedLines) {
+    const item = parseLine(line);
+    if (item === null) continue;
+    // Dedup by JSON serialization (caller's T may not be hashable otherwise).
+    const key = JSON.stringify(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    picked.push(item);
+  }
+  return picked;
+}
+
 export async function pickFromList<T>(options: FzfPickOptions<T>): Promise<FzfPickResult<T>> {
   const fzfBin = options.fzfBin ?? 'fzf';
   const fzfVersion = checkFzfVersion(fzfBin);
@@ -100,42 +143,8 @@ export async function pickFromList<T>(options: FzfPickOptions<T>): Promise<FzfPi
     args.push('--preview', 'cat');
   }
 
-  let stdout: string;
-  if (options.overrideStdin !== undefined) {
-    stdout = options.overrideStdin;
-  } else {
-    try {
-      stdout = execFileSync(fzfBin, args, {
-        input: fzfInput,
-        cwd: options.projectRoot,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        windowsHide: true,
-        shell: false,
-        timeout: SPAWN_TIMEOUT_MS,
-        maxBuffer: MAX_BUFFER_BYTES
-      }).toString('utf8');
-    } catch (error: unknown) {
-      const err = error as { status?: number };
-      if (err.status === 130) {
-        stdout = ''; // user pressed Esc
-      } else {
-        throw error;
-      }
-    }
-  }
-
-  const selectedLines = stdout.split('\n').filter((l) => l.trim().length > 0);
-  const seen = new Set<string>();
-  const picked: T[] = [];
-  for (const line of selectedLines) {
-    const item = options.parseLine(line);
-    if (item === null) continue;
-    // Dedup by JSON serialization (caller's T may not be hashable otherwise).
-    const key = JSON.stringify(item);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    picked.push(item);
-  }
+  const stdout = runFzf(fzfBin, args, fzfInput, options.projectRoot, options.overrideStdin);
+  const picked = parseSelection(stdout, options.parseLine);
 
   const payload = { ...options.meta, pickedAt: new Date().toISOString(), fzfVersion, picked };
   writeArtifact(options.outputPath, payload);

@@ -45,132 +45,177 @@ export function registerCodeRunCommand(code: Command, io: ProgramIO): void {
     .option('--project <path>', 'project root (defaults to current directory)')
     .option('--session-id <sessionId>', 'explicit session id')
     .option('--json', 'emit machine-readable JSON')
-    .action(async (changeId: string | undefined, options: CodeRun24hOptions) => {
-      if (options['24h' as keyof CodeRun24hOptions] !== true) {
-        emit(
-          io,
-          {
-            ok: false,
-            code: 'CODE_RUN_24H_REQUIRED',
-            message: 'code run requires --24h for this integration surface'
-          },
-          options.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      const projectRoot = resolveCanonicalProjectRoot(options.project ?? process.cwd());
-      const sid = await sessionId(options, projectRoot);
-      if (!sid) {
-        emit(
-          io,
-          {
-            ok: false,
-            code: 'NO_ACTIVE_SESSION',
-            message: 'no --session-id and no canonical binding'
-          },
-          options.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      const autoEngage =
-        options.tier === 'T3' ||
-        options.tier === 'T4' ||
-        options.trigger === 'T3' ||
-        options.trigger === 'T4';
-      try {
-        const current = read24hState(projectRoot, sid);
-        if (!autoEngage) {
-          emit(
-            io,
-            {
-              ok: true,
-              data: {
-                changeId: changeId ?? null,
-                mode: '24H_REQUESTED',
-                state: current.state,
-                brainstorming: 'reference-only',
-                sessionId: sid
-              },
-              next: 'Use the brainstorming reference-only bridge, then let peaks-code continue the normal runbook.'
-            },
-            options.json
-          );
-          return;
-        }
-        const nextState: State = '24H_ACTIVE';
-        // The same ownership guard the session CLI applies: a run already
-        // driven by another skill is not moved by this bridge, and a caller
-        // that enters from IDLE becomes the driver.
-        const caller = await resolveDriverCaller(undefined, projectRoot);
-        const conflict = driverConflict(current, caller);
-        if (conflict !== null) {
-          emit(
-            io,
-            {
-              ok: false,
-              code: conflict.code,
-              error: conflict.message,
-              nextActions: [conflict.nextAction],
-              sessionId: sid
-            },
-            options.json
-          );
-          process.exitCode = 1;
-          return;
-        }
-        const now = new Date().toISOString();
-        const owner = recordCallerOnEnter({ snapshot: current, target: nextState, caller, now });
-        const next = write24hState(projectRoot, sid, {
-          ...current,
-          state: nextState,
-          enteredAt: now,
-          enteredFrom: current.state,
-          exitCondition: null,
-          ...owner
-        });
-        // ONLY path allowed to set a mode without a user pick, and `24h` is
-        // the only mode it may set. Stamp it onto the in-flight presence
-        // lease so the mode gate / statusline / `peaks code mode status`
-        // see the same autonomy level the 24h state machine is running.
-        const presenceMode = applyAutoEngagePresenceMode({ projectRoot, sessionId: sid });
-        // Slice H3 (rid=h3-24h-threshold-not-wired): surface a failed
-        // stamp at the envelope level instead of leaving it unread in
-        // `data.presenceMode`.
-        const advisory = presenceModeAdvisory(presenceMode);
-        emit(
-          io,
-          {
-            ok: true,
-            data: {
-              changeId: changeId ?? null,
-              mode: '24H_ACTIVE',
-              state: nextState,
-              autoEngaged: true,
-              trigger: options.trigger ?? options.tier,
-              sessionId: sid,
-              path: next.path,
-              presenceMode
-            },
-            warnings: [...advisory.warnings],
-            nextActions: [...advisory.nextActions],
-            next: 'Continue the existing 24H_ACTIVE flow; no brainstorming gate is required for T3/T4.'
-          },
-          options.json
-        );
-      } catch (error) {
-        emit(
-          io,
-          {
-            ok: false,
-            code: 'CODE_RUN_24H_FAILED',
-            message: getErrorMessage(error),
-            sessionId: sid
-          },
-          options.json
-        );
-        process.exitCode = 1;
-      }
-    });
+    .action((changeId: string | undefined, options: CodeRun24hOptions) =>
+      runCodeRun24h(io, changeId, options)
+    );
+}
+
+async function runCodeRun24h(
+  io: ProgramIO,
+  changeId: string | undefined,
+  options: CodeRun24hOptions
+): Promise<void> {
+  if (options['24h' as keyof CodeRun24hOptions] !== true) {
+    emit(
+      io,
+      {
+        ok: false,
+        code: 'CODE_RUN_24H_REQUIRED',
+        message: 'code run requires --24h for this integration surface'
+      },
+      options.json
+    );
+    process.exitCode = 1;
+    return;
+  }
+  const projectRoot = resolveCanonicalProjectRoot(options.project ?? process.cwd());
+  const sid = await sessionId(options, projectRoot);
+  if (!sid) {
+    emit(
+      io,
+      {
+        ok: false,
+        code: 'NO_ACTIVE_SESSION',
+        message: 'no --session-id and no canonical binding'
+      },
+      options.json
+    );
+    process.exitCode = 1;
+    return;
+  }
+  const autoEngage =
+    options.tier === 'T3' ||
+    options.tier === 'T4' ||
+    options.trigger === 'T3' ||
+    options.trigger === 'T4';
+  try {
+    const current = read24hState(projectRoot, sid);
+    if (!autoEngage) {
+      emitRequestedMode(io, changeId, current, sid, options);
+      return;
+    }
+    await activateAutoEngage(io, changeId, current, sid, projectRoot, options);
+  } catch (error) {
+    handleCodeRunFailure(io, options, sid, error);
+  }
+}
+
+function handleCodeRunFailure(
+  io: ProgramIO,
+  options: CodeRun24hOptions,
+  sid: string,
+  error: unknown
+): void {
+  emit(
+    io,
+    {
+      ok: false,
+      code: 'CODE_RUN_24H_FAILED',
+      message: getErrorMessage(error),
+      sessionId: sid
+    },
+    options.json
+  );
+  process.exitCode = 1;
+}
+
+function emitRequestedMode(
+  io: ProgramIO,
+  changeId: string | undefined,
+  current: ReturnType<typeof read24hState>,
+  sid: string,
+  options: CodeRun24hOptions
+): void {
+  emit(
+    io,
+    {
+      ok: true,
+      data: {
+        changeId: changeId ?? null,
+        mode: '24H_REQUESTED',
+        state: current.state,
+        brainstorming: 'reference-only',
+        sessionId: sid
+      },
+      next: 'Use the brainstorming reference-only bridge, then let peaks-code continue the normal runbook.'
+    },
+    options.json
+  );
+}
+
+async function activateAutoEngage(
+  io: ProgramIO,
+  changeId: string | undefined,
+  current: ReturnType<typeof read24hState>,
+  sid: string,
+  projectRoot: string,
+  options: CodeRun24hOptions
+): Promise<void> {
+  const nextState: State = '24H_ACTIVE';
+  // The same ownership guard the session CLI applies: a run already
+  // driven by another skill is not moved by this bridge, and a caller
+  // that enters from IDLE becomes the driver.
+  const caller = await resolveDriverCaller(undefined, projectRoot);
+  const conflict = driverConflict(current, caller);
+  if (conflict !== null) {
+    emit(
+      io,
+      {
+        ok: false,
+        code: conflict.code,
+        error: conflict.message,
+        nextActions: [conflict.nextAction],
+        sessionId: sid
+      },
+      options.json
+    );
+    process.exitCode = 1;
+    return;
+  }
+  const now = new Date().toISOString();
+  const owner = recordCallerOnEnter({ snapshot: current, target: nextState, caller, now });
+  const next = write24hState(projectRoot, sid, {
+    ...current,
+    state: nextState,
+    enteredAt: now,
+    enteredFrom: current.state,
+    exitCondition: null,
+    ...owner
+  });
+  // ONLY path allowed to set a mode without a user pick, and `24h` is
+  // the only mode it may set. Stamp it onto the in-flight presence
+  // lease so the mode gate / statusline / `peaks code mode status`
+  // see the same autonomy level the 24h state machine is running.
+  const presenceMode = applyAutoEngagePresenceMode({ projectRoot, sessionId: sid });
+  // Slice H3 (rid=h3-24h-threshold-not-wired): surface a failed
+  // stamp at the envelope level instead of leaving it unread in
+  // `data.presenceMode`.
+  const advisory = presenceModeAdvisory(presenceMode);
+  emit(io, buildActivePayload(changeId, options, sid, next, presenceMode, advisory), options.json);
+}
+
+function buildActivePayload(
+  changeId: string | undefined,
+  options: CodeRun24hOptions,
+  sid: string,
+  next: ReturnType<typeof write24hState>,
+  presenceMode: ReturnType<typeof applyAutoEngagePresenceMode>,
+  advisory: ReturnType<typeof presenceModeAdvisory>
+): unknown {
+  return {
+    ok: true,
+    data: {
+      changeId: changeId ?? null,
+      mode: '24H_ACTIVE',
+      state: '24H_ACTIVE',
+      autoEngaged: true,
+      trigger: options.trigger ?? options.tier,
+      sessionId: sid,
+      path: next.path,
+      presenceMode
+    },
+    warnings: [...advisory.warnings],
+    nextActions: [...advisory.nextActions],
+    next: 'Continue the existing 24H_ACTIVE flow; no brainstorming gate is required for T3/T4.'
+  };
 }

@@ -39,61 +39,76 @@ export function registerLogCommands(program: Command, io: ProgramIO): void {
       // correlation. Without this, a user post-hoc cannot group the
       // log lines for one batch (they interleave in the JSONL file).
       .option('--batch <id>', 'filter entries by batchId (sub-agent dispatch / heartbeat / share)')
-  ).action((options: { lines?: number; date?: string; batch?: string; json?: boolean }) => {
-    try {
-      const requestedLines = options.lines ?? 50;
-      const safeLines =
-        Number.isFinite(requestedLines) && requestedLines > 0 ? Math.floor(requestedLines) : 50;
-      const result = tailLog({
-        lines: safeLines,
-        ...(options.date !== undefined ? { dateOverride: options.date } : {}),
-        ...(options.batch !== undefined ? { batchId: options.batch } : {})
-      });
-      printResult(
-        io,
-        ok(
-          'log.tail',
-          {
-            file: result.file,
-            total: result.total,
-            lines: safeLines,
-            ...(options.batch !== undefined
-              ? { batch: options.batch, batchMatches: result.batchMatches ?? 0 }
-              : {}),
-            entries: result.entries
-          },
-          []
-        ),
-        options.json
-      );
-    } catch (error) {
-      printResult(
-        io,
-        fail('log.tail', 'LOG_TAIL_FAILED', getErrorMessage(error), {}, [
-          'Check `peaks log ls` to see available log files'
-        ]),
-        options.json
-      );
-      process.exitCode = 1;
-    }
+  ).action((options: LogTailOptions) => {
+    runLogTail(io, options);
   });
 
   addJsonOption(
     log.command('ls').description('List peaks-loop-*.log files in ~/.peaks/logs/ (newest first).')
   ).action((options: { json?: boolean }) => {
-    const files = listLogFiles();
+    runLogLs(io, options);
+  });
+}
+
+interface LogTailOptions {
+  lines?: number;
+  date?: string;
+  batch?: string;
+  json?: boolean;
+}
+
+function runLogTail(io: ProgramIO, options: LogTailOptions): void {
+  try {
+    const requestedLines = options.lines ?? 50;
+    const safeLines =
+      Number.isFinite(requestedLines) && requestedLines > 0 ? Math.floor(requestedLines) : 50;
+    const result = tailLog({
+      lines: safeLines,
+      ...(options.date !== undefined ? { dateOverride: options.date } : {}),
+      ...(options.batch !== undefined ? { batchId: options.batch } : {})
+    });
     printResult(
       io,
       ok(
-        'log.ls',
+        'log.tail',
         {
-          logDir: join(homedir(), '.peaks', 'logs'),
-          total: files.length,
-          files
+          file: result.file,
+          total: result.total,
+          lines: safeLines,
+          ...(options.batch !== undefined
+            ? { batch: options.batch, batchMatches: result.batchMatches ?? 0 }
+            : {}),
+          entries: result.entries
         },
         []
       ),
       options.json
     );
-  });
+  } catch (error) {
+    printResult(
+      io,
+      fail('log.tail', 'LOG_TAIL_FAILED', getErrorMessage(error), {}, [
+        'Check `peaks log ls` to see available log files'
+      ]),
+      options.json
+    );
+    process.exitCode = 1;
+  }
+}
+
+function runLogLs(io: ProgramIO, options: { json?: boolean }): void {
+  const files = listLogFiles();
+  printResult(
+    io,
+    ok(
+      'log.ls',
+      {
+        logDir: join(homedir(), '.peaks', 'logs'),
+        total: files.length,
+        files
+      },
+      []
+    ),
+    options.json
+  );
 }

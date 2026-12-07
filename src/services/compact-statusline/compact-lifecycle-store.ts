@@ -41,6 +41,12 @@ import type {
   CompactLifecycleRecord,
   CompactLifecycleStage
 } from './compact-lifecycle-types.js';
+import {
+  ALL_STAGES,
+  buildCompletedRecord,
+  buildFailedRecord,
+  isStage
+} from './compact-lifecycle-store-coerce.js';
 
 // Re-exported so every importer keeps resolving these names from THIS path
 // (300-line cap split; the declarations live in `compact-lifecycle-types.ts`).
@@ -59,15 +65,6 @@ const ERROR_SUMMARY_MAX = 160;
 const ACTIVE_STAGES: ReadonlyArray<
   Exclude<CompactLifecycleStage, 'completed' | 'failed' | 'armed'>
 > = ['queued', 'preparing', 'compacting', 'verifying'];
-const ALL_STAGES: ReadonlyArray<CompactLifecycleStage> = [
-  'queued',
-  'preparing',
-  'compacting',
-  'armed',
-  'verifying',
-  'completed',
-  'failed'
-];
 
 function lifecyclePath(projectRoot: string, sessionId: string): string {
   return join(getSessionDir(projectRoot, sessionId), LIFECYCLE_FILENAME);
@@ -75,10 +72,6 @@ function lifecyclePath(projectRoot: string, sessionId: string): string {
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-function isStage(v: unknown): v is CompactLifecycleStage {
-  return typeof v === 'string' && (ALL_STAGES as ReadonlyArray<string>).includes(v);
 }
 
 function isActiveStage(stage: CompactLifecycleStage): boolean {
@@ -89,10 +82,7 @@ function isFiniteRatio(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
 }
 
-function coerceRecord(raw: unknown): CompactLifecycleRecord {
-  if (!isPlainObject(raw)) {
-    throw new Error('compact-lifecycle: root must be a JSON object');
-  }
+function validateRawRecord(raw: Record<string, unknown>): void {
   if (raw['schemaVersion'] !== 1) {
     throw new Error(
       `compact-lifecycle: schemaVersion must be 1 (got ${JSON.stringify(raw['schemaVersion'])})`
@@ -124,48 +114,22 @@ function coerceRecord(raw: unknown): CompactLifecycleRecord {
       `compact-lifecycle: redLine must be a boolean (got ${JSON.stringify(raw['redLine'])})`
     );
   }
+}
+
+function coerceRecord(raw: unknown): CompactLifecycleRecord {
+  if (!isPlainObject(raw)) {
+    throw new Error('compact-lifecycle: root must be a JSON object');
+  }
+  validateRawRecord(raw);
   const stage = raw['stage'];
+  if (!isStage(stage)) {
+    // Unreachable after validateRawRecord, but keeps the narrowing honest.
+    throw new Error('compact-lifecycle: stage must be a known stage');
+  }
   if (stage === 'failed') {
-    const failedAt = raw['failedAt'];
-    if (!isStage(failedAt) || failedAt === 'failed' || failedAt === 'completed') {
-      throw new Error(
-        `compact-lifecycle: failedAt must be one of the active stages (got ${JSON.stringify(failedAt)})`
-      );
-    }
-    const errorSummary = raw['errorSummary'];
-    if (errorSummary !== undefined && typeof errorSummary !== 'string') {
-      throw new Error(
-        `compact-lifecycle: errorSummary must be a string when provided (got ${JSON.stringify(errorSummary)})`
-      );
-    }
-    return {
-      schemaVersion: 1,
-      runId: raw['runId'],
-      stage,
-      updatedAt: raw['updatedAt'],
-      triggerRatio: raw['triggerRatio'],
-      redLine: raw['redLine'],
-      failedAt: failedAt,
-      ...(raw['afterRatio'] !== undefined ? { afterRatio: raw['afterRatio'] } : {}),
-      ...(errorSummary !== undefined ? { errorSummary: errorSummary } : {})
-    };
+    return buildFailedRecord(raw, stage);
   }
-  // Non-failed records must NOT carry a failedAt or errorSummary.
-  if (raw['failedAt'] !== undefined) {
-    throw new Error('compact-lifecycle: failedAt is only allowed when stage="failed"');
-  }
-  if (raw['errorSummary'] !== undefined) {
-    throw new Error('compact-lifecycle: errorSummary is only allowed when stage="failed"');
-  }
-  return {
-    schemaVersion: 1,
-    runId: raw['runId'],
-    stage,
-    updatedAt: raw['updatedAt'],
-    triggerRatio: raw['triggerRatio'],
-    redLine: raw['redLine'],
-    ...(raw['afterRatio'] !== undefined ? { afterRatio: raw['afterRatio'] } : {})
-  };
+  return buildCompletedRecord(raw, stage);
 }
 
 function clampErrorSummary(value: string | undefined): string | undefined {

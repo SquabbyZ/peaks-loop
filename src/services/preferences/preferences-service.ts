@@ -45,7 +45,7 @@ export function loadPreferences(projectRoot: string): ProjectPreferences {
     (raw as Record<string, unknown>).schema_version !== PREFERENCES_SCHEMA_VERSION
   ) {
     throw new Error(
-      `PREFERENCES_SCHEMA_MISMATCH: expected schema_version=${PREFERENCES_SCHEMA_VERSION} in ${filePath}, got ${(raw as Record<string, unknown> | null)?.schema_version}`
+      `PREFERENCES_SCHEMA_MISMATCH: expected schema_version=${PREFERENCES_SCHEMA_VERSION} in ${filePath}, got ${String((raw as Record<string, unknown> | null)?.schema_version)}`
     );
   }
   // outside the closed set `['fan-out']`. The previous 'serial' opt-out
@@ -184,6 +184,27 @@ export function migratePreferences(
     };
   }
 
+  const changes = describeMigrationChanges(raw);
+
+  // Apply the migration through mergePreferences so the result is a
+  // fully-valid v2 ProjectPreferences.
+  const migrated = buildMigratedPreferences(raw);
+
+  let written = false;
+  if (opts.write === true) {
+    writeAtomic(filePath, migrated);
+    written = true;
+  }
+  return {
+    fromVersion,
+    toVersion: PREFERENCES_SCHEMA_VERSION,
+    migrated,
+    changes,
+    written
+  };
+}
+
+function describeMigrationChanges(raw: Record<string, unknown>): string[] {
   const changes: string[] = [];
   // v1 → v2: fanout block was absent; v2 needs it. Default to the
   // pre-v2 behavior (fan-out when ≥ 2 leaves).
@@ -204,10 +225,11 @@ export function migratePreferences(
   } else {
     changes.push(`fanout block preserved from v1`);
   }
+  return changes;
+}
 
-  // Apply the migration through mergePreferences so the result is a
-  // fully-valid v2 ProjectPreferences.
-  const migrated = mergePreferences(DEFAULT_PREFERENCES, {
+function buildMigratedPreferences(raw: Record<string, unknown>): ProjectPreferences {
+  return mergePreferences(DEFAULT_PREFERENCES, {
     ...(raw as Partial<ProjectPreferences>),
     fanout:
       typeof raw.fanout === 'object' && raw.fanout !== null && !Array.isArray(raw.fanout)
@@ -216,17 +238,4 @@ export function migratePreferences(
           : (raw.fanout as ProjectPreferences['fanout'])
         : { defaultMode: 'fan-out' }
   });
-
-  let written = false;
-  if (opts.write === true) {
-    writeAtomic(filePath, migrated);
-    written = true;
-  }
-  return {
-    fromVersion,
-    toVersion: PREFERENCES_SCHEMA_VERSION,
-    migrated,
-    changes,
-    written
-  };
 }

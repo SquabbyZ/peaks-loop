@@ -97,15 +97,24 @@ function readPresenceReadOnly(
       };
     }
     // callerId didn't match any lease — fall back to the session's most
-    // recent in-flight lease (the callerId === null branch below). This
-    // rescues the case where the harness pipes a `CLAUDE_CODE_SESSION_ID`
-    // that differs from the active lease's callerId (peaks-code sessions
-    // started from a different outer session id, etc.).
-    return readPresenceReadOnly(projectRoot, null);
+    // recent in-flight lease (the callerId === null branch). This rescues the
+    // case where the harness pipes a `CLAUDE_CODE_SESSION_ID` that differs
+    // from the active lease's callerId (peaks-code sessions started from a
+    // different outer session id, etc.).
+    return readMostRecentPresence(projectRoot);
   }
-  // callerId === null branch: enumerate the canonical session dir's leases
-  // and pick the most recent in-flight lease. This is the back-compat path
-  // for non-IDE callers that don't supply a callerId.
+  return readMostRecentPresence(projectRoot);
+}
+
+/**
+ * callerId === null branch: enumerate the canonical session dir's leases and
+ * pick the most recent in-flight lease. This is the back-compat path for
+ * non-IDE callers that don't supply a callerId.
+ */
+function readMostRecentPresence(projectRoot: string): {
+  presence: StatusLinePresence | null;
+  invalid: boolean;
+} {
   let sessionId: string | null = null;
   try {
     sessionId = getSessionIdCanonical(projectRoot);
@@ -137,7 +146,7 @@ function readPresenceReadOnly(
   // Leases on disk may carry an optional `mode` field (the lease constructor
   // spreads `input.mode` when present); the typed `SkillPresenceLease` does
   // not declare it, so widen the read shape here. Normalized on read: a
-  // legacy `'swarm'` lease renders as `'full-auto'` (slice
+  // legacy `'swarm'` lease renders as `'full-auto'`.
   const latestMode = normalizeSkillPresenceMode((latest as { mode?: string | undefined }).mode);
   return {
     presence: {
@@ -147,6 +156,96 @@ function readPresenceReadOnly(
     },
     invalid: false
   };
+}
+
+function buildEmptyModel(
+  state: StatusLineState,
+  projectRoot: string | null,
+  compact: StatusLineModel['compact'],
+  sessionId: string | null
+): StatusLineModel {
+  return {
+    state,
+    projectRoot,
+    presence: null,
+    ageMs: null,
+    compact,
+    activeLeaf: null,
+    sessionId,
+    twentyFourHourState: null
+  };
+}
+
+// session id once, up front, so the renderer can read it from the model
+// without re-running `getSessionIdCanonical`. `null` when the project root is
+// unbound OR when no `.peaks/_runtime/<sid>/` session exists.
+function resolveSessionId(projectRoot: string | null): string | null {
+  let sessionId: string | null = null;
+  if (projectRoot !== null) {
+    try {
+      sessionId = getSessionIdCanonical(projectRoot);
+    } catch {
+      sessionId = null;
+    }
+  }
+  return sessionId;
+}
+
+// Session binding: when the presence was stamped with a Claude session id and
+// the live session (from stdin) is a different one, the recorded skill belongs
+// to a previous session — render idle instead of a stale "active" skill. When
+// either id is absent (legacy presence, or harness that omits session_id) we
+// fall back to the time-based behavior below for backward compatibility.
+function isOuterSessionMismatch(
+  presence: StatusLinePresence,
+  stdin: StatusLineStdin | null
+): boolean {
+  const liveSessionId =
+    typeof stdin?.session_id === 'string' && stdin.session_id.length > 0 ? stdin.session_id : null;
+  return Boolean(
+    presence.claudeSessionId && liveSessionId && presence.claudeSessionId !== liveSessionId
+  );
+}
+
+function resolvePresenceAge(
+  presence: StatusLinePresence,
+  nowMs: number
+): { ageMs: number | null; state: StatusLineState } {
+  const setAtMs = presence.setAt ? Date.parse(presence.setAt) : Number.NaN;
+  const ageMs = Number.isNaN(setAtMs) ? null : nowMs - setAtMs;
+  const state: StatusLineState = ageMs !== null && ageMs > STALE_THRESHOLD_MS ? 'stale' : 'active';
+  return { ageMs, state };
+}
+
+// Active leaf resolution: read-only query against the per-session
+// active-dispatches index. Filter to in-flight entries; pick the most recent
+// by createdAt. The renderer uses this to surface the in-flight bee skill
+// (e.g. `peaks-rd`) alongside the orchestrator (e.g. `peaks-code`).
+function resolveActiveLeaf(
+  projectRoot: string,
+  sessionId: string | null
+): StatusLineActiveLeaf | null {
+  let activeLeaf: StatusLineActiveLeaf | null = null;
+  try {
+    activeLeaf = readActiveLeaf(projectRoot, sessionId);
+  } catch {
+    activeLeaf = null;
+  }
+  return activeLeaf;
+}
+
+// overlay snapshot ONLY when state === 'active'. Stale / idle /
+// invalid-presence / idle-via-outer-mismatch never carry the suffix. A state
+// file can already exist at IDLE (e.g. after a reset), so its existence is not
+// an engaged 24h run: only a non-IDLE state renders the suffix.
+function resolveOverlay(
+  projectRoot: string,
+  sessionId: string | null,
+  state: StatusLineState
+): TwentyFourHourOverlay | null {
+  if (state !== 'active') return null;
+  const overlay = read24hOverlay(projectRoot, sessionId ?? '');
+  return overlay !== null && overlay.state !== 'IDLE' ? overlay : null;
 }
 
 export function buildStatusLineModel(
@@ -160,108 +259,22 @@ export function buildStatusLineModel(
   // and reads `.peaks/_runtime/<sid>/compact-lifecycle.json` (or its legacy
   // fallbacks). It replaces the active skill content when kind != 'none'.
   const compact = readCompactState(projectRoot, nowMs);
+  const sessionId = resolveSessionId(projectRoot);
 
-  // session id once, up front, so the renderer can read it from the model
-  // without re-running `getSessionIdCanonical`. `null` when the project
-  // root is unbound OR when no `.peaks/_runtime/<sid>/` session exists.
-  let sessionId: string | null = null;
-  if (projectRoot !== null) {
-    try {
-      sessionId = getSessionIdCanonical(projectRoot);
-    } catch {
-      sessionId = null;
-    }
-  }
-
-  if (projectRoot === null) {
-    return {
-      state: 'idle',
-      projectRoot: null,
-      presence: null,
-      ageMs: null,
-      compact,
-      activeLeaf: null,
-      sessionId: null,
-      twentyFourHourState: null
-    };
-  }
+  if (projectRoot === null) return buildEmptyModel('idle', null, compact, null);
 
   // callerId resolves the read-side isolation; back-compat is `null`.
   const callerId = resolveCallerId(stdin);
   const { presence, invalid } = readPresenceReadOnly(projectRoot, callerId);
-  if (invalid) {
-    return {
-      state: 'invalid-presence',
-      projectRoot,
-      presence: null,
-      ageMs: null,
-      compact,
-      activeLeaf: null,
-      sessionId,
-      twentyFourHourState: null
-    };
-  }
-  if (presence === null) {
-    return {
-      state: 'idle',
-      projectRoot,
-      presence: null,
-      ageMs: null,
-      compact,
-      activeLeaf: null,
-      sessionId,
-      twentyFourHourState: null
-    };
+  if (invalid) return buildEmptyModel('invalid-presence', projectRoot, compact, sessionId);
+  if (presence === null) return buildEmptyModel('idle', projectRoot, compact, sessionId);
+  if (isOuterSessionMismatch(presence, stdin)) {
+    return buildEmptyModel('idle', projectRoot, compact, sessionId);
   }
 
-  // Session binding: when the presence was stamped with a Claude session id and
-  // the live session (from stdin) is a different one, the recorded skill belongs
-  // to a previous session — render idle instead of a stale "active" skill. When
-  // either id is absent (legacy presence, or harness that omits session_id) we
-  // fall back to the time-based behavior below for backward compatibility.
-  const liveSessionId =
-    typeof stdin?.session_id === 'string' && stdin.session_id.length > 0 ? stdin.session_id : null;
-  if (presence.claudeSessionId && liveSessionId && presence.claudeSessionId !== liveSessionId) {
-    return {
-      state: 'idle',
-      projectRoot,
-      presence: null,
-      ageMs: null,
-      compact,
-      activeLeaf: null,
-      sessionId,
-      twentyFourHourState: null
-    };
-  }
-
-  const setAtMs = presence.setAt ? Date.parse(presence.setAt) : Number.NaN;
-  const ageMs = Number.isNaN(setAtMs) ? null : nowMs - setAtMs;
-  const state: StatusLineState = ageMs !== null && ageMs > STALE_THRESHOLD_MS ? 'stale' : 'active';
-
-  // Active leaf resolution: read-only query against the per-session
-  // active-dispatches index. Filter to in-flight entries; pick the most
-  // recent by createdAt. The renderer uses this to surface the in-flight
-  // bee skill (e.g. `peaks-rd`) alongside the orchestrator (e.g. `peaks-code`).
-  let activeLeaf: StatusLineActiveLeaf | null = null;
-  try {
-    activeLeaf = readActiveLeaf(projectRoot, sessionId);
-  } catch {
-    activeLeaf = null;
-  }
-
-  // overlay snapshot ONLY when state === 'active'. Stale / idle /
-  // invalid-presence / idle-via-outer-mismatch never carry the suffix
-  // (per PRD §Non-goals.6 — "不在 idle / stale / invalid-presence
-  // 状态下 overlay 24h suffix"). When projectRoot or sessionId is
-  // missing, return null without re-reading disk.
-  //
-  // A state file can already exist at IDLE (for example after a reset, or a
-  // file written before the run engaged), so its existence is not an engaged
-  // 24h run: only a non-IDLE state renders the suffix. Every other persisted
-  // state still rides the overlay.
-  const overlay = state === 'active' ? read24hOverlay(projectRoot, sessionId ?? '') : null;
-  const twentyFourHourState: TwentyFourHourOverlay | null =
-    overlay !== null && overlay.state !== 'IDLE' ? overlay : null;
+  const { ageMs, state } = resolvePresenceAge(presence, nowMs);
+  const activeLeaf = resolveActiveLeaf(projectRoot, sessionId);
+  const twentyFourHourState = resolveOverlay(projectRoot, sessionId, state);
 
   return {
     state,

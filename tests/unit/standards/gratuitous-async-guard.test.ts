@@ -22,14 +22,14 @@
 //
 // WHY THIS IS A TYPE-CHECKER GUARD AND NOT JUST AN AST WALK
 //
-// The naive sibling of this guard — "flag `async` with no `await`" — reports 21
-// sites here, not 14. The extra 7 are `async (x) => pollDispatchRecords(x)` and
+// The naive sibling of this guard — "flag `async` with no `await`" — reports 33
+// sites here, not 13. The extra 20 are `async (x) => pollDispatchRecords(x)` and
 // `async () => { …; return base.query(…) }`: their `async` is also gratuitous,
 // but the rule this guard replaces **exempts a function whose return expression
-// is thenable**, and those 7 are exactly that. Reproducing the class the rule
+// is thenable**, and those 20 are exactly that. Reproducing the class the rule
 // actually reported therefore needs the same basis the rule used: the type
-// checker. `scan()` keeps BOTH numbers — `withoutThenableExemption` (21) and
-// `violations` (14) — so the exemption's effect is visible and pinned rather
+// checker. `scan()` keeps BOTH numbers — `withoutThenableExemption` (33) and
+// `violations` (13) — so the exemption's effect is visible and pinned rather
 // than smuggled in as a sixth condition.
 //
 // ⚠ THE TRAP, RECORDED BECAUSE IT IS EASY TO FALL INTO
@@ -42,7 +42,7 @@
 //
 // WHAT IT ASSERTS
 //
-//   violations (load-bearing): exactly the pinned 14 sites, each named by the text
+//   violations (load-bearing): exactly the pinned 13 sites, each named by the text
 //            of its declaration line, and reported to a human as `file:line`.
 //   reach (the anti-weakening arm): the file set, the async-function count and
 //            the type-checked count the walk actually consumed are each
@@ -146,7 +146,7 @@ declareDimensions(
 );
 
 /**
- * The 14 sites this guard exists to keep visible, as `file | declaration line`.
+ * The 13 sites this guard exists to keep visible, as `file | declaration line`.
  *
  * Pinned as a SET, not just as a count: a count assertion alone cannot tell
  * "the same 14" from "13 of the old ones and a new one", and the whole point of
@@ -161,13 +161,12 @@ declareDimensions(
  *
  * What still fails: a site leaving the class (an `await`, a `Promise<…>`
  * annotation, or the `async` going away), a new `async` with no await, no
- * contract and no `throw`, and any edit to one of these fourteen lines. The
+ * contract and no `throw`, and any edit to one of these thirteen lines. The
  * failure message prints the measured `file:line` for each, so navigating to a
  * site is still one click.
  */
 const PINNED_SITES: readonly string[] = [
-  'src/cli/commands/code-job-shape-commands.ts | async (opts: {',
-  'src/cli/commands/job-commands.ts | async (_jid) => {',
+  'src/cli/commands/job-commands.ts | async () => {',
   'src/cli/commands/job-commands.ts | async (jid) => ({ jobId: jid, cycle: 0 })',
   'src/services/adapter/codex-adapter.ts | async detect() {',
   'src/services/adapter/copilot-adapter.ts | async detect() {',
@@ -179,7 +178,7 @@ const PINNED_SITES: readonly string[] = [
   'src/services/llm/stub-runner.ts | async call() {',
   'src/services/slice/slice-decompose-runners.ts | async query(text, projectRoot) {',
   'src/services/slice/slice-decompose-runners.ts | async status(projectRoot) {',
-  'src/services/slice/slice-decompose-runners.ts | async importsOf(projectRoot, files) {'
+  'src/services/slice/slice-decompose-runners-import-edge.ts | async importsOf(projectRoot, files) {'
 ];
 function describeViolations(violations: readonly Site[]): string {
   if (violations.length === 0) return '';
@@ -278,16 +277,16 @@ describe('Scenario: integration — the guard walks the real src/ + packages/ tr
     expect(result.checked).toBeLessThanOrEqual(result.asyncFunctions);
   });
 
-  it('keys the class on the rule own thenable exemption, and that exemption is worth 7 sites', () => {
+  it('keys the class on the rule own thenable exemption, and that exemption is worth 20 sites', () => {
     // The naive predicate — `async`, no own-scope `await`, no `Promise<…>`
     // annotation, no own-body `throw`, non-empty body, not a generator —
-    // reports 21 sites, not 14. Measured: the 7-site difference is exactly the
+    // reports 33 sites, not 13. Measured: the 20-site difference is exactly the
     // functions whose return expression is thenable (`async (x) => poll(x)`,
     // `async () => { …; return base.query(…) }`), which the rule this guard
     // replaces exempts. Both numbers are pinned so the sixth condition is
     // auditable rather than invisible.
-    expect(result.withoutThenableExemption).toHaveLength(21);
-    expect(result.violations).toHaveLength(14);
+    expect(result.withoutThenableExemption).toHaveLength(33);
+    expect(result.violations).toHaveLength(13);
   });
 
   it('finds exactly the pinned residual class, no more and no fewer', () => {
@@ -379,8 +378,8 @@ describe('Scenario: behavior — the decision, on fixture programs', () => {
 
   it('stays green when the return expression is thenable, annotated or not', () => {
     // `async (x) => poll(x)` — also gratuitous, also exempt: the rule keys on a
-    // thenable return, and 7 of the 21 candidates in this repo are exactly this
-    // shape. Without this arm the 14 could be reached by a predicate that is
+    // thenable return, and 20 of the 33 candidates in this repo are exactly this
+    // shape. Without this arm the 13 could be reached by a predicate that is
     // simply blind to thenable returns rather than one that tests for them.
     withFixtureProgram(
       {

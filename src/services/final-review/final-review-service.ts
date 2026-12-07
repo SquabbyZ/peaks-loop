@@ -42,8 +42,6 @@ import {
 } from './final-review-contract.js';
 import type { DimensionEvidence, DimensionKind } from './final-review-types.js';
 
-type _LlmRunnerRef = LlmRunner;
-
 export {
   IncompleteFinalReviewError,
   type LlmRunner,

@@ -13,7 +13,6 @@
  * schema) and is intentionally not exposed here.
  */
 
-import { readFile } from 'node:fs/promises';
 import type { Command } from 'commander';
 import {
   initHandoff,
@@ -32,6 +31,7 @@ import {
   resolveHandoffVersionFromArgv,
   versionedHandoffFields
 } from './prd-handoff-version-input.js';
+import { resolveBody, splitCsv } from './prd-commands-helpers.js';
 
 type HandoffInitOptions = {
   rid: string;
@@ -58,24 +58,179 @@ type HandoffShowOptions = {
   json?: boolean;
 };
 
-/** Split a comma-separated string into a trimmed, non-empty list.
- *  Empty / undefined input → empty array. */
-function splitCsv(raw: string | undefined): string[] {
-  if (!raw) return [];
-  return raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+type PrdHandoff = ReturnType<typeof initHandoff>;
+type WrittenPrdHandoff = Awaited<ReturnType<typeof writeHandoff>>;
+
+function printPrdHandoffInitDryRun(
+  io: ProgramIO,
+  handoff: PrdHandoff,
+  body: string,
+  json: boolean | undefined
+): void {
+  printResult(
+    io,
+    ok('prd.handoff.init', {
+      dryRun: true,
+      requestId: handoff.frontmatter.requestId,
+      sessionId: handoff.frontmatter.sessionId,
+      schemaVersion: handoff.frontmatter.schemaVersion,
+      handoffHash: handoff.frontmatter.handoffHash,
+      handoffPath: handoff.frontmatter.handoffPath,
+      bodyBytes: Buffer.byteLength(body, 'utf8'),
+      goals: handoff.frontmatter.goals,
+      acceptanceCriteria: handoff.frontmatter.acceptanceCriteria,
+      preservedBehavior: handoff.frontmatter.preservedBehavior,
+      // The derived declaration is printed, not just written. A reader
+      // deciding whether to `--apply` must be able to see which gate
+      // keys this slice declares and at what paths; before this, the
+      // only way to learn the five key names was to read the source.
+      gateEvidence: handoff.frontmatter.gateEvidence ?? null
+    }),
+    json
+  );
 }
 
-/** Resolve the `--body` argument: if it starts with `@`, read the
- *  referenced file as UTF-8; otherwise treat as a literal string. */
-async function resolveBody(bodyArg: string): Promise<string> {
-  if (bodyArg.startsWith('@')) {
-    const filePath = bodyArg.slice(1);
-    return readFile(filePath, 'utf8');
+function printPrdHandoffInitApplied(
+  io: ProgramIO,
+  written: WrittenPrdHandoff,
+  handoff: PrdHandoff,
+  json: boolean | undefined
+): void {
+  printResult(
+    io,
+    ok('prd.handoff.init', {
+      applied: true,
+      path: written.path,
+      hash: written.hash,
+      requestId: handoff.frontmatter.requestId,
+      sessionId: handoff.frontmatter.sessionId,
+      gateEvidence: handoff.frontmatter.gateEvidence ?? null
+    }),
+    json
+  );
+}
+
+async function runPrdHandoffInit(io: ProgramIO, options: HandoffInitOptions): Promise<void> {
+  try {
+    const version = resolveHandoffVersionFromArgv(options.version, process.argv);
+    const body = await resolveBody(options.body);
+    const projectRoot = options.project ?? process.cwd();
+    const writtenAt = new Date().toISOString();
+    // used to pass no `gateEvidence`, so no capsule written by this command
+    // ever carried the field. It is derived now — from the request type
+    // recorded on this rid's PRD artifact — and `undefined` (no artifact, or
+    // an unresolvable type) means "write no block", i.e. the pre-B2 bytes.
+    // No flag is added: the user does not hand-author this map, and
+    // `deriveGateEvidenceForRequest` computes it from context the command
+    // already has.
+    const gateEvidence = await deriveGateEvidenceForRequest({
+      projectRoot,
+      sessionId: options.sid,
+      requestId: options.rid,
+      handoffVersion: version
+    });
+    const handoff = initHandoff({
+      requestId: options.rid,
+      sessionId: options.sid,
+      body,
+      writtenAt,
+      goals: splitCsv(options.goals),
+      acceptanceCriteria: splitCsv(options.ac),
+      preservedBehavior: splitCsv(options.preserve),
+      ...(version >= 2 ? versionedHandoffFields(options.sid, options.rid, version) : {}),
+      ...(gateEvidence === undefined ? {} : { gateEvidence })
+    });
+    if (options.apply !== true) {
+      printPrdHandoffInitDryRun(io, handoff, body, options.json);
+      return;
+    }
+    const written = await writeHandoff(handoff, projectRoot);
+    printPrdHandoffInitApplied(io, written, handoff, options.json);
+  } catch (error) {
+    printResult(
+      io,
+      fail(
+        'prd.handoff.init',
+        handoffInitFailureCodeFor(error),
+        getErrorMessage(error),
+        { rid: options.rid, sid: options.sid },
+        ['Check --body syntax (@<file> or literal) and --version (a positive integer), then re-run']
+      ),
+      options.json
+    );
+    process.exitCode = 1;
   }
-  return bodyArg;
+}
+
+async function runPrdHandoffVerify(io: ProgramIO, options: HandoffVerifyOptions): Promise<void> {
+  const handoffPath = resolveHandoffReadPath(options.path, options.project);
+  try {
+    const probe = await verifyHandoff(handoffPath);
+    if (!probe.ok) {
+      printResult(
+        io,
+        fail('prd.handoff.verify', 'HANDOFF_VERIFY_FAILED', probe.reason ?? 'unknown', probe, [
+          'Re-init the handoff with `peaks prd handoff init --apply` to restore integrity'
+        ]),
+        options.json
+      );
+      process.exitCode = 1;
+      return;
+    }
+    printResult(
+      io,
+      ok('prd.handoff.verify', { ok: true, hash: probe.actualHash, path: handoffPath }),
+      options.json
+    );
+  } catch (error) {
+    printResult(
+      io,
+      fail(
+        'prd.handoff.verify',
+        'HANDOFF_VERIFY_FAILED',
+        getErrorMessage(error),
+        { path: handoffPath },
+        ['Check the path and ensure the file is readable']
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+  }
+}
+
+async function runPrdHandoffShow(io: ProgramIO, options: HandoffShowOptions): Promise<void> {
+  try {
+    const content = await showHandoff(options.path);
+    const handoff = await readHandoff(options.path);
+    if (options.json === true) {
+      printResult(
+        io,
+        ok('prd.handoff.show', {
+          path: options.path,
+          frontmatter: handoff.frontmatter,
+          bodyBytes: Buffer.byteLength(content, 'utf8'),
+          body: content
+        }),
+        true
+      );
+      return;
+    }
+    io.stdout(content);
+    if (!content.endsWith('\n')) io.stdout('\n');
+  } catch (error) {
+    printResult(
+      io,
+      fail(
+        'prd.handoff.show',
+        'HANDOFF_SHOW_FAILED',
+        getErrorMessage(error),
+        { path: options.path },
+        ['Check the path and ensure the file is readable']
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+  }
 }
 
 export function registerPrdCommands(program: Command, io: ProgramIO): void {
@@ -108,90 +263,7 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
         'handoff version: 1 or omitted writes handoff-<rid>.md (unchanged); n>=2 writes handoff-<rid>-v<n>.md with supersedes'
       )
       .option('--apply', 'actually write the file (default is dry-run preview)')
-  ).action(async (options: HandoffInitOptions) => {
-    try {
-      const version = resolveHandoffVersionFromArgv(options.version, process.argv);
-      const body = await resolveBody(options.body);
-      const projectRoot = options.project ?? process.cwd();
-      const writtenAt = new Date().toISOString();
-      // used to pass no `gateEvidence`, so no capsule written by this command
-      // ever carried the field. It is derived now — from the request type
-      // recorded on this rid's PRD artifact — and `undefined` (no artifact, or
-      // an unresolvable type) means "write no block", i.e. the pre-B2 bytes.
-      // No flag is added: the user does not hand-author this map, and
-      // `deriveGateEvidenceForRequest` computes it from context the command
-      // already has.
-      const gateEvidence = await deriveGateEvidenceForRequest({
-        projectRoot,
-        sessionId: options.sid,
-        requestId: options.rid,
-        handoffVersion: version
-      });
-      const handoff = initHandoff({
-        requestId: options.rid,
-        sessionId: options.sid,
-        body,
-        writtenAt,
-        goals: splitCsv(options.goals),
-        acceptanceCriteria: splitCsv(options.ac),
-        preservedBehavior: splitCsv(options.preserve),
-        ...(version >= 2 ? versionedHandoffFields(options.sid, options.rid, version) : {}),
-        ...(gateEvidence === undefined ? {} : { gateEvidence })
-      });
-      if (options.apply !== true) {
-        printResult(
-          io,
-          ok('prd.handoff.init', {
-            dryRun: true,
-            requestId: handoff.frontmatter.requestId,
-            sessionId: handoff.frontmatter.sessionId,
-            schemaVersion: handoff.frontmatter.schemaVersion,
-            handoffHash: handoff.frontmatter.handoffHash,
-            handoffPath: handoff.frontmatter.handoffPath,
-            bodyBytes: Buffer.byteLength(body, 'utf8'),
-            goals: handoff.frontmatter.goals,
-            acceptanceCriteria: handoff.frontmatter.acceptanceCriteria,
-            preservedBehavior: handoff.frontmatter.preservedBehavior,
-            // The derived declaration is printed, not just written. A reader
-            // deciding whether to `--apply` must be able to see which gate
-            // keys this slice declares and at what paths; before this, the
-            // only way to learn the five key names was to read the source.
-            gateEvidence: handoff.frontmatter.gateEvidence ?? null
-          }),
-          options.json
-        );
-        return;
-      }
-      const written = await writeHandoff(handoff, projectRoot);
-      printResult(
-        io,
-        ok('prd.handoff.init', {
-          applied: true,
-          path: written.path,
-          hash: written.hash,
-          requestId: handoff.frontmatter.requestId,
-          sessionId: handoff.frontmatter.sessionId,
-          gateEvidence: handoff.frontmatter.gateEvidence ?? null
-        }),
-        options.json
-      );
-    } catch (error) {
-      printResult(
-        io,
-        fail(
-          'prd.handoff.init',
-          handoffInitFailureCodeFor(error),
-          getErrorMessage(error),
-          { rid: options.rid, sid: options.sid },
-          [
-            'Check --body syntax (@<file> or literal) and --version (a positive integer), then re-run'
-          ]
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action(async (options: HandoffInitOptions) => runPrdHandoffInit(io, options));
 
   // peaks prd handoff verify
   addJsonOption(
@@ -203,41 +275,7 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
         'path to the handoff file (relative paths resolve against --project)'
       )
       .option('--project <path>', 'target project root for a relative --path (defaults to cwd)')
-  ).action(async (options: HandoffVerifyOptions) => {
-    const handoffPath = resolveHandoffReadPath(options.path, options.project);
-    try {
-      const probe = await verifyHandoff(handoffPath);
-      if (!probe.ok) {
-        printResult(
-          io,
-          fail('prd.handoff.verify', 'HANDOFF_VERIFY_FAILED', probe.reason ?? 'unknown', probe, [
-            'Re-init the handoff with `peaks prd handoff init --apply` to restore integrity'
-          ]),
-          options.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      printResult(
-        io,
-        ok('prd.handoff.verify', { ok: true, hash: probe.actualHash, path: handoffPath }),
-        options.json
-      );
-    } catch (error) {
-      printResult(
-        io,
-        fail(
-          'prd.handoff.verify',
-          'HANDOFF_VERIFY_FAILED',
-          getErrorMessage(error),
-          { path: handoffPath },
-          ['Check the path and ensure the file is readable']
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action(async (options: HandoffVerifyOptions) => runPrdHandoffVerify(io, options));
 
   // peaks prd handoff show
   addJsonOption(
@@ -245,38 +283,5 @@ export function registerPrdCommands(program: Command, io: ProgramIO): void {
       .command('show')
       .description('Print the raw handoff markdown (frontmatter + body) for human display')
       .requiredOption('--path <file>', 'absolute path to the handoff file')
-  ).action(async (options: HandoffShowOptions) => {
-    try {
-      const content = await showHandoff(options.path);
-      const handoff = await readHandoff(options.path);
-      if (options.json === true) {
-        printResult(
-          io,
-          ok('prd.handoff.show', {
-            path: options.path,
-            frontmatter: handoff.frontmatter,
-            bodyBytes: Buffer.byteLength(content, 'utf8'),
-            body: content
-          }),
-          true
-        );
-        return;
-      }
-      io.stdout(content);
-      if (!content.endsWith('\n')) io.stdout('\n');
-    } catch (error) {
-      printResult(
-        io,
-        fail(
-          'prd.handoff.show',
-          'HANDOFF_SHOW_FAILED',
-          getErrorMessage(error),
-          { path: options.path },
-          ['Check the path and ensure the file is readable']
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action(async (options: HandoffShowOptions) => runPrdHandoffShow(io, options));
 }

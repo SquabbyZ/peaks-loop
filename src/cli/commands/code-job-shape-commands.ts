@@ -4,11 +4,8 @@
  */
 
 import type { Command } from 'commander';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
-import { isUnsafePathInput } from '../../shared/path-safety.js';
 import { fail, ok } from 'peaks-loop-shared/result';
 import {
   writeJobShapeDecision,
@@ -19,12 +16,17 @@ import {
 import { findProjectRoot } from '../../services/config/config-safety.js';
 import { getSkillPresence } from '../../services/skills/skill-presence-service.js';
 import { registerCodeJobShapeReadCommand } from './code-job-shape-commands-read-job-shape.js';
-
-/** A non-Job decision names no Job; it records this valid, deterministic slug. */
-const DEFAULT_SINGLE_TASK_JOB_ID = 'single-task';
+import {
+  validateIsJob,
+  validateStrategy,
+  validateConfidence,
+  resolveSuggestedJobId,
+  resolveJobShapeSession,
+  readPromptText,
+  type DetectJobOpts
+} from './code-job-shape-commands-validation.js';
 
 export function registerCodeJobShapeCommands(code: Command, io: ProgramIO): void {
-  // v3.1.1 Step 0.8 — Job-shape decision recorder.
   // The CLI is a *recorder*, not a judge. The LLM supplies the verdict
   // (--is-job, --rationale, --suggested-job-id, --suggested-strategy,
   // --confidence); the CLI validates the shape, stamps `decidedAt`
@@ -54,236 +56,120 @@ export function registerCodeJobShapeCommands(code: Command, io: ProgramIO): void
         '--prompt <text>',
         'override the prompt hashed into promptHash (default: read last-prompt.txt if present, else empty)'
       )
-  ).action(
-    async (opts: {
-      isJob: string;
-      rationale: string;
-      suggestedJobId?: string;
-      suggestedStrategy: string;
-      confidence: string;
-      force?: boolean;
-      sessionId?: string;
-      project?: string;
-      prompt?: string;
-      json?: boolean;
-    }) => {
-      try {
-        if (opts.isJob !== 'true' && opts.isJob !== 'false') {
-          printResult(
-            io,
-            fail(
-              'code.detect-job',
-              'INVALID_FLAG',
-              `--is-job must be true | false (got "${opts.isJob}")`,
-              { provided: opts.isJob },
-              ['Pass --is-job true or --is-job false']
-            ),
-            opts.json
-          );
-          process.exitCode = 1;
-          return;
-        }
-        if (opts.suggestedStrategy !== 'single' && opts.suggestedStrategy !== 'rotating') {
-          printResult(
-            io,
-            fail(
-              'code.detect-job',
-              'INVALID_FLAG',
-              `--suggested-strategy must be single | rotating (got "${opts.suggestedStrategy}")`,
-              { provided: opts.suggestedStrategy },
-              ['Pass --suggested-strategy single or --suggested-strategy rotating']
-            ),
-            opts.json
-          );
-          process.exitCode = 1;
-          return;
-        }
-        if (
-          opts.confidence !== 'high' &&
-          opts.confidence !== 'medium' &&
-          opts.confidence !== 'low'
-        ) {
-          printResult(
-            io,
-            fail(
-              'code.detect-job',
-              'INVALID_FLAG',
-              `--confidence must be high | medium | low (got "${opts.confidence}")`,
-              { provided: opts.confidence },
-              ['Pass --confidence high | medium | low']
-            ),
-            opts.json
-          );
-          process.exitCode = 1;
-          return;
-        }
-        // The id names the Job a decision creates, so only a Job decision
-        // requires one. A non-Job decision records the deterministic default;
-        // an explicit id still wins for both values of --is-job.
-        const suggestedJobId =
-          opts.suggestedJobId ?? (opts.isJob === 'false' ? DEFAULT_SINGLE_TASK_JOB_ID : undefined);
-        if (suggestedJobId === undefined) {
-          printResult(
-            io,
-            fail(
-              'code.detect-job',
-              'INVALID_FLAG',
-              '--suggested-job-id is required when --is-job true (it names the Job the decision creates)',
-              { provided: null },
-              [
-                'Pass --suggested-job-id <slug> (lowercase, digits, dashes; 3-41 chars)',
-                'Or answer --is-job false and let the id default to `single-task`'
-              ]
-            ),
-            opts.json
-          );
-          process.exitCode = 1;
-          return;
-        }
-        const jidRe = /^[a-z0-9][a-z0-9-]{2,40}$/;
-        if (!jidRe.test(suggestedJobId)) {
-          printResult(
-            io,
-            fail(
-              'code.detect-job',
-              'INVALID_FLAG',
-              `--suggested-job-id must match /^[a-z0-9][a-z0-9-]{2,40}$/ (got "${suggestedJobId}")`,
-              { provided: suggestedJobId },
-              ['Pass a slug-safe id (lowercase, digits, dashes; 3-41 chars)']
-            ),
-            opts.json
-          );
-          process.exitCode = 1;
-          return;
-        }
-        const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-        const sessionId = opts.sessionId ?? readActiveSidForJobShape(projectRoot);
-        if (sessionId === null) {
-          printResult(
-            io,
-            fail(
-              'code.detect-job',
-              'NO_ACTIVE_SESSION',
-              'no active session id; pass --session-id or set presence via `peaks skill presence:set peaks-code`',
-              null,
-              ['Re-run with --session-id <sid>']
-            ),
-            opts.json
-          );
-          process.exitCode = 1;
-          return;
-        }
-        // Sid axis. `--session-id` reaches both the `last-prompt.txt` read and
-        // `writeJobShapeDecision`, so one guard at resolution covers the file.
-        if (isUnsafePathInput(sessionId)) {
-          printResult(
-            io,
-            fail(
-              'code.detect-job',
-              'INVALID_SESSION_ID',
-              `Invalid session id: ${sessionId} (must be a single path segment)`,
-              { provided: sessionId },
-              ['Pass a session id that is a single path segment']
-            ),
-            opts.json
-          );
-          process.exitCode = 1;
-          return;
-        }
-        // Prompt source: explicit --prompt > last-prompt.txt > empty.
-        let promptText = opts.prompt ?? '';
-        if (opts.prompt === undefined) {
-          const lastPromptPath = join(
-            projectRoot,
-            '.peaks',
-            '_runtime',
-            sessionId,
-            'txt',
-            'last-prompt.txt'
-          );
-          if (existsSync(lastPromptPath)) {
-            try {
-              promptText = readFileSync(lastPromptPath, 'utf8');
-            } catch {
-              // TODO(g2): legacy silent catch — grace: 1 minor release
-              promptText = '';
-            }
-          }
-        }
-        const record = writeJobShapeDecision(
-          projectRoot,
-          sessionId,
-          {
-            isJob: opts.isJob === 'true',
-            rationale: opts.rationale,
-            suggestedJobId,
-            suggestedStrategy: opts.suggestedStrategy,
-            confidence: opts.confidence,
-            prompt: promptText
-          },
-          { force: opts.force === true }
-        );
-        printResult(
-          io,
-          ok(
-            'code.detect-job',
-            {
-              sessionId: record.sessionId,
-              promptHash: record.promptHash,
-              decision: record.decision,
-              schemaVersion: record.schemaVersion
-            },
-            [],
-            [
-              `Decision recorded: isJob=${record.decision.isJob} strategy=${record.decision.suggestedStrategy} confidence=${record.decision.confidence}`,
-              `File: .peaks/_runtime/${record.sessionId}/job-shape.json`
-            ]
-          ),
-          opts.json
-        );
-      } catch (err) {
-        if (err instanceof JobShapeDecisionError) {
-          const code =
-            err.code === JOB_SHAPE_ALREADY_DECIDED
-              ? JOB_SHAPE_ALREADY_DECIDED
-              : err.code === JOB_SHAPE_NOT_DECIDED
-                ? JOB_SHAPE_NOT_DECIDED
-                : err.code;
-          printResult(
-            io,
-            fail('code.detect-job', code, err.message, err.details ?? null, [
-              err.code === JOB_SHAPE_ALREADY_DECIDED
-                ? 'Re-run with --force to overwrite the existing decision.'
-                : 'Re-run with valid flags.'
-            ]),
-            opts.json
-          );
-          process.exitCode = 1;
-          return;
-        }
-        printResult(
-          io,
-          fail('code.detect-job', 'DETECT_JOB_FAILED', getErrorMessage(err), null, [
-            'Verify the flags and try again'
-          ]),
-          opts.json
-        );
-        process.exitCode = 1;
-      }
-    }
-  );
+  ).action((opts: DetectJobOpts) => runDetectJob(io, opts));
 
-  // v3.1.1 Step 0.8 — read-only validator. Downstream steps call this
-  // to refuse to proceed if the LLM has not yet recorded a decision.
-  // The command lives in code-job-shape-commands-read-job-shape.ts (wave 4 near-cap
-  // split); the active-sid reader is passed in so the presence-reading
-  // `catch` is not duplicated into a second silent-swallow site.
+  // Read-only validator. Downstream steps call this to refuse to proceed if
+  // the LLM has not yet recorded a decision. The command lives in
+  // code-job-shape-commands-read-job-shape.ts; the active-sid reader is passed
+  // in so the presence-reading `catch` is not duplicated into a second
+  // silent-swallow site.
   registerCodeJobShapeReadCommand(code, io, readActiveSidForJobShape);
 }
 
+function writeAndPrintDecision(
+  io: ProgramIO,
+  opts: DetectJobOpts,
+  projectRoot: string,
+  sessionId: string,
+  suggestedJobId: string,
+  promptText: string,
+  strategy: 'single' | 'rotating',
+  confidence: 'high' | 'medium' | 'low'
+): void {
+  const record = writeJobShapeDecision(
+    projectRoot,
+    sessionId,
+    {
+      isJob: opts.isJob === 'true',
+      rationale: opts.rationale,
+      suggestedJobId,
+      suggestedStrategy: strategy,
+      confidence,
+      prompt: promptText
+    },
+    { force: opts.force === true }
+  );
+  printResult(
+    io,
+    ok(
+      'code.detect-job',
+      {
+        sessionId: record.sessionId,
+        promptHash: record.promptHash,
+        decision: record.decision,
+        schemaVersion: record.schemaVersion
+      },
+      [],
+      [
+        `Decision recorded: isJob=${record.decision.isJob} strategy=${record.decision.suggestedStrategy} confidence=${record.decision.confidence}`,
+        `File: .peaks/_runtime/${record.sessionId}/job-shape.json`
+      ]
+    ),
+    opts.json
+  );
+}
+
+function handleDetectJobError(io: ProgramIO, opts: DetectJobOpts, err: unknown): void {
+  if (err instanceof JobShapeDecisionError) {
+    const code =
+      err.code === JOB_SHAPE_ALREADY_DECIDED
+        ? JOB_SHAPE_ALREADY_DECIDED
+        : err.code === JOB_SHAPE_NOT_DECIDED
+          ? JOB_SHAPE_NOT_DECIDED
+          : err.code;
+    printResult(
+      io,
+      fail('code.detect-job', code, err.message, err.details ?? null, [
+        err.code === JOB_SHAPE_ALREADY_DECIDED
+          ? 'Re-run with --force to overwrite the existing decision.'
+          : 'Re-run with valid flags.'
+      ]),
+      opts.json
+    );
+    process.exitCode = 1;
+    return;
+  }
+  printResult(
+    io,
+    fail('code.detect-job', 'DETECT_JOB_FAILED', getErrorMessage(err), null, [
+      'Verify the flags and try again'
+    ]),
+    opts.json
+  );
+  process.exitCode = 1;
+}
+
+async function runDetectJob(io: ProgramIO, opts: DetectJobOpts): Promise<void> {
+  try {
+    if (!validateIsJob(io, opts)) return;
+    const strategy = validateStrategy(io, opts);
+    if (strategy === null) return;
+    const confidence = validateConfidence(io, opts);
+    if (confidence === null) return;
+    const suggestedJobId = resolveSuggestedJobId(io, opts);
+    if (suggestedJobId === null) return;
+    const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+    const sessionId = resolveJobShapeSession(io, opts, projectRoot, readActiveSidForJobShape);
+    if (sessionId === null) return;
+    const promptText = readPromptText(projectRoot, sessionId, opts.prompt);
+    writeAndPrintDecision(
+      io,
+      opts,
+      projectRoot,
+      sessionId,
+      suggestedJobId,
+      promptText,
+      strategy,
+      confidence
+    );
+  } catch (err) {
+    handleDetectJobError(io, opts, err);
+  }
+}
+
 // Both detect-job and read-job-shape need to read the active sid from
-// presence. We re-import getSkillPresence here to avoid the cross-file
-// helper import.
+// presence. Kept in this module so the presence-reading `catch` is not
+// duplicated into a second silent-swallow site.
 function readActiveSidForJobShape(projectRoot: string): string | null {
   try {
     const presence = getSkillPresence(projectRoot);

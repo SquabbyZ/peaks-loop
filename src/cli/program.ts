@@ -91,14 +91,7 @@ export function __resetBootstrapForTests(): void {
   bootstrapRan = false;
 }
 
-export function createProgram(
-  io: ProgramIO = { stdout: defaultStdoutSink, stderr: defaultStderrSink }
-): Command {
-  const program = new Command();
-  program
-    .name('peaks')
-    .description(
-      `Peaks Loop ${CLI_VERSION} — loop engineering CLI: workflow primitive / loop guards / evaluators / slice orchestration
+const PROGRAM_DESCRIPTION = `Peaks Loop ${CLI_VERSION} — loop engineering CLI: workflow primitive / loop guards / evaluators / slice orchestration
 
 Run peaks (no arguments) for a quickstart. You likely want one of:
  peaks doctor check your environment
@@ -107,108 +100,59 @@ Run peaks (no arguments) for a quickstart. You likely want one of:
  peaks workflow plan workflow routing dry-run graphs
  peaks sop author your own workflow gates
  peaks hooks install the un-bypassable gate-enforcement hook
- peaks gate enforce/bypass SOP gates on Bash commands`
+ peaks gate enforce/bypass SOP gates on Bash commands`;
+
+// D-013 wrapper exit-code fix: when the user typed a command token but
+// it didn't match any registered subcommand, exit non-zero with a JSON
+// `COMMAND_NOT_FOUND` envelope. Without this check, Commander's root
+// `.action()` runs whenever no subcommand matches (including unknown
+// commands) and prints the help banner with exit 0 — which violates the
+// PRD AC3.9/AC3.10 contract. Detection uses `program.args` (Commander's
+// parsed argv) for the first non-option token; it works under both
+// `parseAsync(['node', 'peaks', ...])` and direct in-process calls.
+function reportUnknownCommand(io: ProgramIO, firstNonOption: string): void {
+  io.stdout(
+    JSON.stringify(
+      {
+        ok: false,
+        command: 'cli',
+        code: 'COMMAND_NOT_FOUND',
+        message: `Unknown command: ${firstNonOption}. Run \`peaks --help\` for available commands.`,
+        data: { argv: firstNonOption },
+        warnings: [],
+        nextActions: ['Run `peaks --help` to list available commands.']
+      },
+      null,
+      2
     )
-    .configureOutput({
-      writeOut: (text) => io.stdout(text.trimEnd()),
-      writeErr: (text) => io.stderr(text.trimEnd())
-    })
-    // We DO NOT use Commander's built-in `.version()` here. Commander's
-    // built-in version handler short-circuits the program BEFORE the
-    // `preAction` hook fires, which means a bare `peaks --version`
-    // invocation skips the JSONL bootstrap. Per PRD AC1 the log file
-    // MUST be created on every CLI invocation, including `--version`.
-    //
-    // Instead we register `-V` and `-v, --version` as regular options
-    // and handle them in the program-level action: run the log
-    // bootstrap, print the version, and exit. The `preAction` hook
-    // below still fires for subcommands; we deduplicate via a
-    // `bootstrapRan` guard so the start line is written at most once
-    // per process.
-    .option('-v, --version', 'output the version number')
-    .option('-V', 'output the version number')
-    // the PEAKS_LOG_LEVEL=debug env var; with this set, the logger
-    // mirrors every entry to stderr IN ADDITION to the file.
-    // Long-only: `-v` is already bound to `--version` by the
-    // `.option()` call above, so we accept the env-var form
-    // (PEAKS_LOG_LEVEL=debug) as the short-form equivalent.
-    .option('--verbose', 'mirror log lines to stderr (also: PEAKS_LOG_LEVEL=debug)')
-    .hook('preAction', () => {
-      const opts = program.opts<{ verbose?: boolean }>();
-      // the same `bootstrapRan` guard the version action uses, so a single
-      // process that invokes the program twice (vitest, programmatic) does
-      // not emit duplicate `peaks-loop start` JSONL entries.
-      if (!bootstrapRan) {
-        bootstrapLogger(opts.verbose === true);
-        bootstrapRan = true;
-      }
-    })
-    // Commander 15 flipped the default from true to false. The root command
-    // declares no positional arguments, so the new default rejected an unknown
-    // command as "too many arguments" BEFORE this action could emit the
-    // COMMAND_NOT_FOUND envelope. Restoring the pre-upgrade default keeps the
-    // unknown-command contract; commands that need strict arity (api-check,
-    // db-check) still call `.allowExcessArguments(false)` themselves.
-    .allowExcessArguments(true)
-    .action(() => {
-      // D-013 wrapper exit-code fix: when the user typed a command token but
-      // it didn't match any registered subcommand, exit non-zero with a JSON
-      // `COMMAND_NOT_FOUND` envelope. Without this check, Commander's root
-      // `.action()` runs whenever no subcommand matches (including unknown
-      // commands) and prints the help banner with exit 0 — which violates
-      // the PRD AC3.9/AC3.10 contract for `peaks agent run/list` and any
-      // other deleted/hidden command.
-      //
-      // Detection: use `program.args` (Commander's parsed argv) for the
-      // first non-option token. If it's present and Commander didn't route
-      // to a subcommand (we got here, so it didn't), the user typed an
-      // unknown command. Exit 1. `program.args` works correctly under both
-      // `parseAsync(['node', 'peaks', ...])` (real CLI) and direct in-process
-      // calls (vitest integration tests), unlike `process.argv` which is
-      // the test runner's argv.
-      //
-      // --help and --version bypass this path entirely (handled below).
-      const firstNonOption = program.args.find((arg) => !arg.startsWith('-'));
-      if (firstNonOption !== undefined) {
-        // Commander reached this `.action()` despite a positional token,
-        // which means the token was NOT routed to any subcommand. This is
-        // the unknown-command path. Emit a JSON envelope + exit 1.
-        io.stdout(
-          JSON.stringify(
-            {
-              ok: false,
-              command: 'cli',
-              code: 'COMMAND_NOT_FOUND',
-              message: `Unknown command: ${firstNonOption}. Run \`peaks --help\` for available commands.`,
-              data: { argv: firstNonOption },
-              warnings: [],
-              nextActions: ['Run `peaks --help` to list available commands.']
-            },
-            null,
-            2
-          )
-        );
-        process.exitCode = 1;
-        return;
-      }
+  );
+  process.exitCode = 1;
+}
 
-      const opts = program.opts<{ V?: boolean; version?: boolean; verbose?: boolean }>();
-      if (opts.V || opts.version) {
-        // AC1: write the peaks-loop start log line BEFORE printing the
-        // version, so even a bare `--version` invocation creates the log
-        // file. `bootstrapRan` dedupes when `preAction` already ran.
-        if (!bootstrapRan) {
-          bootstrapLogger(opts.verbose === true);
-          bootstrapRan = true;
-        }
-        io.stdout(CLI_VERSION);
-        return;
-      }
+function handleRootAction(program: Command, io: ProgramIO): void {
+  const firstNonOption = program.args.find((arg) => !arg.startsWith('-'));
+  if (firstNonOption !== undefined) {
+    reportUnknownCommand(io, firstNonOption);
+    return;
+  }
 
-      printSuperCommandCatalog(io);
-    })
-    .exitOverride();
+  const opts = program.opts<{ V?: boolean; version?: boolean; verbose?: boolean }>();
+  if (opts.V || opts.version) {
+    // AC1: write the peaks-loop start log line BEFORE printing the
+    // version, so even a bare `--version` invocation creates the log
+    // file. `bootstrapRan` dedupes when `preAction` already ran.
+    if (!bootstrapRan) {
+      bootstrapLogger(opts.verbose === true);
+      bootstrapRan = true;
+    }
+    io.stdout(CLI_VERSION);
+    return;
+  }
 
+  printSuperCommandCatalog(io);
+}
+
+function registerAllCommands(program: Command, io: ProgramIO): void {
   registerCoreAndArtifactCommands(program, io);
   registerWorkflowCommands(program, io);
   registerCapabilityWorkerConfigAndSCCommands(program, io);
@@ -241,6 +185,53 @@ Run peaks (no arguments) for a quickstart. You likely want one of:
   // as a sibling child of the same `session` group. It is the transport for
   // the SessionStart (matcher `compact`) hook's post-compaction card.
   registerReinjectCommand(program, io);
+}
 
+// We DO NOT use Commander's built-in `.version()` here. Commander's
+// built-in version handler short-circuits the program BEFORE the
+// `preAction` hook fires, which means a bare `peaks --version`
+// invocation skips the JSONL bootstrap. Per PRD AC1 the log file MUST
+// be created on every CLI invocation, including `--version`. Instead we
+// register `-V` and `-v, --version` as regular options and handle them
+// in the program-level action. The `preAction` hook below still fires
+// for subcommands; we deduplicate via a `bootstrapRan` guard.
+export function createProgram(
+  io: ProgramIO = { stdout: defaultStdoutSink, stderr: defaultStderrSink }
+): Command {
+  const program = new Command();
+  program
+    .name('peaks')
+    .description(PROGRAM_DESCRIPTION)
+    .configureOutput({
+      writeOut: (text) => io.stdout(text.trimEnd()),
+      writeErr: (text) => io.stderr(text.trimEnd())
+    })
+    .option('-v, --version', 'output the version number')
+    .option('-V', 'output the version number')
+    // Long-only: `-v` is already bound to `--version`, so the env-var
+    // form (PEAKS_LOG_LEVEL=debug) is the short-form equivalent.
+    .option('--verbose', 'mirror log lines to stderr (also: PEAKS_LOG_LEVEL=debug)')
+    .hook('preAction', () => {
+      const opts = program.opts<{ verbose?: boolean }>();
+      // the same `bootstrapRan` guard the version action uses, so a single
+      // process that invokes the program twice does not emit duplicates.
+      if (!bootstrapRan) {
+        bootstrapLogger(opts.verbose === true);
+        bootstrapRan = true;
+      }
+    })
+    // Commander 15 flipped the default from true to false. The root command
+    // declares no positional arguments, so the new default rejected an unknown
+    // command as "too many arguments" BEFORE this action could emit the
+    // COMMAND_NOT_FOUND envelope. Restoring the pre-upgrade default keeps the
+    // unknown-command contract; commands that need strict arity still call
+    // `.allowExcessArguments(false)` themselves.
+    .allowExcessArguments(true)
+    .action(() => {
+      handleRootAction(program, io);
+    })
+    .exitOverride();
+
+  registerAllCommands(program, io);
   return program;
 }

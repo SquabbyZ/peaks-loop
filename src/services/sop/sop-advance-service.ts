@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { readSopManifest } from './sop-service.js';
 import { sopStatePath } from './sop-paths.js';
 import { evaluateGate, type EvaluateGateOptions } from './sop-check-service.js';
-import type { SopCheckResult } from './sop-types.js';
+import type { SopCheckResult, SopGate } from './sop-types.js';
 
 /**
  * SOP phase advancement with gate enforcement — Feature A, Slice 3 (range 3).
@@ -136,6 +136,53 @@ function assertNoPhaseSkip(phases: string[], currentPhase: string | null, toPhas
   }
 }
 
+/** Structural skip check plus phase-gate evaluation; throws on either failure. */
+function assertGatesPass(
+  options: AdvanceSopOptions,
+  phases: string[],
+  phaseGates: SopGate[],
+  previousPhase: string | null
+): void {
+  // Structural check first: a forward skip is invalid regardless of gate state.
+  assertNoPhaseSkip(phases, previousPhase, options.toPhase);
+
+  const evaluateOptions: EvaluateGateOptions = {};
+  if (options.allowCommands !== undefined) evaluateOptions.allowCommands = options.allowCommands;
+  if (options.commandTimeoutMs !== undefined)
+    evaluateOptions.commandTimeoutMs = options.commandTimeoutMs;
+
+  const blocked: BlockedGate[] = [];
+  for (const gate of phaseGates) {
+    const verdict = evaluateGate(options.projectRoot, gate, evaluateOptions);
+    if (verdict.result !== 'pass') {
+      blocked.push(
+        verdict.reason === undefined
+          ? { gateId: gate.id, result: verdict.result }
+          : { gateId: gate.id, result: verdict.result, reason: verdict.reason }
+      );
+    }
+  }
+  if (blocked.length > 0) {
+    throw new SopGateBlockedError(options.toPhase, blocked);
+  }
+}
+
+/** Shape the advance result for a dry-run or an applied move. */
+function buildAdvanceResult(
+  options: AdvanceSopOptions,
+  previousPhase: string | null,
+  bypassed: boolean,
+  applied: boolean
+): AdvanceSopResult {
+  return {
+    id: options.id,
+    phase: options.toPhase,
+    bypassed,
+    previousPhase,
+    applied
+  };
+}
+
 export async function advanceSop(options: AdvanceSopOptions): Promise<AdvanceSopResult> {
   const manifest = await readSopManifest(options.id, options.projectRoot);
   if (manifest === null) {
@@ -152,40 +199,13 @@ export async function advanceSop(options: AdvanceSopOptions): Promise<AdvanceSop
   const phaseGates = manifest.gates.filter((gate) => gate.phase === options.toPhase);
 
   if (options.allowIncomplete !== true) {
-    // Structural check first: a forward skip is invalid regardless of gate state.
-    assertNoPhaseSkip(manifest.phases, previous.currentPhase, options.toPhase);
-
-    const evaluateOptions: EvaluateGateOptions = {};
-    if (options.allowCommands !== undefined) evaluateOptions.allowCommands = options.allowCommands;
-    if (options.commandTimeoutMs !== undefined)
-      evaluateOptions.commandTimeoutMs = options.commandTimeoutMs;
-
-    const blocked: BlockedGate[] = [];
-    for (const gate of phaseGates) {
-      const verdict = evaluateGate(options.projectRoot, gate, evaluateOptions);
-      if (verdict.result !== 'pass') {
-        blocked.push(
-          verdict.reason === undefined
-            ? { gateId: gate.id, result: verdict.result }
-            : { gateId: gate.id, result: verdict.result, reason: verdict.reason }
-        );
-      }
-    }
-    if (blocked.length > 0) {
-      throw new SopGateBlockedError(options.toPhase, blocked);
-    }
+    assertGatesPass(options, manifest.phases, phaseGates, previous.currentPhase);
   }
 
   const bypassed = options.allowIncomplete === true;
 
   if (options.dryRun === true) {
-    return {
-      id: options.id,
-      phase: options.toPhase,
-      bypassed,
-      previousPhase: previous.currentPhase,
-      applied: false
-    };
+    return buildAdvanceResult(options, previous.currentPhase, bypassed, false);
   }
 
   const entry: SopHistoryEntry =
@@ -201,13 +221,7 @@ export async function advanceSop(options: AdvanceSopOptions): Promise<AdvanceSop
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, `${JSON.stringify(nextState, null, 2)}\n`, 'utf8');
 
-  return {
-    id: options.id,
-    phase: options.toPhase,
-    bypassed,
-    previousPhase: previous.currentPhase,
-    applied: true
-  };
+  return buildAdvanceResult(options, previous.currentPhase, bypassed, true);
 }
 
 export { EMPTY_STATE };

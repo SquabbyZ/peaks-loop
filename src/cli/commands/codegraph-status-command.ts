@@ -20,7 +20,9 @@ import { emitIntegrityText, readStatusAxes } from './codegraph-status-integrity.
 import { runCodegraphStatusJson } from './codegraph-status-json.js';
 import type { ProgramIO } from '../cli-helpers.js';
 
-const ANSI_SGR_PATTERN = /\x1b\[[0-9;]*m/g;
+// The ESC control character is built from its code point so the regex
+// source stays free of a literal control character.
+const ANSI_SGR_PATTERN = new RegExp(String.fromCharCode(0x1b) + '\\[[0-9;]*m', 'g');
 
 /**
  * Upstream `status` answers a different question than peaks-loop's

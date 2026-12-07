@@ -44,33 +44,54 @@
  */
 
 import type { LlmRunner } from '../audit/audit-goal-service.js';
-import type {
-  CodegraphEnvelope,
-  DecomposeOptions,
-  DependencyEdge,
-  WorkUnit
-} from './slice-decompose-types.js';
+import type { CodegraphEnvelope, WorkUnit } from './slice-decompose-types.js';
 import { decomposeSlices } from './slice-decompose-service.js';
 import { resetArbitratorBudget } from './llm-arbitrator.js';
-import { shouldSubdivide } from './granularity-decider.js';
 import { merge, type LlmCallTrace } from './cross-pass-edge-merger.js';
 import type {
   CrossPassEdge,
   DecompositionResultV2,
-  InternalEdge,
   LlmArbitration,
-  PassResult,
-  SliceGranularity,
-  SliceV2
+  PassResult
 } from './slice-topology-types.js';
+import {
+  buildFilePasses,
+  servicePass,
+  type Granularity,
+  type MultiPassOptions
+} from './multi-pass-orchestrator-passes.js';
 
-export type Granularity = 'service' | 'file' | 'both' | 'auto';
+export type { Granularity, MultiPassOptions };
 
-export interface MultiPassOptions extends DecomposeOptions {
-  /** Service-level vs file-level vs both. Defaults to `'both'`. */
-  readonly granularity?: Granularity;
-  /** Optional LLM runner; when present, cross-pass edges are computed via `merge`. */
-  readonly llmRunner?: LlmRunner;
+/**
+ * Run the multi-pass decomposition algorithm and return a v2 result.
+ *
+ * 1. Reset the LLM arbitrator budget for this invocation.
+ * 2. Run Pass 1 (service-level) if granularity includes 'service'.
+ * 3. Run Pass 2 (file-level) — for every qualifying parent in 'both'/'auto',
+ *    or once on the full scope in 'file'-only mode.
+ * 4. Compute cross-pass edges via `merge` whenever there are ≥2 passes
+ *    (static detection runs unconditionally; LLM fallback only when an
+ *    llmRunner is supplied).
+ * 5. Return a `DecompositionResultV2` with `partial: false`.
+ */
+async function mergePasses(
+  passes: readonly PassResult[],
+  projectRoot: string,
+  llmRunner?: LlmRunner
+): Promise<{
+  crossPassEdges: readonly CrossPassEdge[];
+  llmArbitrations: readonly LlmArbitration[];
+}> {
+  if (passes.length <= 1) return { crossPassEdges: [], llmArbitrations: [] };
+  const mergeResult = await merge(passes, {
+    projectRoot,
+    ...(llmRunner ? { llmRunner } : {})
+  });
+  return {
+    crossPassEdges: mergeResult.edges,
+    llmArbitrations: mergeResult.llmCalls.map(toLlmArbitration)
+  };
 }
 
 /**
@@ -104,69 +125,29 @@ export async function decompose(
   if (wantService) {
     const result1 = await decomposeSlices(rid, prdMarkdown, projectRoot, opts);
     pass1WorkUnits = result1.workUnits;
-    passes.push({
-      passNumber: 1,
-      granularity: 'service',
-      slices: result1.workUnits.map((wu) => workUnitToSliceV2(wu, 'service')),
-      internalEdges: v1EdgesToV2(result1.dependencyDAG.edges)
-    });
+    passes.push(servicePass(result1));
     codegraph = result1.codegraph;
   }
 
   if (wantFile) {
-    if (pass1WorkUnits.length > 0) {
-      // Per-parent subdivision. In 'auto' mode, only parents where
-      // shouldSubdivide is not explicitly false qualify.
-      const qualifyingParents =
-        granularity === 'auto'
-          ? pass1WorkUnits.filter((wu) => shouldSubdivide(wu).subdivide !== false)
-          : pass1WorkUnits;
-
-      const pass2Results = await Promise.all(
-        qualifyingParents.map(async (parent) => {
-          const result = await decomposeSlices(rid, prdMarkdown, projectRoot, opts);
-          const filtered = filterWorkUnitsByScope(result.workUnits, parent.files);
-          const pass2Slices: SliceV2[] = filtered.map((wu, i) =>
-            workUnitToSliceV2(wu, 'file', {
-              id: `${parent.id}.${i + 1}`,
-              parentSliceId: parent.id
-            })
-          );
-          const pass2: PassResult = {
-            passNumber: 2,
-            granularity: 'file',
-            slices: pass2Slices,
-            internalEdges: v1EdgesToV2(result.dependencyDAG.edges)
-          };
-          return pass2;
-        })
-      );
-      passes.push(...pass2Results);
-    } else if (!wantService) {
-      // file-only mode: call decomposeSlices once on the full scope and
-      // treat the result as Pass 2 (no parent subdivision).
-      const result = await decomposeSlices(rid, prdMarkdown, projectRoot, opts);
-      const slices: SliceV2[] = result.workUnits.map((wu) => workUnitToSliceV2(wu, 'file'));
-      passes.push({
-        passNumber: 2,
-        granularity: 'file',
-        slices,
-        internalEdges: v1EdgesToV2(result.dependencyDAG.edges)
-      });
-      codegraph = result.codegraph;
-    }
-  }
-
-  let crossPassEdges: readonly CrossPassEdge[] = [];
-  let llmArbitrations: readonly LlmArbitration[] = [];
-  if (passes.length > 1) {
-    const mergeResult = await merge(passes, {
+    const fileResult = await buildFilePasses({
+      rid,
+      prdMarkdown,
       projectRoot,
-      ...(opts.llmRunner ? { llmRunner: opts.llmRunner } : {})
+      opts,
+      granularity,
+      pass1WorkUnits,
+      wantService
     });
-    crossPassEdges = mergeResult.edges;
-    llmArbitrations = mergeResult.llmCalls.map(toLlmArbitration);
+    passes.push(...fileResult.passes);
+    if (fileResult.codegraph !== null) codegraph = fileResult.codegraph;
   }
+
+  const { crossPassEdges, llmArbitrations } = await mergePasses(
+    passes,
+    projectRoot,
+    opts.llmRunner
+  );
 
   return {
     schemaVersion: 'v2',
@@ -178,62 +159,6 @@ export async function decompose(
     codegraph,
     partial: false
   };
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Convert a v1 `WorkUnit` into a v2 `SliceV2`. The `granularity` is supplied
- * by the caller (per-pass) so it matches the pass's `PassResult.granularity`.
- * `id` and `parentSliceId` default to the workUnit's own id and null
- * (i.e. a Pass 1 slice). For Pass 2 children, the orchestrator supplies
- * `${parent.id}.${i + 1}` as the new id and the parent's id as parent.
- */
-function workUnitToSliceV2(
-  wu: WorkUnit,
-  granularity: SliceGranularity,
-  overrides: { readonly id?: string; readonly parentSliceId?: string | null } = {}
-): SliceV2 {
-  return {
-    id: overrides.id ?? wu.id,
-    label: wu.label,
-    granularity,
-    files: wu.files,
-    loc: wu.loc,
-    parentSliceId: overrides.parentSliceId ?? null,
-    semanticAnchor: `file:${wu.filePath}`
-  };
-}
-
-/**
- * Keep only workUnits that touch at least one file in the parent's scope.
- * Used to scope Pass 2 results to their parent slice's file set, since the
- * 6-stage algorithm does not accept a `scopeFilter` option.
- */
-function filterWorkUnitsByScope(wus: readonly WorkUnit[], scope: readonly string[]): WorkUnit[] {
-  const scopeSet = new Set(scope);
-  return wus.filter((wu) => wu.files.some((f) => scopeSet.has(f)));
-}
-
-/**
- * Map a v1 `DependencyEdge[]` (from the 6-stage algorithm's `dependencyDAG`)
- * to v2 `InternalEdge[]`. The two kinds unions are identical
- * (`'imports' | 'calls' | 'depends_on' | 'contains_flow' | 'flow_step'`), so
- * `kind` is a direct pass-through. `confidence` collapses `isSemantic`
- * (`true` → `'semantic'`, `false` → `'structural'`) to match the v2
- * `EdgeConfidence` union.
- */
-function v1EdgesToV2(v1Edges: readonly DependencyEdge[]): InternalEdge[] {
-  return v1Edges.map((e) => ({
-    from: e.from,
-    to: e.to,
-    kind: e.kind,
-    weight: e.weight,
-    evidence: e.evidence,
-    confidence: e.isSemantic ? 'semantic' : 'structural'
-  }));
 }
 
 /**

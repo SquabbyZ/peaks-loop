@@ -61,7 +61,7 @@ async function scanFiles(root: string, exclude?: string): Promise<ReadonlyArray<
       if (exclude !== undefined && rel === exclude) {
         continue;
       }
-      const s = await stat(full);
+      await stat(full);
       out.push({
         path: rel,
         // `rel`, not a second `relative()` call: the raw value is
@@ -78,7 +78,7 @@ async function scanFiles(root: string, exclude?: string): Promise<ReadonlyArray<
   return out;
 }
 
-async function readGitStatus(project: string): Promise<GitStatus> {
+async function readGitStatus(): Promise<GitStatus> {
   // Minimal git info via Node — for now delegate to `git` CLI in a future slice.
   // Returning a placeholder keeps the collector testable; full git integration
   // arrives in Task 4 (RD integration) when git is actually needed downstream.
@@ -155,7 +155,7 @@ export async function collectContext(
     input.out !== undefined ? relative(input.project, input.out).replaceAll('\\', '/') : undefined;
   const [files, gitStatus, memoryEntries, deps] = await Promise.all([
     scanFiles(input.project, exclude),
-    readGitStatus(input.project),
+    readGitStatus(),
     readMemoryEntries(input.project),
     readDeps(input.project, input.depsMode)
   ]);

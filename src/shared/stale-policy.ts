@@ -28,12 +28,12 @@ export interface StalePolicyOptions {
   includeStale?: boolean;
 }
 
-export interface StaleAnnotated<T> {
+export interface StaleAnnotated {
   stale: boolean;
   ageDays: number;
 }
 
-export type StaleAnnotatedEntry<T> = T & StaleAnnotated<T>;
+export type StaleAnnotatedEntry<T> = T & StaleAnnotated;
 
 export interface StalePolicyResult<T> {
   /** Filtered array, with stale entries removed (unless includeStale=true). */

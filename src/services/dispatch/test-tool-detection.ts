@@ -97,16 +97,83 @@ export interface TestScopeDecision {
   readonly extractedPath: string | null;
 }
 
+const PATH_KEYWORDS = new Set([
+  'run',
+  'watch',
+  'test',
+  'c',
+  'ci',
+  'r',
+  'reporter',
+  't',
+  'u',
+  'coverage'
+]);
+
+function decision(
+  classification: TestScopeClassification,
+  reason: string,
+  extractedPath: string | null = null
+): TestScopeDecision {
+  return { classification, reason, extractedPath };
+}
+
+/**
+ * Split the command into tokens and return the non-flag path tokens after the
+ * runner token. Quoted paths (e.g. "tests/unit/foo bar.test.ts") are preserved
+ * as a single token by the simple `match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g)`
+ * approach; the static block does not need shell-level fidelity, only the
+ * existence of at least one non-flag, non-runner path token.
+ *
+ * Returns null when no runner token can be found.
+ */
+function extractPathTokens(trimmed: string): string[] | null {
+  const tokens = trimmed.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? [];
+  // Find the runner token and look for arguments after it.
+  const runnerIdx = tokens.findIndex((t) =>
+    /(^|\/)(vitest|jest|mocha)(\.cmd|\.exe)?$/.test(t.toLowerCase())
+  );
+  if (runnerIdx < 0) return null;
+  const after = tokens.slice(runnerIdx + 1);
+  // Strip flags (e.g. --config, --reporter, --coverage). A flag is
+  // any token starting with `-`. The path we care about is the first
+  // non-flag, non-runner, non-keyword token after the runner.
+  const pathTokens: string[] = [];
+  for (const tok of after) {
+    if (tok.startsWith('-')) continue;
+    if (PATH_KEYWORDS.has(tok.toLowerCase())) continue;
+    pathTokens.push(tok);
+  }
+  return pathTokens;
+}
+
+function resolvePathScope(
+  pathTokens: readonly string[],
+  env: Readonly<Record<string, string | undefined>>
+): TestScopeDecision {
+  if (pathTokens.length === 0) {
+    // No path at all. The opt-in token flips this to 'opt-in'.
+    if (env.PEAKS_FULL_TEST === '1' || env.PEAKS_FULL_TEST === 'true') {
+      return decision('opt-in', 'bare run command with PEAKS_FULL_TEST=1 opt-in');
+    }
+    return decision(
+      'refused',
+      'bare runner invocation with no path filter and no PEAKS_FULL_TEST opt-in'
+    );
+  }
+  return decision(
+    'scoped',
+    `runner invocation scoped to ${pathTokens.length} path token(s)`,
+    pathTokens[0] ?? null
+  );
+}
+
 export function classifyTestCommand(
   command: string,
   env: Readonly<Record<string, string | undefined>> = process.env
 ): TestScopeDecision {
   if (typeof command !== 'string') {
-    return {
-      classification: 'unsupported',
-      reason: 'command is not a string',
-      extractedPath: null
-    };
+    return decision('unsupported', 'command is not a string');
   }
   const trimmed = command.trim();
   // Only vitest / jest / mocha runner invocations are in scope; other
@@ -115,70 +182,11 @@ export function classifyTestCommand(
   const lower = trimmed.toLowerCase();
   const isRunnerInvocation = /(?:\.\/node_modules\/\.bin\/|\b)(?:vitest|jest|mocha)\b/.test(lower);
   if (!isRunnerInvocation) {
-    return {
-      classification: 'unsupported',
-      reason: 'command is not a vitest/jest/mocha runner invocation',
-      extractedPath: null
-    };
+    return decision('unsupported', 'command is not a vitest/jest/mocha runner invocation');
   }
-
-  // Split into tokens. Quoted paths (e.g. "tests/unit/foo bar.test.ts")
-  // are preserved as a single token by the simple `match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g)`
-  // approach; the static block does not need shell-level fidelity,
-  // only the existence of at least one non-flag, non-runner path
-  // token.
-  const tokens = trimmed.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? [];
-  // Find the runner token and look for arguments after it.
-  const runnerIdx = tokens.findIndex((t) =>
-    /(^|\/)(vitest|jest|mocha)(\.cmd|\.exe)?$/.test(t.toLowerCase())
-  );
-  if (runnerIdx < 0) {
-    return {
-      classification: 'unsupported',
-      reason: 'runner token not found in command',
-      extractedPath: null
-    };
+  const pathTokens = extractPathTokens(trimmed);
+  if (pathTokens === null) {
+    return decision('unsupported', 'runner token not found in command');
   }
-  const after = tokens.slice(runnerIdx + 1);
-  // Strip flags (e.g. --config, --reporter, --coverage). A flag is
-  // any token starting with `-`. The path we care about is the first
-  // non-flag, non-runner, non-keyword token after the runner.
-  const PATH_KEYWORDS = new Set([
-    'run',
-    'watch',
-    'test',
-    'c',
-    'ci',
-    'r',
-    'reporter',
-    't',
-    'u',
-    'coverage'
-  ]);
-  const pathTokens: string[] = [];
-  for (const tok of after) {
-    if (tok.startsWith('-')) continue;
-    if (PATH_KEYWORDS.has(tok.toLowerCase())) continue;
-    pathTokens.push(tok);
-  }
-  if (pathTokens.length === 0) {
-    // No path at all. The opt-in token flips this to 'opt-in'.
-    if (env.PEAKS_FULL_TEST === '1' || env.PEAKS_FULL_TEST === 'true') {
-      return {
-        classification: 'opt-in',
-        reason: 'bare run command with PEAKS_FULL_TEST=1 opt-in',
-        extractedPath: null
-      };
-    }
-    return {
-      classification: 'refused',
-      reason: 'bare runner invocation with no path filter and no PEAKS_FULL_TEST opt-in',
-      extractedPath: null
-    };
-  }
-  return {
-    classification: 'scoped',
-    reason: `runner invocation scoped to ${pathTokens.length} path token(s)`,
-    extractedPath: pathTokens[0] ?? null
-  };
+  return resolvePathScope(pathTokens, env);
 }

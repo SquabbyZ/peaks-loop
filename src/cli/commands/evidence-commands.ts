@@ -46,56 +46,71 @@ export function registerEvidenceCommands(program: Command, io: ProgramIO): void 
         'semicolon-separated file=lines pairs (e.g. "f=120;g=300")'
       )
       .option('--session-id <sid>', 'session id; defaults to the project-bound session')
-  ).action(async (options: EvidenceGenerateCommandOptions) => {
-    try {
-      const projectRoot = findProjectRoot(process.cwd()) ?? process.cwd();
-      const sessionId = options.sessionId ?? getSessionId(projectRoot);
-      if (sessionId === null || sessionId === undefined || sessionId.length === 0) {
-        printResult(
-          io,
-          fail(
-            'evidence.generate',
-            'SESSION_NOT_BOUND',
-            'No --session-id was provided and no peaks session is bound for this project.',
-            { projectRoot },
-            [
-              'Pass --session-id <sid>, or run `peaks workspace init` first so a session directory exists.'
-            ]
-          ),
-          options.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      const files = parseFiles(options.files ?? '');
-      const lineCounts = parseLineCounts(options.lineCounts ?? '');
-      const result = await generateEvidence({
-        projectRoot,
-        rid: options.rid ?? '',
-        title: options.title ?? '',
-        files,
-        lineCounts,
-        sessionId
-      });
-      printResult(
-        io,
-        ok(
-          'evidence.generate',
-          result,
-          [],
-          [`Wrote ${result.writtenFiles.length} evidence files under ${result.sessionRoot}`]
-        ),
-        options.json
-      );
-    } catch (error) {
-      printResult(
-        io,
-        fail('evidence.generate', 'EVIDENCE_GENERATE_FAILED', getErrorMessage(error), {}, [
-          'Verify the target project is writable.'
-        ]),
-        options.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action((options: EvidenceGenerateCommandOptions) => runEvidenceGenerate(io, options));
+}
+
+function resolveEvidenceSession(
+  io: ProgramIO,
+  options: EvidenceGenerateCommandOptions,
+  projectRoot: string
+): string | null {
+  const sessionId = options.sessionId ?? getSessionId(projectRoot);
+  if (sessionId === null || sessionId === undefined || sessionId.length === 0) {
+    printResult(
+      io,
+      fail(
+        'evidence.generate',
+        'SESSION_NOT_BOUND',
+        'No --session-id was provided and no peaks session is bound for this project.',
+        { projectRoot },
+        [
+          'Pass --session-id <sid>, or run `peaks workspace init` first so a session directory exists.'
+        ]
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+    return null;
+  }
+  return sessionId;
+}
+
+async function runEvidenceGenerate(
+  io: ProgramIO,
+  options: EvidenceGenerateCommandOptions
+): Promise<void> {
+  try {
+    const projectRoot = findProjectRoot(process.cwd()) ?? process.cwd();
+    const sessionId = resolveEvidenceSession(io, options, projectRoot);
+    if (sessionId === null) return;
+    const files = parseFiles(options.files ?? '');
+    const lineCounts = parseLineCounts(options.lineCounts ?? '');
+    const result = await generateEvidence({
+      projectRoot,
+      rid: options.rid ?? '',
+      title: options.title ?? '',
+      files,
+      lineCounts,
+      sessionId
+    });
+    printResult(
+      io,
+      ok(
+        'evidence.generate',
+        result,
+        [],
+        [`Wrote ${result.writtenFiles.length} evidence files under ${result.sessionRoot}`]
+      ),
+      options.json
+    );
+  } catch (error) {
+    printResult(
+      io,
+      fail('evidence.generate', 'EVIDENCE_GENERATE_FAILED', getErrorMessage(error), {}, [
+        'Verify the target project is writable.'
+      ]),
+      options.json
+    );
+    process.exitCode = 1;
+  }
 }

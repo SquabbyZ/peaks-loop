@@ -12,7 +12,8 @@ import {
   missingSourceFiles,
   pass,
   probe,
-  requireBaselineRow
+  requireBaselineRow,
+  type Probe
 } from './_shared.js';
 
 const COVERAGE_REL = ['coverage', 'coverage-summary.json'];
@@ -37,6 +38,86 @@ const PROPOSAL_WITH_MAPPING = [
   'trailing prose'
 ].join('\n');
 
+type CoverageResolution = Awaited<ReturnType<typeof resolveCoverageSummaryPath>>;
+type MappingParse = Awaited<ReturnType<typeof parseCapabilityMapping>>;
+
+interface DiscoveryProbes {
+  first: CoverageResolution;
+  second: CoverageResolution;
+  neither: CoverageResolution;
+  triedPaths: ReadonlyArray<string>;
+}
+
+async function exerciseDiscovery(root: string): Promise<DiscoveryProbes> {
+  const both = join(root, ...COVERAGE_REL);
+  const fallback = join(root, ...OPENSPEC_REL);
+  writeJson(root, COVERAGE_REL, { total: { lines: { pct: 100 } } });
+  writeJson(root, OPENSPEC_REL, { total: { lines: { pct: 0 } } });
+
+  const first = await resolveCoverageSummaryPath({ projectRoot: root });
+  rmSync(both, { force: true });
+  const second = await resolveCoverageSummaryPath({ projectRoot: root });
+  rmSync(fallback, { force: true });
+  const neither = await resolveCoverageSummaryPath({ projectRoot: root });
+
+  const triedPaths =
+    !neither.ok && neither.error.code === 'missing' ? neither.error.triedPaths : [];
+  return { first, second, neither, triedPaths };
+}
+
+interface MappingProbes {
+  withBlock: MappingParse;
+  withoutBlock: MappingParse;
+}
+
+async function exerciseMapping(root: string): Promise<MappingProbes> {
+  const proposalPath = join(root, 'proposal.md');
+  writeFileSync(proposalPath, PROPOSAL_WITH_MAPPING);
+  const withBlock = await parseCapabilityMapping(proposalPath);
+  writeFileSync(proposalPath, '# change\n\n## Other section\n');
+  const withoutBlock = await parseCapabilityMapping(proposalPath);
+  return { withBlock, withoutBlock };
+}
+
+function buildJ15Probes(
+  sourceFileCount: number,
+  missingCount: number,
+  discovery: DiscoveryProbes,
+  mapping: MappingProbes
+): Probe {
+  return combineProbes([
+    probe(missingCount === 0, `baseline sourceFiles present (${sourceFileCount})`),
+    probe(
+      discovery.first.ok &&
+        discovery.first.value.replace(/\\/g, '/').endsWith('/coverage/coverage-summary.json'),
+      `with both summaries present the c8 wrapper default wins (${discovery.first.ok ? discovery.first.value : discovery.first.error.code})`
+    ),
+    probe(
+      discovery.second.ok &&
+        discovery.second.value.replace(/\\/g, '/').endsWith('/openspec/coverage-summary.json'),
+      `with only the openspec summary present the override is used (${discovery.second.ok ? discovery.second.value : discovery.second.error.code})`
+    ),
+    probe(
+      !discovery.neither.ok && discovery.neither.error.code === 'missing',
+      `with neither summary present resolution fails (${discovery.neither.ok ? 'resolved' : discovery.neither.error.code})`
+    ),
+    probe(
+      discovery.triedPaths.length === 2 &&
+        discovery.triedPaths[0]!.replace(/\\/g, '/').endsWith('/coverage/coverage-summary.json') &&
+        discovery.triedPaths[1]!.replace(/\\/g, '/').endsWith('/openspec/coverage-summary.json'),
+      `the tried-path list reports the fixed order (${discovery.triedPaths.join(' | ') || 'none'})`
+    ),
+    probe(
+      mapping.withBlock.present && mapping.withBlock.rows.length === 1,
+      `a ## Capability Mapping block parses to one row (present=${String(mapping.withBlock.present)} rows=${String(mapping.withBlock.rows.length)})`
+    ),
+    probe(
+      !mapping.withoutBlock.present && mapping.withoutBlock.rows.length === 0,
+      'a proposal without the block is reported as absent, not guessed'
+    )
+  ]);
+}
+
 /**
  * Behavioural probe of the fixed coverage-summary discovery order.
  *
@@ -54,55 +135,9 @@ export async function runJ15Contract(ctx: GuardContext): Promise<GuardRunResult>
 
   const root = mkdtempSync(join(tmpdir(), 'cbl-J15-'));
   try {
-    const both = join(root, ...COVERAGE_REL);
-    const fallback = join(root, ...OPENSPEC_REL);
-    writeJson(root, COVERAGE_REL, { total: { lines: { pct: 100 } } });
-    writeJson(root, OPENSPEC_REL, { total: { lines: { pct: 0 } } });
-
-    const first = await resolveCoverageSummaryPath({ projectRoot: root });
-    rmSync(both, { force: true });
-    const second = await resolveCoverageSummaryPath({ projectRoot: root });
-    rmSync(fallback, { force: true });
-    const neither = await resolveCoverageSummaryPath({ projectRoot: root });
-
-    const proposalPath = join(root, 'proposal.md');
-    writeFileSync(proposalPath, PROPOSAL_WITH_MAPPING);
-    const withBlock = await parseCapabilityMapping(proposalPath);
-    writeFileSync(proposalPath, '# change\n\n## Other section\n');
-    const withoutBlock = await parseCapabilityMapping(proposalPath);
-
-    const triedPaths =
-      !neither.ok && neither.error.code === 'missing' ? neither.error.triedPaths : [];
-
-    const result = combineProbes([
-      probe(missing.length === 0, `baseline sourceFiles present (${row.sourceFiles.length})`),
-      probe(
-        first.ok && first.value.replace(/\\/g, '/').endsWith('/coverage/coverage-summary.json'),
-        `with both summaries present the c8 wrapper default wins (${first.ok ? first.value : first.error.code})`
-      ),
-      probe(
-        second.ok && second.value.replace(/\\/g, '/').endsWith('/openspec/coverage-summary.json'),
-        `with only the openspec summary present the override is used (${second.ok ? second.value : second.error.code})`
-      ),
-      probe(
-        !neither.ok && neither.error.code === 'missing',
-        `with neither summary present resolution fails (${neither.ok ? 'resolved' : neither.error.code})`
-      ),
-      probe(
-        triedPaths.length === 2 &&
-          triedPaths[0]!.replace(/\\/g, '/').endsWith('/coverage/coverage-summary.json') &&
-          triedPaths[1]!.replace(/\\/g, '/').endsWith('/openspec/coverage-summary.json'),
-        `the tried-path list reports the fixed order (${triedPaths.join(' | ') || 'none'})`
-      ),
-      probe(
-        withBlock.present && withBlock.rows.length === 1,
-        `a ## Capability Mapping block parses to one row (present=${String(withBlock.present)} rows=${String(withBlock.rows.length)})`
-      ),
-      probe(
-        !withoutBlock.present && withoutBlock.rows.length === 0,
-        'a proposal without the block is reported as absent, not guessed'
-      )
-    ]);
+    const discovery = await exerciseDiscovery(root);
+    const mapping = await exerciseMapping(root);
+    const result = buildJ15Probes(row.sourceFiles.length, missing.length, discovery, mapping);
 
     const artifact = row.sourceFiles[0] ?? 'src/services/openspec/coverage-evidence-reader.ts';
     if (result.ok) return pass(ctx, artifact);

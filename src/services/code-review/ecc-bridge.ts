@@ -114,105 +114,141 @@ export function detectEcc(input: {
   readonly dispatchError?: unknown;
   readonly envelope?: unknown;
 }): EccDetectResult {
-  const warnings: string[] = [];
-  const nextActions: string[] = [];
   const cacheAgentAvailable = input.cacheAgentAvailable === true;
   const cacheAgentPath = materializedAgentPath(input.cacheAgentName);
 
   if (!input.pluginInstalled) {
-    if (cacheAgentAvailable) {
-      return {
-        state: 'ready-via-cache',
-        pluginInstalled: false,
-        agentAvailable: false,
-        warnings: [
-          'ECC Claude Code plugin is not installed; using the cache-backed generic agent instead.'
-        ],
-        nextActions: [
-          `Dispatch a generic sub-agent with the body of \`${cacheAgentPath}\` (see \`buildCacheBackedEccPrompt\`).`,
-          'Refresh the materialized copy with `peaks ecc install`.',
-          'Install the `ecc` plugin for the native path (optional; native plugin → cache-backed → inline).'
-        ]
-      };
-    }
-    return {
-      state: 'plugin-missing',
-      pluginInstalled: false,
-      agentAvailable: false,
-      warnings,
-      nextActions: [
-        'Install the `ecc` plugin (Claude Code marketplace).',
-        'Or run `peaks ecc install` to populate the cache-backed generic agent path.',
-        'Until one of the two is available, peaks-rd falls back to inline code review (degradation note: code-review-ecc-degraded-to-inline).'
-      ]
-    };
+    return cacheAgentAvailable ? pluginMissingWithCache(cacheAgentPath) : pluginMissing();
   }
 
   if (!input.agentAvailable) {
-    if (cacheAgentAvailable) {
-      return {
-        state: 'ready-via-cache',
-        pluginInstalled: true,
-        agentAvailable: false,
-        warnings: [
-          '`ecc` is installed but its `code-reviewer` agent is not registered; using the cache-backed generic agent instead.'
-        ],
-        nextActions: [
-          `Dispatch a generic sub-agent with the body of \`${cacheAgentPath}\` (see \`buildCacheBackedEccPrompt\`).`,
-          'Verify the plugin is enabled in your Claude Code settings (MCP servers / agent registry) to restore the native path.'
-        ]
-      };
-    }
-    return {
-      state: 'agent-missing',
-      pluginInstalled: true,
-      agentAvailable: false,
-      warnings: ['`ecc` is installed but its `code-reviewer` agent is not registered.'],
-      nextActions: [
-        'Verify the plugin is enabled in your Claude Code settings (MCP servers / agent registry).',
-        `If your registry still exposes the old \`everything-claude-code\` plugin id, pin the native agent id explicitly (\`${DEFAULT_NATIVE_ECC_AGENT_ID}\`) instead of relying on detection.`,
-        'Or run `peaks ecc install` to populate the cache-backed generic agent path.',
-        'Until resolved, peaks-rd falls back to inline code review.'
-      ]
-    };
+    return cacheAgentAvailable ? agentMissingWithCache(cacheAgentPath) : agentMissing();
   }
 
   if (input.dispatchError !== undefined) {
-    return {
-      state: 'dispatch-failed',
-      pluginInstalled: true,
-      agentAvailable: true,
-      warnings: [
-        `Agent dispatch failed: ${input.dispatchError instanceof Error ? input.dispatchError.message : String(input.dispatchError)}`
-      ],
-      nextActions: [
-        'Inspect the agent registry logs for the failure cause.',
-        'peaks-rd falls back to inline code review (degradation note: code-review-ecc-degraded-to-inline).'
-      ]
-    };
+    return dispatchFailed(input.dispatchError);
   }
 
   if (input.envelope !== undefined && !isEccEnvelope(input.envelope)) {
-    return {
-      state: 'envelope-malformed',
-      pluginInstalled: true,
-      agentAvailable: true,
-      warnings: [
-        'ECC `code-review` agent returned a value that failed envelope validation (expected { passed, violations, gateAction }).'
-      ],
-      nextActions: [
-        'Verify the ECC plugin version is compatible with peaks-loop 2.11.0+ (this bridge).',
-        'If the envelope shape is intentionally different, file a bug at the peaks-loop repo.'
-      ]
-    };
+    return envelopeMalformed();
   }
 
   return {
     state: 'ready',
     pluginInstalled: true,
     agentAvailable: true,
-    warnings,
-    nextActions
+    warnings: [],
+    nextActions: []
+  };
+}
+
+/** `plugin-missing` with a materialized cache agent available. */
+function pluginMissingWithCache(cacheAgentPath: string): EccDetectResult {
+  return {
+    state: 'ready-via-cache',
+    pluginInstalled: false,
+    agentAvailable: false,
+    warnings: [
+      'ECC Claude Code plugin is not installed; using the cache-backed generic agent instead.'
+    ],
+    nextActions: [
+      `Dispatch a generic sub-agent with the body of \`${cacheAgentPath}\` (see \`buildCacheBackedEccPrompt\`).`,
+      'Refresh the materialized copy with `peaks ecc install`.',
+      'Install the `ecc` plugin for the native path (optional; native plugin → cache-backed → inline).'
+    ]
+  };
+}
+
+/** `plugin-missing` with no cache agent. */
+function pluginMissing(): EccDetectResult {
+  return {
+    state: 'plugin-missing',
+    pluginInstalled: false,
+    agentAvailable: false,
+    warnings: [],
+    nextActions: [
+      'Install the `ecc` plugin (Claude Code marketplace).',
+      'Or run `peaks ecc install` to populate the cache-backed generic agent path.',
+      'Until one of the two is available, peaks-rd falls back to inline code review (degradation note: code-review-ecc-degraded-to-inline).'
+    ]
+  };
+}
+
+/** `agent-missing` with a materialized cache agent available. */
+function agentMissingWithCache(cacheAgentPath: string): EccDetectResult {
+  return {
+    state: 'ready-via-cache',
+    pluginInstalled: true,
+    agentAvailable: false,
+    warnings: [
+      '`ecc` is installed but its `code-reviewer` agent is not registered; using the cache-backed generic agent instead.'
+    ],
+    nextActions: [
+      `Dispatch a generic sub-agent with the body of \`${cacheAgentPath}\` (see \`buildCacheBackedEccPrompt\`).`,
+      'Verify the plugin is enabled in your Claude Code settings (MCP servers / agent registry) to restore the native path.'
+    ]
+  };
+}
+
+/** `agent-missing` with no cache agent. */
+function agentMissing(): EccDetectResult {
+  return {
+    state: 'agent-missing',
+    pluginInstalled: true,
+    agentAvailable: false,
+    warnings: ['`ecc` is installed but its `code-reviewer` agent is not registered.'],
+    nextActions: [
+      'Verify the plugin is enabled in your Claude Code settings (MCP servers / agent registry).',
+      `If your registry still exposes the old \`everything-claude-code\` plugin id, pin the native agent id explicitly (\`${DEFAULT_NATIVE_ECC_AGENT_ID}\`) instead of relying on detection.`,
+      'Or run `peaks ecc install` to populate the cache-backed generic agent path.',
+      'Until resolved, peaks-rd falls back to inline code review.'
+    ]
+  };
+}
+
+/** Render a dispatch failure without letting an object become `[object Object]`. */
+function formatDispatchError(value: unknown): string {
+  if (value instanceof Error) return value.message;
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  try {
+    const json: string | undefined = JSON.stringify(value);
+    return json ?? 'unknown error';
+  } catch {
+    // Circular or otherwise unserializable — fall through to the placeholder.
+    return 'unknown error';
+  }
+}
+
+/** `dispatch-failed`. */
+function dispatchFailed(dispatchError: unknown): EccDetectResult {
+  return {
+    state: 'dispatch-failed',
+    pluginInstalled: true,
+    agentAvailable: true,
+    warnings: [`Agent dispatch failed: ${formatDispatchError(dispatchError)}`],
+    nextActions: [
+      'Inspect the agent registry logs for the failure cause.',
+      'peaks-rd falls back to inline code review (degradation note: code-review-ecc-degraded-to-inline).'
+    ]
+  };
+}
+
+/** `envelope-malformed`. */
+function envelopeMalformed(): EccDetectResult {
+  return {
+    state: 'envelope-malformed',
+    pluginInstalled: true,
+    agentAvailable: true,
+    warnings: [
+      'ECC `code-review` agent returned a value that failed envelope validation (expected { passed, violations, gateAction }).'
+    ],
+    nextActions: [
+      'Verify the ECC plugin version is compatible with peaks-loop 2.11.0+ (this bridge).',
+      'If the envelope shape is intentionally different, file a bug at the peaks-loop repo.'
+    ]
   };
 }
 

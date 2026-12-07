@@ -18,142 +18,183 @@ export type ScanLibrariesOptions = {
   projectRoot: string;
 };
 
+interface LibraryScanState {
+  libraries: LibraryEntry[];
+  byScope: LibraryReport['byScope'];
+  workspaces: WorkspaceEntry[];
+  warnings: string[];
+}
+
+function createScanState(): LibraryScanState {
+  return {
+    libraries: [],
+    byScope: {
+      dependencies: 0,
+      devDependencies: 0,
+      peerDependencies: 0,
+      optionalDependencies: 0
+    },
+    workspaces: [],
+    warnings: []
+  };
+}
+
 export async function scanLibraries(options: ScanLibrariesOptions): Promise<LibraryReport> {
   const { projectRoot } = options;
-  const warnings: string[] = [];
-  const libraries: LibraryEntry[] = [];
-  const byScope: LibraryReport['byScope'] = {
-    dependencies: 0,
-    devDependencies: 0,
-    peerDependencies: 0,
-    optionalDependencies: 0
-  };
-  const workspaces: WorkspaceEntry[] = [];
+  const state = createScanState();
 
   // 1. Discover monorepo workspaces (if any). Discovery is independent of
   //    whether the root `package.json` exists; we still attempt it.
   const { paths: workspacePkgPaths, source } = await discoverWorkspacePackageJsons(
     projectRoot,
-    warnings
+    state.warnings
   );
   const isMonorepo = source !== null && workspacePkgPaths.length > 0;
 
   if (isMonorepo) {
-    // Monorepo mode: scan the root + every discovered workspace package.json.
-    const rootPkgPath = join(projectRoot, 'package.json');
-    const allPaths: string[] = [];
-    if (await pathExists(rootPkgPath)) {
-      allPaths.push(rootPkgPath);
-    }
-    // Dedupe: the root might also be matched by a glob (rare, but possible).
-    for (const p of workspacePkgPaths) {
-      if (!allPaths.includes(p)) allPaths.push(p);
-    }
-
-    // Recursive descent: for each discovered workspace dir, also pick up
-    // any nested `package.json` one level deeper. This matches the pnpm
-    // convention where a workspace package (e.g. `hermes-agent`) can be
-    // a container for sub-workspaces (e.g. `hermes-agent/ui-tui`). The
-    // outer pnpm-workspace.yaml often only declares the top-level glob,
-    // so a literal-glob-only scan would miss the nested packages.
-    const expanded = new Set<string>(allPaths);
-    for (const pkgPath of allPaths) {
-      const dir = pkgPath.replace(/[\\/]package\.json$/, '');
-      if (!(await isDirectory(dir))) continue;
-      let entries: Dirent[];
-      try {
-        entries = await readdir(dir, { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-        const nestedPkg = join(dir, entry.name, 'package.json');
-        if (await pathExists(nestedPkg)) {
-          expanded.add(nestedPkg);
-        }
-      }
-    }
-    allPaths.length = 0;
-    allPaths.push(...Array.from(expanded).sort());
-
-    for (const pkgPath of allPaths) {
-      const { exists, record, error } = await readPackageJson(pkgPath);
-      if (!exists) continue;
-      if (record === null) {
-        warnings.push(
-          `${normalizePathForDisplay(pkgPath)} is not valid JSON: ${error ?? 'unknown parse error'}`
-        );
-        continue;
-      }
-      const { entries, byScope: pkgByScope } = extractEntriesFromPackageJson(record);
-      libraries.push(...entries);
-      for (const scope of SCOPES) {
-        byScope[scope] += pkgByScope[scope];
-      }
-      // For per-workspace `workspaces[]`, only list non-root paths; the
-      // root is implicit and lives at `projectRoot`.
-      const isRoot = pkgPath === rootPkgPath;
-      if (!isRoot) {
-        const entry: WorkspaceEntry = {
-          path: pkgPath,
-          count: entries.length
-        };
-        if (record.name !== undefined) entry.name = record.name;
-        if (record.version !== undefined) entry.version = record.version;
-        workspaces.push(entry);
-      }
-    }
+    await scanMonorepo(projectRoot, workspacePkgPaths, state);
   } else {
-    // Single-package mode (today's behavior). Preserved byte-for-byte
-    // apart from the new additive `workspaces: []` field.
-    const { exists, record, error } = await readPackageJson(join(projectRoot, 'package.json'));
-    if (!exists) {
-      warnings.push('package.json not found; nothing to scan.');
-      return {
-        projectRoot,
-        libraries,
-        totalCount: 0,
-        byScope,
-        workspaces: [],
-        scannedAt: new Date().toISOString(),
-        warnings
-      };
-    }
-    if (record === null) {
-      warnings.push(`package.json is not valid JSON: ${error ?? 'unknown parse error'}`);
-      return {
-        projectRoot,
-        libraries,
-        totalCount: 0,
-        byScope,
-        workspaces: [],
-        scannedAt: new Date().toISOString(),
-        warnings
-      };
-    }
-    const { entries, byScope: pkgByScope } = extractEntriesFromPackageJson(record);
-    libraries.push(...entries);
-    for (const scope of SCOPES) {
-      byScope[scope] += pkgByScope[scope];
-    }
+    const early = await scanSinglePackage(projectRoot, state);
+    if (early !== null) return early;
   }
 
   // Sort: by name (alphabetical), then by scope order (deps first, then dev, peer, optional)
-  libraries.sort((a, b) => {
+  state.libraries.sort((a, b) => {
     if (a.name !== b.name) return a.name.localeCompare(b.name);
     return SCOPE_ORDER[a.scope] - SCOPE_ORDER[b.scope];
   });
 
   return {
     projectRoot,
-    libraries,
-    totalCount: libraries.length,
-    byScope,
-    workspaces,
+    libraries: state.libraries,
+    totalCount: state.libraries.length,
+    byScope: state.byScope,
+    workspaces: state.workspaces,
     scannedAt: new Date().toISOString(),
-    warnings
+    warnings: state.warnings
   };
+}
+
+// Monorepo mode: scan the root + every discovered workspace package.json.
+async function scanMonorepo(
+  projectRoot: string,
+  workspacePkgPaths: readonly string[],
+  state: LibraryScanState
+): Promise<void> {
+  const rootPkgPath = join(projectRoot, 'package.json');
+  const allPaths: string[] = [];
+  if (await pathExists(rootPkgPath)) {
+    allPaths.push(rootPkgPath);
+  }
+  // Dedupe: the root might also be matched by a glob (rare, but possible).
+  for (const p of workspacePkgPaths) {
+    if (!allPaths.includes(p)) allPaths.push(p);
+  }
+
+  const expanded = await expandWorkspacePackagePaths(allPaths);
+  for (const pkgPath of expanded) {
+    await collectWorkspacePackage(pkgPath, rootPkgPath, state);
+  }
+}
+
+// Recursive descent: for each discovered workspace dir, also pick up
+// any nested `package.json` one level deeper. This matches the pnpm
+// convention where a workspace package (e.g. `hermes-agent`) can be
+// a container for sub-workspaces (e.g. `hermes-agent/ui-tui`). The
+// outer pnpm-workspace.yaml often only declares the top-level glob,
+// so a literal-glob-only scan would miss the nested packages.
+async function expandWorkspacePackagePaths(allPaths: readonly string[]): Promise<string[]> {
+  const expanded = new Set<string>(allPaths);
+  for (const pkgPath of allPaths) {
+    const dir = pkgPath.replace(/[\\/]package\.json$/, '');
+    if (!(await isDirectory(dir))) continue;
+    let entries: Dirent[];
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const nestedPkg = join(dir, entry.name, 'package.json');
+      if (await pathExists(nestedPkg)) {
+        expanded.add(nestedPkg);
+      }
+    }
+  }
+  return Array.from(expanded).sort();
+}
+
+async function collectWorkspacePackage(
+  pkgPath: string,
+  rootPkgPath: string,
+  state: LibraryScanState
+): Promise<void> {
+  const { exists, record, error } = await readPackageJson(pkgPath);
+  if (!exists) return;
+  if (record === null) {
+    state.warnings.push(
+      `${normalizePathForDisplay(pkgPath)} is not valid JSON: ${error ?? 'unknown parse error'}`
+    );
+    return;
+  }
+  const { entries, byScope: pkgByScope } = extractEntriesFromPackageJson(record);
+  mergePackageEntries(state, entries, pkgByScope);
+  // For per-workspace `workspaces[]`, only list non-root paths; the
+  // root is implicit and lives at `projectRoot`.
+  const isRoot = pkgPath === rootPkgPath;
+  if (!isRoot) {
+    const entry: WorkspaceEntry = {
+      path: pkgPath,
+      count: entries.length
+    };
+    if (record.name !== undefined) entry.name = record.name;
+    if (record.version !== undefined) entry.version = record.version;
+    state.workspaces.push(entry);
+  }
+}
+
+// Single-package mode (today's behavior). Preserved byte-for-byte
+// apart from the new additive `workspaces: []` field.
+async function scanSinglePackage(
+  projectRoot: string,
+  state: LibraryScanState
+): Promise<LibraryReport | null> {
+  const { exists, record, error } = await readPackageJson(join(projectRoot, 'package.json'));
+  if (!exists) {
+    state.warnings.push('package.json not found; nothing to scan.');
+    return emptyLibraryReport(projectRoot, state);
+  }
+  if (record === null) {
+    state.warnings.push(`package.json is not valid JSON: ${error ?? 'unknown parse error'}`);
+    return emptyLibraryReport(projectRoot, state);
+  }
+  const { entries, byScope: pkgByScope } = extractEntriesFromPackageJson(record);
+  mergePackageEntries(state, entries, pkgByScope);
+  return null;
+}
+
+function emptyLibraryReport(projectRoot: string, state: LibraryScanState): LibraryReport {
+  return {
+    projectRoot,
+    libraries: state.libraries,
+    totalCount: 0,
+    byScope: state.byScope,
+    workspaces: [],
+    scannedAt: new Date().toISOString(),
+    warnings: state.warnings
+  };
+}
+
+function mergePackageEntries(
+  state: LibraryScanState,
+  entries: LibraryEntry[],
+  pkgByScope: LibraryReport['byScope']
+): void {
+  state.libraries.push(...entries);
+  for (const scope of SCOPES) {
+    state.byScope[scope] += pkgByScope[scope];
+  }
 }
 
 function normalizePathForDisplay(p: string): string {

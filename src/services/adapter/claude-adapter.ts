@@ -47,7 +47,7 @@ export class ClaudeAdapter implements Adapter {
   async publish(scratchDir: string): Promise<string> {
     return scratchDir;
   }
-  async activate(_scratchDir: string): Promise<void> {
+  async activate(): Promise<void> {
     /* no-op; runtime picks up by convention */
   }
   async cleanup(scratchDir: string): Promise<void> {

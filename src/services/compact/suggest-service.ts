@@ -22,9 +22,6 @@
  * is available, the primitive returns `shouldSuggest: false` and a
  * `dataUnavailable: true` flag — never throws.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { tryGetSessionDir } from '../session/getSessionDir.js';
 import {
   lookupPhaseTransition,
   buildSuggestedCompactMessage,
@@ -37,59 +34,21 @@ import {
   DEFAULT_CONTEXT_THRESHOLD_200K,
   DEFAULT_CONTEXT_THRESHOLD_1M,
   DEFAULT_CONTEXT_INTERVAL,
-  type WindowKind,
   type SuggestOptions,
   type SuggestResult,
-  type UsageRow,
   type DryRunOptions,
   type DryRunResult
 } from './suggest-types.js';
+import {
+  detectWindowKind,
+  evaluateSuggestion,
+  parseIntEnv,
+  readSignals
+} from './suggest-service-signals.js';
 
 /** Snapshot of the survival table for the dry-run envelope. */
 const SURVIVAL_TABLE_PERSISTS = SURVIVAL_TABLE.persists;
 const SURVIVAL_TABLE_LOST = SURVIVAL_TABLE.lost;
-
-function readLatestUsageRow(projectRoot: string, sessionId: string): UsageRow | null {
-  // Total by contract — "never throws" is this module's documented surface —
-  // so an id that cannot name a session dir reads as "no usage row", which is
-  // the same answer an absent file gets.
-  const sessionDir = tryGetSessionDir(projectRoot, sessionId);
-  if (!sessionDir.ok) return null;
-  const path = join(sessionDir.dir, 'usage.jsonl');
-  if (!existsSync(path)) return null;
-  try {
-    const raw = readFileSync(path, 'utf8');
-    const lines = raw.split(/\r?\n/).filter((l) => l.length > 0);
-    if (lines.length === 0) return null;
-    const last = lines[lines.length - 1];
-    if (last === undefined) return null;
-    return JSON.parse(last) as UsageRow;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    return null;
-  }
-}
-
-function parseIntEnv(env: NodeJS.ProcessEnv, key: string, fallback: number): number {
-  const raw = env[key];
-  if (typeof raw !== 'string' || raw.length === 0) return fallback;
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function detectWindowKind(
-  env: NodeJS.ProcessEnv,
-  observedTokens: number,
-  rowModelKind: string | undefined
-): WindowKind {
-  if (rowModelKind === '1m') return '1m';
-  if (env['PEAKS_MODEL_KIND'] === '1m') return '1m';
-  // Heuristic from SKILL.md: a `[1m]` model marker OR observed tokens
-  // already exceed the 200k window. We use observed as the second
-  // signal only.
-  if (observedTokens > DEFAULT_CONTEXT_THRESHOLD_200K) return '1m';
-  return '200k';
-}
 
 export function suggestCompact(options: SuggestOptions): SuggestResult {
   const env = options.env ?? process.env;
@@ -97,40 +56,7 @@ export function suggestCompact(options: SuggestOptions): SuggestResult {
   const contextInterval = parseIntEnv(env, 'COMPACT_CONTEXT_INTERVAL', DEFAULT_CONTEXT_INTERVAL);
   const toolCallThreshold = parseIntEnv(env, 'COMPACT_THRESHOLD', DEFAULT_TOOL_CALL_THRESHOLD);
 
-  let tokensUsed = 0;
-  let toolCalls = 0;
-  let modelKind: string | undefined;
-  let source: 'usage-jsonl' | 'env-vars' | 'none' = 'none';
-
-  if (options.sessionId !== null) {
-    const row = readLatestUsageRow(options.projectRoot, options.sessionId);
-    if (row !== null) {
-      if (typeof row.tokens === 'number' && Number.isFinite(row.tokens)) tokensUsed = row.tokens;
-      if (typeof row.toolCalls === 'number' && Number.isFinite(row.toolCalls))
-        toolCalls = row.toolCalls;
-      if (typeof row.modelKind === 'string') modelKind = row.modelKind;
-      source = 'usage-jsonl';
-    }
-  }
-
-  if (source === 'none') {
-    const envTokens = env['PEAKS_CONTEXT_TOKENS'];
-    if (typeof envTokens === 'string' && envTokens.length > 0) {
-      const parsed = Number.parseInt(envTokens, 10);
-      if (Number.isFinite(parsed) && parsed >= 0) {
-        tokensUsed = parsed;
-        source = 'env-vars';
-      }
-    }
-    const envCalls = env['PEAKS_TOOL_CALLS'];
-    if (typeof envCalls === 'string' && envCalls.length > 0) {
-      const parsed = Number.parseInt(envCalls, 10);
-      if (Number.isFinite(parsed) && parsed >= 0) {
-        toolCalls = parsed;
-        source = 'env-vars';
-      }
-    }
-  }
+  const { tokensUsed, toolCalls, modelKind, source } = readSignals(options, env);
 
   const windowKind = detectWindowKind(env, tokensUsed, modelKind);
   const windowCapacity = windowKind === '1m' ? 1_000_000 : 200_000;
@@ -144,21 +70,15 @@ export function suggestCompact(options: SuggestOptions): SuggestResult {
 
   const dataUnavailable = tokensUsed === 0 && toolCalls === 0;
 
-  // Two-signal suggestion. The context signal is primary: the LLM
-  // gets a real "/compact" recommendation only when context-size OR
-  // tool-count crosses the threshold AND we have non-zero data.
-  let shouldSuggest = false;
-  let reason = 'below-threshold';
-  if (!dataUnavailable) {
-    if (contextThreshold !== 0 && tokensUsed >= effectiveContextThreshold) {
-      shouldSuggest = true;
-      const overBy = tokensUsed - effectiveContextThreshold;
-      reason = `context >= ${effectiveContextThreshold} on ${windowKind} window (over by ${overBy} tokens)`;
-    } else if (toolCalls >= toolCallThreshold) {
-      shouldSuggest = true;
-      reason = `tool-calls >= ${toolCallThreshold} (count=${toolCalls})`;
-    }
-  }
+  const { shouldSuggest, reason } = evaluateSuggestion({
+    dataUnavailable,
+    contextThreshold,
+    tokensUsed,
+    effectiveContextThreshold,
+    windowKind,
+    toolCalls,
+    toolCallThreshold
+  });
 
   return {
     shouldSuggest,

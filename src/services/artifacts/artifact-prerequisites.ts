@@ -127,31 +127,17 @@ export function getPrerequisitesFor(
   return table[`${role}:${newState}`] ?? [];
 }
 
-export async function checkPrerequisites(
-  options: CheckPrerequisitesOptions
-): Promise<PrerequisiteCheckResult> {
-  const requirements = getPrerequisitesFor(options.role, options.newState, options.requestType);
-  if (requirements.length === 0) {
-    return { ok: true, missing: [], warnings: [] };
-  }
-  // Repair R5. The session id is joined into BOTH roots below and then probed
-  // on disk. `transitionRequestArtifact` is the only caller and it passes
-  // `existing.sessionId`, which pre-R5 was the caller's raw `--session-id`: with
-  // `../../../PWNED-R34` the two joins resolved outside the project root and
-  // the prerequisite probes ran there. Guarded at the sink, not at the caller,
-  // for the same reason `requestArtifactRequestsDir` is.
-  if (options.sessionId !== undefined && isUnsafePathInput(options.sessionId)) {
-    throw new Error(`Invalid session id: ${options.sessionId} (must be a single path segment)`);
-  }
-  // per-change-id scope (`.peaks/_runtime/<sessionId>/<role>/`) is gone — new
-  // artifacts go to the session dir directly. The resolver probes 2 tiers
-  // (canonical post-F3, then legacy pre-F3); the sessionId survives in the
-  // artifact body's frontmatter for human navigation, not as a filesystem key.
-  // Both tiers live in the resolver, so the commit gate and this transition
-  // probe the same directories.
-  const roots = sessionRootsFor(options.projectRoot, options.sessionId);
-  const missing: Array<{ path: string; description: string; kind: 'absent' | 'body' }> = [];
-  const warnings: Array<{ path: string; code: string; message: string }> = [];
+type MissingEntries = PrerequisiteCheckResult['missing'];
+type WarningEntries = PrerequisiteCheckResult['warnings'];
+
+/** Probe the type's table rows against disk, appending unmet prerequisites. */
+async function collectRequirementViolations(
+  requirements: ReadonlyArray<ArtifactPrerequisite>,
+  options: CheckPrerequisitesOptions,
+  roots: ReturnType<typeof sessionRootsFor>,
+  missing: MissingEntries,
+  warnings: WarningEntries
+): Promise<void> {
   for (const prerequisite of requirements) {
     // The conditional rows decide from the project's own state and read their
     // evidence themselves; the file resolver would report a directory-shaped
@@ -196,79 +182,103 @@ export async function checkPrerequisites(
       missing.push({ kind: 'body', path: relative, description });
     }
   }
-  // own `gateEvidence` DECLARATION must be true — every path it names must
-  // exist. The table loop above owns "which artifacts this type must produce";
-  // this owns "the handoff may not claim evidence it does not have". They are
-  // complementary, and neither restates the other's paths: the declaration is
-  // derived from THE SAME table (`gate-evidence-derivation.ts`), so a row
-  // changed above changes the declared path below without a second edit.
-  //
-  // Guarded on `rd:qa-handoff` because that IS Gate C (the doc's gate table is
-  // keyed on it), and placed after the loop so it inherits the same
-  // `missing` / `warnings` / `ok` arithmetic the caller already throws on —
-  // `--allow-incomplete` and the `bypassedPrerequisites` report keep working
-  // with no second bypass path to keep in sync.
-  //
-  // It is skipped for types whose table has no `rd:qa-handoff` row (docs /
-  // chore) — the early return above means those types require no evidence at
-  // all, so there is no evidence contract to check. The `projectScan` they do
-  // carry is Gate A's, and Gate A is the check that owns it.
-  //
-  // The import is dynamic because `gate-evidence-derivation.ts` reaches
-  // `handoff-service.ts`, which imports `REQUEST_ID_PATTERN` from
-  // `request-artifact-service.ts`, which imports this module: a static edge
-  // here would close a runtime import cycle. Same idiom, same reason, as
-  // `request-commands.ts`'s lazy producer imports.
-  if (options.role === 'rd' && options.newState === 'qa-handoff') {
-    const { checkDeclaredGateEvidence } = await import('../prd/gate-evidence-derivation.js');
-    const declaredEvidence = await checkDeclaredGateEvidence({
-      projectRoot: options.projectRoot,
-      sessionId: options.sessionId,
-      requestId: options.requestId
+}
+
+/**
+ * The handoff's own `gateEvidence` DECLARATION must be true — every path it
+ * names must exist. Guarded on `rd:qa-handoff` because that IS Gate C, and
+ * placed after the table loop so it inherits the same `missing` / `warnings`
+ * arithmetic. The import is dynamic because `gate-evidence-derivation.ts`
+ * reaches `handoff-service.ts`, which imports `request-artifact-service.ts`,
+ * which imports this module: a static edge would close a runtime import cycle.
+ */
+async function collectHandoffDeclaredEvidence(
+  options: CheckPrerequisitesOptions,
+  missing: MissingEntries,
+  warnings: WarningEntries
+): Promise<void> {
+  const { checkDeclaredGateEvidence } = await import('../prd/gate-evidence-derivation.js');
+  const declaredEvidence = await checkDeclaredGateEvidence({
+    projectRoot: options.projectRoot,
+    sessionId: options.sessionId,
+    requestId: options.requestId
+  });
+  missing.push(...declaredEvidence.missing);
+  warnings.push(...declaredEvidence.warnings);
+
+  // S2.2: a dispatch record that carries an `auditPlan` must have every
+  // dimension its stack profile added named in the matching audit artifact.
+  // No plan (every pre-S2.2 dispatch) leaves the request exactly as it was.
+  const { auditPlanCoverageViolations } = await import('../rd/audit-plan-gate.js');
+  const auditPlan = await auditPlanCoverageViolations(options);
+  missing.push(...auditPlan.missing);
+  warnings.push(...auditPlan.warnings);
+
+  // The security audit artifact declares the paths it judged; the check
+  // re-hashes them, so a repair after the audit is refused by name. An
+  // artifact with no declaration is refused here, not waved through.
+  const { describeJudgedRefusal, verifyJudgedDeclaration } =
+    await import('../audit-independent/judged-declaration-check.js');
+  for (const gap of verifyJudgedDeclaration({
+    projectRoot: options.projectRoot,
+    sessionId: options.sessionId,
+    requestId: options.requestId
+  }).refusals) {
+    missing.push({ kind: 'body', path: gap.artifact, description: describeJudgedRefusal(gap) });
+  }
+}
+
+/**
+ * F12 (G25): the PRD `handed-off` transition is the Step 2.5 best-practice /
+ * co-design moment. A scan artifact OR a recorded skip satisfies it; neither
+ * present is a NAMED warning (never a silent pass, never a hard gate).
+ */
+async function collectBestPracticeStep25Warning(
+  options: CheckPrerequisitesOptions,
+  warnings: WarningEntries
+): Promise<void> {
+  const { findBestPracticeStep25Evidence, BEST_PRACTICE_STEP25_MISSING_CODE } =
+    await import('../prd/best-practice-step25.js');
+  if (findBestPracticeStep25Evidence(options.projectRoot).kind === 'absent') {
+    warnings.push({
+      path: 'best-practice/<date>-<intent>.md',
+      code: BEST_PRACTICE_STEP25_MISSING_CODE,
+      message:
+        'Step 2.5 best-practice / co-design check has no recorded scan artifact and no ' +
+        'recorded skip. Run `peaks best-practice-scan --intent <goal>` (a synthetic run ' +
+        'records an explicit SKIPPED refusal) before relying on this handoff.'
     });
-    missing.push(...declaredEvidence.missing);
-    warnings.push(...declaredEvidence.warnings);
+  }
+}
 
-    // S2.2: a dispatch record that carries an `auditPlan` must have every
-    // dimension its stack profile added named in the matching audit artifact.
-    // No plan (every pre-S2.2 dispatch) leaves the request exactly as it was.
-    const { auditPlanCoverageViolations } = await import('../rd/audit-plan-gate.js');
-    const auditPlan = await auditPlanCoverageViolations(options);
-    missing.push(...auditPlan.missing);
-    warnings.push(...auditPlan.warnings);
+export async function checkPrerequisites(
+  options: CheckPrerequisitesOptions
+): Promise<PrerequisiteCheckResult> {
+  const requirements = getPrerequisitesFor(options.role, options.newState, options.requestType);
+  if (requirements.length === 0) {
+    return { ok: true, missing: [], warnings: [] };
+  }
+  // Repair R5. The session id is joined into BOTH roots below and then probed
+  // on disk. With `../../../PWNED-R34` the joins resolved outside the project
+  // root and the prerequisite probes ran there. Guarded at the sink, not at
+  // the caller, for the same reason `requestArtifactRequestsDir` is.
+  if (options.sessionId !== undefined && isUnsafePathInput(options.sessionId)) {
+    throw new Error(`Invalid session id: ${options.sessionId} (must be a single path segment)`);
+  }
+  // The resolver probes 2 tiers (canonical post-F3, then legacy pre-F3); both
+  // tiers live in the resolver, so the commit gate and this transition probe
+  // the same directories.
+  const roots = sessionRootsFor(options.projectRoot, options.sessionId);
+  const missing: MissingEntries = [];
+  const warnings: WarningEntries = [];
+  await collectRequirementViolations(requirements, options, roots, missing, warnings);
 
-    // The security audit artifact declares the paths it judged; the check
-    // re-hashes them, so a repair after the audit is refused by name. An
-    // artifact with no declaration is refused here, not waved through — a
-    // deleted section is the shed this arm exists to close.
-    const { describeJudgedRefusal, verifyJudgedDeclaration } =
-      await import('../audit-independent/judged-declaration-check.js');
-    for (const gap of verifyJudgedDeclaration({
-      projectRoot: options.projectRoot,
-      sessionId: options.sessionId,
-      requestId: options.requestId
-    }).refusals) {
-      missing.push({ kind: 'body', path: gap.artifact, description: describeJudgedRefusal(gap) });
-    }
+  if (options.role === 'rd' && options.newState === 'qa-handoff') {
+    await collectHandoffDeclaredEvidence(options, missing, warnings);
   }
 
-  // F12 (G25): the PRD `handed-off` transition is the Step 2.5 best-practice /
-  // co-design moment. A scan artifact OR a recorded skip satisfies it; neither
-  // present is a NAMED warning (never a silent pass, never a hard gate — the
-  // PRD risk note asks for the warning form so existing PRD flows keep moving).
   if (options.role === 'prd' && options.newState === 'handed-off') {
-    const { findBestPracticeStep25Evidence, BEST_PRACTICE_STEP25_MISSING_CODE } =
-      await import('../prd/best-practice-step25.js');
-    if (findBestPracticeStep25Evidence(options.projectRoot).kind === 'absent') {
-      warnings.push({
-        path: 'best-practice/<date>-<intent>.md',
-        code: BEST_PRACTICE_STEP25_MISSING_CODE,
-        message:
-          'Step 2.5 best-practice / co-design check has no recorded scan artifact and no ' +
-          'recorded skip. Run `peaks best-practice-scan --intent <goal>` (a synthetic run ' +
-          'records an explicit SKIPPED refusal) before relying on this handoff.'
-      });
-    }
+    await collectBestPracticeStep25Warning(options, warnings);
   }
 
   const result: PrerequisiteCheckResult = { ok: missing.length === 0, missing, warnings };

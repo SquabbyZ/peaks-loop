@@ -118,7 +118,7 @@ const defaultRunner: ShellProbeRunner = {
           windowsHide: true
         });
         let stdout = '';
-        child.stdout?.on('data', (chunk) => {
+        child.stdout?.on('data', (chunk: Buffer | string) => {
           stdout += chunk.toString('utf8');
         });
         child.on('error', () => finish(null));
@@ -166,51 +166,21 @@ export async function probeShell(options: ShellProbeOptions = {}): Promise<Shell
     };
   }
 
-  // 1. Prefer Git Bash explicitly. Git for Windows installs at
-  //    `C:\Program Files\Git\bin\bash.exe` (or `C:\nvm4w\nodejs\git-
-  //    bash.exe` on the nvm4w layout). The env var `PEAKS_GIT_BASH`
-  //    lets an operator pin a non-default path without code change.
-  const pinnedGitBash = env.PEAKS_GIT_BASH;
-  const gitBashCandidates: readonly string[] = pinnedGitBash
-    ? [pinnedGitBash]
-    : [
-        'C:\\Program Files\\Git\\bin\\bash.exe',
-        'C:\\Program Files (x86)\\Git\\bin\\bash.exe',
-        'C:\\nvm4w\\nodejs\\git-bash.exe',
-        'C:\\Program Files\\Git\\usr\\bin\\bash.exe'
-      ];
-  for (const candidate of gitBashCandidates) {
-    if (await probeFileFn(candidate)) {
-      return {
-        available: true,
-        shell: 'bash',
-        path: candidate,
-        reason: 'Git Bash located at pinned or default path',
-        elapsedMs: now() - startedAt,
-        platform
-      };
-    }
-  }
-
-  // 2. Fall back to PATH lookup (`where bash` on Windows). This
-  //    catches portable Git installs that land in a non-default
-  //    directory.
-  const where = await runner.run('where', ['bash'], { timeoutMs });
-  if (where !== null && where.stdout.trim().length > 0) {
-    const first = where.stdout
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .find((l) => l.length > 0);
-    if (first !== undefined) {
-      return {
-        available: true,
-        shell: 'bash',
-        path: first,
-        reason: 'bash located via `where bash` (PATH lookup)',
-        elapsedMs: now() - startedAt,
-        platform
-      };
-    }
+  // 1. Prefer Git Bash explicitly (pinned `PEAKS_GIT_BASH` or a default
+  //    install path), then fall back to a PATH lookup (`where bash`). This
+  //    catches portable Git installs that land in a non-default directory.
+  const located =
+    (await locateGitBash(env.PEAKS_GIT_BASH, probeFileFn)) ??
+    (await locateBashOnPath(runner, timeoutMs));
+  if (located !== null) {
+    return {
+      available: true,
+      shell: 'bash',
+      path: located.path,
+      reason: located.reason,
+      elapsedMs: now() - startedAt,
+      platform
+    };
   }
 
   // 3. Explicit unavailable report — the orchestrator MUST surface
@@ -227,6 +197,46 @@ export async function probeShell(options: ShellProbeOptions = {}): Promise<Shell
     elapsedMs: now() - startedAt,
     platform
   };
+}
+
+/** Git Bash candidates: the pinned path, or the known Windows install paths. */
+async function locateGitBash(
+  pinnedGitBash: string | undefined,
+  probeFile: (absPath: string) => Promise<boolean> | boolean
+): Promise<{ path: string; reason: string } | null> {
+  // Git for Windows installs at `C:\Program Files\Git\bin\bash.exe` (or
+  // `C:\nvm4w\nodejs\git-bash.exe` on the nvm4w layout). The env var
+  // `PEAKS_GIT_BASH` lets an operator pin a non-default path without code
+  // change.
+  const gitBashCandidates: readonly string[] = pinnedGitBash
+    ? [pinnedGitBash]
+    : [
+        'C:\\Program Files\\Git\\bin\\bash.exe',
+        'C:\\Program Files (x86)\\Git\\bin\\bash.exe',
+        'C:\\nvm4w\\nodejs\\git-bash.exe',
+        'C:\\Program Files\\Git\\usr\\bin\\bash.exe'
+      ];
+  for (const candidate of gitBashCandidates) {
+    if (await probeFile(candidate)) {
+      return { path: candidate, reason: 'Git Bash located at pinned or default path' };
+    }
+  }
+  return null;
+}
+
+/** Fall back to PATH lookup (`where bash` on Windows). */
+async function locateBashOnPath(
+  runner: ShellProbeRunner,
+  timeoutMs: number
+): Promise<{ path: string; reason: string } | null> {
+  const where = await runner.run('where', ['bash'], { timeoutMs });
+  if (where === null || where.stdout.trim().length === 0) return null;
+  const first = where.stdout
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (first === undefined) return null;
+  return { path: first, reason: 'bash located via `where bash` (PATH lookup)' };
 }
 
 /**

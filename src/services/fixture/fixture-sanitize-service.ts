@@ -71,7 +71,7 @@ export const SANITIZE_RULES: ReadonlyArray<SanitizeRule> = [
     // Bearer tokens (Authorization: Bearer ...), JWTs (xxx.yyy.zzz),
     // and well-known API-key prefixes.
     pattern:
-      /(?:bearer\s+)[a-zA-Z0-9._\-+/=]{12,}|eyJ[a-zA-Z0-9._\-+/=]{20,}|(?:sk-|ghp_|gho_|ghs_|ghu_|ghr_|github_pat_|xox[abprs]-|AIza[0-9A-Za-z_\-]{35})[A-Za-z0-9_\-]+/gi,
+      /(?:bearer\s+)[a-zA-Z0-9._\-+/=]{12,}|eyJ[a-zA-Z0-9._\-+/=]{20,}|(?:sk-|ghp_|gho_|ghs_|ghu_|ghr_|github_pat_|xox[abprs]-|AIza[0-9A-Za-z_-]{35})[A-Za-z0-9_-]+/gi,
     replacement: '<REDACTED-token>'
   },
   {
@@ -86,7 +86,7 @@ export const SANITIZE_RULES: ReadonlyArray<SanitizeRule> = [
     name: 'personal-email-redaction',
     // RFC-5322-ish local-part @ domain.tld. Restrict TLD to letters
     // (length 2-24) to avoid false positives like `pr-1234` (no `@`).
-    pattern: /\b[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,255}\.[A-Za-z]{2,24}\b/g,
+    pattern: /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}\b/g,
     replacement: '<REDACTED-email>'
   },
   {
@@ -95,7 +95,7 @@ export const SANITIZE_RULES: ReadonlyArray<SanitizeRule> = [
     // on Windows. The replacement PRESERVES the path separator that
     // precedes the username (slash or backslash) so the rest of the
     // path stays intact and the fixture still parses structurally.
-    pattern: /((?:\/Users\/|\/home\/|C:\\Users\\|\\\\Users\\|\\Users\\|\\home\\))[A-Za-z0-9._\-]+/g,
+    pattern: /((?:\/Users\/|\/home\/|C:\\Users\\|\\\\Users\\|\\Users\\|\\home\\))[A-Za-z0-9._-]+/g,
     replacement: '$1<REDACTED-user>'
   }
 ];

@@ -56,19 +56,11 @@ function renderSection(title: string, items: string[]): string {
   return `### ${title}\n\n${items.map((i) => `- ${i}`).join('\n')}\n`;
 }
 
-export function buildResumeContext(options: ResumeOptions): ResumeContext {
-  const path = options.checkpointPath;
-  if (!existsSync(path)) {
-    throw new Error(`RESUME_NOT_FOUND: checkpoint file not found: ${path}`);
-  }
-  try {
-    readFileSync(path, 'utf8');
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`RESUME_READ_FAILED: cannot read checkpoint: ${message}`);
-  }
-  const snapshot = readCheckpoint(path);
-  const now = (options.now ?? (() => new Date()))();
+/** Compute the checkpoint's age; a malformed date leaves the defaults. */
+function computeRelativeAge(
+  snapshot: CheckpointSnapshot,
+  now: Date
+): { ageMs: number | null; relativeAgeLabel: string } {
   let ageMs: number | null = null;
   let relativeAgeLabel = 'unknown age';
   try {
@@ -81,7 +73,15 @@ export function buildResumeContext(options: ResumeOptions): ResumeContext {
     // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
     // leave defaults
   }
+  return { ageMs, relativeAgeLabel };
+}
 
+/** Render the full markdown resume block. */
+function buildResumeLines(
+  path: string,
+  snapshot: CheckpointSnapshot,
+  relativeAgeLabel: string
+): string[] {
   const lines: string[] = [];
   lines.push('## Resume context (from checkpoint)');
   lines.push('');
@@ -110,9 +110,26 @@ export function buildResumeContext(options: ResumeOptions): ResumeContext {
     lines.push('```');
     lines.push('');
   }
+  return lines;
+}
+
+export function buildResumeContext(options: ResumeOptions): ResumeContext {
+  const path = options.checkpointPath;
+  if (!existsSync(path)) {
+    throw new Error(`RESUME_NOT_FOUND: checkpoint file not found: ${path}`);
+  }
+  try {
+    readFileSync(path, 'utf8');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`RESUME_READ_FAILED: cannot read checkpoint: ${message}`);
+  }
+  const snapshot = readCheckpoint(path);
+  const now = (options.now ?? (() => new Date()))();
+  const { ageMs, relativeAgeLabel } = computeRelativeAge(snapshot, now);
 
   return {
-    markdown: lines.join('\n'),
+    markdown: buildResumeLines(path, snapshot, relativeAgeLabel).join('\n'),
     snapshot,
     sourcePath: toPosix(path),
     checkpointAgeMs: ageMs,

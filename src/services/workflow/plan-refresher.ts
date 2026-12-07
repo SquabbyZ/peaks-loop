@@ -55,6 +55,142 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+interface RefreshState {
+  readonly wouldWrite: string[];
+  readonly hash: string;
+  readonly refreshedAt: string;
+  readonly rawBody: string;
+}
+
+/** A SYMLINK_ESCAPE refusal carrying the unchanged dry-run data payload. */
+function refreshFailure(
+  args: RefreshPlanArgs,
+  state: RefreshState,
+  message: string,
+  nextActions: string[]
+): ResultEnvelope<RefreshPlanData> {
+  return fail(
+    'workflow.plan.refresh',
+    'SYMLINK_ESCAPE',
+    message,
+    {
+      type: args.type,
+      writtenFiles: [],
+      wouldWrite: state.wouldWrite,
+      hash: state.hash,
+      refreshedAt: state.refreshedAt,
+      dryRun: true,
+      bodyPreview: state.rawBody
+    } satisfies RefreshPlanData,
+    nextActions
+  );
+}
+
+/** Deepest existing ancestor of `parent` still inside the project root. */
+function findDeepestExistingParent(parent: string, projectRoot: string): string | null {
+  let cursor = parent;
+  // Bound the walk: stop at the project root (inclusive). If the project root
+  // itself does not exist, that's an error.
+  while (
+    cursor !== projectRoot &&
+    cursor !== join(projectRoot, '..') &&
+    cursor !== '' &&
+    cursor !== sep
+  ) {
+    if (existsSync(cursor)) return cursor;
+    const next = join(cursor, '..');
+    if (next === cursor) break;
+    cursor = next;
+  }
+  return null;
+}
+
+type Containment =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly message: string; readonly nextActions: string[] };
+
+/**
+ * Confirm the write target's parent chain stays under the project root.
+ * Two cases: an existing ancestor resolves and must stay contained; a fully
+ * fresh write needs only an existing project root.
+ */
+function verifyParentContainment(
+  parent: string,
+  projectRoot: string,
+  projectRootReal: string
+): Containment {
+  const existingParent = findDeepestExistingParent(parent, projectRoot);
+  if (existingParent === null) {
+    if (!existsSync(projectRoot)) {
+      return {
+        ok: false,
+        message: `project root does not exist: ${projectRoot}`,
+        nextActions: ['Inspect the project root — it must exist and be a directory']
+      };
+    }
+    return { ok: true };
+  }
+  let resolvedParent: string;
+  try {
+    resolvedParent = realpathSync(existingParent);
+  } catch {
+    return {
+      ok: false,
+      message: `cannot resolve parent directory ${existingParent}`,
+      nextActions: ['Inspect the parent directory chain for symlinks that escape the session dir']
+    };
+  }
+  // The resolved parent must stay under the project root. This catches a
+  // symlink within the project that points outside it, and one that points
+  // inside the project but outside the session dir.
+  const projectRootPrefix = projectRootReal + sep;
+  if (!resolvedParent.startsWith(projectRootPrefix) && resolvedParent !== projectRootReal) {
+    return {
+      ok: false,
+      message: `resolved path escapes project root: ${resolvedParent} is not under ${projectRootReal}`,
+      nextActions: ['Inspect the parent directory chain for symlinks that escape the project root']
+    };
+  }
+  return { ok: true };
+}
+
+/** Apply mode: guard the parent chain, write, and report the real mtime. */
+function applyRefresh(
+  args: RefreshPlanArgs,
+  state: RefreshState,
+  target: string
+): ResultEnvelope<RefreshPlanData> {
+  const projectRoot = args.project;
+  let projectRootReal: string;
+  try {
+    projectRootReal = realpathSync(projectRoot);
+  } catch {
+    return refreshFailure(args, state, `cannot resolve project root ${projectRoot}`, [
+      'Inspect the project root for symlinks that escape the filesystem'
+    ]);
+  }
+  const parent = join(target, '..');
+  const containment = verifyParentContainment(parent, projectRoot, projectRootReal);
+  if (!containment.ok) {
+    return refreshFailure(args, state, containment.message, containment.nextActions);
+  }
+  // Apply: ensure parent dir exists, then write.
+  if (!existsSync(parent)) {
+    mkdirSync(parent, { recursive: true });
+  }
+  writeFileSync(target, state.rawBody, 'utf8');
+  const stats = statSync(target);
+  return ok('workflow.plan.refresh', {
+    type: args.type,
+    writtenFiles: [target],
+    wouldWrite: [],
+    hash: state.hash,
+    refreshedAt: stats.mtime.toISOString(),
+    dryRun: false,
+    bodyPreview: state.rawBody
+  } satisfies RefreshPlanData);
+}
+
 export function refreshPlan(args: RefreshPlanArgs): ResultEnvelope<RefreshPlanData> {
   const target = planPath({
     projectRoot: args.project,
@@ -69,167 +205,24 @@ export function refreshPlan(args: RefreshPlanArgs): ResultEnvelope<RefreshPlanDa
     args.type === 'security'
       ? buildSecurityPlanBody(args.project)
       : buildPerfPlanBody(args.project);
-  const hash = hashNormalizedBody(rawBody);
-  const wouldWrite = [target];
-  const refreshedAt = nowIso();
+  const state: RefreshState = {
+    wouldWrite: [target],
+    hash: hashNormalizedBody(rawBody),
+    refreshedAt: nowIso(),
+    rawBody
+  };
   if (!args.apply) {
     return ok('workflow.plan.refresh', {
       type: args.type,
       writtenFiles: [],
-      wouldWrite,
-      hash,
-      refreshedAt,
+      wouldWrite: state.wouldWrite,
+      hash: state.hash,
+      refreshedAt: state.refreshedAt,
       dryRun: true,
       bodyPreview: rawBody
     } satisfies RefreshPlanData);
   }
-  // that escapes the session dir, refuse to write. We resolve the
-  // parent (the dir we are about to mkdir/write into) and confirm its
-  // real path stays under the expected base.
-  //
-  // Two cases:
-  //   (a) Some ancestor of the parent already exists on disk. We
-  //       resolve the deepest existing ancestor to its real path and
-  //       require that real path to be under `<projectRoot>` (a
-  //       symlink within the project is fine; an escape to outside the
-  //       project is not). The new dirs we are about to mkdir are
-  //       created by us, so once the deepest-existing ancestor is
-  //       verified, the new sub-dirs inherit containment.
-  //   (b) No ancestor inside the project exists (a fully fresh write).
-  //       The mkdir chain starts from the project root, which we
-  //       already resolved. We require the project root's real path
-  //       to be under itself (trivially true) and trust the mkdir
-  //       chain. This avoids the "walked up to /" false positive
-  //       when the test fixture is a fresh temp dir.
-  const projectRoot = args.project;
-  let projectRootReal: string;
-  try {
-    projectRootReal = realpathSync(projectRoot);
-  } catch {
-    return fail(
-      'workflow.plan.refresh',
-      'SYMLINK_ESCAPE',
-      `cannot resolve project root ${projectRoot}`,
-      {
-        type: args.type,
-        writtenFiles: [],
-        wouldWrite,
-        hash,
-        refreshedAt,
-        dryRun: true,
-        bodyPreview: rawBody
-      } satisfies RefreshPlanData,
-      ['Inspect the project root for symlinks that escape the filesystem']
-    );
-  }
-  const parent = join(target, '..');
-  // Find the deepest existing ancestor of `parent` that is still
-  // inside the project root. We start at the parent itself and walk
-  // up, but never past the project root.
-  let existingParent: string | null = null;
-  let cursor = parent;
-  // Bound the walk: stop at the project root (inclusive). If the
-  // project root itself does not exist, that's an error.
-  while (
-    cursor !== projectRoot &&
-    cursor !== join(projectRoot, '..') &&
-    cursor !== '' &&
-    cursor !== sep
-  ) {
-    if (existsSync(cursor)) {
-      existingParent = cursor;
-      break;
-    }
-    const next = join(cursor, '..');
-    if (next === cursor) break;
-    cursor = next;
-  }
-  if (existingParent === null) {
-    // No ancestor inside the project root exists. Verify the project
-    // root itself resolves, and trust the mkdir chain. The project
-    // root's real path IS the deepest verifiable ancestor; if it's
-    // a symlink, realpathSync has already collapsed it.
-    if (!existsSync(projectRoot)) {
-      return fail(
-        'workflow.plan.refresh',
-        'SYMLINK_ESCAPE',
-        `project root does not exist: ${projectRoot}`,
-        {
-          type: args.type,
-          writtenFiles: [],
-          wouldWrite,
-          hash,
-          refreshedAt,
-          dryRun: true,
-          bodyPreview: rawBody
-        } satisfies RefreshPlanData,
-        ['Inspect the project root — it must exist and be a directory']
-      );
-    }
-    // Sanity: ensure the project root's real path stays inside its
-    // own prefix (always true after realpath). No further check needed.
-  } else {
-    let resolvedParent: string;
-    try {
-      resolvedParent = realpathSync(existingParent);
-    } catch {
-      return fail(
-        'workflow.plan.refresh',
-        'SYMLINK_ESCAPE',
-        `cannot resolve parent directory ${existingParent}`,
-        {
-          type: args.type,
-          writtenFiles: [],
-          wouldWrite,
-          hash,
-          refreshedAt,
-          dryRun: true,
-          bodyPreview: rawBody
-        } satisfies RefreshPlanData,
-        ['Inspect the parent directory chain for symlinks that escape the session dir']
-      );
-    }
-    // Resolved parent must stay under the project root. This catches
-    // both: (i) a symlink within the project that points outside the
-    // project, (ii) a symlink that points inside the project but
-    // outside the session dir. The session dir is the eventual
-    // destination, so the resolved parent chain must end up there.
-    const projectRootPrefix = projectRootReal + sep;
-    if (!resolvedParent.startsWith(projectRootPrefix) && resolvedParent !== projectRootReal) {
-      return fail(
-        'workflow.plan.refresh',
-        'SYMLINK_ESCAPE',
-        `resolved path escapes project root: ${resolvedParent} is not under ${projectRootReal}`,
-        {
-          type: args.type,
-          writtenFiles: [],
-          wouldWrite,
-          hash,
-          refreshedAt,
-          dryRun: true,
-          bodyPreview: rawBody
-        } satisfies RefreshPlanData,
-        ['Inspect the parent directory chain for symlinks that escape the project root']
-      );
-    }
-  }
-  // Apply: ensure parent dir exists, then write.
-  if (!existsSync(parent)) {
-    mkdirSync(parent, { recursive: true });
-  }
-  // If a file already exists, capture its mtime to report `refreshedAt` of
-  // the new state. If it doesn't, this is a fresh write.
-  writeFileSync(target, rawBody, 'utf8');
-  const stats = statSync(target);
-  return ok('workflow.plan.refresh', {
-    type: args.type,
-    writtenFiles: [target],
-    wouldWrite: [],
-    hash,
-    refreshedAt: stats.mtime.toISOString(),
-    dryRun: false,
-    bodyPreview: rawBody
-  } satisfies RefreshPlanData);
+  return applyRefresh(args, state, target);
 }
 
 // Re-export for callers that import the normalizer from this module.

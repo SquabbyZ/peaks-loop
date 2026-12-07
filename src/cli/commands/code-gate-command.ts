@@ -227,58 +227,63 @@ export function registerCodeGateCommand(program: Command, io: ProgramIO): void {
         '--project <path>',
         'project the driver lease is resolved against (default: current directory)'
       )
-  ).action(async (opts: { json?: boolean; dryRun?: boolean; project?: string }) => {
-    const parsed = parsePayload(await readPayload());
+  ).action((opts: { json?: boolean; dryRun?: boolean; project?: string }) => runCodeGate(io, opts));
+}
 
-    if (parsed === null) {
-      reportUndecidable('no stdin payload');
-      if (opts.dryRun === true) {
-        printResult(
-          io,
-          ok(
-            'code.gate',
-            { action: 'allow', reason: 'empty-or-malformed-payload' },
-            [],
-            ['no stdin payload; allowing', PAYLOAD_DELIVERY_RECIPE]
-          ),
-          opts.json
-        );
-        return;
-      }
-      process.exit(0);
-    }
+async function runCodeGate(
+  io: ProgramIO,
+  opts: { json?: boolean; dryRun?: boolean; project?: string }
+): Promise<void> {
+  const parsed = parsePayload(await readPayload());
 
-    const tool = readToolName(parsed);
-    const input = readToolInput(parsed);
-    const undecidable = undecidableReason(tool, input);
-    if (undecidable !== null) {
-      reportUndecidable(undecidable);
-    }
-    // TWO roots, because two questions ask for one. The CANONICAL root is
-    // where the session and the leases live, so the caller is placed against
-    // it. The NAMED root is the project the caller named, and it is what the
-    // deny families are relative to: a project nested inside a git repository
-    // is judged against ITSELF, not against the git root above it. One file
-    // must not get two verdicts from two spellings, and a project that is not
-    // the git root is exactly where the two would differ.
-    // The tool call's OWN directory is a third fact: it is the base a
-    // relative path is read against.
-    const namedRoot = resolve(opts.project ?? process.cwd());
-    const canonicalRoot = resolveCanonicalProjectRoot(namedRoot);
-    const driver = resolveDriver(canonicalRoot, parsed);
-    const toolCwd = resolveToolCallDir(parsed, namedRoot);
-    const verdict = decideGateAction(tool, input, driver, { projectRoot: namedRoot, toolCwd });
+  if (parsed === null) {
+    reportUndecidable('no stdin payload');
     if (opts.dryRun === true) {
-      printDryRunVerdict(io, opts.json === true, { tool, input, verdict, undecidable });
+      printResult(
+        io,
+        ok(
+          'code.gate',
+          { action: 'allow', reason: 'empty-or-malformed-payload' },
+          [],
+          ['no stdin payload; allowing', PAYLOAD_DELIVERY_RECIPE]
+        ),
+        opts.json
+      );
       return;
     }
-
-    if (verdict.action === 'deny') {
-      process.stderr.write(verdict.message + '\n');
-      process.exit(2);
-    }
     process.exit(0);
-  });
+  }
+
+  const tool = readToolName(parsed);
+  const input = readToolInput(parsed);
+  const undecidable = undecidableReason(tool, input);
+  if (undecidable !== null) {
+    reportUndecidable(undecidable);
+  }
+  // TWO roots, because two questions ask for one. The CANONICAL root is
+  // where the session and the leases live, so the caller is placed against
+  // it. The NAMED root is the project the caller named, and it is what the
+  // deny families are relative to: a project nested inside a git repository
+  // is judged against ITSELF, not against the git root above it. One file
+  // must not get two verdicts from two spellings, and a project that is not
+  // the git root is exactly where the two would differ.
+  // The tool call's OWN directory is a third fact: it is the base a
+  // relative path is read against.
+  const namedRoot = resolve(opts.project ?? process.cwd());
+  const canonicalRoot = resolveCanonicalProjectRoot(namedRoot);
+  const driver = resolveDriver(canonicalRoot, parsed);
+  const toolCwd = resolveToolCallDir(parsed, namedRoot);
+  const verdict = decideGateAction(tool, input, driver, { projectRoot: namedRoot, toolCwd });
+  if (opts.dryRun === true) {
+    printDryRunVerdict(io, opts.json === true, { tool, input, verdict, undecidable });
+    return;
+  }
+
+  if (verdict.action === 'deny') {
+    process.stderr.write(verdict.message + '\n');
+    process.exit(2);
+  }
+  process.exit(0);
 }
 
 function readStdin(): Promise<string> {
@@ -286,7 +291,7 @@ function readStdin(): Promise<string> {
     let buf = '';
     process.stdin.setEncoding('utf8');
     process.stdin.on('data', (chunk) => {
-      buf += chunk;
+      buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
     });
     process.stdin.on('end', () => resolveFn(buf));
     process.stdin.on('error', (err) => reject(err));

@@ -18,14 +18,16 @@
  * pattern (slice 7 Group D).
  */
 import type { Command } from 'commander';
-import { readFileSync } from 'node:fs';
-import {
-  detectPerfAudit,
-  isPerfAuditEnvelope,
-  runPerfAudit
-} from '../../services/audit-independent/index.js';
+import { fail } from 'peaks-loop-shared/result';
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
-import { fail, ok } from 'peaks-loop-shared/result';
+import {
+  executePerfAuditRun,
+  performPerfAuditDetect,
+  printPerfAuditDetectFailed,
+  printPerfAuditDetectMissingSid,
+  printPerfAuditRunRidRequired,
+  printPerfAuditRunSidRequired
+} from './perf-audit-command-output.js';
 
 type DetectOptions = {
   rid?: string;
@@ -42,33 +44,56 @@ type RunOptions = {
   json?: boolean;
 };
 
-function resolveEnvelope(envelopePath: string | undefined): unknown {
-  if (envelopePath === undefined || envelopePath === '-') {
-    // Read from stdin
-    return readStdinSync();
+function runPerfAuditDetect(io: ProgramIO, options: DetectOptions): void {
+  const projectRoot = options.project ?? process.cwd();
+  const sid = options.sid;
+  const rid = options.rid;
+  if (sid === undefined || sid.length === 0) {
+    printPerfAuditDetectMissingSid(io, options.json);
+    return;
   }
   try {
-    const raw = readFileSync(envelopePath, 'utf8');
-    return JSON.parse(raw);
+    performPerfAuditDetect(
+      io,
+      {
+        projectRoot,
+        sessionId: sid,
+        ...(rid !== undefined ? { requestId: rid } : {})
+      },
+      options.json
+    );
   } catch (error: unknown) {
-    throw new Error(`Failed to read envelope from ${envelopePath}: ${getErrorMessage(error)}`);
+    printPerfAuditDetectFailed(io, error, options.json);
   }
 }
 
-function readStdinSync(): unknown {
-  // Node 22: read stdin synchronously via fs.readFileSync(0, 'utf8').
-  // We use the file descriptor 0 convention.
+function runPerfAuditRun(io: ProgramIO, options: RunOptions): void {
+  const projectRoot = options.project ?? process.cwd();
+  const sid = options.sid;
+  const rid = options.rid;
+  if (sid === undefined || sid.length === 0) {
+    printPerfAuditRunSidRequired(io, options.json);
+    return;
+  }
+  if (rid === undefined || rid.length === 0) {
+    printPerfAuditRunRidRequired(io, options.json);
+    return;
+  }
   try {
-    const raw = readFileSync(0, 'utf8');
-    if (raw.trim().length === 0) {
-      throw new Error('stdin was empty; expected JSON envelope on stdin or --envelope <path>');
-    }
-    return JSON.parse(raw);
+    executePerfAuditRun(
+      io,
+      { projectRoot, sessionId: sid, rid, envelope: options.envelope },
+      options.json
+    );
   } catch (error: unknown) {
-    if (error instanceof Error && error.message.startsWith('stdin was empty')) {
-      throw error;
-    }
-    throw new Error(`Failed to read envelope from stdin: ${getErrorMessage(error)}`);
+    printResult(
+      io,
+      fail('perf-audit.run', 'RUN_PERF_AUDIT_FAILED', getErrorMessage(error), {}, [
+        'Verify the envelope JSON is well-formed and matches the strict-shape contract.'
+      ]),
+      options.json
+    );
+    process.exitCode = 1;
   }
 }
 
@@ -88,76 +113,7 @@ export function registerPerfAuditCommands(program: Command, io: ProgramIO): void
       .option('--rid <rid>', 'request id (e.g. 2026-06-27-v2-12-...)')
       .option('--sid <sid>', 'session id (e.g. 2026-06-27-session-...)')
       .option('--project <path>', 'project root (default: cwd)')
-  ).action((options: DetectOptions) => {
-    const projectRoot = options.project ?? process.cwd();
-    const sid = options.sid;
-    const rid = options.rid;
-    if (sid === undefined || sid.length === 0) {
-      printResult(
-        io,
-        fail(
-          'perf-audit.detect',
-          'SID_REQUIRED',
-          'session id (--sid) is required for perf-audit.detect',
-          { state: 'sid-missing' },
-          [
-            'Pass --sid <session-id> (e.g. 2026-06-27-session-...)',
-            'Run `peaks session info --active --json` to find the active sid.'
-          ]
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-      return;
-    }
-    try {
-      const detect = detectPerfAudit({
-        projectRoot,
-        sessionId: sid,
-        ...(rid !== undefined ? { requestId: rid } : {})
-      });
-      const envelope =
-        detect.state === 'ready'
-          ? ok('perf-audit.detect', detect, [...detect.warnings], [...detect.nextActions])
-          : {
-              // `fail()` builds `warnings: []`, so the detector's own diagnosis is
-              // spread over it. Without this the human-readable refusal drops the
-              // sentence saying WHY the run is not ready, while `--json` keeps it
-              // at `data.detect.warnings` — the 9.2 shape, one surface over.
-              ...fail(
-                'perf-audit.detect',
-                detect.state.toUpperCase().replace(/-/g, '_'),
-                `perf-audit is not ready: ${detect.state}`,
-                detect,
-                [...detect.nextActions]
-              ),
-              warnings: [...detect.warnings]
-            };
-      printResult(io, envelope, options.json);
-      if (detect.state !== 'ready') {
-        process.exitCode = 1;
-      }
-    } catch (error: unknown) {
-      printResult(
-        io,
-        fail(
-          'perf-audit.detect',
-          'DETECT_PERF_AUDIT_FAILED',
-          getErrorMessage(error),
-          {
-            state: 'detection-failed',
-            handoffPresent: false,
-            templatePresent: false,
-            warnings: [],
-            nextActions: []
-          },
-          ['Re-run with --project <path> pointing at a known-good project root.']
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action((options: DetectOptions) => runPerfAuditDetect(io, options));
 
   addJsonOption(
     perfAudit
@@ -172,111 +128,5 @@ export function registerPerfAuditCommands(program: Command, io: ProgramIO): void
         '--envelope <path>',
         'path to envelope JSON file; "-" reads from stdin (default: stdin)'
       )
-  ).action((options: RunOptions) => {
-    const projectRoot = options.project ?? process.cwd();
-    const sid = options.sid;
-    const rid = options.rid;
-    if (sid === undefined || sid.length === 0) {
-      printResult(
-        io,
-        fail(
-          'perf-audit.run',
-          'SID_REQUIRED',
-          'session id (--sid) is required for perf-audit.run',
-          {},
-          ['Pass --sid <session-id> (e.g. 2026-06-27-session-...)']
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-      return;
-    }
-    if (rid === undefined || rid.length === 0) {
-      printResult(
-        io,
-        fail(
-          'perf-audit.run',
-          'RID_REQUIRED',
-          'request id (--rid) is required for perf-audit.run',
-          {},
-          ['Pass --rid <request-id> (e.g. 2026-06-27-v2-12-...)']
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-      return;
-    }
-    try {
-      const envelopeValue = resolveEnvelope(options.envelope);
-      if (!isPerfAuditEnvelope(envelopeValue)) {
-        printResult(
-          io,
-          fail(
-            'perf-audit.run',
-            'ENVELOPE_MALFORMED',
-            'envelope failed isPerfAuditEnvelope validation (expected { verdict, violations, summary })',
-            { receivedType: typeof envelopeValue },
-            [
-              'Verify the peaks-perf-audit skill prompt matches the strict-shape contract.',
-              'Re-emit the envelope; see skills/bee/peaks-perf-audit/references/audit-protocol.md.'
-            ]
-          ),
-          options.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      const result = runPerfAudit({
-        projectRoot,
-        sessionId: sid,
-        rid,
-        generatedAt: new Date().toISOString(),
-        envelope: envelopeValue
-      });
-      if (result.detect.state !== 'ready' || result.artifactPath === null) {
-        printResult(
-          io,
-          {
-            // Same spread as the detect arm: the run's refusal is the only place
-            // the detector's warning would reach a person, and `fail()` empties it.
-            ...fail(
-              'perf-audit.run',
-              result.detect.state.toUpperCase().replace(/-/g, '_'),
-              `perf-audit is not ready: ${result.detect.state}`,
-              result,
-              [...result.detect.nextActions]
-            ),
-            warnings: [...result.detect.warnings]
-          },
-          options.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      printResult(
-        io,
-        ok(
-          'perf-audit.run',
-          {
-            detect: result.detect,
-            artifactPath: result.artifactPath,
-            violationsCount: result.violationsCount,
-            verdict: result.verdict
-          },
-          [...result.detect.warnings],
-          [...result.detect.nextActions]
-        ),
-        options.json
-      );
-    } catch (error: unknown) {
-      printResult(
-        io,
-        fail('perf-audit.run', 'RUN_PERF_AUDIT_FAILED', getErrorMessage(error), {}, [
-          'Verify the envelope JSON is well-formed and matches the strict-shape contract.'
-        ]),
-        options.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action((options: RunOptions) => runPerfAuditRun(io, options));
 }

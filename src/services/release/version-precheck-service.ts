@@ -49,10 +49,7 @@ export { runWorkspaceLockstep } from './version-precheck-layer-workspace.js';
 export { runRegistryPublished } from './version-precheck-layer-registry.js';
 export { runPackageVersionBumped } from './version-precheck-layer-bumped.js';
 
-function rollup(
-  layers: PrecheckEnvelope['layers'],
-  strict: boolean
-): {
+function rollup(layers: PrecheckEnvelope['layers']): {
   ok: boolean;
   overall: LayerStatus;
 } {
@@ -70,18 +67,17 @@ function rollup(
 // Layer A — rootVsShared (mirrors publish.yml §(A) on-disk gate only)
 // ---------------------------------------------------------------------------
 
-export function runRootVsShared(opts: PrecheckOptions): LayerResult {
-  const rootRead = readRootVersion(opts.projectRoot);
-  if (!rootRead.ok) {
-    return {
-      status: 'blocker',
-      message: rootRead.message,
-      remediation: rootRead.remediation,
-      observed: { rootVersion: null, sharedVersion: null }
-    };
-  }
-  const rootVersion = rootRead.version;
-  const sharedDist = join(opts.projectRoot, 'packages', 'peaks-loop-shared', 'dist', 'version.js');
+/**
+ * Read `CLI_VERSION` from peaks-loop-shared's built `version.js`. Returns
+ * the path, whether the file existed, and the parsed version (null when the
+ * file was absent or its `CLI_VERSION` was not a parseable quoted string).
+ */
+function readSharedDistVersion(projectRoot: string): {
+  sharedDist: string;
+  sharedVersion: string | null;
+  distExists: boolean;
+} {
+  const sharedDist = join(projectRoot, 'packages', 'peaks-loop-shared', 'dist', 'version.js');
   let sharedVersion: string | null = null;
   let distExists = false;
   try {
@@ -96,15 +92,35 @@ export function runRootVsShared(opts: PrecheckOptions): LayerResult {
   } catch {
     distExists = false;
   }
-  if (!distExists) {
+  return { sharedDist, sharedVersion, distExists };
+}
+
+/** Layer-A blocker for a `peaks-loop-shared` dist that has not been built. */
+function missingSharedDistResult(sharedDist: string, rootVersion: string): LayerResult {
+  return {
+    status: 'blocker',
+    message: `peaks-loop-shared/dist/version.js is missing at ${sharedDist}`,
+    remediation:
+      'run `pnpm --filter peaks-loop-shared build` to regenerate dist/version.js; ' +
+      'then re-run `peaks release precheck`',
+    observed: { rootVersion, sharedVersion: null }
+  };
+}
+
+export function runRootVsShared(opts: PrecheckOptions): LayerResult {
+  const rootRead = readRootVersion(opts.projectRoot);
+  if (!rootRead.ok) {
     return {
       status: 'blocker',
-      message: `peaks-loop-shared/dist/version.js is missing at ${sharedDist}`,
-      remediation:
-        'run `pnpm --filter peaks-loop-shared build` to regenerate dist/version.js; ' +
-        'then re-run `peaks release precheck`',
-      observed: { rootVersion, sharedVersion: null }
+      message: rootRead.message,
+      remediation: rootRead.remediation,
+      observed: { rootVersion: null, sharedVersion: null }
     };
+  }
+  const rootVersion = rootRead.version;
+  const { sharedDist, sharedVersion, distExists } = readSharedDistVersion(opts.projectRoot);
+  if (!distExists) {
+    return missingSharedDistResult(sharedDist, rootVersion);
   }
   if (sharedVersion === null) {
     return {
@@ -139,6 +155,28 @@ export function runRootVsShared(opts: PrecheckOptions): LayerResult {
 // ---------------------------------------------------------------------------
 // Layer B — tagCollision (CLI-only; not in publish.yml today)
 // ---------------------------------------------------------------------------
+
+/**
+ * Resolve the layer result for a tag that already exists locally: an
+ * expected, currently-being-released tag is `ok`; any other existing tag
+ * would collide at the registry step and is a `blocker`.
+ */
+function existingTagResult(tagName: string, opts: PrecheckOptions): LayerResult {
+  if (opts.tagAlreadyPushed === true) {
+    return {
+      status: 'ok',
+      message: `git tag ${tagName} already exists and is the tag being released (expected for a tag-triggered publish)`,
+      remediation: '',
+      observed: { tagName, expected: true }
+    };
+  }
+  return {
+    status: 'blocker',
+    message: `git tag ${tagName} already exists locally — publishing this version would fail at the registry step`,
+    remediation: `delete the existing tag: \`git tag -d ${tagName}\` (or use \`peaks release hotfix <next-version>\` for an out-of-band release)`,
+    observed: { tagName }
+  };
+}
 
 export function runTagCollision(opts: PrecheckOptions): LayerResult {
   const rootRead = readRootVersion(opts.projectRoot);
@@ -188,20 +226,7 @@ export function runTagCollision(opts: PrecheckOptions): LayerResult {
   }
   const tagOutput = (res.stdout ?? '').trim();
   if (tagOutput.includes(tagName)) {
-    if (opts.tagAlreadyPushed === true) {
-      return {
-        status: 'ok',
-        message: `git tag ${tagName} already exists and is the tag being released (expected for a tag-triggered publish)`,
-        remediation: '',
-        observed: { tagName, expected: true }
-      };
-    }
-    return {
-      status: 'blocker',
-      message: `git tag ${tagName} already exists locally — publishing this version would fail at the registry step`,
-      remediation: `delete the existing tag: \`git tag -d ${tagName}\` (or use \`peaks release hotfix <next-version>\` for an out-of-band release)`,
-      observed: { tagName }
-    };
+    return existingTagResult(tagName, opts);
   }
   return {
     status: 'ok',
@@ -227,7 +252,7 @@ export function runAllLayers(opts: PrecheckOptions): PrecheckEnvelope {
     registryPublished: upgrade(runRegistryPublished(opts), strict),
     packageVersionBumped: upgrade(runPackageVersionBumped(opts), strict)
   };
-  const rolled = rollup(layers, strict);
+  const rolled = rollup(layers);
   return {
     ok: rolled.ok,
     overall: rolled.overall,

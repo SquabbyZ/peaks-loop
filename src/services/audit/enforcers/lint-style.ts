@@ -60,11 +60,6 @@ function findLine(lines: readonly string[], pattern: RegExp): number {
   return -1;
 }
 
-function matchedText(lines: readonly string[], line: number): string {
-  if (line <= 0) return '';
-  return (lines[line - 1] ?? '').trim();
-}
-
 /** A red-line marker that makes a contract line machine-visible. */
 const CONTRACT_MARKER = /\b(MANDATORY|BLOCKING|MUST NOT|RED LINE)\b/;
 

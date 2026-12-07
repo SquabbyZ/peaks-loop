@@ -183,28 +183,7 @@ function collectScenarios(
     visited.add(node);
     const obj = asWalkable(node);
     if (obj.type === 'test') {
-      const tc = node as unknown as BddTestCaseLike;
-      const result = tc.result ? tc.result() : undefined;
-      const resultObj = (result ?? {}) as {
-        state?: string;
-        errors?: ReadonlyArray<{ message?: string }>;
-      };
-      const state =
-        resultObj.state === 'passed' ||
-        resultObj.state === 'failed' ||
-        resultObj.state === 'skipped'
-          ? resultObj.state
-          : 'skipped';
-      const err =
-        resultObj.state === 'failed' && resultObj.errors && resultObj.errors[0]
-          ? (resultObj.errors[0].message ?? 'unknown failure')
-          : undefined;
-      out.push({
-        scenario: scenarioLabel,
-        title: tc.name,
-        state,
-        error: err
-      });
+      collectTestNode(node, scenarioLabel, out);
       return;
     }
     // For a suite/module, descend with the suite's name pushed.
@@ -225,6 +204,29 @@ function collectScenarios(
     }
   };
   walk(entity, '');
+}
+
+function collectTestNode(node: unknown, scenarioLabel: string, out: RenderedScenario[]): void {
+  const tc = node as BddTestCaseLike;
+  const result = tc.result ? tc.result() : undefined;
+  const resultObj = (result ?? {}) as {
+    state?: string;
+    errors?: ReadonlyArray<{ message?: string }>;
+  };
+  const state =
+    resultObj.state === 'passed' || resultObj.state === 'failed' || resultObj.state === 'skipped'
+      ? resultObj.state
+      : 'skipped';
+  const err =
+    resultObj.state === 'failed' && resultObj.errors && resultObj.errors[0]
+      ? (resultObj.errors[0].message ?? 'unknown failure')
+      : undefined;
+  out.push({
+    scenario: scenarioLabel,
+    title: tc.name,
+    state,
+    error: err
+  });
 }
 
 function truncate(s: string, n: number): string {

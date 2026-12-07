@@ -24,8 +24,6 @@ import { getCurrentSessionId } from '../../services/skills/skill-presence-servic
 import {
   generatePromotionStub,
   isPromotionLayer,
-  listPromotionExempt,
-  listUnpromotedFeedback,
   missingArtifacts,
   parseFeedbackMemory,
   PROMOTION_LAYER_DETAILS,
@@ -40,12 +38,15 @@ import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../
 import {
   CHECK_UNPROMOTED_DESCRIPTION,
   FEEDBACK_PARENT_DESCRIPTION,
-  formatExemptHint,
   NO_LAYER_NEXT_ACTIONS,
   PROMOTE_DESCRIPTION,
-  type FeedbackPromoteOpts,
-  UNPROMOTED_NEXT_ACTIONS
+  type FeedbackPromoteOpts
 } from './feedback-commands-helpers.js';
+import { runCheckUnpromoted, type CheckUnpromotedOpts } from './feedback-commands-check.js';
+
+type FeedbackMemory = NonNullable<ReturnType<typeof parseFeedbackMemory>>;
+type PromotionLayer = Parameters<typeof promoteFeedback>[0]['layer'];
+type PromotionEnvelope = Awaited<ReturnType<typeof promoteFeedback>>;
 
 export function registerFeedbackCommands(program: Command, io: ProgramIO): void {
   const feedback = program.command('feedback').description(FEEDBACK_PARENT_DESCRIPTION);
@@ -61,148 +62,9 @@ export function registerFeedbackCommands(program: Command, io: ProgramIO): void 
         'identity string for the audit envelope (default: peaks-rd fork agent)'
       )
       .option('--dry-run', 'preview the stub without writing the marker / sidecar / envelope')
-  ).action(async (memoryFile: string, opts: FeedbackPromoteOpts) => {
-    try {
-      const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-      const memoryPath = memoryFile.endsWith('.md')
-        ? memoryFile.startsWith('/') || memoryFile.includes(':')
-          ? memoryFile
-          : resolvePath(projectRoot, memoryFile)
-        : resolvePath(projectRoot, '.peaks', 'memory', `${memoryFile}.md`);
-      const parsed = parseFeedbackMemory(memoryPath);
-      if (parsed === null) {
-        printResult(
-          io,
-          fail(
-            'feedback.promote',
-            'NOT_A_FEEDBACK_MEMORY',
-            `${memoryFile} is not a feedback memory (frontmatter metadata.type must equal "feedback")`,
-            { memoryFile, memoryPath },
-            [
-              'Verify the file is at .peaks/memory/<name>.md and its frontmatter has `metadata: { type: feedback }` or `type: feedback`',
-              'Run `peaks memory list --project <path> --json` to see all known memories and their kinds'
-            ]
-          ),
-          opts.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      if (opts.dryRun === true) {
-        // Preview without choosing a layer: show all three stubs.
-        const previews = PROMOTION_LAYERS.map((layer) => {
-          const stub = generatePromotionStub({
-            layer,
-            feedbackName: parsed.name,
-            feedbackBody: parsed.body
-          });
-          return { layer, ...stub };
-        });
-        printResult(
-          io,
-          ok(
-            'feedback.promote',
-            { dryRun: true, name: parsed.name, previews },
-            [],
-            [
-              `Preview generated for feedback "${parsed.name}" — 3 layer options shown above.`,
-              'Re-run with --layer <A|B|C> to apply, or --layer <A|B|C> --dry-run to preview a single layer.'
-            ]
-          ),
-          opts.json
-        );
-        return;
-      }
-      if (opts.layer === undefined) {
-        // No --layer: surface the 3 options as nextActions so the
-        // LLM / human can decide. No marker written.
-        printResult(
-          io,
-          ok(
-            'feedback.promote',
-            {
-              name: parsed.name,
-              layer: null,
-              options: PROMOTION_LAYER_DETAILS
-            },
-            [],
-            NO_LAYER_NEXT_ACTIONS
-          ),
-          opts.json
-        );
-        return;
-      }
-      if (!isPromotionLayer(opts.layer)) {
-        printResult(
-          io,
-          fail(
-            'feedback.promote',
-            'INVALID_LAYER',
-            `--layer must be one of ${PROMOTION_LAYERS.join(' | ')} (got "${opts.layer}")`,
-            { provided: opts.layer },
-            [`Pass --layer ${PROMOTION_LAYERS.join(' | ')}`]
-          ),
-          opts.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      const layer = opts.layer;
-      const sessionId = getCurrentSessionId(projectRoot) ?? 'unknown-sid';
-      const promotedBy = opts.promotedBy ?? 'peaks-rd fork agent';
-      const envelope = await promoteFeedback({
-        feedbackPath: memoryPath,
-        layer,
-        promotedBy,
-        sessionId,
-        projectRoot,
-        dryRun: false
-      });
-      // the stub wished for. A promotion whose layer artifact is absent is
-      // recorded but NOT effective, and says so with a non-zero exit.
-      const notes = [
-        `Promoted feedback "${envelope.name}" to layer ${envelope.layer} (${envelope.layerDetail}).`,
-        `Generated files: ${envelope.generatedFiles.join(', ')}`,
-        `Envelope written to .peaks/_runtime/${sessionId}/rd/feedback-promote-${envelope.name}.json`
-      ];
-      if (envelope.effective) {
-        printResult(io, ok('feedback.promote', envelope, [], notes), opts.json);
-        return;
-      }
-      const missing = missingArtifacts(
-        promotionArtifactChecks(envelope.name, envelope.layer),
-        projectRoot
-      );
-      printResult(
-        io,
-        fail(
-          'feedback.promote',
-          'PROMOTION_NOT_EFFECTIVE',
-          `Promotion recorded but not effective — layer ${envelope.layer} is not backed by its artifact: ${missing.join('; ')}`,
-          envelope,
-          [
-            ...notes,
-            ...(envelope.layer === 'C'
-              ? [
-                  'Layer C lives in source code: register the hard-floor category in src/services/code/mode-gate.ts, then re-run promote to record it.'
-                ]
-              : ['Apply the snippet to the file(s) named above, then re-run promote to record it.'])
-          ]
-        ),
-        opts.json
-      );
-      process.exitCode = 1;
-    } catch (err) {
-      printResult(
-        io,
-        fail('feedback.promote', 'PROMOTE_FAILED', getErrorMessage(err), { memoryFile }, [
-          'Verify the file is a feedback memory and re-run'
-        ]),
-        opts.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action((memoryFile: string, opts: FeedbackPromoteOpts) =>
+    runFeedbackPromote(io, memoryFile, opts)
+  );
 
   addJsonOption(
     feedback
@@ -213,67 +75,202 @@ export function registerFeedbackCommands(program: Command, io: ProgramIO): void 
         '--strict',
         'exit non-zero when any unpromoted feedback is found (used by verify-pipeline Gate H)'
       )
-  ).action((opts: { project: string; strict?: boolean; json?: boolean }) => {
-    try {
-      const unpromoted = listUnpromotedFeedback({ projectRoot: opts.project });
-      const exempt = listPromotionExempt({ projectRoot: opts.project });
-      const count = unpromoted.length;
-      if (count === 0) {
-        printResult(
-          io,
-          ok(
-            'feedback.check-unpromoted',
-            { count: 0, unpromoted: [], exempt },
-            [],
-            [
-              `No unpromoted feedback found in .peaks/memory/.`,
-              ...(exempt.length === 0 ? [] : [formatExemptHint(exempt)])
-            ]
-          ),
-          opts.json
-        );
-        return;
-      }
-      const message = `${count} feedback memor${count === 1 ? 'y is' : 'ies are'} not yet promoted to an enforcement layer.`;
-      const nextActions = UNPROMOTED_NEXT_ACTIONS;
-      if (opts.strict === true) {
-        printResult(
-          io,
-          fail(
-            'feedback.check-unpromoted',
-            'UNPROMOTED_FEEDBACK_FOUND',
-            message,
-            { count, unpromoted, exempt },
-            nextActions
-          ),
-          opts.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      printResult(
-        io,
-        ok(
-          'feedback.check-unpromoted',
-          { count, unpromoted, exempt },
-          [message, ...(exempt.length === 0 ? [] : [formatExemptHint(exempt)])],
-          nextActions
-        ),
-        opts.json
-      );
-    } catch (err) {
-      printResult(
-        io,
-        fail(
-          'feedback.check-unpromoted',
-          'CHECK_FAILED',
-          getErrorMessage(err),
-          { project: opts.project },
-          ['Verify --project path and re-run']
-        ),
-        opts.json
-      );
-      process.exitCode = 1;
+  ).action((opts: CheckUnpromotedOpts) => runCheckUnpromoted(io, opts));
+}
+
+function resolveFeedbackMemoryPath(memoryFile: string, projectRoot: string): string {
+  return memoryFile.endsWith('.md')
+    ? memoryFile.startsWith('/') || memoryFile.includes(':')
+      ? memoryFile
+      : resolvePath(projectRoot, memoryFile)
+    : resolvePath(projectRoot, '.peaks', 'memory', `${memoryFile}.md`);
+}
+
+async function runFeedbackPromote(
+  io: ProgramIO,
+  memoryFile: string,
+  opts: FeedbackPromoteOpts
+): Promise<void> {
+  try {
+    const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+    const memoryPath = resolveFeedbackMemoryPath(memoryFile, projectRoot);
+    const parsed = parseFeedbackMemory(memoryPath);
+    if (parsed === null) {
+      printNotFeedbackMemory(io, memoryFile, memoryPath, opts);
+      return;
     }
+    if (opts.dryRun === true) {
+      printPromotePreview(io, parsed, opts);
+      return;
+    }
+    if (opts.layer === undefined) {
+      printPromoteLayerChoices(io, parsed, opts);
+      return;
+    }
+    if (!isPromotionLayer(opts.layer)) {
+      printInvalidPromoteLayer(io, opts);
+      return;
+    }
+    await promoteWithLayer(io, projectRoot, memoryPath, opts.layer, opts);
+  } catch (err) {
+    printResult(
+      io,
+      fail('feedback.promote', 'PROMOTE_FAILED', getErrorMessage(err), { memoryFile }, [
+        'Verify the file is a feedback memory and re-run'
+      ]),
+      opts.json
+    );
+    process.exitCode = 1;
+  }
+}
+
+function printNotFeedbackMemory(
+  io: ProgramIO,
+  memoryFile: string,
+  memoryPath: string,
+  opts: FeedbackPromoteOpts
+): void {
+  printResult(
+    io,
+    fail(
+      'feedback.promote',
+      'NOT_A_FEEDBACK_MEMORY',
+      `${memoryFile} is not a feedback memory (frontmatter metadata.type must equal "feedback")`,
+      { memoryFile, memoryPath },
+      [
+        'Verify the file is at .peaks/memory/<name>.md and its frontmatter has `metadata: { type: feedback }` or `type: feedback`',
+        'Run `peaks memory list --project <path> --json` to see all known memories and their kinds'
+      ]
+    ),
+    opts.json
+  );
+  process.exitCode = 1;
+}
+
+function printPromotePreview(
+  io: ProgramIO,
+  parsed: FeedbackMemory,
+  opts: FeedbackPromoteOpts
+): void {
+  // Preview without choosing a layer: show all three stubs.
+  const previews = PROMOTION_LAYERS.map((layer) => {
+    const stub = generatePromotionStub({
+      layer,
+      feedbackName: parsed.name,
+      feedbackBody: parsed.body
+    });
+    return { layer, ...stub };
   });
+  printResult(
+    io,
+    ok(
+      'feedback.promote',
+      { dryRun: true, name: parsed.name, previews },
+      [],
+      [
+        `Preview generated for feedback "${parsed.name}" — 3 layer options shown above.`,
+        'Re-run with --layer <A|B|C> to apply, or --layer <A|B|C> --dry-run to preview a single layer.'
+      ]
+    ),
+    opts.json
+  );
+}
+
+function printPromoteLayerChoices(
+  io: ProgramIO,
+  parsed: FeedbackMemory,
+  opts: FeedbackPromoteOpts
+): void {
+  // No --layer: surface the 3 options as nextActions so the
+  // LLM / human can decide. No marker written.
+  printResult(
+    io,
+    ok(
+      'feedback.promote',
+      {
+        name: parsed.name,
+        layer: null,
+        options: PROMOTION_LAYER_DETAILS
+      },
+      [],
+      NO_LAYER_NEXT_ACTIONS
+    ),
+    opts.json
+  );
+}
+
+function printInvalidPromoteLayer(io: ProgramIO, opts: FeedbackPromoteOpts): void {
+  printResult(
+    io,
+    fail(
+      'feedback.promote',
+      'INVALID_LAYER',
+      `--layer must be one of ${PROMOTION_LAYERS.join(' | ')} (got "${opts.layer}")`,
+      { provided: opts.layer },
+      [`Pass --layer ${PROMOTION_LAYERS.join(' | ')}`]
+    ),
+    opts.json
+  );
+  process.exitCode = 1;
+}
+
+async function promoteWithLayer(
+  io: ProgramIO,
+  projectRoot: string,
+  memoryPath: string,
+  layer: PromotionLayer,
+  opts: FeedbackPromoteOpts
+): Promise<void> {
+  const sessionId = getCurrentSessionId(projectRoot) ?? 'unknown-sid';
+  const promotedBy = opts.promotedBy ?? 'peaks-rd fork agent';
+  const envelope = await promoteFeedback({
+    feedbackPath: memoryPath,
+    layer,
+    promotedBy,
+    sessionId,
+    projectRoot,
+    dryRun: false
+  });
+  printPromotionResult(io, envelope, sessionId, projectRoot, opts);
+}
+
+function printPromotionResult(
+  io: ProgramIO,
+  envelope: PromotionEnvelope,
+  sessionId: string,
+  projectRoot: string,
+  opts: FeedbackPromoteOpts
+): void {
+  const notes = [
+    `Promoted feedback "${envelope.name}" to layer ${envelope.layer} (${envelope.layerDetail}).`,
+    `Generated files: ${envelope.generatedFiles.join(', ')}`,
+    `Envelope written to .peaks/_runtime/${sessionId}/rd/feedback-promote-${envelope.name}.json`
+  ];
+  if (envelope.effective) {
+    printResult(io, ok('feedback.promote', envelope, [], notes), opts.json);
+    return;
+  }
+  const missing = missingArtifacts(
+    promotionArtifactChecks(envelope.name, envelope.layer),
+    projectRoot
+  );
+  printResult(
+    io,
+    fail(
+      'feedback.promote',
+      'PROMOTION_NOT_EFFECTIVE',
+      `Promotion recorded but not effective — layer ${envelope.layer} is not backed by its artifact: ${missing.join('; ')}`,
+      envelope,
+      [
+        ...notes,
+        ...(envelope.layer === 'C'
+          ? [
+              'Layer C lives in source code: register the hard-floor category in src/services/code/mode-gate.ts, then re-run promote to record it.'
+            ]
+          : ['Apply the snippet to the file(s) named above, then re-run promote to record it.'])
+      ]
+    ),
+    opts.json
+  );
+  process.exitCode = 1;
 }

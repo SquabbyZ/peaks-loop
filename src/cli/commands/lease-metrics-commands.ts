@@ -79,7 +79,7 @@ function aggregateLeaseEvents(leaseEvents: ReadonlyArray<ObservabilityEvent>): {
   return { counts: counts as KindCounts, tail: recent.slice(0, 5) };
 }
 
-export function recomputeRate(leaseEvents: ReadonlyArray<ObservabilityEvent>): RateStats {
+function countLeaseKinds(leaseEvents: ReadonlyArray<ObservabilityEvent>): Record<string, number> {
   // Count per-kind in one pass.
   const counts: Record<string, number> = { ...EMPTY_COUNTS };
   for (const ev of leaseEvents) {
@@ -89,12 +89,10 @@ export function recomputeRate(leaseEvents: ReadonlyArray<ObservabilityEvent>): R
       counts[kind] = (counts[kind] ?? 0) + 1;
     }
   }
-  const totalSpawn = counts['spawn'] ?? 0;
-  const totalRelease =
-    (counts['release'] ?? 0) + (counts['gc'] ?? 0) + (counts['autoRelease'] ?? 0);
-  const estimatedActive = Math.max(0, totalSpawn - totalRelease);
-  const estimatedLeaked = Math.max(0, estimatedActive - (counts['autoRelease-failed'] ?? 0));
+  return counts;
+}
 
+function collectLifetimes(leaseEvents: ReadonlyArray<ObservabilityEvent>): number[] {
   // Pair each lease id: first spawn → first terminal.
   const firstSpawn = new Map<string, number>();
   const firstTerminal = new Map<string, number>();
@@ -126,6 +124,13 @@ export function recomputeRate(leaseEvents: ReadonlyArray<ObservabilityEvent>): R
     if (dt >= 0) lifetimes.push(dt);
   }
   lifetimes.sort((a, b) => a - b);
+  return lifetimes;
+}
+
+function lifetimeAverages(lifetimes: ReadonlyArray<number>): {
+  avg: number | null;
+  p99: number | null;
+} {
   const avg =
     lifetimes.length === 0
       ? null
@@ -134,6 +139,19 @@ export function recomputeRate(leaseEvents: ReadonlyArray<ObservabilityEvent>): R
     lifetimes.length === 0
       ? null
       : (lifetimes[Math.min(lifetimes.length - 1, Math.floor(lifetimes.length * 0.99))] ?? null);
+  return { avg, p99 };
+}
+
+export function recomputeRate(leaseEvents: ReadonlyArray<ObservabilityEvent>): RateStats {
+  const counts = countLeaseKinds(leaseEvents);
+  const totalSpawn = counts['spawn'] ?? 0;
+  const totalRelease =
+    (counts['release'] ?? 0) + (counts['gc'] ?? 0) + (counts['autoRelease'] ?? 0);
+  const estimatedActive = Math.max(0, totalSpawn - totalRelease);
+  const estimatedLeaked = Math.max(0, estimatedActive - (counts['autoRelease-failed'] ?? 0));
+
+  const lifetimes = collectLifetimes(leaseEvents);
+  const { avg, p99 } = lifetimeAverages(lifetimes);
   return {
     totalSpawn,
     totalTerminal: totalRelease,
@@ -159,98 +177,117 @@ export function registerLeaseMetricsCommand(parent: Command, io: ProgramIO): voi
         '--all-sessions',
         'aggregate across every session under .peaks/_runtime/ (ignores --session)'
       )
-  ).action((options: LeaseMetricsOptions) => {
-    try {
-      const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-      const allSessions = options.allSessions === true;
-      const showRate = options.rate === true;
+  ).action((options: LeaseMetricsOptions) => runLeaseMetrics(io, options));
+}
 
-      if (allSessions) {
-        // Aggregate across every session.
-        const { sessions, missingSessions } = readAllSessionLeaseEvents(projectRoot);
-        const allEvents: ObservabilityEvent[] = sessions.flatMap((s) => s.events);
-        const { counts, tail } = aggregateLeaseEvents(allEvents);
-        const rate = showRate ? recomputeRate(allEvents) : null;
-        const envelope: Record<string, unknown> = {
-          mode: 'all-sessions',
-          projectRoot,
-          sessionCount: sessions.length,
-          missingSessions,
-          sessions: sessions.map((s) => ({ sessionId: s.sessionId, leaseEvents: s.events.length })),
-          totalEvents: allEvents.length,
-          counts,
-          tail
-        };
-        if (rate !== null) envelope['rate'] = rate;
-        printResult(
-          io,
-          ok(
-            'lease.metrics',
-            envelope,
-            [],
-            [
-              `${sessions.length} session(s) reported lease events; ${missingSessions} session(s) had no events.`,
-              showRate && rate !== null
-                ? `${rate.estimatedActive} estimated active, ${rate.estimatedLeaked} estimated leaked across sessions.`
-                : 'Pass --rate to see leak-rate + lifetime stats.'
-            ]
-          ),
-          options.json
-        );
-        return;
-      }
+function runLeaseMetrics(io: ProgramIO, options: LeaseMetricsOptions): void {
+  try {
+    const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+    const allSessions = options.allSessions === true;
+    const showRate = options.rate === true;
 
-      // Single-session path (the Part 4.A default).
-      const sessionId =
-        options.session ??
-        process.env.PEAKS_SESSION_ID ??
-        getCurrentSessionId(projectRoot) ??
-        'unknown-sid';
-      const allEvents = readObservabilityEvents(projectRoot, sessionId);
-      const leaseEvents = allEvents.filter((e) => e.category === 'lease');
-      const { counts, tail } = aggregateLeaseEvents(leaseEvents);
-      const rate = showRate ? recomputeRate(leaseEvents) : null;
-      const envelope: Record<string, unknown> = {
-        mode: 'single-session',
-        sessionId,
-        projectRoot,
-        totalEvents: allEvents.length,
-        leaseEvents: leaseEvents.length,
-        counts,
-        tail
-      };
-      if (rate !== null) envelope['rate'] = rate;
-      printResult(
-        io,
-        ok(
-          'lease.metrics',
-          envelope,
-          [],
-          [
-            `${leaseEvents.length} lease-kind events recorded for session ${sessionId}.`,
-            showRate && rate !== null
-              ? `${rate.estimatedActive} estimated active, ${rate.estimatedLeaked} estimated leaked.`
-              : 'Run `peaks audit metrics --project .` for the full observability dashboard, or pass --rate / --all-sessions.'
-          ]
-        ),
-        options.json
-      );
-    } catch (err) {
-      printResult(
-        io,
-        fail(
-          'lease.metrics',
-          'METRICS_READ_FAILED',
-          err instanceof Error ? err.message : String(err),
-          { sessionId: options.session },
-          [
-            'Verify the project root + session id are correct.',
-            'For the full observability stream, run `peaks audit metrics --project .`.'
-          ]
-        ),
-        options.json
-      );
-      process.exitCode = 1;
+    if (allSessions) {
+      runAllSessionsMetrics(io, options, projectRoot, showRate);
+      return;
     }
-  });
+    runSingleSessionMetrics(io, options, projectRoot, showRate);
+  } catch (err) {
+    printResult(
+      io,
+      fail(
+        'lease.metrics',
+        'METRICS_READ_FAILED',
+        err instanceof Error ? err.message : String(err),
+        { sessionId: options.session },
+        [
+          'Verify the project root + session id are correct.',
+          'For the full observability stream, run `peaks audit metrics --project .`.'
+        ]
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+  }
+}
+
+function runAllSessionsMetrics(
+  io: ProgramIO,
+  options: LeaseMetricsOptions,
+  projectRoot: string,
+  showRate: boolean
+): void {
+  // Aggregate across every session.
+  const { sessions, missingSessions } = readAllSessionLeaseEvents(projectRoot);
+  const allEvents: ObservabilityEvent[] = sessions.flatMap((s) => s.events);
+  const { counts, tail } = aggregateLeaseEvents(allEvents);
+  const rate = showRate ? recomputeRate(allEvents) : null;
+  const envelope: Record<string, unknown> = {
+    mode: 'all-sessions',
+    projectRoot,
+    sessionCount: sessions.length,
+    missingSessions,
+    sessions: sessions.map((s) => ({ sessionId: s.sessionId, leaseEvents: s.events.length })),
+    totalEvents: allEvents.length,
+    counts,
+    tail
+  };
+  if (rate !== null) envelope['rate'] = rate;
+  printResult(
+    io,
+    ok(
+      'lease.metrics',
+      envelope,
+      [],
+      [
+        `${sessions.length} session(s) reported lease events; ${missingSessions} session(s) had no events.`,
+        showRate && rate !== null
+          ? `${rate.estimatedActive} estimated active, ${rate.estimatedLeaked} estimated leaked across sessions.`
+          : 'Pass --rate to see leak-rate + lifetime stats.'
+      ]
+    ),
+    options.json
+  );
+}
+
+function runSingleSessionMetrics(
+  io: ProgramIO,
+  options: LeaseMetricsOptions,
+  projectRoot: string,
+  showRate: boolean
+): void {
+  // Single-session path (the Part 4.A default).
+  const sessionId =
+    options.session ??
+    process.env.PEAKS_SESSION_ID ??
+    getCurrentSessionId(projectRoot) ??
+    'unknown-sid';
+  const allEvents = readObservabilityEvents(projectRoot, sessionId);
+  const leaseEvents = allEvents.filter((e) => e.category === 'lease');
+  const { counts, tail } = aggregateLeaseEvents(leaseEvents);
+  const rate = showRate ? recomputeRate(leaseEvents) : null;
+  const envelope: Record<string, unknown> = {
+    mode: 'single-session',
+    sessionId,
+    projectRoot,
+    totalEvents: allEvents.length,
+    leaseEvents: leaseEvents.length,
+    counts,
+    tail
+  };
+  if (rate !== null) envelope['rate'] = rate;
+  printResult(
+    io,
+    ok(
+      'lease.metrics',
+      envelope,
+      [],
+      [
+        `${leaseEvents.length} lease-kind events recorded for session ${sessionId}.`,
+        showRate && rate !== null
+          ? `${rate.estimatedActive} estimated active, ${rate.estimatedLeaked} estimated leaked.`
+          : 'Run `peaks audit metrics --project .` for the full observability dashboard, or pass --rate / --all-sessions.'
+      ]
+    ),
+    options.json
+  );
 }

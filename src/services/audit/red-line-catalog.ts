@@ -187,6 +187,7 @@ export function findCatalogEntry(
   rule: string,
   _markers: readonly RedLineMarker[]
 ): RedLineCatalogEntry | null {
+  void _markers;
   const lower = rule.toLowerCase();
   for (const entry of RED_LINE_CATALOG) {
     const phraseHit = entry.phrases.some((p) => lower.includes(p.toLowerCase()));

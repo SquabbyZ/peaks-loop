@@ -68,141 +68,118 @@ export { buildResumeInstructions } from './autonomous-swarm-resume.js';
 const MIN_WORKERS = 25;
 const MAX_WORKERS = 40;
 
-export function planAutonomousRdSwarm(input: PlanAutonomousRdSwarmInput): AutonomousRdPlan {
-  const id = validateChangeId(input.changeId);
-  if (!id.ok) {
-    const blocked: AutonomousRdPlan = {
-      changeId: input.changeId,
-      goal: input.goal.trim(),
-      mode: input.mode,
-      autonomyMode: 'dry-run',
-      available: false,
-      goalPackage: buildAutonomousGoalPackage(input),
-      capabilityReuse: planCapabilityReuse({ workspaceRoot: input.workspaceRoot }),
-      checkpoints: deriveCheckpoints(input.changeId, input.workspaceRoot),
-      workerQueue: [],
-      evidence: deriveEvidenceRequirements(input.changeId, input.workspaceRoot),
-      artifactRoot: `${input.changeId}/swarm`,
-      gateStatus: {
-        techApprovalRequired: input.requiresTechApproval === true,
-        techStatus: 'unavailable',
-        ...(input.requiresTechApproval === true ? {} : { skipReason: 'tech-gate-not-required' })
-      },
-      blockedReasons: [id.error.code],
-      nextActions: [id.error.message],
-      resumeInstructions: {
-        summary: 'Plan is blocked; resume after fixing the change-id format.',
-        steps: [],
-        checkpointStates: []
-      }
-    };
-    return blocked;
-  }
+interface BlockedPlanReason {
+  readonly blockedReasons: string[];
+  readonly nextActions: string[];
+  readonly summary: string;
+}
 
-  const trimmedGoal = input.goal.trim();
-  if (!trimmedGoal) {
-    const blocked: AutonomousRdPlan = {
-      changeId: id.value.changeId,
-      goal: trimmedGoal,
-      mode: input.mode,
-      autonomyMode: 'dry-run',
-      available: false,
-      goalPackage: buildAutonomousGoalPackage(input),
-      capabilityReuse: planCapabilityReuse({ workspaceRoot: input.workspaceRoot }),
-      checkpoints: deriveCheckpoints(id.value.changeId, input.workspaceRoot),
-      workerQueue: [],
-      evidence: deriveEvidenceRequirements(id.value.changeId, input.workspaceRoot),
-      artifactRoot: `${id.value.changeId}/swarm`,
-      gateStatus: {
-        techApprovalRequired: input.requiresTechApproval === true,
-        techStatus: 'unavailable',
-        ...(input.requiresTechApproval === true ? {} : { skipReason: 'tech-gate-not-required' })
-      },
-      blockedReasons: ['INVALID_GOAL'],
-      nextActions: ['Use a non-empty goal'],
-      resumeInstructions: {
-        summary: 'Plan is blocked; resume by providing a non-empty goal.',
-        steps: [],
-        checkpointStates: []
-      }
-    };
-    return blocked;
-  }
+/** A blocked plan shares one shape; only the reason/action/summary differ. */
+function buildBlockedPlan(
+  input: PlanAutonomousRdSwarmInput,
+  changeId: string,
+  goal: string,
+  reason: BlockedPlanReason
+): AutonomousRdPlan {
+  return {
+    changeId,
+    goal,
+    mode: input.mode,
+    autonomyMode: 'dry-run',
+    available: false,
+    goalPackage: buildAutonomousGoalPackage(input),
+    capabilityReuse: planCapabilityReuse({ workspaceRoot: input.workspaceRoot }),
+    checkpoints: deriveCheckpoints(changeId, input.workspaceRoot),
+    workerQueue: [],
+    evidence: deriveEvidenceRequirements(changeId, input.workspaceRoot),
+    artifactRoot: `${changeId}/swarm`,
+    gateStatus: {
+      techApprovalRequired: input.requiresTechApproval === true,
+      techStatus: 'unavailable',
+      ...(input.requiresTechApproval === true ? {} : { skipReason: 'tech-gate-not-required' })
+    },
+    blockedReasons: reason.blockedReasons,
+    nextActions: reason.nextActions,
+    resumeInstructions: {
+      summary: reason.summary,
+      steps: [],
+      checkpointStates: []
+    }
+  };
+}
 
-  const changeId = id.value.changeId;
-  const workspaceArtifacts = readWorkspaceConfigArtifacts(input.workspaceRoot);
+interface GraphPlan {
+  readonly graph: RdTaskGraph;
+  readonly target: number;
+}
 
-  const requested = input.maxWorkers;
-  if (!Number.isInteger(requested) || requested < 1) {
-    const blocked: AutonomousRdPlan = {
-      changeId,
-      goal: trimmedGoal,
-      mode: input.mode,
-      autonomyMode: 'dry-run',
-      available: false,
-      goalPackage: buildAutonomousGoalPackage(input),
-      capabilityReuse: planCapabilityReuse({ workspaceRoot: input.workspaceRoot }),
-      checkpoints: deriveCheckpoints(changeId, input.workspaceRoot),
-      workerQueue: [],
-      evidence: deriveEvidenceRequirements(changeId, input.workspaceRoot),
-      artifactRoot: `${changeId}/swarm`,
-      gateStatus: {
-        techApprovalRequired: input.requiresTechApproval === true,
-        techStatus: 'unavailable',
-        ...(input.requiresTechApproval === true ? {} : { skipReason: 'tech-gate-not-required' })
-      },
-      blockedReasons: ['INVALID_MAX_WORKERS'],
-      nextActions: ['Use a positive integer for max-workers.'],
-      resumeInstructions: {
-        summary: 'Plan is blocked; resume by setting a positive max-workers value.',
-        steps: [],
-        checkpointStates: []
-      }
-    };
-    return blocked;
-  }
-
+/** Plan the RD graph; a planner refusal degrades to an unavailable graph. */
+function planGraphOrFallback(
+  input: PlanAutonomousRdSwarmInput,
+  changeId: string,
+  goal: string,
+  requested: number
+): GraphPlan {
   const target = Math.min(requested, MAX_WORKERS);
   const requiresTechApproval = input.requiresTechApproval === true;
-
-  let graph: RdTaskGraph;
+  const workspaceArtifacts = readWorkspaceConfigArtifacts(input.workspaceRoot);
   try {
-    graph = planRdSwarmGraph({
+    const graph = planRdSwarmGraph({
       skill: 'rd',
       changeId,
-      goal: trimmedGoal,
+      goal,
       maxWorkers: target,
       dryRun: true,
       workspaceRoot: input.workspaceRoot,
       requiresTechApproval,
       ...(workspaceArtifacts.workspace ? { workspace: workspaceArtifacts.workspace } : {})
     });
+    return { graph, target };
   } catch {
-    graph = {
-      changeId,
-      goal: trimmedGoal,
-      available: false,
-      workerTarget: target,
-      waves: [],
-      tasks: [],
-      conflictGroups: [],
-      artifactRoot: `${changeId}/swarm`,
-      outputs: {
-        taskGraph: `${changeId}/swarm/task-graph.json`,
-        waveManifests: [],
-        workerBriefs: [],
-        reducerReport: `${changeId}/swarm/reducer-report.md`
-      },
-      gateStatus: {
-        techApprovalRequired: requiresTechApproval,
-        techStatus: 'unavailable',
-        ...(requiresTechApproval ? {} : { skipReason: 'tech-gate-not-required' })
-      },
-      blockedReasons: [],
-      nextActions: []
+    return {
+      target,
+      graph: {
+        changeId,
+        goal,
+        available: false,
+        workerTarget: target,
+        waves: [],
+        tasks: [],
+        conflictGroups: [],
+        artifactRoot: `${changeId}/swarm`,
+        outputs: {
+          taskGraph: `${changeId}/swarm/task-graph.json`,
+          waveManifests: [],
+          workerBriefs: [],
+          reducerReport: `${changeId}/swarm/reducer-report.md`
+        },
+        gateStatus: {
+          techApprovalRequired: requiresTechApproval,
+          techStatus: 'unavailable',
+          ...(requiresTechApproval ? {} : { skipReason: 'tech-gate-not-required' })
+        },
+        blockedReasons: [],
+        nextActions: []
+      }
     };
   }
+}
 
+interface PlanOutcomes {
+  readonly blockedReasons: string[];
+  readonly gateStatus: AutonomousRdPlan['gateStatus'];
+  readonly available: boolean;
+  readonly nextActions: string[];
+}
+
+/** Worker-count blockers, tech status, availability and next actions. */
+function deriveOutcomes(
+  input: PlanAutonomousRdSwarmInput,
+  changeId: string,
+  graph: RdTaskGraph,
+  requested: number
+): PlanOutcomes {
+  const requiresTechApproval = input.requiresTechApproval === true;
   const blockedReasons: string[] = [...graph.blockedReasons];
   if (requested < MIN_WORKERS && !blockedReasons.includes('SMALL_SCOPE')) {
     blockedReasons.push('SMALL_SCOPE');
@@ -230,31 +207,68 @@ export function planAutonomousRdSwarm(input: PlanAutonomousRdSwarmInput): Autono
   if (requiresTechApproval && techStatus !== 'approved') {
     nextActions.push('Review and approve the technical plan before running the autonomous swarm.');
   }
+  return { blockedReasons, gateStatus, available, nextActions };
+}
 
-  const goalPackage = buildAutonomousGoalPackage(input);
-  const capabilityReuse = planCapabilityReuse({ workspaceRoot: input.workspaceRoot });
-  const checkpoints = deriveCheckpoints(changeId, input.workspaceRoot);
-  const evidence = deriveEvidenceRequirements(changeId, input.workspaceRoot);
-  const workerQueue = workerQueueFromGraph(graph);
-
-  const draft: AutonomousRdPlan = {
+/** Assemble the final plan from the graph and the derived outcomes. */
+function assemblePlan(
+  input: PlanAutonomousRdSwarmInput,
+  changeId: string,
+  goal: string,
+  graph: RdTaskGraph,
+  outcomes: PlanOutcomes
+): AutonomousRdPlan {
+  return {
     changeId,
-    goal: trimmedGoal,
+    goal,
     mode: input.mode,
     autonomyMode: 'dry-run',
-    available,
-    goalPackage,
-    capabilityReuse,
-    checkpoints,
-    workerQueue,
-    evidence,
+    available: outcomes.available,
+    goalPackage: buildAutonomousGoalPackage(input),
+    capabilityReuse: planCapabilityReuse({ workspaceRoot: input.workspaceRoot }),
+    checkpoints: deriveCheckpoints(changeId, input.workspaceRoot),
+    workerQueue: workerQueueFromGraph(graph),
+    evidence: deriveEvidenceRequirements(changeId, input.workspaceRoot),
     artifactRoot: `${changeId}/swarm`,
-    gateStatus,
-    blockedReasons,
-    nextActions,
+    gateStatus: outcomes.gateStatus,
+    blockedReasons: outcomes.blockedReasons,
+    nextActions: outcomes.nextActions,
     resumeInstructions: { summary: '', steps: [], checkpointStates: [] }
   };
+}
 
+export function planAutonomousRdSwarm(input: PlanAutonomousRdSwarmInput): AutonomousRdPlan {
+  const id = validateChangeId(input.changeId);
+  if (!id.ok) {
+    return buildBlockedPlan(input, input.changeId, input.goal.trim(), {
+      blockedReasons: [id.error.code],
+      nextActions: [id.error.message],
+      summary: 'Plan is blocked; resume after fixing the change-id format.'
+    });
+  }
+
+  const trimmedGoal = input.goal.trim();
+  if (!trimmedGoal) {
+    return buildBlockedPlan(input, id.value.changeId, trimmedGoal, {
+      blockedReasons: ['INVALID_GOAL'],
+      nextActions: ['Use a non-empty goal'],
+      summary: 'Plan is blocked; resume by providing a non-empty goal.'
+    });
+  }
+
+  const changeId = id.value.changeId;
+  const requested = input.maxWorkers;
+  if (!Number.isInteger(requested) || requested < 1) {
+    return buildBlockedPlan(input, changeId, trimmedGoal, {
+      blockedReasons: ['INVALID_MAX_WORKERS'],
+      nextActions: ['Use a positive integer for max-workers.'],
+      summary: 'Plan is blocked; resume by setting a positive max-workers value.'
+    });
+  }
+
+  const { graph } = planGraphOrFallback(input, changeId, trimmedGoal, requested);
+  const outcomes = deriveOutcomes(input, changeId, graph, requested);
+  const draft = assemblePlan(input, changeId, trimmedGoal, graph, outcomes);
   draft.resumeInstructions = buildResumeInstructions(draft);
   return draft;
 }

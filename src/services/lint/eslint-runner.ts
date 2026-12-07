@@ -17,14 +17,10 @@
  *     violations by ruleId so the envelope carries an LLM-readable
  *     red-line. Enforces D6 + supplementary S2.
  */
-import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import type { NonSharedBuffer } from 'node:buffer';
 import { repoRelativeKey } from '../../shared/path-utils.js';
-import { resolveNpxInvocation } from './npx-resolver.js';
 import {
-  ESLINT_CONFIG_RUNTIME_PINS,
-  ESLINT_PACKAGE_PINS,
   type EslintFinding,
   type EslintRunOptions,
   type EslintRunResult,
@@ -33,8 +29,6 @@ import {
 } from './eslint-runner-types.js';
 import {
   aggregateRedLine,
-  buildEslintArgs,
-  EMPTY_DIFF_RANGE,
   emptyPopulationReason,
   EMPTY_REDLINE,
   emptyResult,
@@ -42,10 +36,15 @@ import {
   loadBaseline,
   matchBaseline,
   resolveProjectRoot,
-  summarize,
   type DiffRange
 } from './eslint-runner-support.js';
-import { parseEslintReport, type ParsedReport } from './eslint-report.js';
+import {
+  buildArgsOrFailure,
+  buildSuccessResult,
+  eslintMissingResult,
+  parseStdoutReport,
+  resolveRunnerInvocation
+} from './eslint-runner-pipeline.js';
 
 export { ESLINT_PACKAGE_PINS } from './eslint-runner-types.js';
 export { ESLINT_CONFIG_RUNTIME_PINS } from './eslint-runner-types.js';
@@ -62,10 +61,9 @@ export type {
 } from './eslint-runner-types.js';
 
 /**
- * PRD-002b slice 2 — extract runner-pipeline magic numbers (ESLint
- * severity codes, buffer / timeout budgets, max project-root walk
- * depth, red-line top-N aggregation cap, base severity defaults).
- * Values are bytewise-identical to the original literals.
+ * Runner-pipeline magic numbers (ESLint severity codes, buffer / timeout
+ * budgets, max project-root walk depth, red-line top-N aggregation cap, base
+ * severity defaults). Values are bytewise-identical to the original literals.
  */
 const ESLINT_DEFAULT_TIMEOUT_MS = 60_000;
 const KB_PER_MB = 1024;
@@ -115,76 +113,16 @@ function loadDiffRanges(cwd: string): readonly DiffRange[] {
   return ranges;
 }
 
-export function runEslint(options: EslintRunOptions): EslintRunResult {
-  const start = Date.now();
-  let args: string[];
-  try {
-    args = buildEslintArgs(options);
-  } catch (error: unknown) {
-    return emptyResult(
-      'execution-failed',
-      start,
-      error instanceof Error ? error.message : String(error),
-      {
-        reason: 'the eslint argument list could not be built'
-      }
-    );
-  }
-
-  const projectRoot = resolveProjectRoot(options.cwd);
-  // Invoke eslint via `node <node_modules/eslint/bin/eslint.js>` to bypass
-  // the Windows .cmd shim entirely (Node 22 spawnSync cannot run .cmd
-  // shims without shell:true, and shell:true mangles quoted args).
-  const localEslintJs = join(projectRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
-  const useLocal = existsSync(localEslintJs);
-
-  const spawnOptions: SpawnSyncOptions = {
-    cwd: projectRoot,
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: options.timeoutMs ?? ESLINT_DEFAULT_TIMEOUT_MS,
-    maxBuffer: OUTPUT_BUFFER_BYTES
-  };
-
-  let command: string;
-  let invocationArgs: readonly string[];
-  let baseEnv: NodeJS.ProcessEnv;
-  if (useLocal) {
-    command = process.execPath;
-    invocationArgs = [localEslintJs, ...args];
-    baseEnv = process.env;
-  } else {
-    // Fallback: resolve `npx` through the user's bundled npm install to
-    // bypass the Windows .cmd shim + shell-quoting issues.
-    const resolved = resolveNpxInvocation([
-      '--package',
-      `eslint@${ESLINT_PACKAGE_PINS.eslint}`,
-      '--package',
-      `@typescript-eslint/parser@${ESLINT_PACKAGE_PINS.typescriptEslintParser}`,
-      '--package',
-      `@typescript-eslint/eslint-plugin@${ESLINT_PACKAGE_PINS.typescriptEslintPlugin}`,
-      '--package',
-      `@eslint/js@${ESLINT_CONFIG_RUNTIME_PINS.eslintJs}`,
-      '--package',
-      `globals@${ESLINT_CONFIG_RUNTIME_PINS.globals}`,
-      '--',
-      'eslint',
-      ...args
-    ]);
-    command = resolved.command;
-    invocationArgs = resolved.args;
-    baseEnv = resolved.baseEnv;
-  }
-  const result = spawnSync(command, invocationArgs, { ...spawnOptions, env: baseEnv });
-
+function spawnFailureResult(
+  result: SpawnSyncReturns<string | NonSharedBuffer>,
+  options: EslintRunOptions,
+  start: number
+): EslintRunResult | null {
   if (result.error !== undefined && result.error !== null) {
     const message = result.error.message;
     const state: EslintState = /ENOENT/.test(message) ? 'npx-failed' : 'execution-failed';
-    // A spawn timeout arrives HERE, as `error.code === 'ETIMEDOUT'` — measured on
-    // this host with `--timeout-ms 20000`: the spawn-error branch below wins over
-    // the signal branch, because this check comes first and spawnSync sets both.
-    // So a timeout must not be reported as "could not be spawned": it was spawned
-    // and did not finish, and that difference is the whole diagnosis.
+    // A spawn timeout arrives HERE as ETIMEDOUT; it was spawned and did not
+    // finish, so it must not be reported as "could not be spawned".
     const timedOut = (result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT';
     const budgetMs = options.timeoutMs ?? ESLINT_DEFAULT_TIMEOUT_MS;
     return emptyResult(state, start, typeof result.stdout === 'string' ? result.stdout : '', {
@@ -193,11 +131,7 @@ export function runEslint(options: EslintRunOptions): EslintRunResult {
         : `eslint could not be spawned: ${message}`
     });
   }
-
   if (result.signal !== null && result.signal !== undefined) {
-    // A kill that arrived WITHOUT a spawn error — a signal from outside, not the
-    // spawn timeout (that one is caught above as ETIMEDOUT). Named so it is not
-    // read as linter output that would not parse.
     const budgetMs = options.timeoutMs ?? ESLINT_DEFAULT_TIMEOUT_MS;
     return emptyResult(
       'execution-failed',
@@ -208,92 +142,126 @@ export function runEslint(options: EslintRunOptions): EslintRunResult {
       }
     );
   }
+  return null;
+}
+
+function applyFindingFilters(
+  findings: EslintFinding[],
+  projectRoot: string,
+  options: EslintRunOptions,
+  baseline: ReturnType<typeof loadBaseline>
+): { activeFindings: EslintFinding[]; waived: EslintFinding[] } {
+  let activeFindings = findings;
+  if (options.diffOnly !== false) {
+    // `git diff` reports repo-relative paths; ESLint reports absolute ones.
+    const diffRanges = loadDiffRanges(projectRoot);
+    activeFindings = findings.filter((f) =>
+      inDiff(repoRelativeKey(f.filePath, projectRoot), f.line, diffRanges)
+    );
+  }
+  if (baseline.length === 0) return { activeFindings, waived: [] };
+  const next: EslintFinding[] = [];
+  const waived: EslintFinding[] = [];
+  for (const f of activeFindings) {
+    if (matchBaseline(f, baseline, projectRoot)) {
+      waived.push(f);
+    } else {
+      next.push(f);
+    }
+  }
+  return { activeFindings: next, waived };
+}
+
+function emptyScopeResult(
+  options: EslintRunOptions,
+  checkedFiles: number,
+  ignoredFiles: number,
+  stdout: string,
+  start: number
+): EslintRunResult | null {
+  if (checkedFiles !== 0 || options.allowEmpty === true) return null;
+  // Backlog §2.41: a count of findings must carry the population that
+  // produced it, and an empty population is refused rather than reported
+  // green. eslint skips dot-directories by default, so this is the state a
+  // scope like `.husky` used to reach silently.
+  return emptyResult('empty-scope', start, stdout, {
+    reason: emptyPopulationReason(options.scope, ignoredFiles),
+    checkedFiles,
+    ignoredFiles
+  });
+}
+
+interface FilteredFindings {
+  activeFindings: EslintFinding[];
+  waived: EslintFinding[];
+  baseline: ReturnType<typeof loadBaseline>;
+  diffOnly: boolean;
+}
+
+function collectFilteredFindings(
+  findings: EslintFinding[],
+  projectRoot: string,
+  options: EslintRunOptions
+): FilteredFindings {
+  const diffOnly = options.diffOnly !== false;
+  const baselinePath = options.baselineFile ?? '.peaks/lint/baseline.json';
+  const baseline = loadBaseline(projectRoot, baselinePath);
+  const { activeFindings, waived } = applyFindingFilters(findings, projectRoot, options, baseline);
+  return { activeFindings, waived, baseline, diffOnly };
+}
+
+export function runEslint(options: EslintRunOptions): EslintRunResult {
+  const start = Date.now();
+  const argsResult = buildArgsOrFailure(options, start);
+  if (!argsResult.ok) return argsResult.result;
+  const { args } = argsResult;
+
+  const projectRoot = resolveProjectRoot(options.cwd);
+  const invocation = resolveRunnerInvocation(projectRoot, args, {
+    timeoutMs: options.timeoutMs ?? ESLINT_DEFAULT_TIMEOUT_MS,
+    maxBuffer: OUTPUT_BUFFER_BYTES
+  });
+  const result = spawnSync(invocation.command, invocation.invocationArgs, {
+    ...invocation.spawnOptions,
+    windowsHide: true,
+    env: invocation.baseEnv
+  });
+  const spawnFailure = spawnFailureResult(result, options, start);
+  if (spawnFailure !== null) return spawnFailure;
 
   const stdout = typeof result.stdout === 'string' ? result.stdout : '';
   // A valid JSON report means eslint RAN. Its exit code is 2 when nothing
   // matched the scope, so the exit code alone cannot tell "the scope is empty"
   // from "the toolchain is missing" — that distinction is §2.41's whole point.
-  let report: ParsedReport = { findings: [], checkedFiles: 0, ignoredFiles: 0 };
-  let parsedOutput = false;
-  if (stdout.trim().length > 0) {
-    try {
-      report = parseEslintReport(stdout);
-      parsedOutput = true;
-    } catch {
-      return emptyResult('execution-failed', start, stdout, {
-        reason: `eslint stdout was not valid JSON (${stdout.length} bytes)`
-      });
-    }
-  }
-  const { findings, checkedFiles, ignoredFiles } = report;
+  const parsed = parseStdoutReport(stdout, start);
+  if (!parsed.ok) return parsed.result;
+  const { findings, checkedFiles, ignoredFiles } = parsed.report;
 
-  // eslint exits 2 with an empty stdout when the scope matched no file at all.
-  // That is an empty population (§2.41), not a missing toolchain.
-  const stderr = typeof result.stderr === 'string' ? result.stderr : '';
-  const noFilesMatched = /No files matching the pattern/.test(stderr);
-  if (result.status !== 0 && findings.length === 0 && !parsedOutput && !noFilesMatched) {
-    return emptyResult('eslint-missing', start, stderr.length > 0 ? stderr : stdout);
-  }
+  const parsedOutput = parsed.parsedOutput;
+  const missing = eslintMissingResult({ result, findings, parsedOutput, stdout, start });
+  if (missing !== null) return missing;
 
   // PRD-002b slice: incremental-first / no-touch-stockcode filters.
   // PRD-002b D6: baselineFile is project-level; if missing we surface
   // state='baseline-missing' so the caller can re-run `peaks lint baseline`.
-  const diffOnly = options.diffOnly !== false;
+  const filtered = collectFilteredFindings(findings, projectRoot, options);
   const redLineMode: RedLineMode = options.redLineMode ?? 'baseline-aware';
-  const baselinePath = options.baselineFile ?? '.peaks/lint/baseline.json';
-  const baseline = loadBaseline(projectRoot, baselinePath);
-  const diffRanges = diffOnly ? loadDiffRanges(projectRoot) : EMPTY_DIFF_RANGE;
+  const redLine =
+    redLineMode === 'baseline-aware' ? aggregateRedLine(filtered.baseline) : EMPTY_REDLINE;
 
-  let activeFindings: EslintFinding[] = findings;
-  let waived: EslintFinding[] = [];
-  if (diffOnly) {
-    // `git diff` reports repo-relative paths; ESLint reports absolute ones.
-    // Reducing the finding through the same key is what lets the diff gate
-    // match at all (measured: without it, every finding is dropped as
-    // out-of-diff on every machine).
-    activeFindings = findings.filter((f) =>
-      inDiff(repoRelativeKey(f.filePath, projectRoot), f.line, diffRanges)
-    );
-  }
-  if (baseline.length > 0) {
-    const next: EslintFinding[] = [];
-    waived = [];
-    for (const f of activeFindings) {
-      if (matchBaseline(f, baseline, projectRoot)) {
-        waived.push(f);
-      } else {
-        next.push(f);
-      }
-    }
-    activeFindings = next;
-  }
+  const emptyScope = emptyScopeResult(options, checkedFiles, ignoredFiles, stdout, start);
+  if (emptyScope !== null) return emptyScope;
 
-  const redLine = redLineMode === 'baseline-aware' ? aggregateRedLine(baseline) : EMPTY_REDLINE;
-  if (checkedFiles === 0 && options.allowEmpty !== true) {
-    // Backlog §2.41: a count of findings must carry the population that
-    // produced it, and an empty population is refused rather than reported
-    // green. eslint skips dot-directories by default, so this is the state a
-    // scope like `.husky` used to reach silently.
-    return emptyResult('empty-scope', start, stdout, {
-      reason: emptyPopulationReason(options.scope, ignoredFiles),
-      checkedFiles,
-      ignoredFiles
-    });
-  }
-  const finalState: EslintState =
-    baseline.length === 0 && diffOnly && options.baselineFile !== undefined
-      ? 'baseline-missing'
-      : 'ok';
-
-  return {
-    state: finalState,
-    findings: activeFindings,
-    summary: summarize(activeFindings),
-    durationMs: Date.now() - start,
-    rawOutput: stdout,
+  return buildSuccessResult({
+    findings: filtered.activeFindings,
+    waived: filtered.waived,
+    redLine,
     checkedFiles,
     ignoredFiles,
-    baselineWaived: waived,
-    redLine
-  };
+    rawOutput: stdout,
+    start,
+    baselineEmpty: filtered.baseline.length === 0,
+    diffOnly: filtered.diffOnly,
+    baselineFileProvided: options.baselineFile !== undefined
+  });
 }

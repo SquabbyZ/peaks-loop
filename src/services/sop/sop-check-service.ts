@@ -118,7 +118,7 @@ function evaluateGrep(
  *  - HTML comments: `<!-- ... -->`
  *  - Fenced code blocks: 3+ backticks on their own line, opening through the
  *    matching close on its own line (or end of string)
- *  - C-style block comments: `/* ... *​/`
+ *  - C-style block comments: slash-star through star-slash
  *
  * Conservative fail-safe: unclosed fences and unclosed block comments are left
  * as-is (no partial strip), so the regex still matches any embedded pattern
@@ -138,6 +138,12 @@ export function stripMetaForGrep(content: string): string {
   // embedded patterns; we prefer the conservative fail-safe).
   result = result.replace(/^```[^\n]*\n[\s\S]*?\n```[^\n]*\n?/gm, '');
   return result;
+}
+
+/** Render a spawn-failure code without stringifying an arbitrary object. */
+function formatErrorCode(code: unknown): string {
+  if (typeof code === 'string' || typeof code === 'number') return String(code);
+  return 'spawn error';
 }
 
 function evaluateCommand(
@@ -183,7 +189,7 @@ function evaluateCommand(
     } else {
       return {
         result: 'blocked',
-        reason: `command could not be run (${String(err.code ?? 'spawn error')})`
+        reason: `command could not be run (${formatErrorCode(err.code)})`
       };
     }
   }

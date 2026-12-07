@@ -22,20 +22,18 @@ const STATES: ReadonlyArray<string> = ['spec-locked', 'implemented', 'qa-handoff
 // publish workflow's per-step budget.
 const CHILD_TIMEOUT_MS = 60_000;
 
-export async function runJ02Contract(ctx: GuardContext): Promise<GuardRunResult> {
-  const row = requireBaselineRow(ctx);
-  const missing = missingSourceFiles(ctx, row);
-  // Must be ABSOLUTE: the child runs with `cwd: tmp`, so a relative
-  // `bin/peaks.js` would be resolved against the temp workspace.
-  const bin = resolve(ctx.projectRoot, 'bin', 'peaks.js');
-  const tmp = mkdtempSync(join(tmpdir(), 'cbl-J02-'));
-  // Each peaks-CLI invocation in this contract is wrapped so a child that
-  // hangs (or a child that produces no stdout) cannot silently pin the gate
-  // step until CI's job-level timeout fires. `execFileSync` already throws on
-  // non-zero exit; we additionally enforce timeout and surface the actual
-  // stderr in the error so a future failure can be diagnosed without re-running
-  // with a debugger.
-  const run = (args: ReadonlyArray<string>): { stdout: string; stderr: string } => {
+type CliRunResult = { stdout: string; stderr: string };
+type CliRunner = (args: ReadonlyArray<string>) => CliRunResult;
+type Transition = (state: string, extra: ReadonlyArray<string>) => string;
+
+// Each peaks-CLI invocation in this contract is wrapped so a child that
+// hangs (or a child that produces no stdout) cannot silently pin the gate
+// step until CI's job-level timeout fires. `execFileSync` already throws on
+// non-zero exit; we additionally enforce timeout and surface the actual
+// stderr in the error so a future failure can be diagnosed without re-running
+// with a debugger.
+function createCliRunner(bin: string, tmp: string, sessionId: string): CliRunner {
+  return (args) => {
     try {
       const stdout = execFileSync('node', [bin, ...args], {
         cwd: tmp,
@@ -48,7 +46,7 @@ export async function runJ02Contract(ctx: GuardContext): Promise<GuardRunResult>
         // tied to the contract name. The contract is the only producer of
         // this artifact, so the synthetic id cannot collide with anything
         // real a developer is working on.
-        env: { ...process.env, PEAKS_CALLER_ID: `guard-J02-${ctx.sessionId}` }
+        env: { ...process.env, PEAKS_CALLER_ID: `guard-J02-${sessionId}` }
       });
       return { stdout, stderr: '' };
     } catch (e) {
@@ -82,6 +80,80 @@ export async function runJ02Contract(ctx: GuardContext): Promise<GuardRunResult>
       throw wrapped;
     }
   };
+}
+
+function createTransition(
+  run: CliRunner,
+  requestId: string,
+  tmp: string,
+  sessionId: string
+): Transition {
+  return (state, extra) =>
+    run([
+      'request',
+      'transition',
+      requestId,
+      '--role',
+      'rd',
+      '--state',
+      state,
+      '--project',
+      tmp,
+      '--session-id',
+      sessionId,
+      '--confirm',
+      '--reason',
+      'J02 contract fixture',
+      ...extra,
+      '--json'
+    ]).stdout;
+}
+
+interface StateMachineProbe {
+  gateSkipRefused: boolean;
+  skipError: string;
+  last: string;
+}
+
+// Hard-gate probe, run FIRST: from the freshly initialised state, jumping
+// straight to the terminal state skips every intermediate gate and must not
+// be accepted without the explicit incomplete-work escape hatch. Doing this
+// before the legal walk is what makes it a skip (from `qa-handoff` the move
+// to `handed-off` is legal and proves nothing).
+function probeStateMachine(transition: Transition): StateMachineProbe {
+  let gateSkipRefused = false;
+  let skipError = 'not attempted';
+  try {
+    transition('handed-off', []);
+    skipError = 'transition was accepted';
+  } catch (e) {
+    gateSkipRefused = true;
+    skipError = (e as Error).message.slice(0, 160);
+  }
+
+  let last = '';
+  try {
+    for (const s of STATES) {
+      const env = JSON.parse(transition(s, ['--allow-incomplete'])) as {
+        data: { state: string };
+      };
+      last = env.data.state;
+    }
+  } catch (e) {
+    last = `error: ${(e as Error).message.slice(0, 160)}`;
+  }
+
+  return { gateSkipRefused, skipError, last };
+}
+
+export async function runJ02Contract(ctx: GuardContext): Promise<GuardRunResult> {
+  const row = requireBaselineRow(ctx);
+  const missing = missingSourceFiles(ctx, row);
+  // Must be ABSOLUTE: the child runs with `cwd: tmp`, so a relative
+  // `bin/peaks.js` would be resolved against the temp workspace.
+  const bin = resolve(ctx.projectRoot, 'bin', 'peaks.js');
+  const tmp = mkdtempSync(join(tmpdir(), 'cbl-J02-'));
+  const run = createCliRunner(bin, tmp, ctx.sessionId);
   try {
     const ws = run(['workspace', 'init', '--project', tmp, '--json']);
     const {
@@ -108,52 +180,8 @@ export async function runJ02Contract(ctx: GuardContext): Promise<GuardRunResult>
     const baseName = initEnv.data.path.split(/[\\/]/).pop() ?? '';
     const requestId = baseName.replace(/\.md$/i, '');
 
-    const transition = (state: string, extra: ReadonlyArray<string>): string =>
-      run([
-        'request',
-        'transition',
-        requestId,
-        '--role',
-        'rd',
-        '--state',
-        state,
-        '--project',
-        tmp,
-        '--session-id',
-        sessionId,
-        '--confirm',
-        '--reason',
-        'J02 contract fixture',
-        ...extra,
-        '--json'
-      ]).stdout;
-
-    // Hard-gate probe, run FIRST: from the freshly initialised state, jumping
-    // straight to the terminal state skips every intermediate gate and must not
-    // be accepted without the explicit incomplete-work escape hatch. Doing this
-    // before the legal walk is what makes it a skip (from `qa-handoff` the move
-    // to `handed-off` is legal and proves nothing).
-    let gateSkipRefused = false;
-    let skipError = 'not attempted';
-    try {
-      transition('handed-off', []);
-      skipError = 'transition was accepted';
-    } catch (e) {
-      gateSkipRefused = true;
-      skipError = (e as Error).message.slice(0, 160);
-    }
-
-    let last = '';
-    try {
-      for (const s of STATES) {
-        const env = JSON.parse(transition(s, ['--allow-incomplete'])) as {
-          data: { state: string };
-        };
-        last = env.data.state;
-      }
-    } catch (e) {
-      last = `error: ${(e as Error).message.slice(0, 160)}`;
-    }
+    const transition = createTransition(run, requestId, tmp, sessionId);
+    const { gateSkipRefused, skipError, last } = probeStateMachine(transition);
 
     const result = combineProbes([
       probe(missing.length === 0, `baseline sourceFiles present (${row.sourceFiles.length})`),

@@ -39,6 +39,33 @@ export class UnknownSchemaVersionError extends Error {
 }
 
 /**
+ * Render an `unknown` schemaVersion for the error message without relying on
+ * `Object`'s default stringification. Primitives keep their plain `String()`
+ * form; objects/arrays are JSON-encoded so the message names what was found.
+ */
+function describeSchemaVersion(value: unknown): string {
+  if (value === null) return 'null';
+  switch (typeof value) {
+    case 'string':
+      return value;
+    case 'number':
+    case 'boolean':
+    case 'bigint':
+    case 'symbol':
+    case 'undefined':
+      return String(value);
+    case 'function':
+      return '[function]';
+    default:
+      try {
+        return JSON.stringify(value) ?? 'null';
+      } catch {
+        return '[unserializable]';
+      }
+  }
+}
+
+/**
  * Read a decomposition-result JSON file and return it typed as either
  * `DecompositionResult` (v1, no `schemaVersion` field) or
  * `DecompositionResultV2` (`schemaVersion: 'v2'`).
@@ -63,7 +90,7 @@ export function readResult(filePath: string): DecompositionResult | Decompositio
     return parsed as DecompositionResult;
   }
   throw new UnknownSchemaVersionError(
-    `Unknown schemaVersion: ${String(schemaVersion)}. Supported: v1 (no field), v2.`
+    `Unknown schemaVersion: ${describeSchemaVersion(schemaVersion)}. Supported: v1 (no field), v2.`
   );
 }
 

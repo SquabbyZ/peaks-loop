@@ -75,6 +75,121 @@ export class LoopBeeRelationIntegrityError extends Error {
  * All write paths re-validate the input via the Zod schema, mirroring
  * the boundary-check discipline used elsewhere.
  */
+type ParsedRelation = Omit<LoopBeeRelation, 'id' | 'created_at'>;
+
+/** Pre-insert checks (a)+(b): loop exists & not retired, bee exists. */
+function assertLoopRelationTarget(
+  db: SqliteDatabase,
+  loopReleaseId: string,
+  beeReleaseId: number
+): void {
+  // (a) Verify the loop_release row exists and is not retired.
+  const loopRow = db
+    .prepare('SELECT lifecycle_status FROM loop_release WHERE id = ?')
+    .get(loopReleaseId) as { lifecycle_status: string } | undefined;
+  if (!loopRow) {
+    throw new LoopBeeRelationIntegrityError(
+      'FK_LOOP_NOT_FOUND',
+      `loop_release row '${loopReleaseId}' does not exist`,
+      [{ path: 'loop_release_id', message: 'loop_release row not found' }]
+    );
+  }
+  if (loopRow.lifecycle_status === 'retired') {
+    throw new LoopBeeRelationIntegrityError(
+      'LOOP_RETIRED',
+      `cannot relate bee to retired loop '${loopReleaseId}'`,
+      [
+        {
+          path: 'loop_release_id',
+          message: "loop_release.lifecycle_status is 'retired'; retirement severs new relations"
+        }
+      ]
+    );
+  }
+
+  // (b) Verify the bee_release row exists.
+  const beeRow = db.prepare('SELECT id FROM bee_release WHERE id = ?').get(beeReleaseId) as
+    { id: number } | undefined;
+  if (!beeRow) {
+    throw new LoopBeeRelationIntegrityError(
+      'FK_BEE_NOT_FOUND',
+      `bee_release row ${beeReleaseId} does not exist`,
+      [
+        {
+          path: 'bee_release_id',
+          message: 'bee_release row not found'
+        }
+      ]
+    );
+  }
+}
+
+/** Map a storage-layer constraint error to the friendly domain error. Never returns. */
+function throwInsertConstraintError(
+  db: SqliteDatabase,
+  parsed: ParsedRelation,
+  err: unknown
+): never {
+  // The driver's error CODE is not portable across SQLite bindings, so the question
+  // "which constraint failed" is asked of the seam, which reads node:sqlite's `errcode`
+  // (2067 / 787) and better-sqlite3's `code` alike.
+  const kind = constraintKind(err);
+  // Partial unique index on (loop_release_id) WHERE role='main'.
+  // It surfaces as a UNIQUE violation whose message names only
+  // `loop_bee_relation.loop_release_id` (the column the partial index covers), NOT the
+  // index name. It is distinguished from the (loop_release_id, bee_release_id)
+  // composite UNIQUE violation by the absence of bee_release_id in the message.
+  if (kind === 'unique') {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('loop_bee_relation.bee_release_id')) {
+      // Composite UNIQUE(loop_release_id, bee_release_id).
+      throw new LoopBeeRelationIntegrityError(
+        'DUP_RELATION',
+        `relation between loop '${parsed.loop_release_id}' and bee ${parsed.bee_release_id} already exists`,
+        [
+          {
+            path: 'loop_release_id,bee_release_id',
+            message: 'duplicate relation'
+          }
+        ]
+      );
+    }
+    // Otherwise: partial unique index on (loop_release_id) WHERE role='main'.
+    throw new LoopBeeRelationIntegrityError(
+      'TWO_MAIN_BEES',
+      `loop '${parsed.loop_release_id}' already has a main bee`,
+      [
+        {
+          path: 'role',
+          message: 'at most one main bee per loop; promote / retire the existing main first'
+        }
+      ]
+    );
+  }
+  // FK violations (foreign_keys = ON, which `openStateDb` turns on).
+  if (kind === 'foreign-key') {
+    // Distinguish by re-checking which row is missing; the friendly
+    // pre-check above should have caught these, but defense in depth.
+    const loopStill = db
+      .prepare('SELECT 1 FROM loop_release WHERE id = ?')
+      .get(parsed.loop_release_id);
+    if (!loopStill) {
+      throw new LoopBeeRelationIntegrityError(
+        'FK_LOOP_NOT_FOUND',
+        `loop_release row '${parsed.loop_release_id}' does not exist`,
+        [{ path: 'loop_release_id', message: 'FK violation' }]
+      );
+    }
+    throw new LoopBeeRelationIntegrityError(
+      'FK_BEE_NOT_FOUND',
+      `bee_release row ${parsed.bee_release_id} does not exist`,
+      [{ path: 'bee_release_id', message: 'FK violation' }]
+    );
+  }
+  // Re-throw unexpected errors unchanged.
+  throw err;
+}
+
 export class LoopBeeRelationService {
   private readonly db: SqliteDatabase;
 
@@ -106,48 +221,9 @@ export class LoopBeeRelationService {
     const parsed = LoopBeeRelationSchema.omit({
       id: true,
       created_at: true
-    }).parse(input) as Omit<LoopBeeRelation, 'id' | 'created_at'>;
+    }).parse(input);
 
-    // (a) Verify the loop_release row exists and is not retired.
-    const loopRow = this.db
-      .prepare('SELECT lifecycle_status FROM loop_release WHERE id = ?')
-      .get(parsed.loop_release_id) as { lifecycle_status: string } | undefined;
-    if (!loopRow) {
-      throw new LoopBeeRelationIntegrityError(
-        'FK_LOOP_NOT_FOUND',
-        `loop_release row '${parsed.loop_release_id}' does not exist`,
-        [{ path: 'loop_release_id', message: 'loop_release row not found' }]
-      );
-    }
-    if (loopRow.lifecycle_status === 'retired') {
-      throw new LoopBeeRelationIntegrityError(
-        'LOOP_RETIRED',
-        `cannot relate bee to retired loop '${parsed.loop_release_id}'`,
-        [
-          {
-            path: 'loop_release_id',
-            message: "loop_release.lifecycle_status is 'retired'; retirement severs new relations"
-          }
-        ]
-      );
-    }
-
-    // (b) Verify the bee_release row exists.
-    const beeRow = this.db
-      .prepare('SELECT id FROM bee_release WHERE id = ?')
-      .get(parsed.bee_release_id) as { id: number } | undefined;
-    if (!beeRow) {
-      throw new LoopBeeRelationIntegrityError(
-        'FK_BEE_NOT_FOUND',
-        `bee_release row ${parsed.bee_release_id} does not exist`,
-        [
-          {
-            path: 'bee_release_id',
-            message: 'bee_release row not found'
-          }
-        ]
-      );
-    }
+    assertLoopRelationTarget(this.db, parsed.loop_release_id, parsed.bee_release_id);
 
     // (c) Insert; the storage-layer partial unique index will raise
     // SQLITE_CONSTRAINT if (a) another `main` row exists for this
@@ -156,64 +232,7 @@ export class LoopBeeRelationService {
     try {
       return insertLoopBeeRelation(this.db, parsed);
     } catch (err: unknown) {
-      // The driver's error CODE is not portable across SQLite bindings, so the question
-      // "which constraint failed" is asked of the seam, which reads node:sqlite's `errcode`
-      // (2067 / 787) and better-sqlite3's `code` alike.
-      const kind = constraintKind(err);
-      // Partial unique index on (loop_release_id) WHERE role='main'.
-      // It surfaces as a UNIQUE violation whose message names only
-      // `loop_bee_relation.loop_release_id` (the column the partial index covers), NOT the
-      // index name. It is distinguished from the (loop_release_id, bee_release_id)
-      // composite UNIQUE violation by the absence of bee_release_id in the message.
-      if (kind === 'unique') {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('loop_bee_relation.bee_release_id')) {
-          // Composite UNIQUE(loop_release_id, bee_release_id).
-          throw new LoopBeeRelationIntegrityError(
-            'DUP_RELATION',
-            `relation between loop '${parsed.loop_release_id}' and bee ${parsed.bee_release_id} already exists`,
-            [
-              {
-                path: 'loop_release_id,bee_release_id',
-                message: 'duplicate relation'
-              }
-            ]
-          );
-        }
-        // Otherwise: partial unique index on (loop_release_id) WHERE role='main'.
-        throw new LoopBeeRelationIntegrityError(
-          'TWO_MAIN_BEES',
-          `loop '${parsed.loop_release_id}' already has a main bee`,
-          [
-            {
-              path: 'role',
-              message: 'at most one main bee per loop; promote / retire the existing main first'
-            }
-          ]
-        );
-      }
-      // FK violations (foreign_keys = ON, which `openStateDb` turns on).
-      if (kind === 'foreign-key') {
-        // Distinguish by re-checking which row is missing; the friendly
-        // pre-check above should have caught these, but defense in depth.
-        const loopStill = this.db
-          .prepare('SELECT 1 FROM loop_release WHERE id = ?')
-          .get(parsed.loop_release_id);
-        if (!loopStill) {
-          throw new LoopBeeRelationIntegrityError(
-            'FK_LOOP_NOT_FOUND',
-            `loop_release row '${parsed.loop_release_id}' does not exist`,
-            [{ path: 'loop_release_id', message: 'FK violation' }]
-          );
-        }
-        throw new LoopBeeRelationIntegrityError(
-          'FK_BEE_NOT_FOUND',
-          `bee_release row ${parsed.bee_release_id} does not exist`,
-          [{ path: 'bee_release_id', message: 'FK violation' }]
-        );
-      }
-      // Re-throw unexpected errors unchanged.
-      throw err;
+      throwInsertConstraintError(this.db, parsed, err);
     }
   }
 

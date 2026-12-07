@@ -71,7 +71,23 @@ export interface FileOverlapWavePlan {
  * `duplicateIds` and not scheduled (scheduling the same slice twice would
  * double-dispatch it).
  */
-export function planFileOverlapWaves(slices: readonly SliceFileDescriptor[]): FileOverlapWavePlan {
+interface WaveState {
+  slices: string[];
+  files: Set<string>;
+  owner: Map<string, string>; // file -> slice id that holds it in this wave
+  deferred: WaveDeferral[];
+}
+
+interface Collision {
+  file: string;
+  withSlice: string;
+  waveIndex: number;
+}
+
+function collectOrderedSlices(slices: readonly SliceFileDescriptor[]): {
+  ordered: SliceFileDescriptor[];
+  duplicateIds: string[];
+} {
   const duplicateIds: string[] = [];
   const seenIds = new Set<string>();
   const ordered: SliceFileDescriptor[] = [];
@@ -84,41 +100,46 @@ export function planFileOverlapWaves(slices: readonly SliceFileDescriptor[]): Fi
     seenIds.add(slice.id);
     ordered.push({ id: slice.id, files: normalizeFiles(slice.files) });
   }
+  return { ordered, duplicateIds };
+}
 
-  interface WaveState {
-    slices: string[];
-    files: Set<string>;
-    owner: Map<string, string>; // file -> slice id that holds it in this wave
-    deferred: WaveDeferral[];
+function findPlacement(
+  waves: readonly WaveState[],
+  slice: SliceFileDescriptor
+): { placedAt: number; collision: Collision | null } {
+  let placedAt = -1;
+  let collision: Collision | null = null;
+  for (let w = 0; w < waves.length; w += 1) {
+    const wave = waves[w];
+    if (wave === undefined) continue;
+    let hit: { file: string; withSlice: string } | null = null;
+    for (const file of slice.files) {
+      const owner = wave.owner.get(file);
+      if (owner !== undefined) {
+        hit = { file, withSlice: owner };
+        break;
+      }
+    }
+    if (hit === null) {
+      placedAt = w;
+      break;
+    }
+    // Remember the FIRST collision (earliest wave) for the reason string.
+    if (collision === null) {
+      collision = { file: hit.file, withSlice: hit.withSlice, waveIndex: w };
+    }
   }
+  return { placedAt, collision };
+}
+
+export function planFileOverlapWaves(slices: readonly SliceFileDescriptor[]): FileOverlapWavePlan {
+  const { ordered, duplicateIds } = collectOrderedSlices(slices);
   const waves: WaveState[] = [];
 
   for (const slice of ordered) {
-    // First wave whose file set is disjoint from this slice's.
-    let placedAt = -1;
-    let collision: { file: string; withSlice: string; waveIndex: number } | null = null;
-    for (let w = 0; w < waves.length; w += 1) {
-      const wave = waves[w];
-      if (wave === undefined) continue;
-      let hit: { file: string; withSlice: string } | null = null;
-      for (const file of slice.files) {
-        const owner = wave.owner.get(file);
-        if (owner !== undefined) {
-          hit = { file, withSlice: owner };
-          break;
-        }
-      }
-      if (hit === null) {
-        placedAt = w;
-        break;
-      }
-      // Remember the FIRST collision (earliest wave) for the reason string.
-      if (collision === null) {
-        collision = { file: hit.file, withSlice: hit.withSlice, waveIndex: w };
-      }
-    }
-    if (placedAt === -1) {
-      placedAt = waves.length;
+    const { placedAt: foundAt, collision } = findPlacement(waves, slice);
+    const placedAt = foundAt === -1 ? waves.length : foundAt;
+    if (foundAt === -1) {
       waves.push({ slices: [], files: new Set(), owner: new Map(), deferred: [] });
     }
     const target = waves[placedAt];

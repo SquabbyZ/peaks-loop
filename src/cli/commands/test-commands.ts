@@ -98,6 +98,7 @@ export function runRunner(
 }
 
 export function registerTestCommands(program: Command, _io: ProgramIO): void {
+  void _io;
   program
     .command('test')
     .description(

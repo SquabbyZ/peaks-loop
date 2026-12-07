@@ -37,6 +37,138 @@ export const SHARED_CHANNEL_SOFT_VALUE_WARN = 1024; // 1KB soft warning
 export const SHARED_CHANNEL_MAX_FILE_BYTES = 1024 * 1024; // 1MB LRU cap
 export const SHARED_CHANNEL_TTL_DAYS = 30; // 30-day TTL on orphan channels
 
+interface WriteSharedEntryOptions {
+  projectRoot: string;
+  sid: string;
+  rid: string;
+  batchId: string;
+  key: string;
+  from: string;
+  value: Record<string, unknown>;
+}
+
+/** Evict oldest entries until the serialized channel fits the file cap. */
+function shrinkChannelToFit(
+  projectedChannel: SharedChannel,
+  protectedKey: string
+): { channel: SharedChannel; evicted: number } {
+  const sortedKeys = Object.keys(projectedChannel.entries).sort((a, b) => {
+    const ea = projectedChannel.entries[a];
+    const eb = projectedChannel.entries[b];
+    if (!ea || !eb) return 0;
+    return ea.at.localeCompare(eb.at);
+  });
+  let working: SharedChannel = projectedChannel;
+  let evicted = 0;
+  while (JSON.stringify(working).length > SHARED_CHANNEL_MAX_FILE_BYTES && sortedKeys.length > 0) {
+    const oldestKey = sortedKeys.shift() as string;
+    if (oldestKey === protectedKey) {
+      // Don't evict the entry we just wrote.
+      break;
+    }
+    const nextEntries: Record<string, SharedChannelEntry> = {};
+    for (const [k, v] of Object.entries(working.entries)) {
+      if (k !== oldestKey) {
+        nextEntries[k] = v;
+      }
+    }
+    working = { ...working, entries: nextEntries };
+    evicted += 1;
+  }
+  return { channel: working, evicted };
+}
+
+function buildProjectedChannel(
+  channel: SharedChannel,
+  opts: WriteSharedEntryOptions,
+  valueSize: number
+): { entry: SharedChannelEntry; projected: SharedChannel } {
+  const entry: SharedChannelEntry = {
+    version: 1,
+    at: new Date().toISOString(),
+    from: opts.from,
+    key: opts.key,
+    value: Object.freeze({ ...opts.value }),
+    valueSize
+  };
+  return {
+    entry,
+    projected: {
+      ...channel,
+      updatedAt: entry.at,
+      entries: { ...channel.entries, [opts.key]: entry }
+    }
+  };
+}
+
+/** Write the channel; returns a WRITE_ERROR result on failure, null on success. */
+function writeChannelFailure(
+  channelFile: string,
+  channel: SharedChannel,
+  prefix: string
+): WriteSharedEntryResult | null {
+  try {
+    writeAtomic(channelFile, channel);
+    return null;
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'WRITE_ERROR',
+      message: `${prefix}: ${(err as Error).message}`
+    };
+  }
+}
+
+function writeUnderLock(
+  channelFile: string,
+  opts: WriteSharedEntryOptions,
+  valueSize: number,
+  softWarning: boolean
+): WriteSharedEntryResult {
+  let channel: SharedChannel;
+  try {
+    channel = readChannelOrEmpty(channelFile, opts.batchId);
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'WRITE_ERROR',
+      message: `failed to read existing channel: ${(err as Error).message}`
+    };
+  }
+
+  const lastWriteWins = Object.prototype.hasOwnProperty.call(channel.entries, opts.key);
+  const { entry, projected } = buildProjectedChannel(channel, opts, valueSize);
+  const projectedSize = JSON.stringify(projected).length;
+  if (projectedSize > SHARED_CHANNEL_MAX_FILE_BYTES) {
+    const { channel: working } = shrinkChannelToFit(projected, opts.key);
+    const failure = writeChannelFailure(
+      channelFile,
+      working,
+      'failed to write channel after LRU eviction'
+    );
+    if (failure) return failure;
+    return {
+      ok: true,
+      entry,
+      channelSize: JSON.stringify(working).length,
+      lastWriteWins,
+      softWarning
+    };
+  }
+
+  const failure = writeChannelFailure(channelFile, projected, 'failed to write channel');
+  if (failure) return failure;
+  // lruEvicted is 0 here; expose the count through the size of the
+  // returned channel for caller diagnostics.
+  return {
+    ok: true,
+    entry,
+    channelSize: projectedSize,
+    lastWriteWins,
+    softWarning
+  };
+}
+
 /**
  * Write a shared entry to the per-batch channel file. Atomic-write
  * (tmp + rename). Returns the new entry + channel size + last-write-wins
@@ -45,15 +177,7 @@ export const SHARED_CHANNEL_TTL_DAYS = 30; // 30-day TTL on orphan channels
  * RL-25 size limit: `value ≥ 64KB` is hard-rejected with `VALUE_TOO_LARGE`.
  * `value > 1KB and < 64KB` is a soft warning (returned in the result).
  */
-export function writeSharedEntry(opts: {
-  projectRoot: string;
-  sid: string;
-  rid: string;
-  batchId: string;
-  key: string;
-  from: string;
-  value: Record<string, unknown>;
-}): WriteSharedEntryResult {
+export function writeSharedEntry(opts: WriteSharedEntryOptions): WriteSharedEntryResult {
   if (typeof opts.key !== 'string' || opts.key.length === 0) {
     return { ok: false, code: 'INVALID_BATCH_ID', message: 'key must be non-empty' };
   }
@@ -81,106 +205,13 @@ export function writeSharedEntry(opts: {
   const channelFile = sharedChannelPath(opts.projectRoot, opts.sid, opts.rid, opts.batchId);
   assertSafeSharedChannelPath(channelFile, opts.projectRoot);
 
-  // is wrapped in withFileLockSync to prevent lost updates from two
+  // Wrapped in withFileLockSync to prevent lost updates from two
   // concurrent `peaks sub-agent share` calls landing on the same batch.
   // Without the lock, the second writer's read sees a stale channel,
   // and its renameSync silently overwrites the first writer's entry.
-  return withFileLockSync(channelFile, () => {
-    let channel: SharedChannel;
-    try {
-      channel = readChannelOrEmpty(channelFile, opts.batchId);
-    } catch (err) {
-      return {
-        ok: false,
-        code: 'WRITE_ERROR',
-        message: `failed to read existing channel: ${(err as Error).message}`
-      };
-    }
-
-    const lastWriteWins = Object.prototype.hasOwnProperty.call(channel.entries, opts.key);
-
-    // LRU eviction: if writing would push the file over the 1MB cap,
-    // evict oldest entries until the new write fits.
-    const entry: SharedChannelEntry = {
-      version: 1,
-      at: new Date().toISOString(),
-      from: opts.from,
-      key: opts.key,
-      value: Object.freeze({ ...opts.value }),
-      valueSize
-    };
-    const projectedChannel: SharedChannel = {
-      ...channel,
-      updatedAt: entry.at,
-      entries: { ...channel.entries, [opts.key]: entry }
-    };
-    const projectedSize = JSON.stringify(projectedChannel).length;
-    let lruEvicted = 0;
-    if (projectedSize > SHARED_CHANNEL_MAX_FILE_BYTES) {
-      const sortedKeys = Object.keys(projectedChannel.entries).sort((a, b) => {
-        const ea = projectedChannel.entries[a];
-        const eb = projectedChannel.entries[b];
-        if (!ea || !eb) return 0;
-        return ea.at.localeCompare(eb.at);
-      });
-      let working: SharedChannel = projectedChannel;
-      while (
-        JSON.stringify(working).length > SHARED_CHANNEL_MAX_FILE_BYTES &&
-        sortedKeys.length > 0
-      ) {
-        const oldestKey = sortedKeys.shift() as string;
-        if (oldestKey === opts.key) {
-          // Don't evict the entry we just wrote.
-          break;
-        }
-        const nextEntries: Record<string, SharedChannelEntry> = {};
-        for (const [k, v] of Object.entries(working.entries)) {
-          if (k !== oldestKey) {
-            nextEntries[k] = v;
-          }
-        }
-        working = { ...working, entries: nextEntries };
-        lruEvicted += 1;
-      }
-      try {
-        writeAtomic(channelFile, working);
-      } catch (err) {
-        return {
-          ok: false,
-          code: 'WRITE_ERROR',
-          message: `failed to write channel after LRU eviction: ${(err as Error).message}`
-        };
-      }
-      return {
-        ok: true,
-        entry,
-        channelSize: JSON.stringify(working).length,
-        lastWriteWins,
-        softWarning
-      };
-    }
-
-    try {
-      writeAtomic(channelFile, projectedChannel);
-    } catch (err) {
-      return {
-        ok: false,
-        code: 'WRITE_ERROR',
-        message: `failed to write channel: ${(err as Error).message}`
-      };
-    }
-    // lruEvicted is 0 here; expose the count through the size of the
-    // returned channel for caller diagnostics.
-    void lruEvicted;
-
-    return {
-      ok: true,
-      entry,
-      channelSize: projectedSize,
-      lastWriteWins,
-      softWarning
-    };
-  });
+  return withFileLockSync(channelFile, () =>
+    writeUnderLock(channelFile, opts, valueSize, softWarning)
+  );
 }
 
 /**

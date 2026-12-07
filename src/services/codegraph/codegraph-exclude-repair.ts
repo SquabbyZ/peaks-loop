@@ -71,12 +71,6 @@
 //     position; only `exclude` changes.
 
 import {
-  readCodegraphProjectInputs,
-  reconcileCodegraphExclude
-} from './codegraph-exclude-reconciler.js';
-import { upstreamSupportsPath } from './codegraph-index-integrity.js';
-import { resolveCodegraphConfigSource } from './codegraph-project-config.js';
-import {
   createCodegraphInvocation,
   executeCodegraphInvocation,
   type CodegraphProcessRunner
@@ -93,6 +87,15 @@ import type {
   CodegraphExcludeRepairOptions,
   CodegraphExcludeRepairReport
 } from './codegraph-exclude-repair-types.js';
+import {
+  configPathOf,
+  describeRepair,
+  emptyRepairReport,
+  errorMessage,
+  reconcileProjectInputs,
+  unchangedRepairReport,
+  type RepairBase
+} from './codegraph-exclude-repair-reports.js';
 
 // ─────────────────────────────────────────────────────────────────────
 // Public surface, unchanged
@@ -107,32 +110,6 @@ export type { CodegraphExcludeRepairOptions, CodegraphExcludeRepairReport };
 // ─────────────────────────────────────────────────────────────────────
 // Reconcile → repair → reindex, as one never-throwing step
 // ─────────────────────────────────────────────────────────────────────
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-// The config this seam reads and writes is the one the installed upstream
-// consults, so the path comes from that one resolver rather than being spelled
-// here — see `codegraph-project-config.ts`. Called on failure paths too, which
-// is safe: resolving is a probe, not a read, so it names the file even when
-// opening it is what failed.
-function configPathOf(projectRoot: string): string {
-  return resolveCodegraphConfigSource(projectRoot).configPath;
-}
-
-function emptyRepairReport(warning: string): CodegraphExcludeRepairReport {
-  return {
-    applied: false,
-    rulesRemoved: [],
-    filesRecovered: 0,
-    configPath: '',
-    backupPath: null,
-    reindexed: false,
-    forcedRebuild: false,
-    warning
-  };
-}
 
 /**
  * Reconcile `projectRoot`'s config against its tracked files — drop the
@@ -155,44 +132,73 @@ function emptyRepairReport(warning: string): CodegraphExcludeRepairReport {
  * command it is attached to — including the fail-soft preflight and
  * the never-throwing `refreshCodegraphAfterSlice`.
  */
+/**
+ * The follow-up `codegraph index` after a repair. Never throws: every failure
+ * becomes the report's `warning` field.
+ */
+async function reindexAfterRepair(
+  projectRoot: string,
+  forcedRebuild: boolean,
+  base: RepairBase,
+  repairedSummary: string,
+  runner?: CodegraphProcessRunner
+): Promise<CodegraphExcludeRepairReport> {
+  try {
+    const result = await executeCodegraphInvocation(
+      createCodegraphInvocation({
+        subcommand: 'index',
+        project: projectRoot,
+        quiet: true,
+        ...(forcedRebuild ? { force: true } : {})
+      }),
+      runner
+    );
+
+    if (result.exitCode !== 0) {
+      // `forcedRebuild` reports what WAS ATTEMPTED, not what completed:
+      // upstream's `index --force` runs `cg.clear()` BEFORE `indexAll()`, so
+      // a forced run that failed has already deleted the rows. Hardcoding
+      // `false` here (as this did) made the envelope unable to distinguish
+      // "no forced purge ever ran" from "the forced purge ran and the
+      // rebuild then failed" — the one case where a JSON consumer most needs
+      // to know. `reindexed: false` carries "did not complete".
+      return {
+        ...base,
+        reindexed: false,
+        forcedRebuild,
+        warning: `codegraph config repaired (${repairedSummary}) but the follow-up index failed (exit ${String(result.exitCode)}); run \`peaks codegraph index --project <root>\`.`
+      };
+    }
+
+    return { ...base, reindexed: true, forcedRebuild, warning: null };
+  } catch (error) {
+    // Same reasoning as the non-zero exit above: the invocation may have
+    // reached upstream's `clear()` before the failure.
+    return {
+      ...base,
+      reindexed: false,
+      forcedRebuild,
+      warning: `codegraph config repaired (${repairedSummary}) but the follow-up index could not run: ${errorMessage(error)}`
+    };
+  }
+}
+
 export async function repairCodegraphExcludeFromProject(
   projectRoot: string,
   runner?: CodegraphProcessRunner,
   options: CodegraphExcludeRepairOptions = {}
 ): Promise<CodegraphExcludeRepairReport> {
   const forcedRebuild = options.reindex === 'force';
-  let trackedFiles;
-  let config;
-  try {
-    // Read once, in the one place that owns the readers. The config this
-    // returns is the one the installed upstream consults, and `exclude` is
-    // reconciled against the on-disk list exactly as upstream would apply it.
-    ({ trackedFiles, config } = readCodegraphProjectInputs(projectRoot));
-  } catch (error) {
-    return emptyRepairReport(`codegraph exclude reconcile skipped: ${errorMessage(error)}`);
-  }
 
-  const reconcile = reconcileCodegraphExclude({
-    trackedFiles,
-    include: config.include,
-    exclude: config.exclude,
-    admissionModel: config.model,
-    // Same oracle as the index axis — see `excludeCandidates`.
-    supportsPath: upstreamSupportsPath
-  });
+  const reconciled = reconcileProjectInputs(projectRoot);
+  if (!reconciled.ok) {
+    return emptyRepairReport(reconciled.warning);
+  }
+  const reconcile = reconciled.reconcile;
 
   const nothingToRepair = reconcile.rulesToRemove.length === 0;
 
-  const unchanged = {
-    applied: false,
-    rulesRemoved: [],
-    filesRecovered: 0,
-    configPath: configPathOf(projectRoot),
-    backupPath: null,
-    reindexed: false,
-    forcedRebuild: false,
-    warning: null
-  };
+  const unchanged = unchangedRepairReport(projectRoot);
 
   // Nothing to write AND no rebuild was asked for: the config bytes and
   // their mtime are untouched, and no upstream process is spawned.
@@ -245,54 +251,5 @@ export async function repairCodegraphExcludeFromProject(
   // The recovered files are on disk but not in the index yet, and (under
   // `'force'`) rows for files that are gone may still be in it. Rebuild now
   // — that is the whole point of repairing.
-  const repairedSummary = describeRepair(outcome);
-  try {
-    const result = await executeCodegraphInvocation(
-      createCodegraphInvocation({
-        subcommand: 'index',
-        project: projectRoot,
-        quiet: true,
-        ...(forcedRebuild ? { force: true } : {})
-      }),
-      runner
-    );
-
-    if (result.exitCode !== 0) {
-      // `forcedRebuild` reports what WAS ATTEMPTED, not what completed:
-      // upstream's `index --force` runs `cg.clear()` BEFORE `indexAll()`, so
-      // a forced run that failed has already deleted the rows. Hardcoding
-      // `false` here (as this did) made the envelope unable to distinguish
-      // "no forced purge ever ran" from "the forced purge ran and the
-      // rebuild then failed" — the one case where a JSON consumer most needs
-      // to know. `reindexed: false` carries "did not complete".
-      return {
-        ...base,
-        reindexed: false,
-        forcedRebuild,
-        warning: `codegraph config repaired (${repairedSummary}) but the follow-up index failed (exit ${String(result.exitCode)}); run \`peaks codegraph index --project <root>\`.`
-      };
-    }
-
-    return { ...base, reindexed: true, forcedRebuild, warning: null };
-  } catch (error) {
-    // Same reasoning as the non-zero exit above: the invocation may have
-    // reached upstream's `clear()` before the failure.
-    return {
-      ...base,
-      reindexed: false,
-      forcedRebuild,
-      warning: `codegraph config repaired (${repairedSummary}) but the follow-up index could not run: ${errorMessage(error)}`
-    };
-  }
-}
-
-// "2 exclude rule(s) removed" — the trailing half of every degraded-path
-// warning above. Written once so the four warnings cannot drift from each
-// other.
-function describeRepair(outcome: CodegraphConfigRepairOutcome | null): string {
-  if (outcome === null || !outcome.applied) {
-    return 'nothing written';
-  }
-
-  return `${outcome.removedRules.length} exclude rule(s) removed`;
+  return reindexAfterRepair(projectRoot, forcedRebuild, base, describeRepair(outcome), runner);
 }

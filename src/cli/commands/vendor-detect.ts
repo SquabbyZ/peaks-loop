@@ -8,6 +8,7 @@ import { ok } from 'peaks-loop-shared/result';
 import { defaultRegistry } from 'peaks-loop-internal-runtime';
 
 export async function vendorDetect(opts: { json: boolean }) {
+  void opts;
   const reg = defaultRegistry();
   const list = reg.list();
   const installed: string[] = [];

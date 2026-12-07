@@ -67,6 +67,29 @@ function terminateCodegraphProcess(childProcess: ChildProcess): void {
   }
 }
 
+/**
+ * Append one output chunk, enforcing the byte limit. On overflow the child is
+ * terminated and the promise rejected with a real `Error`; returns the running
+ * byte count (unchanged on overflow).
+ */
+function appendChunkOrFail(
+  childProcess: ChildProcess,
+  chunks: Buffer[],
+  currentSize: number,
+  chunk: Buffer,
+  reject: (reason: Error) => void
+): number {
+  try {
+    const nextSize = assertOutputLimit(currentSize, chunk.length);
+    chunks.push(chunk);
+    return nextSize;
+  } catch (error) {
+    terminateCodegraphProcess(childProcess);
+    reject(error instanceof Error ? error : new Error(String(error)));
+    return currentSize;
+  }
+}
+
 export function defaultCodegraphProcessRunner(
   invocation: CodegraphInvocation
 ): Promise<CodegraphExecutionResult> {
@@ -88,23 +111,11 @@ export function defaultCodegraphProcessRunner(
     let stderrSize = 0;
 
     childProcess.stdout.on('data', (chunk: Buffer) => {
-      try {
-        stdoutSize = assertOutputLimit(stdoutSize, chunk.length);
-        stdoutChunks.push(chunk);
-      } catch (error) {
-        terminateCodegraphProcess(childProcess);
-        reject(error);
-      }
+      stdoutSize = appendChunkOrFail(childProcess, stdoutChunks, stdoutSize, chunk, reject);
     });
 
     childProcess.stderr.on('data', (chunk: Buffer) => {
-      try {
-        stderrSize = assertOutputLimit(stderrSize, chunk.length);
-        stderrChunks.push(chunk);
-      } catch (error) {
-        terminateCodegraphProcess(childProcess);
-        reject(error);
-      }
+      stderrSize = appendChunkOrFail(childProcess, stderrChunks, stderrSize, chunk, reject);
     });
 
     childProcess.on('error', (error) => {

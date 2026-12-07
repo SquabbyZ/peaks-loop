@@ -31,7 +31,8 @@ import {
   missingSourceFiles,
   pass,
   probe,
-  requireBaselineRow
+  requireBaselineRow,
+  type Probe
 } from './_shared.js';
 
 const NOW = 1_700_000_000_000;
@@ -46,6 +47,113 @@ const DRAFT: WorktreeLeaseDraft = {
   expiresAt: NOW + 60_000,
   purpose: 'J12 guard probe'
 };
+
+type Lease = ReturnType<typeof finalizeLease>;
+
+interface LeaseLifecycle {
+  lease: Lease;
+  onceReleased: Lease;
+  twiceReleased: Lease;
+  consumed: Lease;
+  consumedTwice: Lease;
+  renewed: Lease;
+}
+
+function exerciseLeaseLifecycle(): LeaseLifecycle {
+  const lease = finalizeLease(DRAFT);
+  const onceReleased = markReleased(lease);
+  const twiceReleased = markReleased(onceReleased);
+  const consumed = recordConsumption(lease, 'batch-1');
+  const consumedTwice = recordConsumption(consumed, 'batch-1');
+  const renewed = renewLease(onceReleased, NOW + 120_000);
+  return { lease, onceReleased, twiceReleased, consumed, consumedTwice, renewed };
+}
+
+interface LeaseStoreProbes {
+  missingStore: ReturnType<typeof listLeasesSync>;
+  listed: ReturnType<typeof listLeasesSync>;
+}
+
+function exerciseLeaseStore(root: string, lease: Lease): LeaseStoreProbes {
+  const storeDir = leaseStoreDir(root);
+  const missingStore = listLeasesSync(storeDir, {
+    readdir: readdirSync,
+    readFile: (p) => readFileSync(p, 'utf8'),
+    existsSync
+  });
+  mkdirSync(storeDir, { recursive: true });
+  writeFileSync(leaseFilePath(root, lease.leaseId), serializeLease(lease));
+  const listed = listLeasesSync(storeDir, {
+    readdir: readdirSync,
+    readFile: (p) => readFileSync(p, 'utf8'),
+    existsSync
+  });
+  return { missingStore, listed };
+}
+
+function buildLifecycleProbes(
+  sourceFileCount: number,
+  missingCount: number,
+  lifecycle: LeaseLifecycle,
+  store: LeaseStoreProbes,
+  projectRoot: string
+): ReadonlyArray<Probe> {
+  const { lease, onceReleased, twiceReleased, consumed, consumedTwice, renewed } = lifecycle;
+  return [
+    probe(missingCount === 0, `baseline sourceFiles present (${sourceFileCount})`),
+    probe(
+      lease.status === 'active' && lease.consumedBySubAgents.length === 0,
+      'a fresh lease is active with no consumers'
+    ),
+    probe(
+      leaseStoreDir(projectRoot).replace(/\\/g, '/').endsWith('/worktree-leases'),
+      `leases live under the session worktree-leases dir (${leaseStoreDir(projectRoot)})`
+    ),
+    probe(
+      store.missingStore.kind === 'store-missing',
+      'an absent lease store is reported, not invented'
+    ),
+    probe(
+      store.listed.kind === 'ok' && store.listed.leases.length === 1,
+      `a persisted lease is listed back (${store.listed.kind === 'ok' ? String(store.listed.leases.length) : store.listed.kind})`
+    ),
+    probe(
+      JSON.stringify(deserializeLease(serializeLease(lease))) === JSON.stringify(lease),
+      'serialize/deserialize round-trips the lease'
+    ),
+    probe(onceReleased.status === 'released', 'release moves the lease to released'),
+    probe(
+      JSON.stringify(twiceReleased) === JSON.stringify(onceReleased),
+      'a duplicate release is a no-op'
+    ),
+    probe(
+      JSON.stringify(consumedTwice) === JSON.stringify(consumed) &&
+        consumed.consumedBySubAgents.length === 1,
+      'a duplicate consumption is not appended twice'
+    ),
+    probe(
+      renewed.status === 'active' && renewed.expiresAt === NOW + 120_000,
+      'renew extends expiry and returns the lease to active'
+    )
+  ];
+}
+
+function buildGcProbes(lifecycle: LeaseLifecycle): ReadonlyArray<Probe> {
+  const { lease, onceReleased } = lifecycle;
+  return [
+    probe(isLeaseActive(lease, NOW), 'an unexpired active lease is in flight'),
+    probe(!isLeaseGcEligible(lease, NOW), 'gc is NOT eligible for an in-flight lease'),
+    probe(isLeaseGcEligible(onceReleased, NOW), 'a released lease is gc-eligible'),
+    probe(
+      isLeaseGcEligible(finalizeLease({ ...DRAFT, expiresAt: NOW - 1 }), NOW),
+      'an expired lease is gc-eligible'
+    ),
+    probe(
+      ttlForRole('rd') > 0 && ttlForRole('no-such-role') === ttlForRole('rd'),
+      'unknown roles fall back to the rd TTL'
+    )
+  ];
+}
 
 /**
  * Behavioural probe of the lease lifecycle.
@@ -63,76 +171,14 @@ export async function runJ12Contract(ctx: GuardContext): Promise<GuardRunResult>
   const row = requireBaselineRow(ctx);
   const missing = missingSourceFiles(ctx, row);
 
-  const lease = finalizeLease(DRAFT);
-  const onceReleased = markReleased(lease);
-  const twiceReleased = markReleased(onceReleased);
-  const consumed = recordConsumption(lease, 'batch-1');
-  const consumedTwice = recordConsumption(consumed, 'batch-1');
-  const renewed = renewLease(onceReleased, NOW + 120_000);
+  const lifecycle = exerciseLeaseLifecycle();
 
   const root = mkdtempSync(join(tmpdir(), 'cbl-J12-'));
   try {
-    const storeDir = leaseStoreDir(root);
-    const missingStore = listLeasesSync(storeDir, {
-      readdir: readdirSync,
-      readFile: (p) => readFileSync(p, 'utf8'),
-      existsSync
-    });
-    mkdirSync(storeDir, { recursive: true });
-    writeFileSync(leaseFilePath(root, lease.leaseId), serializeLease(lease));
-    const listed = listLeasesSync(storeDir, {
-      readdir: readdirSync,
-      readFile: (p) => readFileSync(p, 'utf8'),
-      existsSync
-    });
-
+    const store = exerciseLeaseStore(root, lifecycle.lease);
     const result = combineProbes([
-      probe(missing.length === 0, `baseline sourceFiles present (${row.sourceFiles.length})`),
-      probe(
-        lease.status === 'active' && lease.consumedBySubAgents.length === 0,
-        'a fresh lease is active with no consumers'
-      ),
-      probe(
-        leaseStoreDir(root).replace(/\\/g, '/').endsWith('/worktree-leases'),
-        `leases live under the session worktree-leases dir (${leaseStoreDir(root)})`
-      ),
-      probe(
-        missingStore.kind === 'store-missing',
-        'an absent lease store is reported, not invented'
-      ),
-      probe(
-        listed.kind === 'ok' && listed.leases.length === 1,
-        `a persisted lease is listed back (${listed.kind === 'ok' ? String(listed.leases.length) : listed.kind})`
-      ),
-      probe(
-        JSON.stringify(deserializeLease(serializeLease(lease))) === JSON.stringify(lease),
-        'serialize/deserialize round-trips the lease'
-      ),
-      probe(onceReleased.status === 'released', 'release moves the lease to released'),
-      probe(
-        JSON.stringify(twiceReleased) === JSON.stringify(onceReleased),
-        'a duplicate release is a no-op'
-      ),
-      probe(
-        JSON.stringify(consumedTwice) === JSON.stringify(consumed) &&
-          consumed.consumedBySubAgents.length === 1,
-        'a duplicate consumption is not appended twice'
-      ),
-      probe(
-        renewed.status === 'active' && renewed.expiresAt === NOW + 120_000,
-        'renew extends expiry and returns the lease to active'
-      ),
-      probe(isLeaseActive(lease, NOW), 'an unexpired active lease is in flight'),
-      probe(!isLeaseGcEligible(lease, NOW), 'gc is NOT eligible for an in-flight lease'),
-      probe(isLeaseGcEligible(onceReleased, NOW), 'a released lease is gc-eligible'),
-      probe(
-        isLeaseGcEligible(finalizeLease({ ...DRAFT, expiresAt: NOW - 1 }), NOW),
-        'an expired lease is gc-eligible'
-      ),
-      probe(
-        ttlForRole('rd') > 0 && ttlForRole('no-such-role') === ttlForRole('rd'),
-        'unknown roles fall back to the rd TTL'
-      )
+      ...buildLifecycleProbes(row.sourceFiles.length, missing.length, lifecycle, store, root),
+      ...buildGcProbes(lifecycle)
     ]);
 
     const artifact =

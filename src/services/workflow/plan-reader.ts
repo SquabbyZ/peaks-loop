@@ -142,6 +142,18 @@ function assertContained(args: {
   return { ok: true, real };
 }
 
+/** The `missing` data payload shared by every refusal / empty answer. */
+function missingData(type: ReadPlanArgs['type'], path: string): ReadPlanData {
+  return {
+    type,
+    exists: false,
+    path,
+    hash: null,
+    refreshedAt: null,
+    source: 'missing'
+  };
+}
+
 export function readPlan(args: ReadPlanArgs): ResultEnvelope<ReadPlanData> {
   // filesystem call. The CLI also validates, but the service is the
   // authoritative gate — every caller (CLI, skill, integration test)
@@ -151,14 +163,7 @@ export function readPlan(args: ReadPlanArgs): ResultEnvelope<ReadPlanData> {
       'workflow.plan.read',
       'INVALID_SESSION_ID',
       'session id must match YYYY-MM-DD-slug pattern',
-      {
-        type: args.type,
-        exists: false,
-        path: '',
-        hash: null,
-        refreshedAt: null,
-        source: 'missing'
-      } satisfies ReadPlanData
+      missingData(args.type, '')
     );
   }
   const canonical = canonicalPath({
@@ -172,14 +177,12 @@ export function readPlan(args: ReadPlanArgs): ResultEnvelope<ReadPlanData> {
       path: canonical
     });
     if (!guard.ok) {
-      return fail('workflow.plan.read', guard.code, guard.message, {
-        type: args.type,
-        exists: false,
-        path: canonical,
-        hash: null,
-        refreshedAt: null,
-        source: 'missing'
-      } satisfies ReadPlanData);
+      return fail(
+        'workflow.plan.read',
+        guard.code,
+        guard.message,
+        missingData(args.type, canonical)
+      );
     }
     return ok(
       'workflow.plan.read',
@@ -194,23 +197,9 @@ export function readPlan(args: ReadPlanArgs): ResultEnvelope<ReadPlanData> {
       path: legacy
     });
     if (!guard.ok) {
-      return fail('workflow.plan.read', guard.code, guard.message, {
-        type: args.type,
-        exists: false,
-        path: legacy,
-        hash: null,
-        refreshedAt: null,
-        source: 'missing'
-      } satisfies ReadPlanData);
+      return fail('workflow.plan.read', guard.code, guard.message, missingData(args.type, legacy));
     }
     return ok('workflow.plan.read', buildData({ type: args.type, path: legacy, source: 'legacy' }));
   }
-  return ok('workflow.plan.read', {
-    type: args.type,
-    exists: false,
-    path: canonical,
-    hash: null,
-    refreshedAt: null,
-    source: 'missing'
-  } satisfies ReadPlanData);
+  return ok('workflow.plan.read', missingData(args.type, canonical));
 }

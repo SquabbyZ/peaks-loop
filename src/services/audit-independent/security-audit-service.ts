@@ -46,79 +46,21 @@ import {
 } from './judged-declaration.js';
 import { buildJudgedDeclarationFor } from './judged-declaration-build.js';
 
-/**
- * 5-state detection result. Mirrors `detectEcc` in `services/code-review/ecc-bridge.ts`.
- *
- *   - `ready`              — handoff + template + project all present
- *   - `handoff-missing`    — this slice's `.peaks/_runtime/<sid>/prd/handoff-<rid>.md`
- *   - `template-missing`   — `.peaks/project-scan/security-template.md` absent
- *   - `dispatch-failed`    — parent LLM threw before returning the audit envelope
- *   - `envelope-malformed` — parent LLM returned a value that fails `isSecurityAuditEnvelope`
- */
-export type SecurityAuditDetectState =
-  | 'ready'
-  | 'handoff-missing'
-  | 'template-missing'
-  | 'dispatch-failed'
-  | 'envelope-malformed'
-  | 'declaration-missing';
+import type {
+  SecurityAuditDetectResult,
+  SecurityAuditEnvelope,
+  SecurityAuditVerdict
+} from './security-audit-types.js';
+import { isSecurityAuditEnvelope } from './security-audit-validate.js';
 
-export interface SecurityAuditDetectResult {
-  readonly state: SecurityAuditDetectState;
-  readonly handoffPresent: boolean;
-  readonly templatePresent: boolean;
-  readonly warnings: readonly string[];
-  readonly nextActions: readonly string[];
-}
-
-export type SecurityAuditVerdict = 'pass' | 'warn' | 'block';
-
-export interface SecurityAuditViolation {
-  readonly dimension: string;
-  readonly severity: 'CRITICAL' | 'HIGH' | 'MED' | 'LOW';
-  readonly file: string;
-  readonly line: number;
-  readonly hint: string;
-}
-
-export interface SecurityAuditEnvelope {
-  readonly verdict: SecurityAuditVerdict;
-  readonly violations: ReadonlyArray<SecurityAuditViolation>;
-  readonly summary: string;
-}
-
-/**
- * Validate a raw value as a SecurityAuditEnvelope. Mirrors the
- * `isEccEnvelope` strict-shape pattern.
- */
-export function isSecurityAuditEnvelope(value: unknown): value is SecurityAuditEnvelope {
-  if (value === null || typeof value !== 'object') return false;
-  const obj = value as Record<string, unknown>;
-  if (typeof obj.verdict !== 'string') return false;
-  if (obj.verdict !== 'pass' && obj.verdict !== 'warn' && obj.verdict !== 'block') {
-    return false;
-  }
-  if (!Array.isArray(obj.violations)) return false;
-  if (typeof obj.summary !== 'string') return false;
-  for (const v of obj.violations) {
-    if (v === null || typeof v !== 'object') return false;
-    const vo = v as Record<string, unknown>;
-    if (typeof vo.dimension !== 'string') return false;
-    if (typeof vo.severity !== 'string') return false;
-    if (
-      vo.severity !== 'CRITICAL' &&
-      vo.severity !== 'HIGH' &&
-      vo.severity !== 'MED' &&
-      vo.severity !== 'LOW'
-    ) {
-      return false;
-    }
-    if (typeof vo.file !== 'string') return false;
-    if (typeof vo.line !== 'number' || !Number.isFinite(vo.line)) return false;
-    if (typeof vo.hint !== 'string') return false;
-  }
-  return true;
-}
+export type {
+  SecurityAuditDetectState,
+  SecurityAuditDetectResult,
+  SecurityAuditVerdict,
+  SecurityAuditViolation,
+  SecurityAuditEnvelope
+} from './security-audit-types.js';
+export { isSecurityAuditEnvelope } from './security-audit-validate.js';
 
 /**
  * 5-state detector. The parent skill inspects the state and either
@@ -173,46 +115,15 @@ export function detectSecurityAudit(input: {
   }
 
   if (!templatePresent) {
-    return {
-      state: 'template-missing',
-      handoffPresent: true,
-      templatePresent: false,
-      warnings: [`security-template.md not found at ${templatePath}`],
-      nextActions: [
-        'Run peaks project template init to bootstrap the 3 audit templates (security-template, perf-template, audit-output-schema).',
-        'Until the template exists, peaks-security-audit cannot start (gate fail).'
-      ]
-    };
+    return templateMissingResult(templatePath);
   }
 
   if (input.dispatchError !== undefined) {
-    return {
-      state: 'dispatch-failed',
-      handoffPresent: true,
-      templatePresent: true,
-      warnings: [
-        `Audit dispatch failed: ${input.dispatchError instanceof Error ? input.dispatchError.message : String(input.dispatchError)}`
-      ],
-      nextActions: [
-        'Inspect the audit prompt template for the failure cause.',
-        'peaks-security-audit falls back to inline LLM review (degradation note: security-audit-dispatch-failed).'
-      ]
-    };
+    return dispatchFailedResult(input.dispatchError);
   }
 
   if (input.envelope !== undefined && !isSecurityAuditEnvelope(input.envelope)) {
-    return {
-      state: 'envelope-malformed',
-      handoffPresent: true,
-      templatePresent: true,
-      warnings: [
-        'Security-audit returned a value that failed envelope validation (expected { verdict, violations, summary }).'
-      ],
-      nextActions: [
-        'Verify the security-audit skill prompt matches PRD AC-2.x output shape.',
-        'If the envelope shape is intentionally different, file a bug at the peaks-loop repo.'
-      ]
-    };
+    return envelopeMalformedResult();
   }
 
   return {
@@ -222,6 +133,59 @@ export function detectSecurityAudit(input: {
     warnings,
     nextActions
   };
+}
+
+function templateMissingResult(templatePath: string): SecurityAuditDetectResult {
+  return {
+    state: 'template-missing',
+    handoffPresent: true,
+    templatePresent: false,
+    warnings: [`security-template.md not found at ${templatePath}`],
+    nextActions: [
+      'Run peaks project template init to bootstrap the 3 audit templates (security-template, perf-template, audit-output-schema).',
+      'Until the template exists, peaks-security-audit cannot start (gate fail).'
+    ]
+  };
+}
+
+function dispatchFailedResult(dispatchError: unknown): SecurityAuditDetectResult {
+  return {
+    state: 'dispatch-failed',
+    handoffPresent: true,
+    templatePresent: true,
+    warnings: [`Audit dispatch failed: ${formatDispatchError(dispatchError)}`],
+    nextActions: [
+      'Inspect the audit prompt template for the failure cause.',
+      'peaks-security-audit falls back to inline LLM review (degradation note: security-audit-dispatch-failed).'
+    ]
+  };
+}
+
+function envelopeMalformedResult(): SecurityAuditDetectResult {
+  return {
+    state: 'envelope-malformed',
+    handoffPresent: true,
+    templatePresent: true,
+    warnings: [
+      'Security-audit returned a value that failed envelope validation (expected { verdict, violations, summary }).'
+    ],
+    nextActions: [
+      'Verify the security-audit skill prompt matches PRD AC-2.x output shape.',
+      'If the envelope shape is intentionally different, file a bug at the peaks-loop repo.'
+    ]
+  };
+}
+
+/** Format an unknown dispatch error without relying on Object's default stringification. */
+function formatDispatchError(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  try {
+    const json = JSON.stringify(error);
+    return json === undefined ? '[unserializable]' : json;
+  } catch {
+    return '[unserializable]';
+  }
 }
 
 /**

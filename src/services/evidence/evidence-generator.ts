@@ -28,10 +28,7 @@
  */
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { serializeHandoffFrontmatter } from '../prd/handoff-frontmatter.js';
 import { deriveGateEvidenceForRequest } from '../prd/gate-evidence-derivation.js';
-import { handoffRelativePath, sha256OfBody } from '../prd/handoff-service.js';
-import type { GateEvidence, HandoffFrontmatter } from '../prd/handoff-types.js';
 import { getSessionDir } from '../session/getSessionDir.js';
 import { REQUEST_ID_PATTERN } from '../artifacts/request-artifact-service.js';
 import { isUnsafePathInput } from '../../shared/path-safety.js';
@@ -47,10 +44,11 @@ import {
   buildSecurityReview,
   buildTechDoc,
   buildTestCases,
-  buildTestReport,
-  filesMd,
-  lineCountsMd
+  buildTestReport
 } from './evidence-body-builders.js';
+import { buildHandoff } from './evidence-generator-handoff.js';
+
+export { parseFiles, parseLineCounts } from './evidence-generator-handoff.js';
 
 export type EvidenceGenerateOptions = {
   projectRoot: string;
@@ -71,83 +69,6 @@ export type EvidenceGenerateResult = {
   createdDirectories: string[];
 };
 
-/** Comma/space tolerant `--files` splitter. */
-export function parseFiles(raw: string): string[] {
-  return raw
-    .split(',')
-    .map((f) => f.trim())
-    .filter((f) => f.length > 0);
-}
-
-/**
- * Parse `--line-counts "f=n;g=m"`. Accepts both `;` and `,` separators so
- * the reference prototype's comma form and the task's semicolon form both
- * work. `key=value` pairs without `=` are ignored (mirrors the prototype).
- */
-export function parseLineCounts(raw: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const part of raw.split(/[;,]/)) {
-    const eq = part.indexOf('=');
-    if (eq === -1) continue;
-    const key = part.slice(0, eq).trim();
-    const value = part.slice(eq + 1).trim();
-    if (key.length > 0) out[key] = value;
-  }
-  return out;
-}
-
-/**
- * Build the `prd/handoff-<rid>.md` frontmatter + body. The frontmatter comes from the
- * ONE canonical serializer and `handoffHash === sha256(body)` — the same
- * pairing `handoff-service.initHandoff` and `handoff-auto-regen.ts` use, so
- * this producer cannot drift from them.
- *
- * This function used to hand-roll a third, divergent frontmatter: a
- * `handoffHash: sha256:<hex>` value with **no line beginning `sha256:`**, over
- * a hash computed on `frontmatter + body` rather than the body. The
- * `AUDIT_REQUIRES_HANDOFF` gate (a substring check) accepted that file while
- * `readAndVerifyHandoff` in both audit skills returned `null` — the very
- * exists to remove, surviving in a function the same slice edited.
- */
-function buildHandoff(
-  rid: string,
-  sid: string,
-  title: string,
-  files: string[],
-  lineCounts: Record<string, string>,
-  gateEvidence: GateEvidence | undefined
-): { content: string; hash: string } {
-  const body = `# PRD Handoff — ${rid}
-
-${title}. Mechanical verbatim module split; behavior-preserving.
-
-Changed files:
-${filesMd(files)}
-
-Line counts:
-${lineCountsMd(lineCounts)}
-`;
-  const handoffHash = sha256OfBody(body);
-  const frontmatter: HandoffFrontmatter = {
-    requestId: rid,
-    sessionId: sid,
-    schemaVersion: '2',
-    handoffHash,
-    writtenAt: new Date().toISOString(),
-    goals: [],
-    acceptanceCriteria: [],
-    preservedBehavior: [],
-    handoffPath: handoffRelativePath(sid, rid),
-    // B2 / F1: the THIRD frontmatter producer. B1 left this one untouched and
-    // QA found it, so a `peaks evidence generate` capsule and a
-    // `peaks prd handoff init` capsule for the same slice disagreed about the
-    // same contract. Passed in rather than derived here so this function stays
-    // synchronous and disk-free; the caller derives.
-    ...(gateEvidence === undefined ? {} : { gateEvidence })
-  };
-  return { content: `${serializeHandoffFrontmatter(frontmatter)}${body}`, hash: handoffHash };
-}
-
 /** Find the QA request file whose carried id is `rid`, else the default. */
 async function resolveQaRequestPath(qaDir: string, rid: string): Promise<string> {
   try {
@@ -164,26 +85,20 @@ async function resolveQaRequestPath(qaDir: string, rid: string): Promise<string>
   return join(qaDir, 'requests', `001-${slugifyDescription(rid)}.md`);
 }
 
-export async function generateEvidence(
-  options: EvidenceGenerateOptions
-): Promise<EvidenceGenerateResult> {
-  const { projectRoot, rid, title, files, lineCounts, sessionId } = options;
-  // Both values become path segments below — the rid as a filename, the sid as
-  // the session directory. Guard them BEFORE the first mkdir so a rejected run
-  // leaves nothing behind. `REQUEST_ID_PATTERN` is the repo's own request-id
-  // gets the segment check because `--session-id` has no pinned format.
-  // Measured before these lines existed: `--rid '../../../pwned'` wrote
-  // `.peaks/_runtime/pwned.md`, outside the per-session evidence dir, and a
-  // deeper rid wrote above the project root with the string echoed into the
-  // artifact body.
-  if (!REQUEST_ID_PATTERN.test(rid)) {
-    throw new Error(
-      `Invalid request id: ${rid} (expected letters, digits, dots, underscores, or dashes)`
-    );
-  }
-  if (isUnsafePathInput(sessionId)) {
-    throw new Error(`Invalid session id: ${sessionId} (must be a single path segment)`);
-  }
+interface EvidenceDirs {
+  sessionRoot: string;
+  rdDir: string;
+  qaDir: string;
+  prdDir: string;
+  auditDir: string;
+  createdDirectories: string[];
+}
+
+/** Create every per-session evidence directory and report which were made. */
+async function ensureEvidenceDirectories(
+  projectRoot: string,
+  sessionId: string
+): Promise<EvidenceDirs> {
   const sessionRoot = getSessionDir(projectRoot, sessionId);
   const rdDir = join(sessionRoot, 'rd');
   const qaDir = join(sessionRoot, 'qa');
@@ -202,25 +117,41 @@ export async function generateEvidence(
     await mkdir(dir, { recursive: true });
     createdDirectories.push(dir);
   }
+  return { sessionRoot, rdDir, qaDir, prdDir, auditDir, createdDirectories };
+}
 
-  const qaRequestPath = await resolveQaRequestPath(qaDir, rid);
-  const gateEvidence = await deriveGateEvidenceForRequest({
-    projectRoot,
+type EvidenceWritesInput = {
+  dirs: EvidenceDirs;
+  rid: string;
+  title: string;
+  files: string[];
+  lineCounts: Record<string, string>;
+  sessionId: string;
+  qaRequestPath: string;
+  handoffContent: string;
+  judgedSection: string;
+};
+
+/** The request-id-suffixed artifact path → content pairs, in write order. */
+function buildEvidenceWrites(input: EvidenceWritesInput): Array<[string, string]> {
+  const {
+    dirs,
+    rid,
+    title,
+    files,
+    lineCounts,
     sessionId,
-    requestId: rid
-  });
-  const handoff = buildHandoff(rid, sessionId, title, files, lineCounts, gateEvidence);
-  // This generator has no surface of its own to declare, so it declares the
-  // paths it was handed. Given none, the section is empty and the audit
-  // artifact is refused by the check — declaring nothing is the case the
-  // contract exists to refuse, not one to paper over here.
-  const judgedSection = renderJudgedSection(projectRoot, files);
+    qaRequestPath,
+    handoffContent,
+    judgedSection
+  } = input;
+  const { rdDir, qaDir, prdDir, auditDir } = dirs;
 
   // Four of these twelve paths carry the rid because the `rd:qa-handoff` gate
   // requires `<rid>` in them: every slice in a session shares `rd/` and
   // `audit/`, so writing the ridless name silently destroyed the previous
   // slice's evidence on 2026-09-13 while the gate stayed green (slice
-  const writes: Array<[string, string]> = [
+  return [
     [join(rdDir, `code-review-${rid}.md`), buildCodeReview(rid, title, files, lineCounts)],
     [join(auditDir, `security-${rid}.md`), buildSecurityReview(rid) + judgedSection],
     // ...but the `config` type is the one whose `rd:qa-handoff` row is
@@ -245,8 +176,60 @@ export async function generateEvidence(
     [qaRequestPath, buildQaRequest(rid, sessionId, files)],
     // The handoff capsule carries the rid for the same reason as the four
     // session means the second slice's capsule overwrites the first's.
-    [join(prdDir, `handoff-${rid}.md`), handoff.content]
+    [join(prdDir, `handoff-${rid}.md`), handoffContent]
   ];
+}
+
+export async function generateEvidence(
+  options: EvidenceGenerateOptions
+): Promise<EvidenceGenerateResult> {
+  const { projectRoot, rid, title, files, lineCounts, sessionId } = options;
+  // Both values become path segments below — the rid as a filename, the sid as
+  // the session directory. Guard them BEFORE the first mkdir so a rejected run
+  // leaves nothing behind. `REQUEST_ID_PATTERN` is the repo's own request-id
+  // gets the segment check because `--session-id` has no pinned format.
+  // Measured before these lines existed: `--rid '../../../pwned'` wrote
+  // `.peaks/_runtime/pwned.md`, outside the per-session evidence dir, and a
+  // deeper rid wrote above the project root with the string echoed into the
+  // artifact body.
+  if (!REQUEST_ID_PATTERN.test(rid)) {
+    throw new Error(
+      `Invalid request id: ${rid} (expected letters, digits, dots, underscores, or dashes)`
+    );
+  }
+  if (isUnsafePathInput(sessionId)) {
+    throw new Error(`Invalid session id: ${sessionId} (must be a single path segment)`);
+  }
+  const dirs = await ensureEvidenceDirectories(projectRoot, sessionId);
+
+  const qaRequestPath = await resolveQaRequestPath(dirs.qaDir, rid);
+  const gateEvidence = await deriveGateEvidenceForRequest({
+    projectRoot,
+    sessionId,
+    requestId: rid
+  });
+  const handoff = buildHandoff(rid, sessionId, title, files, lineCounts, gateEvidence);
+  // This generator has no surface of its own to declare, so it declares the
+  // paths it was handed. Given none, the section is empty and the audit
+  // artifact is refused by the check — declaring nothing is the case the
+  // contract exists to refuse, not one to paper over here.
+  const judgedSection = renderJudgedSection(projectRoot, files);
+
+  // Four of these twelve paths carry the rid because the `rd:qa-handoff` gate
+  // requires `<rid>` in them: every slice in a session shares `rd/` and
+  // `audit/`, so writing the ridless name silently destroyed the previous
+  // slice's evidence on 2026-09-13 while the gate stayed green (slice
+  const writes = buildEvidenceWrites({
+    dirs,
+    rid,
+    title,
+    files,
+    lineCounts,
+    sessionId,
+    qaRequestPath,
+    handoffContent: handoff.content,
+    judgedSection
+  });
 
   const writtenFiles: string[] = [];
   for (const [path, content] of writes) {
@@ -257,10 +240,10 @@ export async function generateEvidence(
   return {
     rid,
     sessionId,
-    sessionRoot,
-    handoffPath: join(prdDir, `handoff-${rid}.md`),
+    sessionRoot: dirs.sessionRoot,
+    handoffPath: join(dirs.prdDir, `handoff-${rid}.md`),
     handoffHash: handoff.hash,
     writtenFiles,
-    createdDirectories
+    createdDirectories: dirs.createdDirectories
   };
 }

@@ -6,17 +6,13 @@
 import {
   type GraphNodeStatus,
   type LeaseStatus,
-  type TerminalReason,
-  TERMINAL_REASONS,
   type WorkflowGraph,
   type WorkflowGraphNode
 } from './workflow-graph-types.js';
 import {
   PEAKS_NODE_TRANSITION_INVALID,
   PEAKS_GRAPH_CORRUPTED,
-  PEAKS_GRAPH_REF_BROKEN,
   PEAKS_ENVELOPE_GRAPH_MISMATCH,
-  PEAKS_TERMINAL_REASON_INVALID,
   PEAKS_GRAPH_NODE_REQUIRED,
   PEAKS_GRAPH_NODE_KIND_INVALID,
   PEAKS_GRAPH_CYCLE,
@@ -31,6 +27,7 @@ import {
   lifeError,
   type NodeLifecycleInput
 } from './workflow-node-lifecycle-pure.js';
+import { applyTerminalReason, assertGraphRefConsistent } from './workflow-node-lifecycle-guards.js';
 
 export {
   acknowledgeNode,
@@ -47,6 +44,19 @@ export {
 
 /* ---------- Lease transitions ---------- */
 
+/** ttl-expired requires both age thresholds to hold (RD §3). */
+function assertTtlThresholds(to: LeaseStatus, input: Record<string, unknown>): void {
+  if (to !== 'lost' || input.terminalReason !== 'ttl-expired') return;
+  const hbAge = typeof input.lastHeartbeatAgeMs === 'number' ? input.lastHeartbeatAgeMs : 0;
+  const startAge = typeof input.startedAtAgeMs === 'number' ? input.startedAtAgeMs : 0;
+  if (hbAge < 3_600_001 || startAge < 86_400_001) {
+    throw lifeError(
+      PEAKS_NODE_TRANSITION_INVALID,
+      `ttl-expired requires heartbeatAge>=1h AND startAge>=24h (got hb=${hbAge} start=${startAge})`
+    );
+  }
+}
+
 export function transitionLease(
   from: LeaseStatus,
   to: LeaseStatus,
@@ -61,38 +71,8 @@ export function transitionLease(
   }
   const result: Record<string, unknown> = { status: to, ...input };
 
-  // graphRef consistency check (RD §3): if both workflowId + graphRef are
-  // supplied and graphRef does not name the workflow, fail closed.
-  if (typeof input.workflowId === 'string' && typeof input.graphRef === 'string') {
-    const expected = `graphs/${input.workflowId}.json`;
-    if (input.graphRef !== expected) {
-      throw lifeError(
-        PEAKS_GRAPH_REF_BROKEN,
-        `graphRef ${input.graphRef} does not match workflowId ${input.workflowId}`
-      );
-    }
-  }
-
-  if (to === 'terminalized' || to === 'lost') {
-    const reason = input.terminalReason;
-    if (typeof reason !== 'string' || !TERMINAL_REASONS.includes(reason as TerminalReason)) {
-      throw lifeError(
-        PEAKS_TERMINAL_REASON_INVALID,
-        `terminalReason missing or invalid: ${String(reason)}`
-      );
-    }
-    result.terminalReason = reason;
-    result.terminalAt =
-      typeof input.terminalAt === 'string' ? input.terminalAt : new Date().toISOString();
-    if (to === 'terminalized' && reason === 'unknown') {
-      // `success` is the only valid success reason for terminalized; anything
-      // else maps to `lost` per RD §3.
-      throw lifeError(
-        PEAKS_TERMINAL_REASON_INVALID,
-        `terminalized requires a known reason; got ${reason}`
-      );
-    }
-  }
+  assertGraphRefConsistent(input);
+  applyTerminalReason(to, input, result);
 
   // Probe-style self-update: caller can pass `probe: true` to ask the
   // transition function NOT to mutate `lastHeartbeat`. This is the read-only
@@ -118,17 +98,7 @@ export function transitionLease(
     );
   }
 
-  // ttl-expired requires both age thresholds to hold (RD §3).
-  if (to === 'lost' && input.terminalReason === 'ttl-expired') {
-    const hbAge = typeof input.lastHeartbeatAgeMs === 'number' ? input.lastHeartbeatAgeMs : 0;
-    const startAge = typeof input.startedAtAgeMs === 'number' ? input.startedAtAgeMs : 0;
-    if (hbAge < 3_600_001 || startAge < 86_400_001) {
-      throw lifeError(
-        PEAKS_NODE_TRANSITION_INVALID,
-        `ttl-expired requires heartbeatAge>=1h AND startAge>=24h (got hb=${hbAge} start=${startAge})`
-      );
-    }
-  }
+  assertTtlThresholds(to, input);
 
   // Graph corruption propagates as a typed error and never projects active.
   if (input.graphValid === false) {
@@ -139,6 +109,43 @@ export function transitionLease(
 }
 
 /* ---------- Graph-node transitions ---------- */
+
+/** Envelope-received requires a matching dispatchRef. */
+function assertEnvelopeDispatchRef(input: Record<string, unknown>): void {
+  const nodeDispatchRef = typeof input.dispatchRef === 'string' ? input.dispatchRef : null;
+  const envelopeDispatchRef =
+    typeof input.envelopeDispatchRef === 'string' ? input.envelopeDispatchRef : null;
+  if (
+    nodeDispatchRef !== null &&
+    envelopeDispatchRef !== null &&
+    nodeDispatchRef !== envelopeDispatchRef
+  ) {
+    throw lifeError(
+      PEAKS_ENVELOPE_GRAPH_MISMATCH,
+      `dispatchRef mismatch: ${nodeDispatchRef} vs ${envelopeDispatchRef}`
+    );
+  }
+}
+
+/**
+ * Probe-style self-update, first-heartbeat, and envelope arrival are the
+ * dispatch-record paths: they carry their own binding. Real node-level
+ * transitions require a graphNode to validate against the graph state.
+ */
+function assertGraphNodePresent(
+  from: GraphNodeStatus,
+  to: GraphNodeStatus,
+  input: Record<string, unknown>
+): void {
+  const isRecordDrivenPath =
+    (from === 'running' && to === 'running') ||
+    (from === 'dispatched' && to === 'running' && input.firstHeartbeat === true) ||
+    (from === 'running' && to === 'envelope-received') ||
+    (from === 'dispatched' && to === 'envelope-received');
+  if (!isRecordDrivenPath && (input.graphNode === undefined || input.graphNode === null)) {
+    throw lifeError(PEAKS_GRAPH_NODE_REQUIRED, 'graph node required');
+  }
+}
 
 export function transitionNode(
   from: GraphNodeStatus,
@@ -160,41 +167,12 @@ export function transitionNode(
   // repeated heartbeats are idempotent (running -> running via probe) and only
   // bump `lastHeartbeat` when firstHeartbeat !== false. We accept
   // { firstHeartbeat: false, lastHeartbeat: '...' } as a heartbeat update.
-  if (from === 'dispatched' && to === 'running') {
-    if (input.firstHeartbeat === false) {
-      throw lifeError(PEAKS_NODE_TRANSITION_INVALID, 'first heartbeat must be firstHeartbeat:true');
-    }
+  if (from === 'dispatched' && to === 'running' && input.firstHeartbeat === false) {
+    throw lifeError(PEAKS_NODE_TRANSITION_INVALID, 'first heartbeat must be firstHeartbeat:true');
   }
 
-  // Envelope-received requires a matching dispatchRef; mismatched refs
-  // surface as PEAKS_ENVELOPE_GRAPH_MISMATCH.
-  if (to === 'envelope-received') {
-    const nodeDispatchRef = typeof input.dispatchRef === 'string' ? input.dispatchRef : null;
-    const envelopeDispatchRef =
-      typeof input.envelopeDispatchRef === 'string' ? input.envelopeDispatchRef : null;
-    if (
-      nodeDispatchRef !== null &&
-      envelopeDispatchRef !== null &&
-      nodeDispatchRef !== envelopeDispatchRef
-    ) {
-      throw lifeError(
-        PEAKS_ENVELOPE_GRAPH_MISMATCH,
-        `dispatchRef mismatch: ${nodeDispatchRef} vs ${envelopeDispatchRef}`
-      );
-    }
-  }
-
-  // Probe-style self-update, first-heartbeat, and envelope arrival are the
-  // dispatch-record paths: they carry their own binding. Real node-level
-  // transitions require a graphNode to validate against the graph state.
-  const isRecordDrivenPath =
-    (from === 'running' && to === 'running') ||
-    (from === 'dispatched' && to === 'running' && input.firstHeartbeat === true) ||
-    (from === 'running' && to === 'envelope-received') ||
-    (from === 'dispatched' && to === 'envelope-received');
-  if (!isRecordDrivenPath && (input.graphNode === undefined || input.graphNode === null)) {
-    throw lifeError(PEAKS_GRAPH_NODE_REQUIRED, 'graph node required');
-  }
+  if (to === 'envelope-received') assertEnvelopeDispatchRef(input);
+  assertGraphNodePresent(from, to, input);
 
   const result: Record<string, unknown> = { status: to, ...input };
   if (to === 'envelope-received') {
@@ -226,7 +204,7 @@ export function prepareNodeAction(input: NodeLifecycleInput): WorkflowGraphNode 
   }
   const kind: 'step' | 'dispatch' | 'terminal' = input.graphNode?.kind ?? 'step';
   if (kind !== 'step' && kind !== 'dispatch' && kind !== 'terminal') {
-    throw lifeError(PEAKS_GRAPH_NODE_KIND_INVALID, `invalid kind: ${kind}`);
+    throw lifeError(PEAKS_GRAPH_NODE_KIND_INVALID, `invalid kind: ${String(kind)}`);
   }
   const dependsOn = input.dependsOn ?? [];
   if (dependsOn.includes('missing')) {

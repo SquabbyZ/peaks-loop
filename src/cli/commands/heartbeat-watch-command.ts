@@ -141,53 +141,51 @@ export function registerHeartbeatWatchCommand(parent: Command, io: ProgramIO): v
     .option('--project <path>', 'project root (defaults to current directory)')
     .option('--session-id <id>', 'session id (defaults to the active binding)')
     .option('--json', 'emit one JSON envelope per poll tick')
-    .action(async (options: WatchOptions) => {
-      try {
-        const intervalMs = parsePositiveMs(
-          options.intervalMs,
-          DEFAULT_INTERVAL_MS,
-          '--interval-ms'
-        );
-        const staleThresholdMs = parsePositiveMs(
-          options.staleThresholdMs,
-          DEFAULT_STALE_THRESHOLD_MS,
-          '--stale-threshold-ms'
-        );
-        const maxTicks = parseMaxTicks(options.maxTicks);
-        const projectRoot = resolveCanonicalProjectRoot(options.project ?? process.cwd());
-        const sessionId = options.sessionId ?? getSessionIdCanonical(projectRoot);
-        if (!sessionId) throw new Error('no active session; pass --session-id');
-        const tick = (): boolean => {
-          const records = findBatchRecords(projectRoot, sessionId, options.batchId as string);
-          const current = snapshot(records, options.batchId as string, staleThresholdMs);
-          emit(io, current, options.json === true);
-          return isTerminal(records);
-        };
-        if (tick()) return;
-        let count = 1;
-        await new Promise<void>((resolveWait, reject) => {
-          const timer = setInterval(() => {
-            try {
-              count += 1;
-              if (tick() || count >= maxTicks) {
-                clearInterval(timer);
-                resolveWait();
-              }
-            } catch (error: unknown) {
-              clearInterval(timer);
-              reject(error);
-            }
-          }, intervalMs);
-          timer.unref?.();
-        });
-      } catch (error: unknown) {
-        const message = getErrorMessage(error);
-        if (options.json === true)
-          io.stdout(`${JSON.stringify({ ok: false, code: 'HEARTBEAT_WATCH_FAILED', message })}\n`);
-        else io.stderr(`HEARTBEAT_WATCH_FAILED: ${message}\n`);
-        process.exitCode = 1;
-      }
+    .action((options: WatchOptions) => runHeartbeatWatch(io, options));
+}
+
+async function runHeartbeatWatch(io: ProgramIO, options: WatchOptions): Promise<void> {
+  try {
+    const intervalMs = parsePositiveMs(options.intervalMs, DEFAULT_INTERVAL_MS, '--interval-ms');
+    const staleThresholdMs = parsePositiveMs(
+      options.staleThresholdMs,
+      DEFAULT_STALE_THRESHOLD_MS,
+      '--stale-threshold-ms'
+    );
+    const maxTicks = parseMaxTicks(options.maxTicks);
+    const projectRoot = resolveCanonicalProjectRoot(options.project ?? process.cwd());
+    const sessionId = options.sessionId ?? getSessionIdCanonical(projectRoot);
+    if (!sessionId) throw new Error('no active session; pass --session-id');
+    const tick = (): boolean => {
+      const records = findBatchRecords(projectRoot, sessionId, options.batchId as string);
+      const current = snapshot(records, options.batchId as string, staleThresholdMs);
+      emit(io, current, options.json === true);
+      return isTerminal(records);
+    };
+    if (tick()) return;
+    let count = 1;
+    await new Promise<void>((resolveWait, reject) => {
+      const timer = setInterval(() => {
+        try {
+          count += 1;
+          if (tick() || count >= maxTicks) {
+            clearInterval(timer);
+            resolveWait();
+          }
+        } catch (error: unknown) {
+          clearInterval(timer);
+          reject(error instanceof Error ? error : new Error(getErrorMessage(error)));
+        }
+      }, intervalMs);
+      timer.unref?.();
     });
+  } catch (error: unknown) {
+    const message = getErrorMessage(error);
+    if (options.json === true)
+      io.stdout(`${JSON.stringify({ ok: false, code: 'HEARTBEAT_WATCH_FAILED', message })}\n`);
+    else io.stderr(`HEARTBEAT_WATCH_FAILED: ${message}\n`);
+    process.exitCode = 1;
+  }
 }
 
 export const __test__ = {

@@ -90,6 +90,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 export function planMigration(opts: MigrationOptions): MigrationPlan {
+  void opts;
   const configPath = globalConfigPath();
   let detectedSchemaVersion: string | null = null;
   let willMigrateFields: readonly PerProjectField[] = [];
@@ -114,40 +115,21 @@ export function planMigration(opts: MigrationOptions): MigrationPlan {
   };
 }
 
-export function executeMigration(opts: MigrationOptions & { apply: boolean }): MigrationResult {
-  const configPath = globalConfigPath();
-  if (!existsSync(configPath)) {
-    throw new Error('NO_CONFIG: ~/.peaks/config.json not found');
+function forwardPerProjectFields(
+  original: Record<string, unknown>,
+  plan: MigrationPlan,
+  projectRoot: string
+): void {
+  if (plan.willMigrateFields.length === 0) return;
+  const overrides: Record<string, boolean> = {};
+  for (const f of plan.willMigrateFields) {
+    const v = original[f];
+    if (typeof v === 'boolean') overrides[f] = v;
   }
-  const plan = planMigration(opts);
-  if (plan.alreadyAtV2) {
-    return { ...plan, applied: false };
-  }
-  if (!opts.apply) {
-    return { ...plan, applied: false };
-  }
-  const original = JSON.parse(readFileSync(configPath, 'utf8')) as Record<string, unknown>;
-  // 1. Backup
-  const bak = backupConfigPath();
-  writeFileSync(bak, JSON.stringify(original, null, 2) + '\n', 'utf8');
-  // 2. Forward per-project fields to <projectRoot>/.peaks/preferences.json
-  //    (per spec §10.4). The preferences service merges over the existing
-  //    schema-valid preferences.json; boolean fields only, with the
-  //    discoverMigratableFields() allowlist as the source of truth.
-  if (plan.willMigrateFields.length > 0) {
-    const overrides: Record<string, boolean> = {};
-    for (const f of plan.willMigrateFields) {
-      const v = original[f];
-      if (typeof v === 'boolean') overrides[f] = v;
-    }
-    savePreferences(opts.currentProjectRoot, overrides);
-  }
-  // 2.5. Forward LIVE runtime fields to dedicated sidecar files
-  //      under ~/.peaks/. These fields are global/cross-project and
-  //      do NOT belong in per-project preferences.json. Sidecar files
-  //      are owned by their respective services (provider-service.ts,
-  //      proxy-service.ts, workspace-state-service.ts). Only write
-  //      if the legacy field is present in the on-disk file.
+  savePreferences(projectRoot, overrides);
+}
+
+function forwardRuntimeSidecars(original: Record<string, unknown>): void {
   if (isPlainObject(original.providers)) {
     const providersPath = providersConfigPath();
     if (!existsSync(providersPath)) {
@@ -177,15 +159,9 @@ export function executeMigration(opts: MigrationOptions & { apply: boolean }): M
       });
     }
   }
-  // 3. Slim config.json — schema version + discoverable ocr.llm placeholders.
-  //    Per the 2.0.1 slim spec, the on-disk `~/.peaks/config.json` is
-  //    `{ "version": "2.0.1", "ocr": { "llm": { ... } } }`. Legacy fields
-  //    (language, model, economyMode, swarmMode, tokens, providers,
-  //    proxy) live in <project>/.peaks/preferences.json. peaks-loop writes
-  //    the `ocr.llm.*` placeholders so the user has a discoverable spot
-  //    to paste their endpoint; the placeholders are empty strings, not
-  //    auto-configured values, so the post-migration file MUST contain
-  //    the `ocr.llm.*` block with empty defaults.
+}
+
+function writeSlimConfig(configPath: string): void {
   mkdirSync(join(homedir(), '.peaks'), { recursive: true });
   writeFileSync(
     configPath,
@@ -207,5 +183,45 @@ export function executeMigration(opts: MigrationOptions & { apply: boolean }): M
     ) + '\n',
     'utf8'
   );
+}
+
+export function executeMigration(opts: MigrationOptions & { apply: boolean }): MigrationResult {
+  const configPath = globalConfigPath();
+  if (!existsSync(configPath)) {
+    throw new Error('NO_CONFIG: ~/.peaks/config.json not found');
+  }
+  const plan = planMigration(opts);
+  if (plan.alreadyAtV2) {
+    return { ...plan, applied: false };
+  }
+  if (!opts.apply) {
+    return { ...plan, applied: false };
+  }
+  const original = JSON.parse(readFileSync(configPath, 'utf8')) as Record<string, unknown>;
+  // 1. Backup
+  const bak = backupConfigPath();
+  writeFileSync(bak, JSON.stringify(original, null, 2) + '\n', 'utf8');
+  // 2. Forward per-project fields to <projectRoot>/.peaks/preferences.json
+  //    (per spec §10.4). The preferences service merges over the existing
+  //    schema-valid preferences.json; boolean fields only, with the
+  //    discoverMigratableFields() allowlist as the source of truth.
+  forwardPerProjectFields(original, plan, opts.currentProjectRoot);
+  // 2.5. Forward LIVE runtime fields to dedicated sidecar files
+  //      under ~/.peaks/. These fields are global/cross-project and
+  //      do NOT belong in per-project preferences.json. Sidecar files
+  //      are owned by their respective services (provider-service.ts,
+  //      proxy-service.ts, workspace-state-service.ts). Only write
+  //      if the legacy field is present in the on-disk file.
+  forwardRuntimeSidecars(original);
+  // 3. Slim config.json — schema version + discoverable ocr.llm placeholders.
+  //    Per the 2.0.1 slim spec, the on-disk `~/.peaks/config.json` is
+  //    `{ "version": "2.0.1", "ocr": { "llm": { ... } } }`. Legacy fields
+  //    (language, model, economyMode, swarmMode, tokens, providers,
+  //    proxy) live in <project>/.peaks/preferences.json. peaks-loop writes
+  //    the `ocr.llm.*` placeholders so the user has a discoverable spot
+  //    to paste their endpoint; the placeholders are empty strings, not
+  //    auto-configured values, so the post-migration file MUST contain
+  //    the `ocr.llm.*` block with empty defaults.
+  writeSlimConfig(configPath);
   return { ...plan, applied: true, backupPath: bak, newConfigPath: configPath };
 }

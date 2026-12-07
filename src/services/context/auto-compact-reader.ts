@@ -185,25 +185,76 @@ function readEnvPercent(env: NodeJS.ProcessEnv, varName: string): number | null 
  * `source: 'conservative-fallback'` with `ratio: 0` so the
  * orchestrator never auto-fires on a missing signal.
  */
+/**
+ * Env-var → adapter-fallback probe. Returns `null` when the adapter declares
+ * no `compact` profile or neither source yields a signal.
+ */
+function probeAdapterContextPercent(
+  input: ReadContextPercentInput,
+  env: NodeJS.ProcessEnv,
+  adapter: ReturnType<typeof getAdapter>,
+  ideId: IdeId,
+  capacityBytes: number,
+  capturedAt: string
+): ContextPercentProbe | null {
+  if (!adapter.compact) return null;
+
+  // configured for the harness, read from the adapter's declared settings
+  // path + key. `null` (no knob declared, or the key absent) leaves the
+  // adapter's chain byte-identical to before this slice.
+  //
+  // PARSED, never the raw text (MED-2): a settings key can hold anything, and
+  // this probe's result reaches logs. An unparseable hand edit is `null` and
+  // leaves the adapter's chain unchanged; the writer's notice names the typo.
+  const harnessWindowState = readHarnessWindowState({ projectRoot: input.projectRoot, env });
+  const harnessWindowTokens = resolveHarnessRatioWindow(harnessWindowState);
+  // Primary: read the adapter-declared env-var (no hard-coded IDE names).
+  const primary = readEnvPercent(env, adapter.compact.envVarForContextPercent);
+  if (primary !== null) {
+    return { ratio: primary, source: `${ideId}-env`, capacityBytes, ide: ideId, capturedAt };
+  }
+
+  // Fallback: the adapter owns any vendor-specific statusline / transcript
+  // probe. When it returns a probe, honor it; otherwise fall through.
+  //
+  // hands the adapter the raw `context.windowTokens` config override, so the
+  // adapter's window resolver can prefer an explicit user value over its
+  // model-name heuristics (the env override arrives via `env`). The harness
+  // window below travels PARSED — never the settings file's text.
+  const fallback = adapter.compact.readContextPercentFallback?.({
+    projectRoot: input.projectRoot,
+    sessionId: input.sessionId,
+    outerSessionId: input.outerSessionId,
+    env,
+    configWindowTokens: readContextWindowTokensOverride(input.projectRoot),
+    // window peaks-loop configured for the harness, so the ratio it reports
+    // divides by the very number the harness compacts against — plus whether
+    // peaks-loop is the one that wrote it, so the adapter may self-correct
+    // its own earlier resolution without ever overruling a human's pin.
+    ...(harnessWindowTokens !== null
+      ? {
+          harnessWindowTokens,
+          harnessWindowPeakWritten: harnessWindowState?.peakWritten === true
+        }
+      : {})
+  });
+  return fallback ?? null;
+}
+
 export function readContextPercent(input: ReadContextPercentInput): ContextPercentProbe {
   const env = input.env ?? process.env;
   const capturedAt = new Date().toISOString();
   const capacityBytes = 256 * 1024;
   const detected = detectIdeFromEnv(env);
-  // `detectIdeFromEnv` may return `'unknown'` when no IDE-specific
-  // marker is on PATH; narrow to a registered adapter id so the
-  // typed `getAdapter` call accepts it. `'unknown'` falls through to
-  // the conservative-zero probe (no compact dispatch). IdeKind is a
-  // narrow 3-element union (claude-code / trae / opencode); cast
-  // through `unknown` to IdeId's wider 8-element set.
+  // `detectIdeFromEnv` may return `'unknown'` when no IDE-specific marker is
+  // on PATH; narrow to a registered adapter id so the typed `getAdapter` call
+  // accepts it. IdeKind is a narrow 3-element union; cast through to IdeId.
   const ideId: IdeId = (detected === 'unknown' ? 'claude-code' : detected) as IdeId;
   const adapter = getAdapter(ideId);
 
   // P0 user-overridden takes priority over env / fallback / transcript.
   // Mac escape hatch: when the CLI/helper passes `--prompt-size <bytes>`,
-  // honor that number directly. Do NOT read env, statusline, or transcript
-  // — user intent always wins. Negative / non-finite values are ignored
-  // here (CLI layer validates >= 0); they fall through to the chain below.
+  // honor that number directly. Negative / non-finite values fall through.
   if (
     input.promptSizeBytes !== undefined &&
     Number.isFinite(input.promptSizeBytes) &&
@@ -220,59 +271,18 @@ export function readContextPercent(input: ReadContextPercentInput): ContextPerce
     };
   }
 
-  if (adapter.compact) {
-    // configured for the harness, read from the adapter's declared settings
-    // path + key. `null` (no knob declared, or the key absent) leaves the
-    // adapter's chain byte-identical to before this slice.
-    //
-    // PARSED, never the raw text (MED-2): a settings key can hold anything, and
-    // this probe's result reaches logs. An unparseable hand edit is `null` and
-    // leaves the adapter's chain unchanged; the writer's notice names the typo.
-    const harnessWindowState = readHarnessWindowState({ projectRoot: input.projectRoot, env });
-    const harnessWindowTokens = resolveHarnessRatioWindow(harnessWindowState);
-    // Primary: read the adapter-declared env-var (no hard-coded IDE names).
-    const primary = readEnvPercent(env, adapter.compact.envVarForContextPercent);
-    if (primary !== null) {
-      return {
-        ratio: primary,
-        source: `${ideId}-env`,
-        capacityBytes,
-        ide: ideId,
-        capturedAt
-      };
-    }
+  const adapterProbe = probeAdapterContextPercent(
+    input,
+    env,
+    adapter,
+    ideId,
+    capacityBytes,
+    capturedAt
+  );
+  if (adapterProbe !== null) return adapterProbe;
 
-    // Fallback: the adapter owns any vendor-specific statusline /
-    // transcript probe. When it returns a probe, honor it; otherwise
-    // fall through to conservative-fallback.
-    //
-    // hands the adapter the raw `context.windowTokens` config override, so
-    // the adapter's window resolver can prefer an explicit user value over
-    // its model-name heuristics (the env override arrives via `env`). The
-    // harness window below travels PARSED — never the settings file's text.
-    const fallback = adapter.compact.readContextPercentFallback?.({
-      projectRoot: input.projectRoot,
-      sessionId: input.sessionId,
-      outerSessionId: input.outerSessionId,
-      env,
-      configWindowTokens: readContextWindowTokensOverride(input.projectRoot),
-      // window peaks-loop configured for the harness, so the ratio it reports
-      // divides by the very number the harness compacts against — plus whether
-      // peaks-loop is the one that wrote it, so the adapter may self-correct
-      // its own earlier resolution without ever overruling a human's pin.
-      ...(harnessWindowTokens !== null
-        ? {
-            harnessWindowTokens,
-            harnessWindowPeakWritten: harnessWindowState?.peakWritten === true
-          }
-        : {})
-    });
-    if (fallback) return fallback;
-  }
-
-  // No signal available — return `ratio: 0` so the orchestrator
-  // stays in `none` zone and the LLM can still pass `--prompt-size`
-  // explicitly via `peaks context check`.
+  // No signal available — return `ratio: 0` so the orchestrator stays in
+  // `none` zone and the LLM can still pass `--prompt-size` explicitly.
   return { ratio: 0, source: 'conservative-fallback', capacityBytes, ide: ideId, capturedAt };
 }
 

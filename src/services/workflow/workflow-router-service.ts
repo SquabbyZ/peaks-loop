@@ -7,6 +7,7 @@ import { createTechPlan, getTechStatus } from '../tech/tech-service.js';
 // at `shared/path-safety.ts` if this module ever needs them.
 import { WORKSPACE_UNAVAILABLE_NEXT_ACTIONS } from '../../shared/planner-response.js';
 import type {
+  CodeMode,
   WorkflowModeStatus,
   WorkflowRouterPlan,
   WorkflowRouterRequest
@@ -65,31 +66,33 @@ function createModeStatus(
   };
 }
 
-export function createWorkflowRouterPlan(request: WorkflowRouterRequest): WorkflowRouterPlan {
-  assertSupportedMode(request.mode);
-  assertCodeModeAllowed(request.mode, request.codeMode);
+interface Routing {
+  readonly goal: string;
+  readonly maxWorkers: number;
+  readonly economyMode: boolean;
+  readonly swarmMode: boolean;
+  readonly executionModelId: string;
+  readonly strongestModelId: string;
+  readonly modeStatus: WorkflowModeStatus;
+  readonly codeMode: CodeMode | undefined;
+  readonly decisionProfile: string;
+}
+
+/** Resolve goal, worker target, model routing and mode status. */
+function resolveRouting(request: WorkflowRouterRequest): Routing {
   // no structural validation gate fires here.
   const goal = normalizeGoal(request.goal);
   const maxWorkers = request.maxWorkers ?? 40;
-  // Slice 2.0.1-bug1 round 3: project policy defaults. The slim 2.0.1 DEFAULT_CONFIG
-  // so we cannot fall back to `DEFAULT_CONFIG.economyMode` / `swarmMode` here. Both
-  // flags are project-policy opt-outs: the absence of an explicit `false` means
-  // "enabled" (matches the pre-2.0.1 implicit default).
+  // Project policy defaults: both flags are opt-outs, so the absence of an
+  // explicit `false` means "enabled" (matches the pre-2.0.1 implicit default).
   const economyMode = request.config?.economyMode ?? true;
   const swarmMode = request.config?.swarmMode ?? true;
   // Pre-2.0.1 DEFAULT_CONFIG carried an implicit provider for test fixtures
-  // that did not pass `config.providers`. The slim DEFAULT_CONFIG removed that
-  // field, so we re-supply it here only when the caller did not pass any
-  // providers at all. An explicit empty object (`config: { providers: {} }`)
-  // still surfaces the "must be configured" error from
-  // `getConfiguredExecutionModelId`.
+  // that did not pass `config.providers`; re-supply it only when the caller
+  // passed no providers at all.
   const effectiveProviders: ModelProviderConfig = request.config?.providers ?? {
     anthropic: { model: 'claude-opus-4-7' }
   };
-  // planner/reviewer model is now resolved via `getStrongestModelId`,
-  // which reads `config.model` (if present) or falls back to the
-  // env-var-overridable default. This decouples the strongest-model
-  // pick from any specific vendor constant.
   const strongestModelId = getStrongestModelId(request.config as { model?: unknown });
   const executionModelId =
     economyMode !== false ? getConfiguredExecutionModelId(effectiveProviders) : strongestModelId;
@@ -102,6 +105,27 @@ export function createWorkflowRouterPlan(request: WorkflowRouterRequest): Workfl
   );
   const codeMode = getCodeMode(request.mode, request.codeMode);
   const decisionProfile = getDecisionProfileSummary(request.mode, codeMode);
+  return {
+    goal,
+    maxWorkers,
+    economyMode,
+    swarmMode,
+    executionModelId,
+    strongestModelId,
+    modeStatus,
+    codeMode,
+    decisionProfile
+  };
+}
+
+interface WorkspacePlans {
+  readonly techStatus: ReturnType<typeof getTechStatus>;
+  readonly techPlan: ReturnType<typeof createTechPlan>;
+  readonly rdPlan: ReturnType<typeof createRdSwarmPlan>;
+}
+
+/** Tech status + tech plan + RD plan over one workspace-option set. */
+function createWorkspacePlans(request: WorkflowRouterRequest, routing: Routing): WorkspacePlans {
   const artifactWorkspacePath =
     request.artifactWorkspacePath ??
     (request.workspace ? getLocalArtifactPath(request.workspace) : undefined);
@@ -112,24 +136,37 @@ export function createWorkflowRouterPlan(request: WorkflowRouterRequest): Workfl
   const techStatus = getTechStatus({ sessionId: request.sessionId, ...sharedWorkspaceOptions });
   const techPlan = createTechPlan({
     sessionId: request.sessionId,
-    goal,
-    swarm: swarmMode,
+    goal: routing.goal,
+    swarm: routing.swarmMode,
     dryRun: true,
     ...sharedWorkspaceOptions
   });
   const rdPlan = createRdSwarmPlan({
     skill: 'rd',
     sessionId: request.sessionId,
-    goal,
-    maxWorkers,
-    swarmMode,
-    executionModelId,
+    goal: routing.goal,
+    maxWorkers: routing.maxWorkers,
+    swarmMode: routing.swarmMode,
+    executionModelId: routing.executionModelId,
     dryRun: true,
     ...sharedWorkspaceOptions
   });
-  const steps = codeMode
-    ? createSoloStepsForMode(codeMode, executionModelId, strongestModelId, economyMode)
-    : createTeamSteps(executionModelId, strongestModelId, economyMode);
+  return { techStatus, techPlan, rdPlan };
+}
+
+export function createWorkflowRouterPlan(request: WorkflowRouterRequest): WorkflowRouterPlan {
+  assertSupportedMode(request.mode);
+  assertCodeModeAllowed(request.mode, request.codeMode);
+  const routing = resolveRouting(request);
+  const { techStatus, techPlan, rdPlan } = createWorkspacePlans(request, routing);
+  const steps = routing.codeMode
+    ? createSoloStepsForMode(
+        routing.codeMode,
+        routing.executionModelId,
+        routing.strongestModelId,
+        routing.economyMode
+      )
+    : createTeamSteps(routing.executionModelId, routing.strongestModelId, routing.economyMode);
   const blockedReasons = uniqueStrings([
     ...techStatus.blockedReasons,
     ...getTechPlanBlockedReasons(techPlan),
@@ -142,6 +179,8 @@ export function createWorkflowRouterPlan(request: WorkflowRouterRequest): Workfl
         ...getTechPlanNextActions(techPlan),
         ...rdPlan.nextActions
       ]);
+  const { goal, codeMode, decisionProfile, executionModelId, strongestModelId, modeStatus } =
+    routing;
 
   return {
     sessionId: request.sessionId,

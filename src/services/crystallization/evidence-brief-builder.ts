@@ -168,7 +168,7 @@ export function buildEvidenceBrief(
   try {
     parsedTrace = BriefTraceInputSchema.parse(trace);
   } catch (err) {
-    throw translateBriefZodError(err);
+    translateBriefZodError(err);
   }
 
   // Assemble the 4 sections verbatim from the trace recap. The Zod

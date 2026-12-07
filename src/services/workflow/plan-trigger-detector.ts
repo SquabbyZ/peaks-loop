@@ -65,8 +65,6 @@ export interface DetectTriggerData {
   readonly reason: TriggerReason;
 }
 
-const SENSITIVE_SERVICE_DIRS = ['auth', 'security', 'secrets', 'payments', 'filesystem'] as const;
-
 interface PackageJsonShape {
   readonly dependencies?: Record<string, string>;
   readonly optionalDependencies?: Record<string, string>;

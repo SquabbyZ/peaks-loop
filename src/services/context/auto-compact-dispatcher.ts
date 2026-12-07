@@ -50,6 +50,18 @@ import type { CompactTarget, DispatchIdeCompactInput } from './auto-compact-disp
 
 export type { CompactTarget, DispatchIdeCompactInput };
 
+// Historical note: the `target === 'main' && ideId !== 'claude-code'`
+// refusal is GONE. It decided by adapter NAME what the adapter's own
+// profile already declares, contradicting this file's contract ("No
+// hard-coded IDE names", :5-8): any adapter that filled in `compact`
+// was still rejected for not being called `claude-code`. It was also
+// redundant: every pathway below owns its own main-session semantics,
+// and an adapter with no `compact` profile keeps its own explicit
+// refusal. The check was deleted rather than re-keyed — the two
+// candidate re-keyings were both rejected (`pathway !== 'ide-native'`
+// would refuse `shell-exec` / `llm-self-compress` adapters the switch
+// already serves, and `pathway === 'noop'` IS the branch below).
+
 /**
  * Dispatch compact via the active IDE's registered pathway.
  *
@@ -73,28 +85,6 @@ export async function dispatchIdeCompact(
   // explicitly when a sub-agent shell dispatches the call.
   const target: CompactTarget = input.target ?? 'main';
 
-  // `target === 'main' && ideId !== 'claude-code'` refusal is GONE.
-  //
-  // It decided by adapter NAME what the adapter's own profile already
-  // declares, contradicting this file's contract ("No hard-coded IDE
-  // names", :5-8): any adapter that filled in `compact` was still
-  // rejected for not being called `claude-code`.
-  //
-  // It was also redundant. Every pathway below owns its own
-  // main-session semantics — `ide-native` installs the hook against the
-  // caller's own window; `shell-exec` is explicitly degraded to
-  // `llm-self-compress` for a main target; `llm-self-compress` and
-  // `noop` behave identically for both targets (so `noop` still returns
-  // `ok: false` on main); an UNKNOWN pathway falls through to the
-  // default noop. An adapter with no `compact` profile keeps its own
-  // explicit refusal immediately below. No remaining capability test
-  // would have been anything but a duplicate of one of those branches,
-  // so the check was deleted rather than re-keyed. The two candidate
-  // re-keyings were both rejected: `pathway !== 'ide-native'` would
-  // refuse `shell-exec` and `llm-self-compress` adapters that the
-  // switch already serves, and `pathway === 'noop'` IS the branch
-  // immediately below.
-
   // Adapters that don't declare `compact` (legacy / unverified) →
   // explicit noop so the caller can distinguish "IDE doesn't support
   // compact" from "IDE supports but dispatch failed".
@@ -108,100 +98,106 @@ export async function dispatchIdeCompact(
   }
 
   const profile = adapter.compact;
-  const timeoutMs = input.timeoutMs ?? 30_000;
-
   const pathway: CompactPathway = profile.compactPathway;
   switch (pathway) {
     case 'shell-exec':
-      // No host CLI spawn occurs. The case marker is preserved for the
-      // test — see this file's header, defect #2 of the 2026-09-12 QA
-      // f17aa377 and no test asserts `pathway: 'shell-exec'` now.
-      // Real callers must use `ide-native` (main session) or
-      // `llm-self-compress`.
-      console.warn(
-        `compact: shell-exec pathway is deprecated on adapter '${ideId}' (target='${target}'); no host CLI spawn — use ide-native instead.`
-      );
-      if (target === 'main') {
-        return {
-          ok: true,
-          ide: ideId,
-          pathway: 'llm-self-compress',
-          message: `Main-session target on shell-exec adapter '${ideId}': deferring to in-band /compact (next LLM turn); writing intent record.`
-        };
-      }
-      return {
-        ok: true,
-        ide: ideId,
-        pathway: 'shell-exec',
-        message: `shell-exec pathway is deprecated; no host CLI spawn for command '${profile.compactCommand}'. Use ide-native for main-session runner.`
-      };
+      return dispatchShellExec(ideId, target, profile);
     case 'ide-native':
-      // PreToolUse hook into the IDE's MACHINE-LOCAL settings layer,
-      // resolved from the adapter (`settings.dirName` +
-      // `settings.localSettingsFileName`) — never from a path literal
-      // here. The hook command (`peaks code auto-compact`) reads the
-      // adapter-declared `envVarForContextPercent` on every subsequent
-      // Bash/Task tool call from the runner and, at ratio ≥ 0.95,
-      // in-band spawns the adapter-declared `compactCommand` against the
-      // CURRENT runner (not a child process — the bug documented in
-      // `.peaks/memory/2026-06-27-auto-compact-design.md:139-152`).
-      //
-      // `ide-native` is ONLY for the main-session runner. When the
-      // caller is a sub-agent shell (which has its own ephemeral
-      // context window — not the runner's), fall through to
-      // shell-exec so the sub-agent's `compactCommand` spawns a
-      // child claude process and the sub-agent's own runner doesn't
-      // get a PreToolUse hook installed in the wrong place.
-      if (target === 'sub-agent') {
-        // DEPRECATED. No host CLI spawn occurs. The envelope is
-        // contract for callers that read `pathway` (sub-agent shells
-        // historically relied on this path). The test the previous
-        // comment named was deleted by f17aa377 — see this file's
-        // header, defect #2 of the 2026-09-12 QA pass.
-        console.warn(
-          `compact: sub-agent shell-exec fallback is deprecated on adapter '${ideId}'; no host CLI spawn for '${profile.compactCommand}'.`
-        );
-        return {
-          ok: true,
-          ide: ideId,
-          pathway: 'shell-exec',
-          message: `shell-exec fallback is deprecated; no host CLI spawn for command '${profile.compactCommand}'.`
-        };
-      }
-      // Lazy install: we only get here when the caller explicitly
-      // invokes `peaks code auto-compact`, so the user has
-      // already opted in. No zero-touch surprise on workspace init.
-      return await dispatchIdeNativeHook({
-        projectRoot: input.projectRoot,
-        sessionId: input.sessionId,
-        target,
-        adapter,
-        profile
-      });
+      return await dispatchIdeNativePathway(input, target, adapter, profile, ideId);
     case 'llm-self-compress':
-      return {
-        ok: true,
-        ide: ideId,
-        pathway: 'llm-self-compress',
-        message: `Adapter '${ideId}' uses LLM-self-compress; LLM will summarize on next turn.`
-      };
+      return llmSelfCompressResult(ideId);
     case 'noop':
-      return {
-        ok: false,
-        ide: ideId,
-        pathway: 'noop',
-        message: `Adapter '${ideId}' explicitly opted out of auto-compact.`
-      };
+      return noopResult(ideId, `Adapter '${ideId}' explicitly opted out of auto-compact.`);
     default:
       // Forward-compatibility: if a new pathway is added to the
       // union, we fall through to noop + log the unknown value.
-      return {
-        ok: false,
-        ide: ideId,
-        pathway: 'noop',
-        message: `Unknown compact pathway '${String(pathway)}' for adapter '${ideId}'.`
-      };
+      return noopResult(
+        ideId,
+        `Unknown compact pathway '${String(pathway)}' for adapter '${ideId}'.`
+      );
   }
+}
+
+function noopResult(ideId: IdeId, message: string): CompactDispatchResult {
+  return { ok: false, ide: ideId, pathway: 'noop', message };
+}
+
+function llmSelfCompressResult(ideId: IdeId): CompactDispatchResult {
+  return {
+    ok: true,
+    ide: ideId,
+    pathway: 'llm-self-compress',
+    message: `Adapter '${ideId}' uses LLM-self-compress; LLM will summarize on next turn.`
+  };
+}
+
+/**
+ * `shell-exec` pathway. No host CLI spawn occurs; the case marker is
+ * preserved for the contract. Real callers must use `ide-native` (main
+ * session) or `llm-self-compress`.
+ */
+function dispatchShellExec(
+  ideId: IdeId,
+  target: CompactTarget,
+  profile: IdeCompactProfile
+): CompactDispatchResult {
+  console.warn(
+    `compact: shell-exec pathway is deprecated on adapter '${ideId}' (target='${target}'); no host CLI spawn — use ide-native instead.`
+  );
+  if (target === 'main') {
+    return {
+      ok: true,
+      ide: ideId,
+      pathway: 'llm-self-compress',
+      message: `Main-session target on shell-exec adapter '${ideId}': deferring to in-band /compact (next LLM turn); writing intent record.`
+    };
+  }
+  return {
+    ok: true,
+    ide: ideId,
+    pathway: 'shell-exec',
+    message: `shell-exec pathway is deprecated; no host CLI spawn for command '${profile.compactCommand}'. Use ide-native for main-session runner.`
+  };
+}
+
+/**
+ * `ide-native` pathway. PreToolUse hook into the IDE's MACHINE-LOCAL
+ * settings layer, resolved from the adapter (`settings.dirName` +
+ * `settings.localSettingsFileName`) — never from a path literal here.
+ * Only for the main-session runner: a sub-agent shell has its own
+ * ephemeral context window, so it falls through to the deprecated
+ * shell-exec envelope instead of installing a hook in the wrong place.
+ */
+async function dispatchIdeNativePathway(
+  input: DispatchIdeCompactInput,
+  target: CompactTarget,
+  adapter: IdeAdapter,
+  profile: IdeCompactProfile,
+  ideId: IdeId
+): Promise<CompactDispatchResult> {
+  if (target === 'sub-agent') {
+    // DEPRECATED. No host CLI spawn occurs. The envelope is contract
+    // for callers that read `pathway` (sub-agent shells historically
+    // relied on this path).
+    console.warn(
+      `compact: sub-agent shell-exec fallback is deprecated on adapter '${ideId}'; no host CLI spawn for '${profile.compactCommand}'.`
+    );
+    return {
+      ok: true,
+      ide: ideId,
+      pathway: 'shell-exec',
+      message: `shell-exec fallback is deprecated; no host CLI spawn for command '${profile.compactCommand}'.`
+    };
+  }
+  // Lazy install: we only get here when the caller explicitly invokes
+  // `peaks code auto-compact`, so the user has already opted in.
+  return await dispatchIdeNativeHook({
+    projectRoot: input.projectRoot,
+    sessionId: input.sessionId,
+    target,
+    adapter,
+    profile
+  });
 }
 
 /**

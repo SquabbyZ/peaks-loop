@@ -61,7 +61,80 @@ function writeClassifierResult(classification: ResumeClassification, asJson: boo
   );
 }
 
+function printResumeMissingPath(asJson: boolean | undefined): void {
+  if (asJson === true) {
+    process.stdout.write(
+      JSON.stringify({
+        ok: false,
+        error: 'MISSING_PATH: pass --from <path> or --session-id <sid>'
+      }) + '\n'
+    );
+  } else {
+    process.stderr.write('MISSING_PATH: pass --from <path> or --session-id <sid>\n');
+  }
+  process.exitCode = 1;
+}
+
+function printResumeError(error: unknown, asJson: boolean | undefined): void {
+  if (asJson === true) {
+    process.stdout.write(JSON.stringify({ ok: false, error: getErrorMessage(error) }) + '\n');
+  } else {
+    process.stderr.write(getErrorMessage(error) + '\n');
+  }
+  process.exitCode = 1;
+}
+
+function writeResumeFromCheckpoint(fromPath: string, asJson: boolean): void {
+  const ctx = buildResumeContext({ checkpointPath: fromPath });
+  if (asJson) {
+    process.stdout.write(
+      JSON.stringify({
+        ok: true,
+        data: {
+          source: 'checkpoints',
+          sourcePath: ctx.sourcePath,
+          relativeAgeLabel: ctx.relativeAgeLabel,
+          checkpointAgeMs: ctx.checkpointAgeMs,
+          markdown: ctx.markdown,
+          snapshot: ctx.snapshot
+        }
+      }) + '\n'
+    );
+  } else {
+    process.stdout.write(ctx.markdown + '\n');
+  }
+}
+
+async function runSessionResumeAction(opts: SessionResumeOptions): Promise<void> {
+  try {
+    const projectRoot = resolveCanonicalProjectRoot(opts.project ?? process.cwd());
+    let fromPath = opts.from;
+    if (!fromPath && opts.sessionId) {
+      const { latestCheckpointPath } =
+        await import('../../services/session/session-checkpoint-service.js');
+      const latest = latestCheckpointPath(projectRoot, opts.sessionId);
+      if (!latest) {
+        // No checkpoint is not "nothing to resume": the artifact tree
+        // carries the canonical classification, so fall back to it instead
+        // of making every consumer invent one.
+        const classification = classifyOrThrow(projectRoot, opts.sessionId);
+        writeClassifierResult(classification, opts.json === true);
+        return;
+      }
+      fromPath = latest;
+    }
+    if (!fromPath) {
+      printResumeMissingPath(opts.json);
+      return;
+    }
+    writeResumeFromCheckpoint(fromPath, opts.json === true);
+  } catch (error) {
+    printResumeError(error, opts.json);
+  }
+}
+
 export function registerSessionResumeCommand(session: Command, _io: ProgramIO): void {
+  void _io;
   session
     .command('resume')
     .description(
@@ -79,63 +152,5 @@ export function registerSessionResumeCommand(session: Command, _io: ProgramIO): 
       'use the latest checkpoint for this session id (alternative to --from)'
     )
     .option('--json', 'emit a JSON envelope { ok, data: { source, ... } }')
-    .action(async (opts: SessionResumeOptions) => {
-      try {
-        const projectRoot = resolveCanonicalProjectRoot(opts.project ?? process.cwd());
-        let fromPath = opts.from;
-        if (!fromPath && opts.sessionId) {
-          const { latestCheckpointPath } =
-            await import('../../services/session/session-checkpoint-service.js');
-          const latest = latestCheckpointPath(projectRoot, opts.sessionId);
-          if (!latest) {
-            // No checkpoint is not "nothing to resume": the artifact tree
-            // carries the canonical classification, so fall back to it instead
-            // of making every consumer invent one.
-            const classification = classifyOrThrow(projectRoot, opts.sessionId);
-            writeClassifierResult(classification, opts.json === true);
-            return;
-          }
-          fromPath = latest;
-        }
-        if (!fromPath) {
-          if (opts.json === true) {
-            process.stdout.write(
-              JSON.stringify({
-                ok: false,
-                error: 'MISSING_PATH: pass --from <path> or --session-id <sid>'
-              }) + '\n'
-            );
-          } else {
-            process.stderr.write('MISSING_PATH: pass --from <path> or --session-id <sid>\n');
-          }
-          process.exitCode = 1;
-          return;
-        }
-        const ctx = buildResumeContext({ checkpointPath: fromPath });
-        if (opts.json === true) {
-          process.stdout.write(
-            JSON.stringify({
-              ok: true,
-              data: {
-                source: 'checkpoints',
-                sourcePath: ctx.sourcePath,
-                relativeAgeLabel: ctx.relativeAgeLabel,
-                checkpointAgeMs: ctx.checkpointAgeMs,
-                markdown: ctx.markdown,
-                snapshot: ctx.snapshot
-              }
-            }) + '\n'
-          );
-        } else {
-          process.stdout.write(ctx.markdown + '\n');
-        }
-      } catch (error) {
-        if (opts.json === true) {
-          process.stdout.write(JSON.stringify({ ok: false, error: getErrorMessage(error) }) + '\n');
-        } else {
-          process.stderr.write(getErrorMessage(error) + '\n');
-        }
-        process.exitCode = 1;
-      }
-    });
+    .action(async (opts: SessionResumeOptions) => runSessionResumeAction(opts));
 }

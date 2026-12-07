@@ -8,87 +8,17 @@
  */
 
 import type { RecordedInterface } from './api-diff-types.js';
+import {
+  absorbedExtraMember,
+  braceBalance,
+  hasInlineObject,
+  stripComments,
+  truncate
+} from './api-diff-recorded-extract.js';
 
 export * from './api-diff-recorded-sources.js';
 export * from './api-diff-recorded-pairing.js';
 export * from './api-diff-recorded-grep.js';
-
-// ---------------------------------------------------------------------------
-// Recorded interface extraction (NO TypeScript compiler)
-// ---------------------------------------------------------------------------
-
-/** Removes `//` and block comments while preserving string literals. Regex literals are NOT modelled (documented limit). */
-function stripComments(source: string): string {
-  let out = '';
-  let i = 0;
-  let inString: string | null = null;
-  while (i < source.length) {
-    const ch = source[i]!;
-    const next = source[i + 1];
-    if (inString !== null) {
-      if (ch === '\\') {
-        out += ch + (next ?? '');
-        i += 2;
-        continue;
-      }
-      if (ch === inString) inString = null;
-      out += ch;
-      i += 1;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      inString = ch;
-      out += ch;
-      i += 1;
-      continue;
-    }
-    if (ch === '/' && next === '/') {
-      while (i < source.length && source[i] !== '\n') i += 1;
-      continue;
-    }
-    if (ch === '/' && next === '*') {
-      i += 2;
-      while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) i += 1;
-      i += 2;
-      continue;
-    }
-    out += ch;
-    i += 1;
-  }
-  return out;
-}
-
-/**
- * Brace balance, counting neither braces inside string literals nor escapes.
- * Without the string-literal awareness a member like `tpl: '{';` pushed the
- * depth to 2, hid every later member, and swallowed every later interface in
- * the file. Multi-line template literals are tracked across lines.
- *
- * LIMIT: a regex literal containing a brace is still mis-counted; recorded
- * `*-api.types.ts` interfaces do not contain regex literals in practice.
- */
-function braceBalance(text: string): number {
-  let delta = 0;
-  let inString: string | null = null;
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i]!;
-    if (inString !== null) {
-      if (ch === '\\') {
-        i += 1;
-        continue;
-      }
-      if (ch === inString) inString = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      inString = ch;
-      continue;
-    }
-    if (ch === '{') delta += 1;
-    else if (ch === '}') delta -= 1;
-  }
-  return delta;
-}
 
 const DECLARATION =
   /^\s*(?:export\s+)?(?:declare\s+)?(?:interface|type)\s+([A-Za-z_$][\w$]*)\s*(?:<[^{>]*>)?\s*(?:=\s*)?(?:(extends)\s+[^{]+)?\{/;
@@ -102,85 +32,6 @@ const DECLARATION =
 const DECLARATION_KEYWORD =
   /^\s*(?:export\s+)?(?:declare\s+)?(?:interface|type)\s+([A-Za-z_$][\w$]*)/;
 const MEMBER = /^\s*(?:readonly\s+)?([A-Za-z_$][\w$]*)\s*(\??)\s*:\s*(.+?)\s*;?\s*$/;
-
-/**
- * Top-level skeleton of a type text: string literals blanked, bracketed
- * sub-terms collapsed, bracket depth tracked. What remains sits at depth 0 —
- * where a stray member separator can only have come from a SECOND member the
- * line-based reader swallowed into the type.
- */
-function typeSkeleton(typeText: string): string {
-  let out = '';
-  let inString: string | null = null;
-  let depth = 0;
-  for (let i = 0; i < typeText.length; i += 1) {
-    const ch = typeText[i]!;
-    if (inString !== null) {
-      if (ch === '\\') {
-        i += 1;
-        continue;
-      }
-      if (ch === inString) inString = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      inString = ch;
-      continue;
-    }
-    if (ch === '<' || ch === '(' || ch === '[' || ch === '{') {
-      depth += 1;
-      continue;
-    }
-    if (ch === '>' || ch === ')' || ch === ']' || ch === '}') {
-      depth = Math.max(0, depth - 1);
-      continue;
-    }
-    if (depth === 0) out += ch;
-  }
-  return out;
-}
-
-/**
- * True when a captured member type absorbed a second member.
- *
- * `MEMBER` anchors its type capture to `$`, so `id: string; name: string;` on
- * one line was classified cleanly with type `string; name: string` — the member
- * `name` vanished, the type was garbage, and nothing was reported. A member
- * line counts only if it is FULLY consumed: no top-level `;`, and no second
- * `identifier:` at depth 0. A function type like `(a: string) => void` keeps its
- * colon inside parentheses, so it is not flagged.
- */
-function absorbedExtraMember(typeText: string): boolean {
-  const skeleton = typeSkeleton(typeText);
-  if (skeleton.includes(';')) return true;
-  return /[A-Za-z_$][\w$]*\s*\??\s*:/.test(skeleton);
-}
-
-/** True when a type text contains an object literal opener OUTSIDE a string literal (`Array<{ a: string }>` counts; `'{'` does not). */
-function hasInlineObject(typeText: string): boolean {
-  let inString: string | null = null;
-  for (let i = 0; i < typeText.length; i += 1) {
-    const ch = typeText[i]!;
-    if (inString !== null) {
-      if (ch === '\\') {
-        i += 1;
-        continue;
-      }
-      if (ch === inString) inString = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      inString = ch;
-      continue;
-    }
-    if (ch === '{') return true;
-  }
-  return false;
-}
-
-function truncate(text: string, max = 40): string {
-  return text.length <= max ? text : `${text.slice(0, max)}…`;
-}
 
 /**
  * Line-based extractor for recorded `*-api.types.ts` interfaces.
@@ -221,75 +72,90 @@ export function parseRecordedInterfaces(source: string, file: string): RecordedI
       if (keyword) {
         // A declaration we cannot read must still be RECORDED as incomplete:
         // ignoring it silently produces no suppression, no note and no line.
-        found.push({
-          name: keyword[1]!,
-          file,
-          members: new Map(),
-          incompleteReason:
-            'its declaration could not be fully parsed (a nested generic, an intersection, an alias, or a brace on a following line)'
-        });
+        found.push(unreadableDeclaration(keyword[1]!, file));
       }
       i += 1;
       continue;
     }
 
-    const name = match[1]!;
-    const members = new Map<string, string>();
-    const reasons: string[] = [];
-    if (match[2] !== undefined) {
-      reasons.push(
-        'it extends a base type, whose inherited members cannot be resolved without a compiler'
-      );
-    }
-
-    let depth = braceBalance(line);
-    if (depth === 0) {
-      reasons.push(
-        'its body is written on a single line, which the line-based extractor cannot read'
-      );
-      i += 1;
-    } else {
-      i += 1;
-      while (i < lines.length && depth > 0) {
-        const bodyLine = lines[i] ?? '';
-        if (depth === 1) {
-          const trimmed = bodyLine.trim();
-          if (trimmed !== '' && !/^[};,]+$/.test(trimmed)) {
-            const member = MEMBER.exec(bodyLine);
-            if (member === null) {
-              reasons.push(
-                `it has a body line the extractor cannot classify (\`${truncate(trimmed)}\`), which may be a member it failed to read`
-              );
-            } else if (absorbedExtraMember(member[3]!)) {
-              reasons.push(
-                `it has a body line carrying more than one member (\`${truncate(trimmed)}\`), which the line-based extractor cannot split`
-              );
-            } else {
-              const optional = member[2] === '?';
-              const raw = member[3]!;
-              if (hasInlineObject(raw)) {
-                reasons.push(
-                  'it has a nested inline object member, whose inner fields are not visible'
-                );
-                members.set(member[1]!, optional ? 'object | undefined' : 'object');
-              } else {
-                members.set(member[1]!, optional ? `${raw} | undefined` : raw);
-              }
-            }
-          }
-        }
-        depth += braceBalance(bodyLine);
-        i += 1;
-      }
-      if (depth > 0) reasons.push('its body never closes, so the file structure collapsed');
-    }
-
+    const block = readDeclarationBlock(lines, i, match);
     found.push({
-      name,
+      name: match[1]!,
       file,
-      members,
-      incompleteReason: fileReason ?? (reasons.length > 0 ? reasons.join('; ') : null)
+      members: block.members,
+      incompleteReason: fileReason ?? (block.reasons.length > 0 ? block.reasons.join('; ') : null)
     });
+    i = block.nextIndex;
   }
   return found;
+}
+
+function unreadableDeclaration(name: string, file: string): RecordedInterface {
+  return {
+    name,
+    file,
+    members: new Map(),
+    incompleteReason:
+      'its declaration could not be fully parsed (a nested generic, an intersection, an alias, or a brace on a following line)'
+  };
+}
+
+function readDeclarationBlock(
+  lines: readonly string[],
+  startIndex: number,
+  match: RegExpExecArray
+): { members: Map<string, string>; reasons: string[]; nextIndex: number } {
+  const line = lines[startIndex] ?? '';
+  const members = new Map<string, string>();
+  const reasons: string[] = [];
+  if (match[2] !== undefined) {
+    reasons.push(
+      'it extends a base type, whose inherited members cannot be resolved without a compiler'
+    );
+  }
+
+  let i = startIndex;
+  let depth = braceBalance(line);
+  if (depth === 0) {
+    reasons.push(
+      'its body is written on a single line, which the line-based extractor cannot read'
+    );
+    return { members, reasons, nextIndex: i + 1 };
+  }
+
+  i += 1;
+  while (i < lines.length && depth > 0) {
+    const bodyLine = lines[i] ?? '';
+    if (depth === 1) readMemberLine(bodyLine, members, reasons);
+    depth += braceBalance(bodyLine);
+    i += 1;
+  }
+  if (depth > 0) reasons.push('its body never closes, so the file structure collapsed');
+  return { members, reasons, nextIndex: i };
+}
+
+function readMemberLine(bodyLine: string, members: Map<string, string>, reasons: string[]): void {
+  const trimmed = bodyLine.trim();
+  if (trimmed === '' || /^[};,]+$/.test(trimmed)) return;
+  const member = MEMBER.exec(bodyLine);
+  if (member === null) {
+    reasons.push(
+      `it has a body line the extractor cannot classify (\`${truncate(trimmed)}\`), which may be a member it failed to read`
+    );
+    return;
+  }
+  if (absorbedExtraMember(member[3]!)) {
+    reasons.push(
+      `it has a body line carrying more than one member (\`${truncate(trimmed)}\`), which the line-based extractor cannot split`
+    );
+    return;
+  }
+  const optional = member[2] === '?';
+  const raw = member[3]!;
+  if (hasInlineObject(raw)) {
+    reasons.push('it has a nested inline object member, whose inner fields are not visible');
+    members.set(member[1]!, optional ? 'object | undefined' : 'object');
+  } else {
+    members.set(member[1]!, optional ? `${raw} | undefined` : raw);
+  }
 }

@@ -133,6 +133,14 @@ export function decideKarpathyCostCheck(input: KarpathyCostCheckInput): Karpathy
   const costRatio = envelope.costRatio;
   const evaluationCost = envelope.evaluationCost;
 
+  return decideByCostRatio(envelope, costRatio, evaluationCost);
+}
+
+function decideByCostRatio(
+  envelope: KarpathyReviewEnvelope,
+  costRatio: number,
+  evaluationCost: EvaluationCost
+): KarpathyCostCheckOutput {
   if (envelope.gateAction === 'block' && costRatio > KARPATHY_COST_DOWNGRADE_THRESHOLD) {
     return {
       decision: {

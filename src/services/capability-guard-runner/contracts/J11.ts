@@ -41,6 +41,69 @@ const FORBIDDEN_SHIM_PATTERNS: ReadonlyArray<RegExp> = [
   /=>\s*\{/
 ];
 
+interface DoctorTreeProbes {
+  checkCount: number;
+  pluginCount: number;
+  uniquePluginCount: number;
+  shimIsReexportOnly: boolean;
+  shimLineCount: number;
+  shimLogic: ReadonlyArray<string>;
+}
+
+function inspectDoctorTree(projectRoot: string): DoctorTreeProbes {
+  const checksDirAbs = join(projectRoot, ...CHECKS_DIR);
+  const checkFiles = existsSync(checksDirAbs)
+    ? readdirSync(checksDirAbs).filter((f) => f.endsWith('.ts'))
+    : [];
+  const pluginIds = PLUGINS.map((p) => p.name);
+  const uniquePluginIds = new Set(pluginIds);
+
+  const shimAbs = join(projectRoot, ...LEGACY_SHIM);
+  const shimSource = existsSync(shimAbs) ? readFileSync(shimAbs, 'utf8') : '';
+  const shimLines = executableLines(shimSource);
+  const shimLogic = shimLines.filter((line) => FORBIDDEN_SHIM_PATTERNS.some((re) => re.test(line)));
+  const shimReexports = /export\s+(\*|\{[\s\S]*?\}|type\s*\{[\s\S]*?\})\s*from\s*'/.test(
+    shimSource
+  );
+  const shimIsReexportOnly = shimLines.length > 0 && shimLogic.length === 0 && shimReexports;
+
+  return {
+    checkCount: checkFiles.length,
+    pluginCount: PLUGINS.length,
+    uniquePluginCount: uniquePluginIds.size,
+    shimIsReexportOnly,
+    shimLineCount: shimLines.length,
+    shimLogic
+  };
+}
+
+interface ProposalProbes {
+  firstChangeId: string;
+  firstCreated: boolean;
+  proposalMentionsFinding: boolean;
+  secondCreated: boolean;
+}
+
+function exerciseProposals(root: string): ProposalProbes {
+  const finding = {
+    id: 'L3:l3-memory-health',
+    rule: 'r',
+    detail: 'd',
+    severity: 'fail' as const
+  };
+  const first = proposeFromDoctor({ projectRoot: root, finding, clock: FROZEN_CLOCK });
+  const second = proposeFromDoctor({ projectRoot: root, finding, clock: FROZEN_CLOCK });
+  const proposalMentionsFinding = existsSync(first.proposalPath)
+    ? readFileSync(first.proposalPath, 'utf8').includes(finding.id)
+    : false;
+  return {
+    firstChangeId: first.changeId,
+    firstCreated: first.created === true,
+    proposalMentionsFinding,
+    secondCreated: second.created === false
+  };
+}
+
 /**
  * Behavioural probe of "doctor checks live under a code-driven fixed-registry
  * tree, and each openspec change is generated from a real doctor finding".
@@ -58,58 +121,34 @@ export async function runJ11Contract(ctx: GuardContext): Promise<GuardRunResult>
   const row = requireBaselineRow(ctx);
   const missing = missingSourceFiles(ctx, row);
 
-  const checksDirAbs = join(ctx.projectRoot, ...CHECKS_DIR);
-  const checkFiles = existsSync(checksDirAbs)
-    ? readdirSync(checksDirAbs).filter((f) => f.endsWith('.ts'))
-    : [];
-  const pluginIds = PLUGINS.map((p) => p.name);
-  const uniquePluginIds = new Set(pluginIds);
-
-  const shimAbs = join(ctx.projectRoot, ...LEGACY_SHIM);
-  const shimSource = existsSync(shimAbs) ? readFileSync(shimAbs, 'utf8') : '';
-  const shimLines = executableLines(shimSource);
-  const shimLogic = shimLines.filter((line) => FORBIDDEN_SHIM_PATTERNS.some((re) => re.test(line)));
-  const shimReexports = /export\s+(\*|\{[\s\S]*?\}|type\s*\{[\s\S]*?\})\s*from\s*'/.test(
-    shimSource
-  );
-  const shimIsReexportOnly = shimLines.length > 0 && shimLogic.length === 0 && shimReexports;
+  const tree = inspectDoctorTree(ctx.projectRoot);
 
   const root = mkdtempSync(join(tmpdir(), 'cbl-J11-'));
   try {
-    const finding = {
-      id: 'L3:l3-memory-health',
-      rule: 'r',
-      detail: 'd',
-      severity: 'fail' as const
-    };
-    const first = proposeFromDoctor({ projectRoot: root, finding, clock: FROZEN_CLOCK });
-    const second = proposeFromDoctor({ projectRoot: root, finding, clock: FROZEN_CLOCK });
-    const proposalMentionsFinding = existsSync(first.proposalPath)
-      ? readFileSync(first.proposalPath, 'utf8').includes(finding.id)
-      : false;
+    const proposals = exerciseProposals(root);
 
     const result = combineProbes([
       probe(missing.length === 0, `baseline sourceFiles present (${row.sourceFiles.length})`),
       probe(
-        checkFiles.length > 0 && PLUGINS.length === checkFiles.length,
-        `the plugin registry enumerates every check module (${String(PLUGINS.length)} plugins / ${String(checkFiles.length)} checks)`
+        tree.checkCount > 0 && tree.pluginCount === tree.checkCount,
+        `the plugin registry enumerates every check module (${String(tree.pluginCount)} plugins / ${String(tree.checkCount)} checks)`
       ),
       probe(
-        uniquePluginIds.size === PLUGINS.length,
-        `plugin ids are unique (${String(uniquePluginIds.size)}/${String(PLUGINS.length)})`
+        tree.uniquePluginCount === tree.pluginCount,
+        `plugin ids are unique (${String(tree.uniquePluginCount)}/${String(tree.pluginCount)})`
       ),
       probe(
-        shimIsReexportOnly,
-        `the legacy doctor-service.ts shim holds no logic (${String(shimLines.length)} executable lines, ${String(shimLogic.length)} with logic${shimLogic.length > 0 ? `: ${shimLogic.slice(0, 3).join(' | ')}` : ''})`
+        tree.shimIsReexportOnly,
+        `the legacy doctor-service.ts shim holds no logic (${String(tree.shimLineCount)} executable lines, ${String(tree.shimLogic.length)} with logic${tree.shimLogic.length > 0 ? `: ${tree.shimLogic.slice(0, 3).join(' | ')}` : ''})`
       ),
       probe(
-        first.changeId === '2020-01-01-fix-l3-l3-memory-health',
-        `the change id is derived from the doctor finding (${first.changeId})`
+        proposals.firstChangeId === '2020-01-01-fix-l3-l3-memory-health',
+        `the change id is derived from the doctor finding (${proposals.firstChangeId})`
       ),
-      probe(first.created === true, 'the first proposal is created'),
-      probe(proposalMentionsFinding, 'the proposal names the originating finding id'),
+      probe(proposals.firstCreated, 'the first proposal is created'),
+      probe(proposals.proposalMentionsFinding, 'the proposal names the originating finding id'),
       probe(
-        second.created === false,
+        proposals.secondCreated,
         'regenerating from the same finding is idempotent (created=false)'
       )
     ]);

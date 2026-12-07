@@ -45,6 +45,51 @@ function sanitizeId(name: string): string {
     .replace(/^[-.]+|[-.]+$/g, '');
 }
 
+// Explicit mode: only consider the named subdirs. This matches
+// `peaks polyrepo init --children ./frontend,./backend`.
+function scanExplicitChildren(absRoot: string, names: readonly string[]): PolyrepoChild[] {
+  const children: PolyrepoChild[] = [];
+  for (const name of names) {
+    const childPath = resolve(absRoot, name);
+    if (!existsSync(childPath)) {
+      throw new Error(`polyrepo child directory does not exist: ${childPath}`);
+    }
+    const s = statSync(childPath);
+    if (!s.isDirectory()) {
+      throw new Error(`polyrepo child path is not a directory: ${childPath}`);
+    }
+    children.push({
+      id: sanitizeId(basename(childPath)),
+      path: childPath,
+      gitRoot: isGitRoot(childPath),
+      peaksScope: childHasPeaks(childPath) ? 'root+child' : 'child-only',
+      peaksInstalled: childHasPeaks(childPath)
+    });
+  }
+  return children;
+}
+
+// Auto-discovery mode: list immediate entries, filter to dirs with `.git`.
+// This is intentionally narrow — see the file-level rationale above.
+function scanAutoDiscoveredChildren(absRoot: string): PolyrepoChild[] {
+  const children: PolyrepoChild[] = [];
+  const entries = readdirSync(absRoot, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name.startsWith('.')) continue; // skip .git, .peaks, .vscode, etc.
+    const childPath = join(absRoot, entry.name);
+    if (!isGitRoot(childPath)) continue;
+    children.push({
+      id: sanitizeId(entry.name),
+      path: childPath,
+      gitRoot: true,
+      peaksScope: childHasPeaks(childPath) ? 'root+child' : 'child-only',
+      peaksInstalled: childHasPeaks(childPath)
+    });
+  }
+  return children;
+}
+
 /** Walk the parent root at depth 1 and return discovered children. */
 export function scanPolyrepo(root: string, opts: ScanOptions = {}): PolyrepoManifest {
   const absRoot = resolve(root);
@@ -56,47 +101,10 @@ export function scanPolyrepo(root: string, opts: ScanOptions = {}): PolyrepoMani
     throw new Error(`polyrepo root is not a directory: ${absRoot}`);
   }
 
-  const children: PolyrepoChild[] = [];
-
-  if (opts.explicitChildren !== undefined && opts.explicitChildren.length > 0) {
-    // Explicit mode: only consider the named subdirs. This matches
-    // `peaks polyrepo init --children ./frontend,./backend`.
-    for (const name of opts.explicitChildren) {
-      const childPath = resolve(absRoot, name);
-      if (!existsSync(childPath)) {
-        throw new Error(`polyrepo child directory does not exist: ${childPath}`);
-      }
-      const s = statSync(childPath);
-      if (!s.isDirectory()) {
-        throw new Error(`polyrepo child path is not a directory: ${childPath}`);
-      }
-      children.push({
-        id: sanitizeId(basename(childPath)),
-        path: childPath,
-        gitRoot: isGitRoot(childPath),
-        peaksScope: childHasPeaks(childPath) ? 'root+child' : 'child-only',
-        peaksInstalled: childHasPeaks(childPath)
-      });
-    }
-  } else {
-    // Auto-discovery mode: list immediate entries, filter to dirs with
-    // `.git`. This is intentionally narrow — see the file-level
-    // rationale at the top of this file.
-    const entries = readdirSync(absRoot, { withFileTypes: true });
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      if (entry.name.startsWith('.')) continue; // skip .git, .peaks, .vscode, etc.
-      const childPath = join(absRoot, entry.name);
-      if (!isGitRoot(childPath)) continue;
-      children.push({
-        id: sanitizeId(entry.name),
-        path: childPath,
-        gitRoot: true,
-        peaksScope: childHasPeaks(childPath) ? 'root+child' : 'child-only',
-        peaksInstalled: childHasPeaks(childPath)
-      });
-    }
-  }
+  const children =
+    opts.explicitChildren !== undefined && opts.explicitChildren.length > 0
+      ? scanExplicitChildren(absRoot, opts.explicitChildren)
+      : scanAutoDiscoveredChildren(absRoot);
 
   return {
     version: 1,

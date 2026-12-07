@@ -34,25 +34,9 @@ import {
   type SliceDag
 } from './slice-dag-types.js';
 
-/**
- * Validate a SliceDag. Throws `InvalidSliceDagError` on the first violation.
- * Pure. Cheap. No I/O.
- */
-export function validateDag(dag: SliceDag): void {
-  // `isArray` (not `Array.isArray`): at runtime this is the identical check, but
-  // `Array.isArray` is typed `arg is any[]` and so widens `dag.nodes` /
-  // `dag.edges` — already `readonly SliceNode[]` / `readonly DependsOn[]` — to
-  // `any[]` for the rest of the function, which is where this file's 43
-  // `no-unsafe-*` findings came from. See `src/shared/array-guards.ts`.
-  if (!dag || !isArray(dag.nodes) || !isArray(dag.edges)) {
-    throw new InvalidSliceDagError('dag must have nodes and edges arrays');
-  }
-  if (dag.nodes.length === 0) {
-    throw new InvalidSliceDagError('dag must have at least one node');
-  }
-
+function validateNodeBasics(nodes: SliceDag['nodes']): Set<string> {
   const seen = new Set<string>();
-  for (const n of dag.nodes) {
+  for (const n of nodes) {
     if (!n || typeof n.id !== 'string' || n.id.length === 0) {
       throw new InvalidSliceDagError('every node must have a non-empty id');
     }
@@ -64,8 +48,11 @@ export function validateDag(dag: SliceDag): void {
     }
     seen.add(n.id);
   }
+  return seen;
+}
 
-  for (const e of dag.edges) {
+function validateEdges(edges: SliceDag['edges'], seen: ReadonlySet<string>): void {
+  for (const e of edges) {
     if (!e || typeof e.from !== 'string' || typeof e.to !== 'string') {
       throw new InvalidSliceDagError('every edge must have string from/to');
     }
@@ -79,10 +66,12 @@ export function validateDag(dag: SliceDag): void {
       throw new InvalidSliceDagError(`self-loop not allowed: ${e.from}`);
     }
   }
+}
 
-  // v2.15.0 follow-up — G12: validate optional new fields ONLY when present
-  // (老 DAG 不强制要求新字段,保持向后兼容).
-  for (const n of dag.nodes) {
+// v2.15.0 follow-up — G12: validate optional new fields ONLY when present
+// (老 DAG 不强制要求新字段,保持向后兼容).
+function validateOptionalNodeFields(nodes: SliceDag['nodes']): void {
+  for (const n of nodes) {
     if (n.foundation !== undefined && typeof n.foundation !== 'boolean') {
       throw new InvalidSliceDagError(`node ${n.id} foundation must be boolean when present`);
     }
@@ -104,10 +93,12 @@ export function validateDag(dag: SliceDag): void {
       );
     }
   }
+}
 
-  // v2.15.0 follow-up — G12 defensive rule: foundation slice can only
-  // depend on another foundation slice. Business depending on foundation
-  // is the main use case; foundation depending on business is a smell.
+// v2.15.0 follow-up — G12 defensive rule: foundation slice can only
+// depend on another foundation slice. Business depending on foundation
+// is the main use case; foundation depending on business is a smell.
+function validateFoundationDependencies(dag: SliceDag): void {
   const foundationSet = new Set(dag.nodes.filter((n) => n.foundation === true).map((n) => n.id));
   for (const e of dag.edges) {
     if (foundationSet.has(e.to) && !foundationSet.has(e.from)) {
@@ -116,6 +107,28 @@ export function validateDag(dag: SliceDag): void {
       );
     }
   }
+}
+
+/**
+ * Validate a SliceDag. Throws `InvalidSliceDagError` on the first violation.
+ * Pure. Cheap. No I/O.
+ */
+export function validateDag(dag: SliceDag): void {
+  // `isArray` (not `Array.isArray`): at runtime this is the identical check, but
+  // `Array.isArray` is typed `arg is any[]` and so widens `dag.nodes` /
+  // `dag.edges` — already `readonly SliceNode[]` / `readonly DependsOn[]` — to
+  // `any[]` for the rest of the function, which is where this file's 43
+  // `no-unsafe-*` findings came from. See `src/shared/array-guards.ts`.
+  if (!dag || !isArray(dag.nodes) || !isArray(dag.edges)) {
+    throw new InvalidSliceDagError('dag must have nodes and edges arrays');
+  }
+  if (dag.nodes.length === 0) {
+    throw new InvalidSliceDagError('dag must have at least one node');
+  }
+  const seen = validateNodeBasics(dag.nodes);
+  validateEdges(dag.edges, seen);
+  validateOptionalNodeFields(dag.nodes);
+  validateFoundationDependencies(dag);
 }
 
 /**

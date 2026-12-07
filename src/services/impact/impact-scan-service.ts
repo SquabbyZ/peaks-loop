@@ -134,25 +134,11 @@ function fileRisk(path: string): 'high' | 'medium' | 'low' {
   return 'low';
 }
 
-/**
- * Run an impact scan. Pure function — no I/O.
- */
-export function runImpactScan(opts: ImpactScanOptions): ImpactScanReport {
-  const flows = opts.businessFlows ?? DEFAULT_BUSINESS_FLOWS;
-  const changed = opts.changedFiles;
-  const warnings: string[] = [];
-
-  if (changed.length === 0) {
-    warnings.push('No changed files provided. Pass --files a.ts,b.ts to scan.');
-  }
-
-  // Build set of globs from changed files.
-  const changedGlobs = new Set<string>();
-  for (const f of changed) {
-    for (const g of pathToGlobs(f)) changedGlobs.add(g);
-  }
-
-  // For each business flow, check if any changed file matches.
+/** For each business flow, check if any changed file matches. */
+function findAffectedFlows(
+  flows: ReadonlyMap<string, readonly string[]>,
+  changed: readonly string[]
+): AffectedFlow[] {
   const affectedFlows: AffectedFlow[] = [];
   for (const [name, patterns] of flows) {
     const matches = changed.filter((f) => patterns.some((p) => matchGlob(p, f)));
@@ -163,8 +149,11 @@ export function runImpactScan(opts: ImpactScanOptions): ImpactScanReport {
       });
     }
   }
+  return affectedFlows;
+}
 
-  // Predict other files that may be affected (siblings of changed files).
+/** Predict other files that may be affected (siblings of changed files). */
+function predictImpactedFiles(changed: readonly string[]): ImpactedFile[] {
   const impactedFiles: ImpactedFile[] = [];
   for (const f of changed) {
     const parts = normalizePath(f).split('/');
@@ -176,16 +165,21 @@ export function runImpactScan(opts: ImpactScanOptions): ImpactScanReport {
       risk: fileRisk(`${parent}/index.ts`)
     });
   }
+  return impactedFiles;
+}
 
-  // Deduplicate impacted files.
+/** Deduplicate impacted files by path. */
+function dedupeImpacted(files: ImpactedFile[]): ImpactedFile[] {
   const seen = new Set<string>();
-  const dedupedImpacted = impactedFiles.filter((f) => {
+  return files.filter((f) => {
     if (seen.has(f.path)) return false;
     seen.add(f.path);
     return true;
   });
+}
 
-  // Build must-check list.
+/** Build the must-check list from affected flows. */
+function buildMustCheck(affectedFlows: readonly AffectedFlow[]): MustCheckItem[] {
   const mustCheck: MustCheckItem[] = [];
   for (const flow of affectedFlows) {
     if (flow.name === '权限校验' || flow.name === '用户管理' || flow.name === '数据库 schema') {
@@ -217,15 +211,25 @@ export function runImpactScan(opts: ImpactScanOptions): ImpactScanReport {
       });
     }
   }
-  // Deduplicate by scenario.
+  return mustCheck;
+}
+
+/** Deduplicate must-check items by scenario. */
+function dedupeMustCheck(items: MustCheckItem[]): MustCheckItem[] {
   const seenScenarios = new Set<string>();
-  const dedupedMustCheck = mustCheck.filter((m) => {
+  return items.filter((m) => {
     if (seenScenarios.has(m.scenario)) return false;
     seenScenarios.add(m.scenario);
     return true;
   });
+}
 
-  // Overall risk = highest individual risk.
+/** Overall risk = highest individual risk, plus flow/volume escalation. */
+function computeOverallRisk(
+  dedupedImpacted: readonly ImpactedFile[],
+  affectedFlows: readonly AffectedFlow[],
+  changed: readonly string[]
+): 'high' | 'medium' | 'low' {
   let overallRisk: 'high' | 'medium' | 'low' = 'low';
   for (const f of dedupedImpacted) {
     if (f.risk === 'high') {
@@ -236,6 +240,31 @@ export function runImpactScan(opts: ImpactScanOptions): ImpactScanReport {
   }
   if (affectedFlows.length > 3) overallRisk = 'high';
   if (changed.length > 20) overallRisk = 'high';
+  return overallRisk;
+}
+
+/**
+ * Run an impact scan. Pure function — no I/O.
+ */
+export function runImpactScan(opts: ImpactScanOptions): ImpactScanReport {
+  const flows = opts.businessFlows ?? DEFAULT_BUSINESS_FLOWS;
+  const changed = opts.changedFiles;
+  const warnings: string[] = [];
+
+  if (changed.length === 0) {
+    warnings.push('No changed files provided. Pass --files a.ts,b.ts to scan.');
+  }
+
+  // Build set of globs from changed files.
+  const changedGlobs = new Set<string>();
+  for (const f of changed) {
+    for (const g of pathToGlobs(f)) changedGlobs.add(g);
+  }
+
+  const affectedFlows = findAffectedFlows(flows, changed);
+  const dedupedImpacted = dedupeImpacted(predictImpactedFiles(changed));
+  const dedupedMustCheck = dedupeMustCheck(buildMustCheck(affectedFlows));
+  const overallRisk = computeOverallRisk(dedupedImpacted, affectedFlows, changed);
 
   return {
     changedFiles: changed,

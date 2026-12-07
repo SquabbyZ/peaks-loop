@@ -81,6 +81,104 @@ function resolveDispatchId(input: { readonly dispatchId?: string }): string {
   return process.env.PEAKS_DISPATCH_ID ?? 'current';
 }
 
+function runShutdownRegister(
+  io: ProgramIO,
+  sessionRoot: string,
+  options: {
+    pid: string;
+    name: string;
+    url?: string;
+    dispatchId?: string;
+    json?: boolean;
+  }
+): void {
+  try {
+    const sid = getCurrentSessionId(sessionRoot) ?? 'unknown-sid';
+    const file = registrationsPath({
+      projectRoot: sessionRoot,
+      sessionId: sid,
+      dispatchId: resolveDispatchId(options)
+    });
+    const all = readAll(file);
+    const reg: ServiceRegistration = {
+      pid: Number(options.pid),
+      name: options.name,
+      ...(options.url !== undefined ? { url: options.url } : {})
+    };
+    writeAll(file, [...all, reg]);
+    printResult(io, ok('sub-agent.shutdown.register', { file, reg }), options.json);
+  } catch (error) {
+    printResult(
+      io,
+      fail('sub-agent.shutdown.register', 'REGISTER_FAILED', getErrorMessage(error), {}, [
+        getErrorMessage(error)
+      ]),
+      options.json
+    );
+    process.exitCode = 1;
+  }
+}
+
+function runShutdownUnregister(
+  io: ProgramIO,
+  sessionRoot: string,
+  options: { pid: string; dispatchId?: string; json?: boolean }
+): void {
+  try {
+    const sid = getCurrentSessionId(sessionRoot) ?? 'unknown-sid';
+    const file = registrationsPath({
+      projectRoot: sessionRoot,
+      sessionId: sid,
+      dispatchId: resolveDispatchId(options)
+    });
+    const filtered = readAll(file).filter((r) => r.pid !== Number(options.pid));
+    writeAll(file, filtered);
+    printResult(
+      io,
+      ok('sub-agent.shutdown.unregister', { file, removed: options.pid }),
+      options.json
+    );
+  } catch (error) {
+    printResult(
+      io,
+      fail('sub-agent.shutdown.unregister', 'UNREGISTER_FAILED', getErrorMessage(error), {}, [
+        getErrorMessage(error)
+      ]),
+      options.json
+    );
+    process.exitCode = 1;
+  }
+}
+
+function runShutdownList(
+  io: ProgramIO,
+  sessionRoot: string,
+  options: { dispatchId?: string; json?: boolean }
+): void {
+  try {
+    const sid = getCurrentSessionId(sessionRoot) ?? 'unknown-sid';
+    const file = registrationsPath({
+      projectRoot: sessionRoot,
+      sessionId: sid,
+      dispatchId: resolveDispatchId(options)
+    });
+    printResult(
+      io,
+      ok('sub-agent.shutdown.list', { file, registrations: readAll(file) }),
+      options.json
+    );
+  } catch (error) {
+    printResult(
+      io,
+      fail('sub-agent.shutdown.list', 'LIST_FAILED', getErrorMessage(error), {}, [
+        getErrorMessage(error)
+      ]),
+      options.json
+    );
+    process.exitCode = 1;
+  }
+}
+
 export function registerSubAgentShutdownCommands(program: Command, io: ProgramIO): void {
   // The existing `sub-agent-commands.ts` already creates the `sub-agent`
   // parent; this file attaches the `shutdown` subcommand to the same
@@ -105,98 +203,23 @@ export function registerSubAgentShutdownCommands(program: Command, io: ProgramIO
     .option('--url <url>', 'optional URL the service exposes')
     .option('--dispatch-id <id>', 'dispatch id; default = PEAKS_DISPATCH_ID env or "current"')
     .action(
-      (options: {
-        pid: string;
-        name: string;
-        url?: string;
-        dispatchId?: string;
-        json?: boolean;
-      }) => {
-        try {
-          const sid = getCurrentSessionId(sessionRoot) ?? 'unknown-sid';
-          const file = registrationsPath({
-            projectRoot: sessionRoot,
-            sessionId: sid,
-            dispatchId: resolveDispatchId(options)
-          });
-          const all = readAll(file);
-          const reg: ServiceRegistration = {
-            pid: Number(options.pid),
-            name: options.name,
-            ...(options.url !== undefined ? { url: options.url } : {})
-          };
-          writeAll(file, [...all, reg]);
-          printResult(io, ok('sub-agent.shutdown.register', { file, reg }), options.json);
-        } catch (error) {
-          printResult(
-            io,
-            fail('sub-agent.shutdown.register', 'REGISTER_FAILED', getErrorMessage(error), {}, [
-              getErrorMessage(error)
-            ]),
-            options.json
-          );
-          process.exitCode = 1;
-        }
-      }
+      (options: { pid: string; name: string; url?: string; dispatchId?: string; json?: boolean }) =>
+        runShutdownRegister(io, sessionRoot, options)
     );
 
   shutdown
     .command('unregister')
     .requiredOption('--pid <pid>', 'process id to remove from the registration list')
     .option('--dispatch-id <id>', 'dispatch id; default = PEAKS_DISPATCH_ID env or "current"')
-    .action((options: { pid: string; dispatchId?: string; json?: boolean }) => {
-      try {
-        const sid = getCurrentSessionId(sessionRoot) ?? 'unknown-sid';
-        const file = registrationsPath({
-          projectRoot: sessionRoot,
-          sessionId: sid,
-          dispatchId: resolveDispatchId(options)
-        });
-        const filtered = readAll(file).filter((r) => r.pid !== Number(options.pid));
-        writeAll(file, filtered);
-        printResult(
-          io,
-          ok('sub-agent.shutdown.unregister', { file, removed: options.pid }),
-          options.json
-        );
-      } catch (error) {
-        printResult(
-          io,
-          fail('sub-agent.shutdown.unregister', 'UNREGISTER_FAILED', getErrorMessage(error), {}, [
-            getErrorMessage(error)
-          ]),
-          options.json
-        );
-        process.exitCode = 1;
-      }
-    });
+    .action((options: { pid: string; dispatchId?: string; json?: boolean }) =>
+      runShutdownUnregister(io, sessionRoot, options)
+    );
 
   shutdown
     .command('list')
     .option('--dispatch-id <id>', 'dispatch id; default = PEAKS_DISPATCH_ID env or "current"')
     .option('--json', 'emit JSON envelope')
-    .action((options: { dispatchId?: string; json?: boolean }) => {
-      try {
-        const sid = getCurrentSessionId(sessionRoot) ?? 'unknown-sid';
-        const file = registrationsPath({
-          projectRoot: sessionRoot,
-          sessionId: sid,
-          dispatchId: resolveDispatchId(options)
-        });
-        printResult(
-          io,
-          ok('sub-agent.shutdown.list', { file, registrations: readAll(file) }),
-          options.json
-        );
-      } catch (error) {
-        printResult(
-          io,
-          fail('sub-agent.shutdown.list', 'LIST_FAILED', getErrorMessage(error), {}, [
-            getErrorMessage(error)
-          ]),
-          options.json
-        );
-        process.exitCode = 1;
-      }
-    });
+    .action((options: { dispatchId?: string; json?: boolean }) =>
+      runShutdownList(io, sessionRoot, options)
+    );
 }

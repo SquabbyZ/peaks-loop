@@ -71,6 +71,45 @@ function captureTranscript(input: RunMergeBackInput): ReadonlyArray<string> {
   }
 }
 
+function abortMerge(projectRoot: string): void {
+  try {
+    execFileSync('git', ['merge', '--abort'], {
+      cwd: projectRoot,
+      stdio: 'ignore',
+      windowsHide: true
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+async function attemptConflictReplay(
+  input: RunMergeBackInput,
+  originalPrompt: string,
+  mergeAttemptTranscript: ReadonlyArray<string>
+): Promise<boolean> {
+  const conflictDiff = captureConflictDiff(input);
+  const replay = buildConflictReplay({
+    originalPrompt,
+    mergeAttemptTranscript,
+    conflictDiff,
+    callerBranch: input.callerBranch
+  });
+  const replayResult = await input.onConflict(replay);
+  return replayResult.ok;
+}
+
+function conflictResult(
+  attempts: number,
+  serviceKills: ReadonlyArray<ServiceKillResult>
+): RunMergeBackResult {
+  return {
+    kind: attempts >= 2 ? 'replay-exhausted' : 'replay-still-conflict',
+    attempts,
+    serviceKills
+  };
+}
+
 export async function runMergeBack(input: RunMergeBackInput): Promise<RunMergeBackResult> {
   const kills = killRegisteredServices({ registrations: readRegistrations(input) });
   const originalPrompt = process.env.PEAKS_DISPATCH_PROMPT ?? '';
@@ -86,21 +125,8 @@ export async function runMergeBack(input: RunMergeBackInput): Promise<RunMergeBa
     if (plan.kind === 'noop') return { kind: 'noop', attempts, serviceKills: kills };
     if (plan.kind === 'missing') return { kind: 'replay-exhausted', attempts, serviceKills: kills };
     if (plan.kind === 'conflict') {
-      const conflictDiff = captureConflictDiff(input);
-      const replay = buildConflictReplay({
-        originalPrompt,
-        mergeAttemptTranscript: [],
-        conflictDiff,
-        callerBranch: input.callerBranch
-      });
-      const replayResult = await input.onConflict(replay);
-      if (!replayResult.ok) {
-        return {
-          kind: attempts >= 2 ? 'replay-exhausted' : 'replay-still-conflict',
-          attempts,
-          serviceKills: kills
-        };
-      }
+      const ok = await attemptConflictReplay(input, originalPrompt, []);
+      if (!ok) return conflictResult(attempts, kills);
       continue;
     }
     try {
@@ -115,32 +141,11 @@ export async function runMergeBack(input: RunMergeBackInput): Promise<RunMergeBa
         windowsHide: true
       });
       return { kind: 'merged', attempts, serviceKills: kills };
-    } catch (error) {
+    } catch {
       const transcript = captureTranscript(input);
-      const conflictDiff = captureConflictDiff(input);
-      const replay = buildConflictReplay({
-        originalPrompt,
-        mergeAttemptTranscript: transcript,
-        conflictDiff,
-        callerBranch: input.callerBranch
-      });
-      const replayResult = await input.onConflict(replay);
-      try {
-        execFileSync('git', ['merge', '--abort'], {
-          cwd: input.projectRoot,
-          stdio: 'ignore',
-          windowsHide: true
-        });
-      } catch {
-        /* ignore */
-      }
-      if (!replayResult.ok) {
-        return {
-          kind: attempts >= 2 ? 'replay-exhausted' : 'replay-still-conflict',
-          attempts,
-          serviceKills: kills
-        };
-      }
+      const ok = await attemptConflictReplay(input, originalPrompt, transcript);
+      abortMerge(input.projectRoot);
+      if (!ok) return conflictResult(attempts, kills);
     }
   }
   return { kind: 'replay-exhausted', attempts, serviceKills: kills };

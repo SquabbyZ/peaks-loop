@@ -26,77 +26,26 @@ import {
 import { showRequestArtifact } from '../artifacts/request-artifact-service.js';
 import type { RequestType } from '../artifacts/artifact-prerequisites.js';
 import { QA_FREE_TYPES } from './pipeline-verify-qa-phase.js';
+import type {
+  ApplySkipResult,
+  CallerKind,
+  CanSkipVerdict,
+  SkipArgs,
+  SkipPreflight,
+  SliceTypeResult
+} from './workflow-skip-service-types.js';
+import {
+  detectCallerKind,
+  parseGatesList,
+  pathFromStateFile,
+  sameStringSet,
+  SCRIPT_CALLER_IDS
+} from './workflow-skip-service-helpers.js';
 
 export const SKIPPABLE_TYPES: ReadonlyArray<RequestType> = QA_FREE_TYPES;
-const SCRIPT_CALLER_IDS: ReadonlyArray<string> = ['ci', 'postinstall', 'cron'];
 
-export type SkipArgs = {
-  /** Request id this skip applies to. */
-  rid: string;
-  /** Comma-separated gate names from the CLI; parsed to string[]. */
-  gatesRaw: string;
-  /** Required, free-text justification. */
-  reason: string;
-  /** Optional. When set, the apply is previewed but no state is written. */
-  dryRun?: boolean;
-  /** Required for script callers (see Rule 3). */
-  iHaveReviewed?: boolean;
-  /** Caller kind, derived from $PEAKS_CALLER_ID by the CLI. When omitted,
-   *  defaults to 'human' (the CLI's normal terminal path). */
-  callerKind?: 'human' | 'llm' | 'script';
-};
-
-export type CanSkipVerdict =
-  | { allowed: true; reason: null; sliceType: RequestType; callerKind: 'human' | 'llm' | 'script' }
-  | { allowed: false; reason: string; sliceType?: RequestType };
-
-export type ApplySkipResult =
-  | {
-      applied: true;
-      idempotent: false;
-      skippedGates: string[];
-      rid: string;
-      persistedTo: string;
-      sliceType: RequestType;
-    }
-  | {
-      applied: false;
-      idempotent: true;
-      skippedGates: string[];
-      rid: string;
-      persistedTo: string | null;
-      sliceType: RequestType;
-    }
-  | {
-      applied: false;
-      idempotent: false;
-      skippedGates: string[];
-      rid: string;
-      persistedTo: string | null;
-      sliceType?: RequestType;
-      reason: string;
-    };
-
-/** Parse the `--gates` CLI arg (e.g. "QA,slice-check") into string[]. */
-export function parseGatesList(raw: string): string[] {
-  return raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-}
-
-/**
- * Determine the caller kind for Rule 3. CLI passes
- * `args.callerKind` directly when the user invoked the command
- * interactively; for script callers (CI / postinstall) the CLI
- * inspects `$PEAKS_CALLER_ID` and passes 'script'.
- */
-export function detectCallerKind(envCallerId: string | undefined): 'human' | 'llm' | 'script' {
-  if (envCallerId === undefined || envCallerId.length === 0) {
-    return 'human';
-  }
-  return SCRIPT_CALLER_IDS.includes(envCallerId) ? 'script' : 'llm';
-}
+export type { ApplySkipResult, CanSkipVerdict, SkipArgs };
+export { detectCallerKind, parseGatesList };
 
 /**
  * Pure three-rule classifier. Does NOT touch the filesystem; the
@@ -108,53 +57,79 @@ export function detectCallerKind(envCallerId: string | undefined): 'human' | 'll
  * surface the rejection reason. Reasons are user-readable English
  * suitable for the `nextActions` envelope.
  */
+/** Argument validation + caller kind + rule 3 (no filesystem). */
+function preflightSkip(args: SkipArgs): SkipPreflight {
+  if (args.reason.trim().length === 0 || hasControlChars(args.reason)) {
+    return {
+      ok: false,
+      verdict: {
+        allowed: false,
+        reason:
+          'skip requires a single-line --reason; what is the user-visible justification for this QA bypass?'
+      }
+    };
+  }
+  const gates = parseGatesList(args.gatesRaw);
+  if (gates.length === 0 || gates.some(hasControlChars)) {
+    return {
+      ok: false,
+      verdict: {
+        allowed: false,
+        reason:
+          '--gates must list at least one single-line gate name (e.g. "QA" or "QA,slice-check")'
+      }
+    };
+  }
+
+  const callerKind = args.callerKind ?? 'human';
+  // Rule 3: script callers must carry --i-have-reviewed.
+  if (callerKind === 'script' && args.iHaveReviewed !== true) {
+    return {
+      ok: false,
+      verdict: { allowed: false, reason: 'script caller must pass --i-have-reviewed' }
+    };
+  }
+  return { ok: true, gates, callerKind };
+}
+
+/** Read the slice type from the RD request artifact. */
+async function readSliceType(projectRoot: string, rid: string): Promise<SliceTypeResult> {
+  try {
+    const rdArtifact = await showRequestArtifact({ projectRoot, role: 'rd', requestId: rid });
+    if (rdArtifact === null) {
+      return {
+        ok: false,
+        verdict: {
+          allowed: false,
+          reason: `RD request artifact not found for rid "${rid}"; cannot determine slice type`
+        }
+      };
+    }
+    return { ok: true, sliceType: rdArtifact.requestType };
+  } catch (error) {
+    return {
+      ok: false,
+      verdict: {
+        allowed: false,
+        reason: `failed to read slice type from RD artifact: ${error instanceof Error ? error.message : 'unknown error'}`
+      }
+    };
+  }
+}
+
 export async function canSkipSlice(
   projectRoot: string,
   sessionId: string,
   args: SkipArgs,
   currentState: WorkflowSkipState | null
 ): Promise<CanSkipVerdict> {
-  // Argument validation (no filesystem).
-  if (args.reason.trim().length === 0 || hasControlChars(args.reason)) {
-    return {
-      allowed: false,
-      reason:
-        'skip requires a single-line --reason; what is the user-visible justification for this QA bypass?'
-    };
-  }
-  const gates = parseGatesList(args.gatesRaw);
-  if (gates.length === 0 || gates.some(hasControlChars)) {
-    return {
-      allowed: false,
-      reason: '--gates must list at least one single-line gate name (e.g. "QA" or "QA,slice-check")'
-    };
-  }
+  const pre = preflightSkip(args);
+  if (!pre.ok) return pre.verdict;
+  const { gates, callerKind } = pre;
 
-  // Resolve caller kind.
-  const callerKind = args.callerKind ?? 'human';
-
-  // Rule 3: script callers must carry --i-have-reviewed.
-  if (callerKind === 'script' && args.iHaveReviewed !== true) {
-    return { allowed: false, reason: 'script caller must pass --i-have-reviewed' };
-  }
-
-  // Read the slice type from the RD request.
-  let sliceType: RequestType;
-  try {
-    const rdArtifact = await showRequestArtifact({ projectRoot, role: 'rd', requestId: args.rid });
-    if (rdArtifact === null) {
-      return {
-        allowed: false,
-        reason: `RD request artifact not found for rid "${args.rid}"; cannot determine slice type`
-      };
-    }
-    sliceType = rdArtifact.requestType;
-  } catch (error) {
-    return {
-      allowed: false,
-      reason: `failed to read slice type from RD artifact: ${error instanceof Error ? error.message : 'unknown error'}`
-    };
-  }
+  const resolved = await readSliceType(projectRoot, args.rid);
+  if (!resolved.ok) return resolved.verdict;
+  const { sliceType } = resolved;
 
   // Rule 1: type allowlist.
   if (!SKIPPABLE_TYPES.includes(sliceType)) {
@@ -187,6 +162,37 @@ export async function canSkipSlice(
  * still defensive — if the verdict is `allowed: false`, it returns
  * the rejection as `applied: false` without writing.
  */
+/** The rejection envelope (nothing written). */
+function rejectedSkip(args: SkipArgs, reason: string): ApplySkipResult {
+  return {
+    applied: false,
+    idempotent: false,
+    skippedGates: parseGatesList(args.gatesRaw),
+    rid: args.rid,
+    persistedTo: null,
+    reason
+  };
+}
+
+/** Build and persist the skip state; returns the artifact path. */
+function persistSkip(
+  projectRoot: string,
+  sessionId: string,
+  args: SkipArgs,
+  gates: string[],
+  callerKind: CallerKind
+): string {
+  const state: WorkflowSkipState = {
+    rid: args.rid,
+    skippedGates: gates,
+    skipReason: args.reason.trim(),
+    skipAppliedAt: new Date().toISOString(),
+    skipAppliedBy: resolveSkipAppliedBy(),
+    callerKind
+  };
+  return writeSkipState(projectRoot, sessionId, state);
+}
+
 export async function applySkip(
   projectRoot: string,
   sessionId: string,
@@ -199,14 +205,7 @@ export async function applySkip(
     readSkipState(projectRoot, sessionId, args.rid)
   );
   if (!verdict.allowed) {
-    return {
-      applied: false,
-      idempotent: false,
-      skippedGates: parseGatesList(args.gatesRaw),
-      rid: args.rid,
-      persistedTo: null,
-      reason: verdict.reason
-    };
+    return rejectedSkip(args, verdict.reason);
   }
 
   const gates = parseGatesList(args.gatesRaw);
@@ -218,7 +217,7 @@ export async function applySkip(
       idempotent: true,
       skippedGates: existing.skippedGates,
       rid: args.rid,
-      persistedTo: existing ? pathFromStateFile(projectRoot, sessionId, args.rid) : null,
+      persistedTo: pathFromStateFile(projectRoot, sessionId, args.rid),
       sliceType: verdict.sliceType
     };
   }
@@ -235,37 +234,14 @@ export async function applySkip(
     };
   }
 
-  const callerKind = verdict.callerKind;
-  const state: WorkflowSkipState = {
-    rid: args.rid,
-    skippedGates: gates,
-    skipReason: args.reason.trim(),
-    skipAppliedAt: new Date().toISOString(),
-    skipAppliedBy: resolveSkipAppliedBy(),
-    callerKind
-  };
-  const persistedTo = writeSkipState(projectRoot, sessionId, state);
   return {
     applied: true,
     idempotent: false,
     skippedGates: gates,
     rid: args.rid,
-    persistedTo,
+    persistedTo: persistSkip(projectRoot, sessionId, args, gates, verdict.callerKind),
     sliceType: verdict.sliceType
   };
-}
-
-function sameStringSet(a: readonly string[], b: readonly string[]): boolean {
-  if (a.length !== b.length) return false;
-  const aSorted = [...a].sort();
-  const bSorted = [...b].sort();
-  return aSorted.every((v, i) => v === bSorted[i]);
-}
-
-function pathFromStateFile(projectRoot: string, sessionId: string, rid: string): string {
-  // Re-export the path-computation from the state store. We avoid
-  // importing the internal helper to keep the public surface narrow.
-  return `${projectRoot}/.peaks/_runtime/${sessionId}/workflow-state/${rid}.json`;
 }
 
 /** Resolve the author of the skip. Reads `git config --global user.name`

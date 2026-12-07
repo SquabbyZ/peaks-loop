@@ -25,6 +25,11 @@ import {
   envelopesToAggregatorInput
 } from '../../services/verdict/envelopes.js';
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
+import {
+  printVerdictRidInvalid,
+  printVerdictRidRequired,
+  printVerdictSidInvalid
+} from './verdict-aggregate-refusals.js';
 import { fail, ok } from 'peaks-loop-shared/result';
 import { isUnsafePathInput } from '../../shared/path-safety.js';
 import { getSessionDir } from '../../services/session/getSessionDir.js';
@@ -85,6 +90,135 @@ const REQUIRED_SOURCES: ReadonlyArray<{
   { key: 'karpathy', source: 'karpathy-reviewer', rels: KARPATHY_RELS }
 ];
 
+async function collectVerdictSources(projectRoot: string, sid: string, rid: string) {
+  return {
+    // envelopes.ts. The old inline `parseSecurityFromMarkdown`
+    // only understood shape A (`- [SEV] dim @ file:line — hint`),
+    // so real dogfood fixtures using shape B (`- HIGH: hint in file:line`)
+    // returned `verdict: warn, violations: []` — the aggregator
+    // then produced `reasons: []` and `verdict: 'pass'` even when
+    // the audit had flagged HIGH violations.
+    security: readAudit(projectRoot, sid, rid, SECURITY_RELS, parseSecurityEnvelope),
+    perf: readAudit(projectRoot, sid, rid, PERF_RELS, parsePerfEnvelope),
+    karpathy: readAudit(projectRoot, sid, rid, KARPATHY_RELS, (m) => parseKarpathyEnvelope(m)),
+    mut: await readMut(projectRoot, sid),
+    qa: readQa(projectRoot, sid, rid)
+  };
+}
+
+type VerdictSources = Awaited<ReturnType<typeof collectVerdictSources>>;
+
+function buildAggregatorInput(sources: VerdictSources) {
+  return envelopesToAggregatorInput([
+    sources.security !== null ? { kind: 'security' as const, envelope: sources.security } : null,
+    sources.perf !== null ? { kind: 'perf' as const, envelope: sources.perf } : null,
+    sources.karpathy !== null ? { kind: 'karpathy' as const, envelope: sources.karpathy } : null,
+    sources.mut !== null ? { kind: 'mut' as const, envelope: sources.mut } : null,
+    sources.qa !== null ? { kind: 'qa' as const, envelope: sources.qa } : null
+  ]);
+}
+
+function buildSourceFlags(sources: VerdictSources) {
+  return {
+    security: sources.security !== null ? 'present' : 'missing',
+    perf: sources.perf !== null ? 'present' : 'missing',
+    karpathy: sources.karpathy !== null ? 'present' : 'missing',
+    mut: sources.mut !== null ? 'present' : 'missing',
+    qa: sources.qa !== null ? 'present' : 'missing'
+  } as const;
+}
+
+function buildMissingReasons(
+  sid: string,
+  rid: string,
+  missingRequired: ReadonlyArray<(typeof REQUIRED_SOURCES)[number]>
+): VerdictReason[] {
+  return missingRequired.map((entry) => ({
+    source: entry.source,
+    sources: [entry.source],
+    signal: 'block' as const,
+    kind: 'missing-evidence',
+    hint: `${entry.rels.map((rel) => rel.replace('<rid>', rid)).join(' | ')} could not be read under .peaks/_runtime/${sid}/`
+  }));
+}
+
+function printVerdictAggregateError(
+  io: ProgramIO,
+  error: unknown,
+  json: boolean | undefined
+): void {
+  const message = error instanceof Error ? error.message : String(error);
+  printResult(
+    io,
+    fail('verdict.aggregate', 'AGGREGATE_FAILED', message, {}, [
+      'Verify the rid/sid/project are correct'
+    ]),
+    json
+  );
+  process.exitCode = 1;
+}
+
+async function runVerdictAggregate(io: ProgramIO, options: AggregateOptions): Promise<void> {
+  const projectRoot = options.project ?? process.cwd();
+  const sid = options.sid ?? 'default';
+  const rid = options.fromRid;
+  if (rid === undefined || rid.length === 0) {
+    printVerdictRidRequired(io, options.json);
+    return;
+  }
+  // The rid SELECTS THE FILE, so it has to be one path segment. This is the
+  // repo's own request-id guard — the one `request-artifact-service.ts`
+  // applies to every request artifact and the reason `peaks workflow
+  // verify-pipeline` refuses a hostile rid — and it was not applied to the
+  // joins below. Measured before it was: `--from-rid
+  // '../../../../../../ONLY-HERE'` read `<project>/ONLY-HERE.md`, a file
+  // outside `.peaks/`, as this slice's security AND perf evidence.
+  if (!REQUEST_ID_PATTERN.test(rid)) {
+    printVerdictRidInvalid(io, rid, options.json);
+    return;
+  }
+  // `--sid` names the session DIRECTORY and is the same axis. Reject
+  // anything that is not one safe path segment rather than pinning a
+  // format: the default here is the deliberately non-format value
+  // `default`.
+  if (isUnsafePathInput(sid)) {
+    printVerdictSidInvalid(io, sid, options.json);
+    return;
+  }
+
+  try {
+    const sources = await collectVerdictSources(projectRoot, sid, rid);
+    const input = buildAggregatorInput(sources);
+    const result = aggregateVerdict(input);
+    const sourceFlags = buildSourceFlags(sources);
+    // Fail closed. `aggregateVerdict()` starts its top-level verdict at
+    // `'pass'`, so a source that could not be read simply never enters the
+    // input and the run reports green. Before this slice the bare paths
+    // were the ones the writers wrote; after it the writers moved and this
+    // reader did not — so a missing security or perf audit became a `pass`
+    // for the loop evaluator (`services/loop/evaluator-dispatcher.ts`). A
+    // guard that cannot read its input must not report success.
+    const missingRequired = REQUIRED_SOURCES.filter((entry) => sources[entry.key] === null);
+    const missingReasons = buildMissingReasons(sid, rid, missingRequired);
+    printResult(
+      io,
+      ok(
+        'verdict.aggregate',
+        {
+          verdict: missingReasons.length > 0 ? 'block' : result.verdict,
+          reasons: [...missingReasons, ...result.reasons],
+          sources: sourceFlags
+        },
+        [],
+        []
+      ),
+      options.json
+    );
+  } catch (error: unknown) {
+    printVerdictAggregateError(io, error, options.json);
+  }
+}
+
 export function registerVerdictAggregateCommands(program: Command, io: ProgramIO): void {
   const verdict = program
     .command('verdict')
@@ -99,139 +233,7 @@ export function registerVerdictAggregateCommands(program: Command, io: ProgramIO
       .requiredOption('--from-rid <rid>', 'request id, e.g. 2026-06-27-...')
       .option('--sid <sid>', 'session id, e.g. 2026-06-27-session-...; default: project default')
       .option('--project <path>', 'project root (default: cwd)')
-  ).action(async (options: AggregateOptions) => {
-    const projectRoot = options.project ?? process.cwd();
-    const sid = options.sid ?? 'default';
-    const rid = options.fromRid;
-    if (rid === undefined || rid.length === 0) {
-      printResult(
-        io,
-        fail('verdict.aggregate', 'RID_REQUIRED', '--from-rid is required', {}, [
-          'Re-run with --from-rid <rid>'
-        ]),
-        options.json
-      );
-      process.exitCode = 1;
-      return;
-    }
-    // The rid SELECTS THE FILE, so it has to be one path segment. This is the
-    // repo's own request-id guard — the one `request-artifact-service.ts`
-    // applies to every request artifact and the reason `peaks workflow
-    // verify-pipeline` refuses a hostile rid — and it was not applied to the
-    // joins below. Measured before it was: `--from-rid
-    // '../../../../../../ONLY-HERE'` read `<project>/ONLY-HERE.md`, a file
-    // outside `.peaks/`, as this slice's security AND perf evidence.
-    if (!REQUEST_ID_PATTERN.test(rid)) {
-      printResult(
-        io,
-        fail(
-          'verdict.aggregate',
-          'RID_INVALID',
-          `Invalid request id: ${rid} (expected letters, digits, dots, underscores, or dashes)`,
-          {},
-          [
-            'Pass the rid of the slice whose evidence you want aggregated, e.g. 2026-09-14-some-slug'
-          ]
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-      return;
-    }
-    // `--sid` names the session DIRECTORY and is the same axis. Reject
-    // anything that is not one safe path segment rather than pinning a
-    // format: the default here is the deliberately non-format value
-    // `default`.
-    if (isUnsafePathInput(sid)) {
-      printResult(
-        io,
-        fail(
-          'verdict.aggregate',
-          'SID_INVALID',
-          `Invalid session id: ${sid} (must be a single path segment)`,
-          {},
-          ['Pass the session id, e.g. 2026-09-14-session-abc123']
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-      return;
-    }
-
-    try {
-      const sources = {
-        // envelopes.ts. The old inline `parseSecurityFromMarkdown`
-        // only understood shape A (`- [SEV] dim @ file:line — hint`),
-        // so real dogfood fixtures using shape B (`- HIGH: hint in file:line`)
-        // returned `verdict: warn, violations: []` — the aggregator
-        // then produced `reasons: []` and `verdict: 'pass'` even when
-        // the audit had flagged HIGH violations.
-        security: readAudit(projectRoot, sid, rid, SECURITY_RELS, parseSecurityEnvelope),
-        perf: readAudit(projectRoot, sid, rid, PERF_RELS, parsePerfEnvelope),
-        karpathy: readAudit(projectRoot, sid, rid, KARPATHY_RELS, (m) => parseKarpathyEnvelope(m)),
-        mut: await readMut(projectRoot, sid),
-        qa: readQa(projectRoot, sid, rid)
-      };
-      const input = envelopesToAggregatorInput([
-        sources.security !== null
-          ? { kind: 'security' as const, envelope: sources.security }
-          : null,
-        sources.perf !== null ? { kind: 'perf' as const, envelope: sources.perf } : null,
-        sources.karpathy !== null
-          ? { kind: 'karpathy' as const, envelope: sources.karpathy }
-          : null,
-        sources.mut !== null ? { kind: 'mut' as const, envelope: sources.mut } : null,
-        sources.qa !== null ? { kind: 'qa' as const, envelope: sources.qa } : null
-      ]);
-      const result = aggregateVerdict(input);
-      const sourceFlags = {
-        security: sources.security !== null ? 'present' : 'missing',
-        perf: sources.perf !== null ? 'present' : 'missing',
-        karpathy: sources.karpathy !== null ? 'present' : 'missing',
-        mut: sources.mut !== null ? 'present' : 'missing',
-        qa: sources.qa !== null ? 'present' : 'missing'
-      } as const;
-      // Fail closed. `aggregateVerdict()` starts its top-level verdict at
-      // `'pass'`, so a source that could not be read simply never enters the
-      // input and the run reports green. Before this slice the bare paths
-      // were the ones the writers wrote; after it the writers moved and this
-      // reader did not — so a missing security or perf audit became a `pass`
-      // for the loop evaluator (`services/loop/evaluator-dispatcher.ts`). A
-      // guard that cannot read its input must not report success.
-      const missingRequired = REQUIRED_SOURCES.filter((entry) => sources[entry.key] === null);
-      const missingReasons: VerdictReason[] = missingRequired.map((entry) => ({
-        source: entry.source,
-        sources: [entry.source],
-        signal: 'block' as const,
-        kind: 'missing-evidence',
-        hint: `${entry.rels.map((rel) => rel.replace('<rid>', rid)).join(' | ')} could not be read under .peaks/_runtime/${sid}/`
-      }));
-      printResult(
-        io,
-        ok(
-          'verdict.aggregate',
-          {
-            verdict: missingReasons.length > 0 ? 'block' : result.verdict,
-            reasons: [...missingReasons, ...result.reasons],
-            sources: sourceFlags
-          },
-          [],
-          []
-        ),
-        options.json
-      );
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      printResult(
-        io,
-        fail('verdict.aggregate', 'AGGREGATE_FAILED', message, {}, [
-          'Verify the rid/sid/project are correct'
-        ]),
-        options.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action(async (options: AggregateOptions) => runVerdictAggregate(io, options));
 }
 
 // ─── envelope readers (markdown-formatted audits) ──────────────────────

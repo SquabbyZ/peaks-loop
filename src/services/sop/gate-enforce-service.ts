@@ -10,6 +10,7 @@ import {
   MAX_BYPASSES_PER_SESSION
 } from '../mode/bypass-tracker.js';
 import type { BlockedGate } from './sop-advance-service.js';
+import type { SopGate } from './sop-types.js';
 
 /**
  * Gate enforcement — Feature A, Slice 4 (the un-bypassable closure).
@@ -142,31 +143,33 @@ function denyReason(matched: MatchedGuard[]): string {
   return `Blocked by Peaks gate(s): ${lines.join(' | ')}. Satisfy the gate(s), or bypass once: ${hint}`;
 }
 
-/**
- * Decide whether a Bash command may run. Pure given the filesystem; never throws
- * (fail-open on any internal error). Returns allow/deny for the PreToolUse hook.
- */
-export async function enforceBashCommand(
+/** The gates guarding `phase` that do not pass. */
+function evaluateGuardGates(
   projectRoot: string,
-  command: string
-): Promise<EnforceDecision> {
-  const warnings: string[] = [];
-
-  let sopIds: string[];
-  try {
-    // Merged view: project-layer SOPs (committed in the repo — a teammate who
-    // clones gets them) over global. This is what makes enforcement work for a
-    // teammate who has only the repo, not your global ~/.peaks.
-    sopIds = (await readRegistry(projectRoot)).sops.map((sop) => sop.id);
-  } catch (error) {
-    return {
-      decision: 'allow',
-      warnings: [
-        `gate enforce: could not read registry (${error instanceof Error ? error.message : 'error'}); allowing`
-      ]
-    };
+  gates: readonly SopGate[],
+  phase: string
+): BlockedGate[] {
+  const failing: BlockedGate[] = [];
+  for (const gate of gates.filter((g) => g.phase === phase)) {
+    const verdict = evaluateGate(projectRoot, gate, { allowCommands: true });
+    if (verdict.result !== 'pass') {
+      failing.push(
+        verdict.reason === undefined
+          ? { gateId: gate.id, result: verdict.result }
+          : { gateId: gate.id, result: verdict.result, reason: verdict.reason }
+      );
+    }
   }
+  return failing;
+}
 
+/** Every guard whose regex matches `command` and whose phase gates block. */
+async function collectMatchedGuards(
+  projectRoot: string,
+  sopIds: string[],
+  command: string,
+  warnings: string[]
+): Promise<MatchedGuard[]> {
   const matched: MatchedGuard[] = [];
 
   for (const sopId of sopIds) {
@@ -196,23 +199,22 @@ export async function enforceBashCommand(
       if (!regex.test(command)) {
         continue;
       }
-      const failing: BlockedGate[] = [];
-      for (const gate of manifest.gates.filter((g) => g.phase === guard.phase)) {
-        const verdict = evaluateGate(projectRoot, gate, { allowCommands: true });
-        if (verdict.result !== 'pass') {
-          failing.push(
-            verdict.reason === undefined
-              ? { gateId: gate.id, result: verdict.result }
-              : { gateId: gate.id, result: verdict.result, reason: verdict.reason }
-          );
-        }
-      }
+      const failing = evaluateGuardGates(projectRoot, manifest.gates, guard.phase);
       if (failing.length > 0) {
         matched.push({ sopId, phase: guard.phase, failing });
       }
     }
   }
 
+  return matched;
+}
+
+/** Turn matches into a decision, honoring one-shot bypasses. */
+function resolveDecision(
+  projectRoot: string,
+  matched: MatchedGuard[],
+  warnings: string[]
+): EnforceDecision {
   if (matched.length === 0) {
     return warnings.length > 0 ? { decision: 'allow', warnings } : { decision: 'allow' };
   }
@@ -228,4 +230,33 @@ export async function enforceBashCommand(
   }
 
   return { decision: 'deny', reason: denyReason(matched), matched };
+}
+
+/**
+ * Decide whether a Bash command may run. Pure given the filesystem; never throws
+ * (fail-open on any internal error). Returns allow/deny for the PreToolUse hook.
+ */
+export async function enforceBashCommand(
+  projectRoot: string,
+  command: string
+): Promise<EnforceDecision> {
+  const warnings: string[] = [];
+
+  let sopIds: string[];
+  try {
+    // Merged view: project-layer SOPs (committed in the repo — a teammate who
+    // clones gets them) over global. This is what makes enforcement work for a
+    // teammate who has only the repo, not your global ~/.peaks.
+    sopIds = (await readRegistry(projectRoot)).sops.map((sop) => sop.id);
+  } catch (error) {
+    return {
+      decision: 'allow',
+      warnings: [
+        `gate enforce: could not read registry (${error instanceof Error ? error.message : 'error'}); allowing`
+      ]
+    };
+  }
+
+  const matched = await collectMatchedGuards(projectRoot, sopIds, command, warnings);
+  return resolveDecision(projectRoot, matched, warnings);
 }

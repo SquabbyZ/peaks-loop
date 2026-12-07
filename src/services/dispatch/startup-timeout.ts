@@ -84,6 +84,31 @@ export interface StartupTimeoutEvaluation {
   readonly budgetMs: number;
 }
 
+// A terminal record is not eligible either (the marker functions own
+// the terminal transition; this evaluator is a read-only gate).
+const TERMINAL: readonly DispatchRecordStatus[] = [
+  'done',
+  'failed',
+  'cancelled',
+  'no-execution',
+  'stale',
+  'never-started',
+  'unreadable'
+];
+
+function evaluation(
+  ageMs: number,
+  budgetMs: number,
+  result: {
+    outcome: StartupTimeoutOutcome;
+    marked: boolean;
+    targetStatus: DispatchRecordStatus;
+    reason: string;
+  }
+): StartupTimeoutEvaluation {
+  return { ...result, ageMs, budgetMs };
+}
+
 /**
  * Pure eval. Returns a typed triple; the caller decides whether to
  * write `targetStatus` to the record.
@@ -100,71 +125,50 @@ export function evaluateStartupTimeout(
   const ageMs = Math.max(0, now().getTime() - createdAt.getTime());
 
   if (options.corrupt === true) {
-    return {
+    return evaluation(ageMs, safeBudget, {
       outcome: 'unreadable',
       marked: true,
       targetStatus: 'unreadable',
-      reason: `record body is corrupt (status field unparseable) at age ${ageMs}ms`,
-      ageMs,
-      budgetMs: safeBudget
-    };
+      reason: `record body is corrupt (status field unparseable) at age ${ageMs}ms`
+    });
   }
 
   // A record that already reached `running` (or beyond) is by definition
   // not a startup-timeout candidate. `stale` (heartbeat seen, then
   // quiet) is its own ladder; we do not reclassify it.
   if (record.status === 'running' || record.status === 'finalizing') {
-    return {
+    return evaluation(ageMs, safeBudget, {
       outcome: 'within-budget',
       marked: false,
       targetStatus: record.status,
-      reason: `record is ${record.status} and not eligible for startup timeout`,
-      ageMs,
-      budgetMs: safeBudget
-    };
+      reason: `record is ${record.status} and not eligible for startup timeout`
+    });
   }
 
-  // A terminal record is not eligible either (the marker functions own
-  // the terminal transition; this evaluator is a read-only gate).
-  const TERMINAL: readonly DispatchRecordStatus[] = [
-    'done',
-    'failed',
-    'cancelled',
-    'no-execution',
-    'stale',
-    'never-started',
-    'unreadable'
-  ];
   if (TERMINAL.includes(record.status)) {
-    return {
+    return evaluation(ageMs, safeBudget, {
       outcome: 'within-budget',
       marked: false,
       targetStatus: record.status,
-      reason: `record is terminal (${record.status}) and not eligible for startup timeout`,
-      ageMs,
-      budgetMs: safeBudget
-    };
+      reason: `record is terminal (${record.status}) and not eligible for startup timeout`
+    });
   }
 
   if (ageMs < safeBudget) {
-    return {
+    return evaluation(ageMs, safeBudget, {
       outcome: 'within-budget',
       marked: false,
       targetStatus: record.status,
-      reason: `record age ${ageMs}ms is within ${safeBudget}ms startup budget`,
-      ageMs,
-      budgetMs: safeBudget
-    };
+      reason: `record age ${ageMs}ms is within ${safeBudget}ms startup budget`
+    });
   }
 
-  return {
+  return evaluation(ageMs, safeBudget, {
     outcome: 'never-started',
     marked: true,
     targetStatus: 'never-started',
-    reason: `record stayed ${record.status} for ${ageMs}ms (budget ${safeBudget}ms) without a first heartbeat`,
-    ageMs,
-    budgetMs: safeBudget
-  };
+    reason: `record stayed ${record.status} for ${ageMs}ms (budget ${safeBudget}ms) without a first heartbeat`
+  });
 }
 
 function parseIsoOrFallback(iso: string, now: () => Date): Date {

@@ -42,6 +42,13 @@ import {
 } from './project-memory-service/store/atomic-write.js';
 import { listMarkdownFiles } from './project-memory-service/index/search.js';
 import { defaultIdeMemoryDir, renderNormalizedMemory } from './memory-ingest-support.js';
+import type {
+  MemoryIngestImported,
+  MemoryIngestNeedsClassification,
+  MemoryIngestOptions,
+  MemoryIngestRefused,
+  MemoryIngestReport
+} from './memory-ingest-types.js';
 
 // The IDE-source-dir encoding and the frontmatter-normalisation helpers live
 // in `./memory-ingest-support.ts`. Re-exported here so `memory-commands.ts`
@@ -53,66 +60,18 @@ export {
   renderNormalizedMemory
 } from './memory-ingest-support.js';
 
+export type {
+  MemoryIngestConflict,
+  MemoryIngestImported,
+  MemoryIngestNeedsClassification,
+  MemoryIngestOptions,
+  MemoryIngestRefused,
+  MemoryIngestReport,
+  MemoryIngestSkipped
+} from './memory-ingest-types.js';
+
 /** `MEMORY.md` is the IDE's own generated index, not a memory source. */
 const IDE_INDEX_FILENAME = 'MEMORY.md';
-
-export interface MemoryIngestOptions {
-  projectRoot: string;
-  /** Override the IDE-side source dir (defaults to `~/.claude/projects/<encoded>/memory`). */
-  sourceDir?: string;
-  /** Injectable home dir (tests); defaults to `os.homedir()`. */
-  homeDir?: string;
-  apply?: boolean;
-}
-
-export interface MemoryIngestImported {
-  name: string;
-  kind: ProjectMemoryKind;
-  sourcePath: string;
-  targetPath: string;
-}
-
-export interface MemoryIngestSkipped {
-  name: string;
-  sourcePath: string;
-  targetPath: string;
-}
-
-export interface MemoryIngestConflict {
-  name: string;
-  sourcePath: string;
-  targetPath: string;
-  reason: string;
-}
-
-export interface MemoryIngestNeedsClassification {
-  name: string;
-  sourcePath: string;
-  rawKind: string | null;
-  reason: string;
-}
-
-export interface MemoryIngestRefused {
-  name: string;
-  sourcePath: string;
-  reason: string;
-}
-
-export interface MemoryIngestReport {
-  apply: boolean;
-  projectRoot: string;
-  sourceDir: string;
-  sourceExists: boolean;
-  memoryDir: string;
-  scannedFiles: number;
-  imported: MemoryIngestImported[];
-  skippedIdentical: MemoryIngestSkipped[];
-  conflicts: MemoryIngestConflict[];
-  needsClassification: MemoryIngestNeedsClassification[];
-  refused: MemoryIngestRefused[];
-  writtenFiles: string[];
-  warnings: string[];
-}
 
 function emptyReport(
   overrides: Partial<MemoryIngestReport> &
@@ -131,6 +90,145 @@ function emptyReport(
     warnings: [],
     ...overrides
   };
+}
+
+type ClassifiedSource =
+  | { ok: true; stem: string; kind: ProjectMemoryKind; normalized: string }
+  | {
+      ok: false;
+      refused?: MemoryIngestRefused;
+      needsClassification?: MemoryIngestNeedsClassification;
+    };
+
+/** Read + classify + normalise one source file, or report why it cannot import. */
+function classifySource(sourcePath: string): ClassifiedSource {
+  const stem = basename(sourcePath, '.md');
+  let content: string;
+  try {
+    content = readFileSync(sourcePath, 'utf8');
+  } catch {
+    return {
+      ok: false,
+      refused: { name: stem, sourcePath, reason: 'source file could not be read' }
+    };
+  }
+
+  const parsed = parseMemoryFrontmatter(content);
+  const kind = parsed.kind.kind;
+  if (kind === null) {
+    return {
+      ok: false,
+      needsClassification: {
+        name: parsed.name ?? stem,
+        sourcePath,
+        rawKind: parsed.kind.rawKind,
+        reason:
+          parsed.kind.rawKind === null
+            ? 'no metadata.type / kind / type field in frontmatter'
+            : `unrecognized kind value: ${parsed.kind.rawKind}`
+      }
+    };
+  }
+
+  const normalized = renderNormalizedMemory({
+    stem,
+    kind,
+    frontmatter: parsed.frontmatter,
+    body: parsed.body
+  });
+
+  // Never import secrets into the peaks store. Fail-soft: report, skip.
+  try {
+    assertSafeMemoryFileContent(normalized);
+  } catch {
+    return {
+      ok: false,
+      refused: { name: stem, sourcePath, reason: 'refused: sensitive content pattern' }
+    };
+  }
+  return { ok: true, stem, kind, normalized };
+}
+
+/**
+ * Resolve an existing destination: identical content is skipped, different
+ * content is a conflict (both copies untouched). Returns true when handled.
+ */
+function handleExistingTarget(
+  targetPath: string,
+  stem: string,
+  sourcePath: string,
+  normalized: string,
+  report: MemoryIngestReport
+): boolean {
+  if (!existsSync(targetPath)) return false;
+  let existing: string;
+  try {
+    existing = readFileSync(targetPath, 'utf8');
+  } catch {
+    report.conflicts.push({
+      name: stem,
+      sourcePath,
+      targetPath,
+      reason: 'destination exists but could not be read'
+    });
+    return true;
+  }
+  if (existing === normalized) {
+    report.skippedIdentical.push({ name: stem, sourcePath, targetPath });
+  } else {
+    report.conflicts.push({
+      name: stem,
+      sourcePath,
+      targetPath,
+      reason: 'destination exists with different content; both copies left untouched'
+    });
+  }
+  return true;
+}
+
+/** Import one already-classified source file, recording the outcome on `report`. */
+function ingestOne(
+  sourcePath: string,
+  memoryDir: string,
+  apply: boolean,
+  stableMemoryDir: string | null,
+  report: MemoryIngestReport
+): void {
+  const classified = classifySource(sourcePath);
+  if (!classified.ok) {
+    if (classified.refused !== undefined) report.refused.push(classified.refused);
+    if (classified.needsClassification !== undefined) {
+      report.needsClassification.push(classified.needsClassification);
+    }
+    return;
+  }
+
+  const { stem, kind, normalized } = classified;
+  const targetPath = join(memoryDir, `${stem}.md`);
+  const entry: MemoryIngestImported = { name: stem, kind, sourcePath, targetPath };
+
+  if (handleExistingTarget(targetPath, stem, sourcePath, normalized, report)) return;
+
+  if (!apply) {
+    report.imported.push(entry);
+    return;
+  }
+
+  // Defence in depth: the write target must resolve inside the project's
+  // `.peaks/memory/`. This is the guard that makes "never write to
+  // ~/.claude/**" structural rather than a convention.
+  const stableTargetPath = stablePath(resolveInputPath(targetPath));
+  if (stableMemoryDir === null || !isInsidePath(stableTargetPath, stableMemoryDir)) {
+    report.refused.push({
+      name: stem,
+      sourcePath,
+      reason: 'refused: target path escapes the project memory directory'
+    });
+    return;
+  }
+  writeNewFile(targetPath, normalized);
+  report.imported.push(entry);
+  report.writtenFiles.push(targetPath);
 }
 
 /**
@@ -176,94 +274,7 @@ export function executeMemoryIngest(options: MemoryIngestOptions): MemoryIngestR
   const stableMemoryDir = existsSync(memoryDir) ? stableRealPath(memoryDir) : null;
 
   for (const sourcePath of memoryFiles) {
-    const stem = basename(sourcePath, '.md');
-    let content: string;
-    try {
-      content = readFileSync(sourcePath, 'utf8');
-    } catch {
-      report.refused.push({ name: stem, sourcePath, reason: 'source file could not be read' });
-      continue;
-    }
-
-    const parsed = parseMemoryFrontmatter(content);
-    const kind = parsed.kind.kind;
-    if (kind === null) {
-      report.needsClassification.push({
-        name: parsed.name ?? stem,
-        sourcePath,
-        rawKind: parsed.kind.rawKind,
-        reason:
-          parsed.kind.rawKind === null
-            ? 'no metadata.type / kind / type field in frontmatter'
-            : `unrecognized kind value: ${parsed.kind.rawKind}`
-      });
-      continue;
-    }
-
-    const normalized = renderNormalizedMemory({
-      stem,
-      kind,
-      frontmatter: parsed.frontmatter,
-      body: parsed.body
-    });
-
-    // Never import secrets into the peaks store. Fail-soft: report, skip.
-    try {
-      assertSafeMemoryFileContent(normalized);
-    } catch {
-      report.refused.push({ name: stem, sourcePath, reason: 'refused: sensitive content pattern' });
-      continue;
-    }
-
-    const targetPath = join(memoryDir, `${stem}.md`);
-    const entry: MemoryIngestImported = { name: stem, kind, sourcePath, targetPath };
-
-    if (existsSync(targetPath)) {
-      let existing: string;
-      try {
-        existing = readFileSync(targetPath, 'utf8');
-      } catch {
-        report.conflicts.push({
-          name: stem,
-          sourcePath,
-          targetPath,
-          reason: 'destination exists but could not be read'
-        });
-        continue;
-      }
-      if (existing === normalized) {
-        report.skippedIdentical.push({ name: stem, sourcePath, targetPath });
-      } else {
-        report.conflicts.push({
-          name: stem,
-          sourcePath,
-          targetPath,
-          reason: 'destination exists with different content; both copies left untouched'
-        });
-      }
-      continue;
-    }
-
-    if (!apply) {
-      report.imported.push(entry);
-      continue;
-    }
-
-    // Defence in depth: the write target must resolve inside the project's
-    // `.peaks/memory/`. This is the guard that makes "never write to
-    // ~/.claude/**" structural rather than a convention.
-    const stableTargetPath = stablePath(resolveInputPath(targetPath));
-    if (stableMemoryDir === null || !isInsidePath(stableTargetPath, stableMemoryDir)) {
-      report.refused.push({
-        name: stem,
-        sourcePath,
-        reason: 'refused: target path escapes the project memory directory'
-      });
-      continue;
-    }
-    writeNewFile(targetPath, normalized);
-    report.imported.push(entry);
-    report.writtenFiles.push(targetPath);
+    ingestOne(sourcePath, memoryDir, apply, stableMemoryDir, report);
   }
 
   return report;

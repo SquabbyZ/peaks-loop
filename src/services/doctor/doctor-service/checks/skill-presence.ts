@@ -50,41 +50,44 @@ function run({ options, presence }: DoctorContext): readonly DoctorCheck[] {
     ];
   }
 
+  return [buildCurrentCheck(presence), buildFreshnessCheck(presence, freshnessThresholdMs)];
+}
+
+type Presence = NonNullable<DoctorContext['presence']>;
+
+function buildCurrentCheck(presence: Presence): DoctorCheck {
   const modePart = presence.mode !== undefined ? `, mode ${presence.mode}` : '';
   const gatePart = presence.gate !== undefined ? `, gate ${presence.gate}` : '';
-  const checks: DoctorCheck[] = [
-    {
-      id: 'skill-presence:current',
-      ok: true,
-      message: `Active Peaks skill presence: ${presence.skill}${modePart}${gatePart} (set ${presence.setAt})`
-    }
-  ];
+  return {
+    id: 'skill-presence:current',
+    ok: true,
+    message: `Active Peaks skill presence: ${presence.skill}${modePart}${gatePart} (set ${presence.setAt})`
+  };
+}
 
+function buildFreshnessCheck(presence: Presence, freshnessThresholdMs: number): DoctorCheck {
   const setAtMs = Date.parse(presence.setAt);
   if (Number.isNaN(setAtMs)) {
-    checks.push({
+    return {
       id: 'skill-presence:freshness',
       ok: false,
       message: `Skill presence ${presence.skill} has invalid setAt: ${presence.setAt}`
-    });
-  } else {
-    const ageMs = Date.now() - setAtMs;
-    if (ageMs > freshnessThresholdMs) {
-      const ageHours = Math.round(ageMs / (60 * 60 * 1000));
-      checks.push({
-        id: 'skill-presence:freshness',
-        ok: false,
-        message: `Skill presence ${presence.skill} is stale (set ${presence.setAt}, ~${ageHours}h ago); run peaks skill presence:clear if the role has ended, or \`peaks skill lease gc\` to drain the canonical lease`
-      });
-    } else {
-      checks.push({
-        id: 'skill-presence:freshness',
-        ok: true,
-        message: `Skill presence ${presence.skill} is fresh (set ${presence.setAt})`
-      });
-    }
+    };
   }
-  return checks;
+  const ageMs = Date.now() - setAtMs;
+  if (ageMs > freshnessThresholdMs) {
+    const ageHours = Math.round(ageMs / (60 * 60 * 1000));
+    return {
+      id: 'skill-presence:freshness',
+      ok: false,
+      message: `Skill presence ${presence.skill} is stale (set ${presence.setAt}, ~${ageHours}h ago); run peaks skill presence:clear if the role has ended, or \`peaks skill lease gc\` to drain the canonical lease`
+    };
+  }
+  return {
+    id: 'skill-presence:freshness',
+    ok: true,
+    message: `Skill presence ${presence.skill} is fresh (set ${presence.setAt})`
+  };
 }
 
 export const check: DoctorCheckPlugin = {

@@ -25,69 +25,21 @@
  */
 import { performance } from 'node:perf_hooks';
 
-import { fuzzyMatchWithKey } from '../fuzzy-matching/fuzzy-match-service.js';
 import { MemoryIndexReader } from './memory-index-reader.js';
 import {
   resolveMemoryPreflightConfig,
   type MemoryPreflightConfig,
   type MemoryPreflightPrefsInput
 } from './memory-preflight-config.js';
-import type { MemoryIndexEntry } from '../memory/memory-search-service.js';
 import {
-  MIN_TOKEN_LENGTH,
   countItemsInBlock,
   renderEntry,
-  tokenHits,
   type MemoryPreflightResult,
   type RankedEntry
 } from './memory-preflight-support.js';
+import { selectEntries } from './memory-preflight-selection.js';
 
 export type { MemoryPreflightResult };
-
-/** Function words carry no selection signal. */
-const STOPWORDS = new Set([
-  'the',
-  'and',
-  'for',
-  'with',
-  'from',
-  'that',
-  'this',
-  'not',
-  'are',
-  'was',
-  'but',
-  'you',
-  'all',
-  'any',
-  'can',
-  'has',
-  'its',
-  'our',
-  'out',
-  'use',
-  'via',
-  'per',
-  'into',
-  'when',
-  'then',
-  'than',
-  'they',
-  'their',
-  'should',
-  'must'
-]);
-
-function queryTokens(query: string): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const raw of query.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
-    if (raw.length < MIN_TOKEN_LENGTH || STOPWORDS.has(raw) || seen.has(raw)) continue;
-    seen.add(raw);
-    out.push(raw);
-  }
-  return out;
-}
 
 function truncateToCap(text: string, capBytes: number): { text: string; truncated: boolean } {
   if (Buffer.byteLength(text, 'utf8') <= capBytes) {
@@ -95,6 +47,38 @@ function truncateToCap(text: string, capBytes: number): { text: string; truncate
   }
   const sliced = text.slice(0, Math.max(0, capBytes - 64)) + '\n…[truncated]';
   return { text: sliced, truncated: true };
+}
+
+/** Compose the index block (sections + optional cached memo bodies). */
+function composeBlock(
+  hotSelected: ReadonlyArray<RankedEntry>,
+  warmSelected: ReadonlyArray<RankedEntry>,
+  cachedMemoContents: ReadonlyMap<string, string>,
+  config: MemoryPreflightConfig
+): { composed: string; cachedCount: number } {
+  const sections: string[] = [];
+  if (hotSelected.length > 0) {
+    sections.push('### Standing memory (always applied)');
+    for (const r of hotSelected) sections.push(renderEntry(r.entry));
+  }
+  if (warmSelected.length > 0) {
+    sections.push('### Task-relevant memory (drill down with Read)');
+    for (const r of warmSelected) sections.push(renderEntry(r.entry));
+  }
+
+  let tail = '\n';
+  let cachedCount = 0;
+  if (config.includeBodies && cachedMemoContents.size > 0) {
+    const bodies: string[] = [];
+    for (const [path, body] of cachedMemoContents) {
+      bodies.push(`### ${path}\n\n${body}`);
+      cachedCount += 1;
+    }
+    tail = `\n\n## Requested memory details:\n${bodies.join('\n\n')}\n`;
+  }
+
+  const header = '## Project memory relevant to this task\n';
+  return { composed: `${header}${sections.join('\n')}\n${tail}`, cachedCount };
 }
 
 export class MemoryPreflightService {
@@ -136,66 +120,23 @@ export class MemoryPreflightService {
     const tiered = this.reader.selectTiered();
     if (tiered === null) return { available: false, reason: 'MEMORY_INDEX_MISSING' };
 
-    // Rank the union once (one fuzzy pass per token over all candidates),
-    // then split by tier — cheaper than ranking each tier separately and
-    // order-preserving for both.
-    const hotSet = new Set<MemoryIndexEntry>(tiered.hot);
-    const tokens = queryTokens(taskTitle);
-    const rankedAll = rankByRelevance(taskTitle, [...tiered.hot, ...tiered.warm]);
-    // Hot is ALWAYS eligible — ranked so the most task-relevant lead, with
-    // unmatched standing rules appended in index order.
-    const hotRanked = rankedAll.filter((r) => hotSet.has(r.entry));
-    const hotSelected = hotRanked.slice(0, this.config.hotItemCap);
-
-    let timedOut = performance.now() - startedAt >= this.config.selectionTimeBudgetMs;
-    const warmSelected: RankedEntry[] = [];
-    let warmEligibleCount = 0;
-    if (!timedOut && this.config.warmItemCap > 0) {
-      const warmRanked = rankedAll
-        .filter((r) => !hotSet.has(r.entry))
-        .filter(
-          (r) =>
-            tokenHits(`${r.entry.name} ${r.entry.description}`.toLowerCase(), tokens) >=
-            this.config.warmMinTokenHits
-        );
-      warmEligibleCount = warmRanked.length;
-      for (const candidate of warmRanked) {
-        if (warmSelected.length >= this.config.warmItemCap) break;
-        if (performance.now() - startedAt >= this.config.selectionTimeBudgetMs) {
-          timedOut = true;
-          break;
-        }
-        warmSelected.push(candidate);
-      }
-    }
+    const { hotRanked, hotSelected, warmSelected, warmEligibleCount, timedOut } = selectEntries(
+      tiered,
+      taskTitle,
+      this.config,
+      startedAt
+    );
 
     if (hotSelected.length === 0 && warmSelected.length === 0) {
       return { available: false, reason: 'NO_RELEVANT_MEMORY' };
     }
 
-    const sections: string[] = [];
-    if (hotSelected.length > 0) {
-      sections.push('### Standing memory (always applied)');
-      for (const r of hotSelected) sections.push(renderEntry(r.entry));
-    }
-    if (warmSelected.length > 0) {
-      sections.push('### Task-relevant memory (drill down with Read)');
-      for (const r of warmSelected) sections.push(renderEntry(r.entry));
-    }
-
-    let tail = '\n';
-    let cachedCount = 0;
-    if (this.config.includeBodies && this.cachedMemoContents.size > 0) {
-      const bodies: string[] = [];
-      for (const [path, body] of this.cachedMemoContents) {
-        bodies.push(`### ${path}\n\n${body}`);
-        cachedCount += 1;
-      }
-      tail = `\n\n## Requested memory details:\n${bodies.join('\n\n')}\n`;
-    }
-
-    const header = '## Project memory relevant to this task\n';
-    const composed = `${header}${sections.join('\n')}\n${tail}`;
+    const { composed, cachedCount } = composeBlock(
+      hotSelected,
+      warmSelected,
+      this.cachedMemoContents,
+      this.config
+    );
 
     const { text, truncated } = truncateToCap(composed, this.config.maxBytes);
     const selectedCount = hotSelected.length + warmSelected.length;
@@ -229,44 +170,4 @@ export function deriveMemoryQuery(role: string, taskBody: string | undefined): s
   const firstLine = (taskBody ?? '').split('\n', 1)[0]?.trim() ?? '';
   const trimmed = firstLine.length > 160 ? firstLine.slice(0, 160) : firstLine;
   return trimmed === '' ? role : `${role} ${trimmed}`;
-}
-
-/**
- * Rank entries against the task title with the deterministic fuzzy kernel.
- *
- * The kernel is invoked once PER TOKEN rather than once for the whole
- * title: a whole-title query is a single fzf subsequence and realistic
- * task titles match almost nothing that way (measured: 0 warm hits on
- * the real 131-entry warm tier). Per-token accumulation keeps the kernel
- * deterministic and gives a graded score — entries matching more task
- * words, more strongly, rank higher.
- *
- * Every entry is returned: matched entries lead by score desc, unmatched
- * entries follow in index order with score 0 — this is what keeps hot
- * entries "always eligible". An empty/token-less task title degrades to
- * index order.
- */
-function rankByRelevance(query: string, entries: MemoryIndexEntry[]): RankedEntry[] {
-  if (entries.length === 0) return [];
-  const tokens = queryTokens(query);
-  if (tokens.length === 0) {
-    return entries.map((entry) => ({ entry, score: 0 }));
-  }
-
-  const accumulated = new Map<MemoryIndexEntry, number>();
-  for (const token of tokens) {
-    const matches = fuzzyMatchWithKey(token, entries, {
-      keyFn: (e) => `${e.name} ${e.description}`,
-      limit: entries.length,
-      caseSensitive: false
-    });
-    for (const match of matches) {
-      accumulated.set(match.item, (accumulated.get(match.item) ?? 0) + match.score);
-    }
-  }
-
-  // Array#sort is stable (ES2019), so equal scores keep index order.
-  return entries
-    .map((entry) => ({ entry, score: accumulated.get(entry) ?? 0 }))
-    .sort((a, b) => b.score - a.score);
 }

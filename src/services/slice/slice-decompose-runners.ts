@@ -18,8 +18,6 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join, relative, dirname } from 'node:path';
 import { z } from 'zod';
 import { parseJson } from '../../shared/json-parse.js';
 import { resolveNpxInvocation } from '../lint/npx-resolver.js';
@@ -28,18 +26,15 @@ import { resolveNpxInvocation } from '../lint/npx-resolver.js';
 // shim. `runCodegraph` below needs exactly that, so it reuses the same helper
 // rather than growing a second mechanism.
 import { cliEntryPath, interpreterArgs } from '../web/daemon-supervisor.js';
-import {
-  loadWorkspacePackages,
-  packageNameOfSpecifier,
-  type WorkspacePackage
-} from './slice-workspace-packages.js';
 import type {
   CodegraphAffectedResult,
   CodegraphQueryHit,
-  CodegraphRunner,
-  ImportEdge,
-  ImportEdgeRunner
+  CodegraphRunner
 } from './slice-decompose-types.js';
+
+// The import-edge runner lives in a sibling module to keep this file under the
+// 300-line cap; re-exported here so every importer keeps this path.
+export { defaultImportEdgeRunner } from './slice-decompose-runners-import-edge.js';
 
 /**
  * The two `codegraph … --json` stdout shapes these runners consume.
@@ -74,80 +69,120 @@ const codegraphAffectedOutputSchema = z.object({
   totalDependentsTraversed: z.number().optional()
 });
 
+/**
+ * Stringify a JSON value from an upstream row without relying on `Object`'s
+ * default `[object Object]` form. Nullish values fall back to the caller's
+ * default; every other primitive keeps its plain `String()` rendering.
+ */
+function toText(value: unknown, fallback: string): string {
+  if (value === null || value === undefined) return fallback;
+  switch (typeof value) {
+    case 'string':
+      return value;
+    case 'number':
+    case 'boolean':
+    case 'bigint':
+    case 'symbol':
+      return String(value);
+    case 'function':
+      return fallback;
+    default:
+      try {
+        return JSON.stringify(value) ?? fallback;
+      } catch {
+        return fallback;
+      }
+  }
+}
+
+function toCodegraphQueryHit(entry: unknown): CodegraphQueryHit | null {
+  if (entry && typeof entry === 'object' && 'node' in entry) {
+    const node = (entry as { node: Record<string, unknown> }).node;
+    return {
+      id: toText(node.id, ''),
+      kind: toText(node.kind, 'unknown'),
+      name: toText(node.name, ''),
+      filePath: toText(node.filePath, ''),
+      score: Number((entry as { score?: number }).score ?? 0)
+    };
+  }
+  return null;
+}
+
+// The envelope is an ARRAY; the elements are heterogeneous — an entry that
+// carries no `node` is dropped by the guard below rather than rejected as a
+// whole, which is what the per-entry check has always done.
+function toCodegraphQueryHits(parsed: unknown[]): CodegraphQueryHit[] {
+  return parsed
+    .map((entry: unknown) => toCodegraphQueryHit(entry))
+    .filter(
+      (h: CodegraphQueryHit | null): h is CodegraphQueryHit => h !== null && h.filePath !== ''
+    );
+}
+
+function queryCodegraph(text: string, projectRoot: string): CodegraphQueryHit[] {
+  try {
+    const stdout = runCodegraph(['query', text, '--json', '--project', projectRoot], projectRoot);
+    return toCodegraphQueryHits(parseJson(stdout, codegraphQueryOutputSchema));
+  } catch {
+    return [];
+  }
+}
+
+function affectedCodegraph(files: readonly string[], projectRoot: string): CodegraphAffectedResult {
+  try {
+    const stdout = runCodegraph(
+      ['affected', ...files, '--json', '--project', projectRoot],
+      projectRoot
+    );
+    const parsed = parseJson(stdout, codegraphAffectedOutputSchema);
+    return {
+      changedFiles: parsed.changedFiles ?? files,
+      affectedTests: parsed.affectedTests ?? [],
+      totalDependentsTraversed: parsed.totalDependentsTraversed ?? 0
+    };
+  } catch {
+    return { changedFiles: files, affectedTests: [], totalDependentsTraversed: 0 };
+  }
+}
+
+function statusCodegraph(projectRoot: string): {
+  indexed: boolean;
+  nodes: number;
+  edges: number;
+  dbMB: number;
+  freshness: string;
+} {
+  try {
+    const stdout = runCodegraph(['status', '--project', projectRoot], projectRoot);
+    const nodesMatch = /Nodes:\s+([\d,]+)/.exec(stdout);
+    const edgesMatch = /Edges:\s+([\d,]+)/.exec(stdout);
+    const dbMatch = /DB Size:\s+([\d.]+)\s*MB/.exec(stdout);
+    if (!nodesMatch) {
+      return { indexed: false, nodes: 0, edges: 0, dbMB: 0, freshness: 'unindexed' };
+    }
+    return {
+      indexed: true,
+      nodes: parseInt(nodesMatch[1]!.replace(/,/g, ''), 10),
+      edges: parseInt(edgesMatch?.[1]!.replace(/,/g, '') ?? '0', 10),
+      dbMB: parseFloat(dbMatch?.[1] ?? '0'),
+      freshness: 'indexed'
+    };
+  } catch {
+    return { indexed: false, nodes: 0, edges: 0, dbMB: 0, freshness: 'unindexed' };
+  }
+}
+
 export function defaultCodegraphRunner(): CodegraphRunner {
   return {
     async query(text, projectRoot) {
-      try {
-        const stdout = runCodegraph(
-          ['query', text, '--json', '--project', projectRoot],
-          projectRoot
-        );
-        // The envelope is an ARRAY; the elements are heterogeneous — an entry
-        // that carries no `node` is dropped by the guard below rather than
-        // rejected as a whole, which is what the per-entry check has always
-        // done. `z.array(z.unknown())` is therefore the exact replacement for
-        // the `Array.isArray(parsed)` guard it supersedes: a non-array now
-        // misses the schema and lands in the same `catch` as a non-parseable
-        // stdout, whose fallback (`[]`) is what the old `return []` returned.
-        const parsed = parseJson(stdout, codegraphQueryOutputSchema);
-        // Upstream envelope: { node: {id, kind, name, filePath, ...}, score }
-        // Flatten to our CodegraphQueryHit shape.
-        return parsed
-          .map((entry: unknown) => {
-            if (entry && typeof entry === 'object' && 'node' in entry) {
-              const node = (entry as { node: Record<string, unknown> }).node;
-              return {
-                id: String(node.id ?? ''),
-                kind: String(node.kind ?? 'unknown'),
-                name: String(node.name ?? ''),
-                filePath: String(node.filePath ?? ''),
-                score: Number((entry as { score?: number }).score ?? 0)
-              };
-            }
-            return null;
-          })
-          .filter(
-            (h: CodegraphQueryHit | null): h is CodegraphQueryHit => h !== null && h.filePath !== ''
-          );
-      } catch {
-        return [];
-      }
+      return queryCodegraph(text, projectRoot);
     },
     async affected(files, projectRoot): Promise<CodegraphAffectedResult> {
-      try {
-        const stdout = runCodegraph(
-          ['affected', ...files, '--json', '--project', projectRoot],
-          projectRoot
-        );
-        const parsed = parseJson(stdout, codegraphAffectedOutputSchema);
-        return {
-          changedFiles: parsed.changedFiles ?? files,
-          affectedTests: parsed.affectedTests ?? [],
-          totalDependentsTraversed: parsed.totalDependentsTraversed ?? 0
-        };
-      } catch {
-        return { changedFiles: files, affectedTests: [], totalDependentsTraversed: 0 };
-      }
+      return affectedCodegraph(files, projectRoot);
     },
     async status(projectRoot) {
-      try {
-        const stdout = runCodegraph(['status', '--project', projectRoot], projectRoot);
-        const nodesMatch = /Nodes:\s+([\d,]+)/.exec(stdout);
-        const edgesMatch = /Edges:\s+([\d,]+)/.exec(stdout);
-        const dbMatch = /DB Size:\s+([\d.]+)\s*MB/.exec(stdout);
-        if (!nodesMatch) {
-          return { indexed: false, nodes: 0, edges: 0, dbMB: 0, freshness: 'unindexed' };
-        }
-        return {
-          indexed: true,
-          nodes: parseInt(nodesMatch[1]!.replace(/,/g, ''), 10),
-          edges: parseInt(edgesMatch?.[1]!.replace(/,/g, '') ?? '0', 10),
-          dbMB: parseFloat(dbMatch?.[1] ?? '0'),
-          freshness: 'indexed'
-        };
-      } catch {
-        return { indexed: false, nodes: 0, edges: 0, dbMB: 0, freshness: 'unindexed' };
-      }
+      return statusCodegraph(projectRoot);
     }
   };
 }
@@ -189,104 +224,4 @@ function runCodegraph(args: string[], projectRoot: string): string {
     }
     throw error;
   }
-}
-
-/**
- * The three syntaxes that couple one module to another. Each yield the same
- * scheduling edge, so they are scanned with the same handler rather than one
- * path per form.
- */
-const STATIC_IMPORT_PATTERN =
-  /import\s+(?:type\s+)?(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)?\s*(?:,\s*(?:\{[^}]*\}|\*\s+as\s+\w+|\w+))?\s*from\s+['"]([^'"]+)['"]/g;
-const RE_EXPORT_PATTERN =
-  /export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s+['"]([^'"]+)['"]/g;
-const DYNAMIC_IMPORT_PATTERN = /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-
-interface SpecifierHit {
-  readonly specifier: string;
-  readonly evidence: string;
-}
-
-function specifierHits(content: string): SpecifierHit[] {
-  const hits: SpecifierHit[] = [];
-  for (const pattern of [STATIC_IMPORT_PATTERN, RE_EXPORT_PATTERN, DYNAMIC_IMPORT_PATTERN]) {
-    pattern.lastIndex = 0;
-    let match = pattern.exec(content);
-    while (match !== null) {
-      const [evidence, specifier] = match;
-      if (specifier !== undefined) hits.push({ specifier, evidence: evidence ?? '' });
-      match = pattern.exec(content);
-    }
-  }
-  return hits;
-}
-
-interface ResolveContext {
-  readonly projectRoot: string;
-  readonly workspacePackages: () => readonly WorkspacePackage[];
-  readonly reasons: string[];
-}
-
-/**
- * Resolve one specifier to an edge. A relative specifier keeps its old
- * path-join behaviour. A bare one is resolved only when it names a workspace
- * package: the edge lands on that package's entry source file, and when no
- * entry resolves no edge is invented — the reason is reported instead.
- */
-function resolveImportEdge(
-  context: ResolveContext,
-  fromFile: string,
-  hit: SpecifierHit
-): ImportEdge | null {
-  const { projectRoot, reasons } = context;
-  if (hit.specifier.startsWith('.')) {
-    const tsPath = hit.specifier.replace(/\.js$/, '.ts').replace(/\.jsx$/, '.tsx');
-    const resolved = relative(projectRoot, join(projectRoot, dirname(fromFile), tsPath));
-    return { from: fromFile, to: resolved, evidence: hit.evidence };
-  }
-
-  const packageName = packageNameOfSpecifier(hit.specifier);
-  if (packageName === null) return null;
-  const pkg = context.workspacePackages().find((candidate) => candidate.name === packageName);
-  if (pkg === undefined) return null;
-  if (pkg.entryFile === null) {
-    reasons.push(
-      `${fromFile}: "${hit.specifier}" names workspace package ${pkg.name}, but no entry source file resolved`
-    );
-    return null;
-  }
-  return { from: fromFile, to: pkg.entryFile, evidence: hit.evidence };
-}
-
-export function defaultImportEdgeRunner(): ImportEdgeRunner {
-  let diagnostics: readonly string[] = [];
-  return {
-    async importsOf(projectRoot, files) {
-      const edges: ImportEdge[] = [];
-      const reasons: string[] = [];
-      let packages: readonly WorkspacePackage[] | null = null;
-      const workspacePackages = (): readonly WorkspacePackage[] =>
-        (packages ??= loadWorkspacePackages(projectRoot, { reasons }));
-      const context: ResolveContext = { projectRoot, workspacePackages, reasons };
-      for (const file of files) {
-        const absPath = join(projectRoot, file);
-        if (!existsSync(absPath)) continue;
-        try {
-          const content = readFileSync(absPath, 'utf8');
-          for (const hit of specifierHits(content)) {
-            const edge = resolveImportEdge(context, file, hit);
-            if (edge !== null) edges.push(edge);
-          }
-        } catch {
-          // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-          // Skip unreadable files
-        }
-      }
-      diagnostics = reasons;
-      return edges;
-    },
-    unresolvedImports() {
-      return diagnostics;
-    }
-  };
 }

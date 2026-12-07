@@ -52,7 +52,7 @@ export function fail<T>(
 const SENSITIVE_ERROR_PATTERNS = [
   /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}\b/gi,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/g,
-  /\b(?:api[\s_-]?key|token|password|secret)\s*[:=]\s*['\"]?[^\s'\"]{8,}/gi,
+  /\b(?:api[\s_-]?key|token|password|secret)\s*[:=]\s*['"]?[^\s'"]{8,}/gi,
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\bAIza[0-9A-Za-z_-]{20,}\b/g,
   /\bghp_[0-9A-Za-z_]{20,}\b/g,

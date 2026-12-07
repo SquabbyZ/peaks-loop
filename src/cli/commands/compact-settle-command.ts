@@ -49,7 +49,7 @@ async function readHookPayload(): Promise<unknown> {
       let data = '';
       process.stdin.setEncoding('utf8');
       process.stdin.on('data', (chunk) => {
-        data += chunk;
+        data += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
       });
       process.stdin.on('end', () => resolveStdin(data));
       process.stdin.on('error', () => resolveStdin(data));

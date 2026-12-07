@@ -136,30 +136,17 @@ function leadingCommentPrefixLength(normalized: string): number {
  * fence. The closing fence is still required and body extraction is
  * unchanged: the body is the text after the closing fence.
  */
-export function parseMemoryFrontmatter(content: string): ParsedMemoryFrontmatter {
-  const normalized = content.replace(/\r\n/g, '\n');
-  const head = normalized.slice(leadingCommentPrefixLength(normalized));
-  if (!head.startsWith('---\n')) {
-    return {
-      hasFrontmatter: false,
-      kind: { kind: null, source: 'none', rawKind: null },
-      frontmatter: '',
-      body: normalized.trim()
-    };
-  }
-  const endIndex = head.indexOf('\n---\n', 4);
-  if (endIndex < 0) {
-    return {
-      hasFrontmatter: false,
-      kind: { kind: null, source: 'none', rawKind: null },
-      frontmatter: '',
-      body: normalized.trim()
-    };
-  }
+interface ScannedFrontmatterFields {
+  name?: string | undefined;
+  titleField?: string | undefined;
+  description?: string | undefined;
+  sourceArtifact?: string | undefined;
+  nestedType?: string | undefined;
+  topType?: string | undefined;
+  kindField?: string | undefined;
+}
 
-  const frontmatter = head.slice(4, endIndex);
-  const body = head.slice(endIndex + '\n---\n'.length).trim();
-
+function scanFrontmatterFields(frontmatter: string): ScannedFrontmatterFields {
   let name: string | undefined;
   let titleField: string | undefined;
   let description: string | undefined;
@@ -189,10 +176,14 @@ export function parseMemoryFrontmatter(content: string): ParsedMemoryFrontmatter
       sourceArtifact = line.slice('sourceArtifact:'.length).trim();
   }
 
+  return { name, titleField, description, sourceArtifact, nestedType, topType, kindField };
+}
+
+function resolveKindFromFields(fields: ScannedFrontmatterFields): MemoryKindResolution {
   const candidates: ReadonlyArray<readonly [MemoryKindSource, string | undefined]> = [
-    ['metadata.type', nestedType],
-    ['kind', kindField],
-    ['type', topType]
+    ['metadata.type', fields.nestedType],
+    ['kind', fields.kindField],
+    ['type', fields.topType]
   ];
   let kind: MemoryKindResolution = { kind: null, source: 'none', rawKind: null };
   for (const [source, raw] of candidates) {
@@ -203,15 +194,42 @@ export function parseMemoryFrontmatter(content: string): ParsedMemoryFrontmatter
       break;
     }
   }
+  return kind;
+}
+
+export function parseMemoryFrontmatter(content: string): ParsedMemoryFrontmatter {
+  const normalized = content.replace(/\r\n/g, '\n');
+  const head = normalized.slice(leadingCommentPrefixLength(normalized));
+  if (!head.startsWith('---\n')) {
+    return {
+      hasFrontmatter: false,
+      kind: { kind: null, source: 'none', rawKind: null },
+      frontmatter: '',
+      body: normalized.trim()
+    };
+  }
+  const endIndex = head.indexOf('\n---\n', 4);
+  if (endIndex < 0) {
+    return {
+      hasFrontmatter: false,
+      kind: { kind: null, source: 'none', rawKind: null },
+      frontmatter: '',
+      body: normalized.trim()
+    };
+  }
+
+  const frontmatter = head.slice(4, endIndex);
+  const body = head.slice(endIndex + '\n---\n'.length).trim();
+  const fields = scanFrontmatterFields(frontmatter);
 
   return {
     hasFrontmatter: true,
     frontmatter,
-    ...(name !== undefined ? { name } : {}),
-    ...(titleField !== undefined ? { title: titleField } : {}),
-    ...(description !== undefined ? { description } : {}),
-    ...(sourceArtifact !== undefined ? { sourceArtifact } : {}),
-    kind,
+    ...(fields.name !== undefined ? { name: fields.name } : {}),
+    ...(fields.titleField !== undefined ? { title: fields.titleField } : {}),
+    ...(fields.description !== undefined ? { description: fields.description } : {}),
+    ...(fields.sourceArtifact !== undefined ? { sourceArtifact: fields.sourceArtifact } : {}),
+    kind: resolveKindFromFields(fields),
     body
   };
 }

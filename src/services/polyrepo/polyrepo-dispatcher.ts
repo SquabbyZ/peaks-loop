@@ -76,43 +76,31 @@ function ensureDirFor(file: string): void {
   mkdirSync(dirname(file), { recursive: true });
 }
 
-export function dispatchArtifact(opts: DispatchOptions): DispatchResult {
-  const warnings: string[] = [];
-  const perChild: ChildDispatchResult[] = [];
-
-  // `sid` becomes a path segment in every child (`childArtifactPath`). It has no
-  // pinned format (`--sid` is a free-form override), so it gets the repo's
-  // segment check — the same `isUnsafePathInput` `peaks evidence generate` and
-  // `peaks verdict aggregate` apply to their session id. Guard before the first
-  // mkdir so a rejected dispatch leaves nothing behind. Measured before this
-  // line existed: `--sid '../../../../../../PWNED-SID-ESCAPE'` wrote
-  // `<parent-of-fixture>/PWNED-SID-ESCAPE/prd/src.md`, above every project root.
-  if (isUnsafePathInput(opts.sid)) {
-    throw new Error(`Invalid session id: ${opts.sid} (must be a single path segment)`);
-  }
-
-  // Validate targets against the manifest.
-  const knownIds = new Set(opts.manifest.children.map((c) => c.id));
+/** Validate target ids against the manifest, warning on unknown ones. */
+function validateTargets(
+  knownIds: ReadonlySet<string>,
+  targets: readonly string[],
+  warnings: string[]
+): string[] {
   const validTargets: string[] = [];
-  for (const t of opts.targets) {
+  for (const t of targets) {
     if (knownIds.has(t)) {
       validTargets.push(t);
     } else {
       warnings.push(`unknown target id "${t}" — ignored`);
     }
   }
+  return validTargets;
+}
 
-  // Read the source artifact body once (so we can mirror to N children).
-  let sourceBody: string;
-  try {
-    sourceBody = readFileSync(opts.artifact.path, 'utf8');
-  } catch (err) {
-    throw new Error(
-      `source artifact unreadable at ${opts.artifact.path}: ${(err as Error).message}`
-    );
-  }
-
-  // Per-child write.
+/** Per-child write. */
+function mirrorToChildren(
+  opts: DispatchOptions,
+  validTargets: readonly string[],
+  sourceBody: string,
+  warnings: string[]
+): ChildDispatchResult[] {
+  const perChild: ChildDispatchResult[] = [];
   for (const targetId of validTargets) {
     const child = opts.manifest.children.find((c) => c.id === targetId);
     if (child === undefined) continue; // already filtered above
@@ -120,12 +108,7 @@ export function dispatchArtifact(opts: DispatchOptions): DispatchResult {
     try {
       ensureDirFor(dest);
       writeFileSync(dest, sourceBody, 'utf8');
-      perChild.push({
-        childId: targetId,
-        path: child.path,
-        ok: true,
-        mirroredTo: dest
-      });
+      perChild.push({ childId: targetId, path: child.path, ok: true, mirroredTo: dest });
       if (!child.peaksInstalled) {
         warnings.push(
           `child "${targetId}" has no peaks-loop install — artifact mirrored but not picked up by a running peaks process`
@@ -140,7 +123,36 @@ export function dispatchArtifact(opts: DispatchOptions): DispatchResult {
       });
     }
   }
+  return perChild;
+}
 
+export function dispatchArtifact(opts: DispatchOptions): DispatchResult {
+  const warnings: string[] = [];
+
+  // `sid` becomes a path segment in every child (`childArtifactPath`). It has no
+  // pinned format (`--sid` is a free-form override), so it gets the repo's
+  // segment check before the first mkdir so a rejected dispatch leaves nothing
+  // behind. Measured before this line existed:
+  // `--sid '../../../../../../PWNED-SID-ESCAPE'` wrote outside every project
+  // root.
+  if (isUnsafePathInput(opts.sid)) {
+    throw new Error(`Invalid session id: ${opts.sid} (must be a single path segment)`);
+  }
+
+  const knownIds = new Set(opts.manifest.children.map((c) => c.id));
+  const validTargets = validateTargets(knownIds, opts.targets, warnings);
+
+  // Read the source artifact body once (so we can mirror to N children).
+  let sourceBody: string;
+  try {
+    sourceBody = readFileSync(opts.artifact.path, 'utf8');
+  } catch (err) {
+    throw new Error(
+      `source artifact unreadable at ${opts.artifact.path}: ${(err as Error).message}`
+    );
+  }
+
+  const perChild = mirrorToChildren(opts, validTargets, sourceBody, warnings);
   const dispatch: PolyrepoDispatch = {
     rid: opts.rid,
     sid: opts.sid,

@@ -23,6 +23,7 @@ type WorkspaceCleanOptions = {
 };
 
 export function registerWorkspaceCleanCommand(workspace: Command, _io: ProgramIO): void {
+  void _io;
   workspace
     .command('clean')
     .description(

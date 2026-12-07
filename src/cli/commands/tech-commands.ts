@@ -19,7 +19,6 @@ import type { Command } from 'commander';
 
 import {
   type ProgramIO,
-  addJsonOption,
   failUnsupportedNonDryRun,
   getErrorMessage,
   printResult
@@ -59,6 +58,82 @@ import {
 
 // --- Handlers -------------------------------------------------------------
 
+function printTechInvalidChangeId(
+  io: ProgramIO,
+  command: string,
+  error: { message: string; code: string },
+  json: boolean | undefined
+): void {
+  printResult(
+    io,
+    fail(command, 'INVALID_CHANGE_ID', error.message, { code: error.code }, [
+      'Use a change-id matching [A-Za-z0-9][A-Za-z0-9._-]*'
+    ]),
+    json
+  );
+  process.exitCode = 1;
+}
+
+function buildUnavailableTechPlanPreview(
+  changeId: string,
+  goal: string,
+  swarm: boolean,
+  unavailable: ReturnType<typeof buildTechWorkspaceUnavailable>
+): TechChangeIdPlanResult {
+  return {
+    available: true,
+    changeId,
+    goal,
+    swarm,
+    dryRun: true,
+    artifactRoot: `${changeId}/architecture`,
+    artifacts: {
+      taskGraph: `${changeId}/architecture/tech-task-graph.json`,
+      waveManifests: [
+        `${changeId}/architecture/waves/wave-1-scan.json`,
+        `${changeId}/architecture/waves/wave-2-document.json`,
+        `${changeId}/architecture/waves/wave-3-review.json`,
+        `${changeId}/architecture/waves/wave-4-reducer.json`
+      ],
+      reviewChecklist: `${changeId}/architecture/tech-review-checklist.md`,
+      approvalTemplate: `${changeId}/architecture/tech-approval-record.template.md`
+    },
+    blockedReasons: [unavailable.reason],
+    nextActions: [...unavailable.nextActions]
+  };
+}
+
+function runTechPlanWithWorkspace(
+  io: ProgramIO,
+  options: TechChangeIdPlanOptions,
+  changeId: string,
+  artifactWorkspacePath: string
+): void {
+  // Workspace is configured — compute the real artifact paths via planTechArtifactPath.
+  const planResult = planTechArtifactPath({
+    changeId,
+    workspaceRoot: artifactWorkspacePath,
+    requestId: 'change-id'
+  });
+  if (!planResult.ok) {
+    printTechInvalidChangeId(io, 'tech.plan.change-id', planResult.error, options.json);
+    return;
+  }
+
+  const data: TechChangeIdPlanResult = {
+    available: true,
+    changeId,
+    goal: options.goal,
+    swarm: options.swarm ?? false,
+    dryRun: true,
+    artifactRoot: `${changeId}/architecture`,
+    artifacts: flattenArtifacts(planResult.value),
+    blockedReasons: [],
+    nextActions: []
+  };
+  printResult(io, ok('tech.plan.change-id', data), options.json);
+}
+
 function runTechChangeIdPlan(io: ProgramIO, options: TechChangeIdPlanOptions): void {
   if (options.dryRun === false) {
     failUnsupportedNonDryRun(io, 'tech.plan.change-id', options.json);
@@ -68,18 +143,7 @@ function runTechChangeIdPlan(io: ProgramIO, options: TechChangeIdPlanOptions): v
   // Validate change-id first — reject before any other work.
   const validation = validateTechChangeId(options.changeId);
   if (!validation.ok) {
-    printResult(
-      io,
-      fail(
-        'tech.plan.change-id',
-        'INVALID_CHANGE_ID',
-        validation.error.message,
-        { code: validation.error.code },
-        ['Use a change-id matching [A-Za-z0-9][A-Za-z0-9._-]*']
-      ),
-      options.json
-    );
-    process.exitCode = 1;
+    printTechInvalidChangeId(io, 'tech.plan.change-id', validation.error, options.json);
     return;
   }
 
@@ -91,66 +155,17 @@ function runTechChangeIdPlan(io: ProgramIO, options: TechChangeIdPlanOptions): v
     const ctx = resolveChangeIdWorkspaceContext();
     if (!ctx.artifactWorkspacePath || !ctx.workspace) {
       const unavailable = buildTechWorkspaceUnavailable({ mode: 'preview-only' });
-      const previewData: TechChangeIdPlanResult = {
-        available: true,
-        changeId: validation.value.changeId,
-        goal: options.goal,
-        swarm: options.swarm ?? false,
-        dryRun: true,
-        artifactRoot: `${validation.value.changeId}/architecture`,
-        artifacts: {
-          taskGraph: `${validation.value.changeId}/architecture/tech-task-graph.json`,
-          waveManifests: [
-            `${validation.value.changeId}/architecture/waves/wave-1-scan.json`,
-            `${validation.value.changeId}/architecture/waves/wave-2-document.json`,
-            `${validation.value.changeId}/architecture/waves/wave-3-review.json`,
-            `${validation.value.changeId}/architecture/waves/wave-4-reducer.json`
-          ],
-          reviewChecklist: `${validation.value.changeId}/architecture/tech-review-checklist.md`,
-          approvalTemplate: `${validation.value.changeId}/architecture/tech-approval-record.template.md`
-        },
-        blockedReasons: [unavailable.reason],
-        nextActions: [...unavailable.nextActions]
-      };
+      const previewData = buildUnavailableTechPlanPreview(
+        validation.value.changeId,
+        options.goal,
+        options.swarm ?? false,
+        unavailable
+      );
       printResult(io, ok('tech.plan.change-id', previewData), options.json);
       return;
     }
 
-    // Workspace is configured — compute the real artifact paths via planTechArtifactPath.
-    const artifactWorkspacePath = ctx.artifactWorkspacePath;
-    const planResult = planTechArtifactPath({
-      changeId: validation.value.changeId,
-      workspaceRoot: artifactWorkspacePath,
-      requestId: 'change-id'
-    });
-    if (!planResult.ok) {
-      printResult(
-        io,
-        fail(
-          'tech.plan.change-id',
-          'INVALID_CHANGE_ID',
-          planResult.error.message,
-          { code: planResult.error.code },
-          ['Use a change-id matching [A-Za-z0-9][A-Za-z0-9._-]*']
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-      return;
-    }
-
-    const data: TechChangeIdPlanResult = {
-      available: true,
-      changeId: validation.value.changeId,
-      goal: options.goal,
-      swarm: options.swarm ?? false,
-      dryRun: true,
-      artifactRoot: `${validation.value.changeId}/architecture`,
-      artifacts: flattenArtifacts(planResult.value),
-      blockedReasons: [],
-      nextActions: []
-    };
-    printResult(io, ok('tech.plan.change-id', data), options.json);
+    runTechPlanWithWorkspace(io, options, validation.value.changeId, ctx.artifactWorkspacePath);
   } catch (error) {
     const mapping = mapServiceError(error);
     printResult(
@@ -164,22 +179,40 @@ function runTechChangeIdPlan(io: ProgramIO, options: TechChangeIdPlanOptions): v
   }
 }
 
+function buildUnavailableTechStatus(
+  changeId: string,
+  unavailable: ReturnType<typeof buildTechWorkspaceUnavailable>
+): TechChangeIdStatusResult {
+  return {
+    changeId,
+    status: 'unavailable',
+    artifactRoot: `${changeId}/architecture`,
+    requiredArtifacts: [],
+    missingArtifacts: [],
+    approvalRecord: null,
+    blockedReasons: [unavailable.reason],
+    nextActions: [...unavailable.nextActions]
+  };
+}
+
+function buildApprovedTechStatus(changeId: string): TechChangeIdStatusResult {
+  return {
+    changeId,
+    status: 'approved',
+    artifactRoot: `${changeId}/architecture`,
+    requiredArtifacts: [],
+    missingArtifacts: [],
+    approvalRecord: `${changeId}/architecture/tech-approval-record.md`,
+    blockedReasons: [],
+    nextActions: []
+  };
+}
+
 function runTechChangeIdStatus(io: ProgramIO, options: TechChangeIdStatusOptions): void {
   // Validate change-id first — reject before any fs read.
   const validation = validateTechChangeId(options.changeId);
   if (!validation.ok) {
-    printResult(
-      io,
-      fail(
-        'tech.status.change-id',
-        'INVALID_CHANGE_ID',
-        validation.error.message,
-        { code: validation.error.code },
-        ['Use a change-id matching [A-Za-z0-9][A-Za-z0-9._-]*']
-      ),
-      options.json
-    );
-    process.exitCode = 1;
+    printTechInvalidChangeId(io, 'tech.status.change-id', validation.error, options.json);
     return;
   }
 
@@ -187,32 +220,23 @@ function runTechChangeIdStatus(io: ProgramIO, options: TechChangeIdStatusOptions
     const ctx = resolveChangeIdWorkspaceContext();
     if (!ctx.artifactWorkspacePath || !ctx.workspace) {
       const unavailable = buildTechWorkspaceUnavailable({ mode: 'blocked' });
-      const status: TechChangeIdStatusResult = {
-        changeId: validation.value.changeId,
-        status: 'unavailable',
-        artifactRoot: `${validation.value.changeId}/architecture`,
-        requiredArtifacts: [],
-        missingArtifacts: [],
-        approvalRecord: null,
-        blockedReasons: [unavailable.reason],
-        nextActions: [...unavailable.nextActions]
-      };
-      printResult(io, ok('tech.status.change-id', status), options.json);
+      printResult(
+        io,
+        ok(
+          'tech.status.change-id',
+          buildUnavailableTechStatus(validation.value.changeId, unavailable)
+        ),
+        options.json
+      );
       return;
     }
 
     // Workspace is configured — return the approved shape with the computed artifact root.
-    const status: TechChangeIdStatusResult = {
-      changeId: validation.value.changeId,
-      status: 'approved',
-      artifactRoot: `${validation.value.changeId}/architecture`,
-      requiredArtifacts: [],
-      missingArtifacts: [],
-      approvalRecord: `${validation.value.changeId}/architecture/tech-approval-record.md`,
-      blockedReasons: [],
-      nextActions: []
-    };
-    printResult(io, ok('tech.status.change-id', status), options.json);
+    printResult(
+      io,
+      ok('tech.status.change-id', buildApprovedTechStatus(validation.value.changeId)),
+      options.json
+    );
   } catch (error) {
     printResult(
       io,
@@ -227,25 +251,12 @@ function runTechChangeIdStatus(io: ProgramIO, options: TechChangeIdStatusOptions
 
 // --- Option builders ------------------------------------------------------
 
-export function addTechChangeIdPlanOptions(command: Command): Command {
-  return addJsonOption(
-    command
-      .description('Generate a change-id-keyed technical dry-run graph')
-      .requiredOption('--change-id <id>', 'change id matching [A-Za-z0-9][A-Za-z0-9._-]*')
-      .requiredOption('--goal <goal>', 'planning goal')
-      .option('--swarm', 'opt into swarm-oriented planning')
-      .option('--dry-run', 'preview without writing files', true)
-      .option('--no-dry-run', 'unsupported: do not execute tech planning from this CLI')
-  );
-}
+import {
+  addTechChangeIdPlanOptions,
+  addTechChangeIdStatusOptions
+} from './tech-commands-options.js';
 
-export function addTechChangeIdStatusOptions(command: Command): Command {
-  return addJsonOption(
-    command
-      .description('Inspect change-id-keyed technical approval status')
-      .requiredOption('--change-id <id>', 'change id matching [A-Za-z0-9][A-Za-z0-9._-]*')
-  );
-}
+export { addTechChangeIdPlanOptions, addTechChangeIdStatusOptions };
 
 // --- Registration ---------------------------------------------------------
 

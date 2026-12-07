@@ -63,34 +63,7 @@ export function inspectMultiBinaryDrift(opts?: {
   binaryRealpath?: (candidate: string) => string;
   packageJsonReader?: (path: string) => Buffer | string | null;
 }): MultiBinaryDriftInspection {
-  const envReader = opts?.envReader ?? ((k) => process.env[k]);
-  const exists =
-    opts?.binaryExists ??
-    ((p) => {
-      try {
-        return existsSync(p);
-      } catch {
-        return false;
-      }
-    });
-  const realpath =
-    opts?.binaryRealpath ??
-    ((p) => {
-      try {
-        return realpathSync(p);
-      } catch {
-        return p;
-      }
-    });
-  const reader =
-    opts?.packageJsonReader ??
-    ((p) => {
-      try {
-        return readFileSync(p);
-      } catch {
-        return null;
-      }
-    });
+  const { envReader, exists, realpath, reader } = resolveDriftAdapters(opts);
 
   const pathEnv = opts?.pathEnv ?? envReader('PATH') ?? '';
   if (pathEnv.length === 0) {
@@ -117,6 +90,44 @@ export function inspectMultiBinaryDrift(opts?: {
     driftDetected: uniqueVersions.length >= 2,
     uniqueVersions
   };
+}
+
+/** Resolve the injectable filesystem adapters, falling back to the real FS. */
+function resolveDriftAdapters(opts?: {
+  envReader?: (key: string) => string | undefined;
+  binaryExists?: (candidate: string) => boolean;
+  binaryRealpath?: (candidate: string) => string;
+  packageJsonReader?: (path: string) => Buffer | string | null;
+}) {
+  const envReader = opts?.envReader ?? ((k: string) => process.env[k]);
+  const exists =
+    opts?.binaryExists ??
+    ((p: string) => {
+      try {
+        return existsSync(p);
+      } catch {
+        return false;
+      }
+    });
+  const realpath =
+    opts?.binaryRealpath ??
+    ((p: string) => {
+      try {
+        return realpathSync(p);
+      } catch {
+        return p;
+      }
+    });
+  const reader =
+    opts?.packageJsonReader ??
+    ((p: string) => {
+      try {
+        return readFileSync(p);
+      } catch {
+        return null;
+      }
+    });
+  return { envReader, exists, realpath, reader };
 }
 
 /**

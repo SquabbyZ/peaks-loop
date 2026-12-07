@@ -72,7 +72,7 @@ export function detectComponentLibrary(
   return { name: 'none' };
 }
 
-function detectAntd(deps: Record<string, string>, _projectRoot: string): ComponentLibrary | null {
+function detectAntd(deps: Record<string, string>): ComponentLibrary | null {
   if (!('antd' in deps)) return null;
   const major = majorOf(deps['antd']);
   const hasProSuite =
@@ -87,50 +87,41 @@ function detectAntd(deps: Record<string, string>, _projectRoot: string): Compone
     : { name: 'antd', ...(major !== undefined ? { majorVersion: major } : {}) };
 }
 
-function detectMui(deps: Record<string, string>, _projectRoot: string): ComponentLibrary | null {
+function detectMui(deps: Record<string, string>): ComponentLibrary | null {
   if (!('@mui/material' in deps)) return null;
   const major = majorOf(deps['@mui/material']);
   return { name: 'mui', ...(major !== undefined ? { majorVersion: major } : {}) };
 }
 
-function detectElementPlus(
-  deps: Record<string, string>,
-  _projectRoot: string
-): ComponentLibrary | null {
+function detectElementPlus(deps: Record<string, string>): ComponentLibrary | null {
   return 'element-plus' in deps ? { name: 'element-plus' } : null;
 }
 
-function detectElementUi(
-  deps: Record<string, string>,
-  _projectRoot: string
-): ComponentLibrary | null {
+function detectElementUi(deps: Record<string, string>): ComponentLibrary | null {
   return 'element-ui' in deps ? { name: 'element-ui' } : null;
 }
 
-function detectArco(deps: Record<string, string>, _projectRoot: string): ComponentLibrary | null {
+function detectArco(deps: Record<string, string>): ComponentLibrary | null {
   return '@arco-design/web-react' in deps ? { name: 'arco' } : null;
 }
 
-function detectTdesign(
-  deps: Record<string, string>,
-  _projectRoot: string
-): ComponentLibrary | null {
+function detectTdesign(deps: Record<string, string>): ComponentLibrary | null {
   return 'tdesign-react' in deps || 'tdesign-vue-next' in deps ? { name: 'tdesign' } : null;
 }
 
-function detectSemi(deps: Record<string, string>, _projectRoot: string): ComponentLibrary | null {
+function detectSemi(deps: Record<string, string>): ComponentLibrary | null {
   return '@douyinfe/semi-ui' in deps ? { name: 'semi' } : null;
 }
 
-function detectNextui(deps: Record<string, string>, _projectRoot: string): ComponentLibrary | null {
+function detectNextui(deps: Record<string, string>): ComponentLibrary | null {
   return '@nextui-org/react' in deps ? { name: 'nextui' } : null;
 }
 
-function detectChakra(deps: Record<string, string>, _projectRoot: string): ComponentLibrary | null {
+function detectChakra(deps: Record<string, string>): ComponentLibrary | null {
   return '@chakra-ui/react' in deps ? { name: 'chakra' } : null;
 }
 
-function detectVant(deps: Record<string, string>, _projectRoot: string): ComponentLibrary | null {
+function detectVant(deps: Record<string, string>): ComponentLibrary | null {
   return 'vant' in deps ? { name: 'vant' } : null;
 }
 

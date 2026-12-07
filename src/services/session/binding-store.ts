@@ -21,17 +21,15 @@
  * re-exported here so import paths are unchanged.
  */
 
-import { existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { BindingSchema, type Binding, type InstanceRecord } from './binding-store-schema.js';
+import type { Binding, InstanceRecord } from './binding-store-schema.js';
 import {
   generateSid,
-  getCanonicalPath,
   getCurrentCallerId,
   nowIso,
   readBinding,
   writeBinding
 } from './binding-store-io.js';
+import { rebuildInstances, writeBindingAtomically } from './binding-store-rebuild.js';
 import { acquireRebuildLock, releaseRebuildLock } from './binding-store-lock.js';
 
 /**
@@ -48,6 +46,77 @@ import { acquireRebuildLock, releaseRebuildLock } from './binding-store-lock.js'
  * The caller is responsible for actually creating the session dir via
  * `initWorkspace` and storing per-session meta via `setSessionMeta`.
  */
+/** Return a copy of `existing` with `sid`'s roles merged and heartbeat refreshed. */
+function withMergedRoles(
+  existing: Binding,
+  sid: string,
+  inst: InstanceRecord,
+  roles: string[],
+  now: string
+): Binding {
+  const mergedRoles = Array.from(new Set([...inst.roles, ...roles]));
+  return {
+    ...existing,
+    lastHeartbeat: now,
+    instances: {
+      ...existing.instances,
+      [sid]: { ...inst, roles: mergedRoles, lastHeartbeat: now }
+    }
+  };
+}
+
+/** The resume / auto-resume / join-existing paths when a binding already exists. */
+function registerIntoExisting(
+  existing: Binding,
+  projectRoot: string,
+  callerId: string,
+  roles: string[],
+  now: string,
+  existingSid?: string
+): { binding: Binding; sid: string } {
+  // Resume path: caller is an already-known instance.
+  if (existingSid) {
+    const inst = existing.instances[existingSid];
+    if (inst) {
+      const next = withMergedRoles(existing, existingSid, inst, roles, now);
+      writeBinding(projectRoot, next);
+      return { binding: next, sid: existingSid };
+    }
+  }
+
+  // Auto-resume: caller already has an instance in this scope —
+  // append roles and refresh heartbeat instead of creating a new
+  // single Claude caller keeps one sid across multiple peaks-*
+  // skill activations.
+  const existingSidForCaller = Object.entries(existing.instances).find(
+    ([, inst]) => inst.callerId === callerId
+  )?.[0];
+  if (existingSidForCaller) {
+    const inst = existing.instances[existingSidForCaller]!;
+    const next = withMergedRoles(existing, existingSidForCaller, inst, roles, now);
+    writeBinding(projectRoot, next);
+    return { binding: next, sid: existingSidForCaller };
+  }
+
+  // New caller joining an existing scope.
+  const sid = generateSid();
+  const next: Binding = {
+    ...existing,
+    lastHeartbeat: now,
+    instances: {
+      ...existing.instances,
+      [sid]: {
+        startedAt: now,
+        roles,
+        callerId,
+        lastHeartbeat: now
+      }
+    }
+  };
+  writeBinding(projectRoot, next);
+  return { binding: next, sid };
+}
+
 export function registerInstance(
   projectRoot: string,
   opts: { callerId: string; roles?: string[]; existingSid?: string }
@@ -63,63 +132,7 @@ export function registerInstance(
   const now = nowIso();
 
   if (existing) {
-    // Resume path: caller is an already-known instance.
-    if (opts.existingSid) {
-      const inst = existing.instances[opts.existingSid];
-      if (inst) {
-        const mergedRoles = Array.from(new Set([...inst.roles, ...roles]));
-        const next: Binding = {
-          ...existing,
-          lastHeartbeat: now,
-          instances: {
-            ...existing.instances,
-            [opts.existingSid]: { ...inst, roles: mergedRoles, lastHeartbeat: now }
-          }
-        };
-        writeBinding(projectRoot, next);
-        return { binding: next, sid: opts.existingSid };
-      }
-    }
-
-    // Auto-resume: caller already has an instance in this scope —
-    // append roles and refresh heartbeat instead of creating a new
-    // single Claude caller keeps one sid across multiple peaks-*
-    // skill activations.
-    const existingSidForCaller = Object.entries(existing.instances).find(
-      ([, inst]) => inst.callerId === callerId
-    )?.[0];
-    if (existingSidForCaller) {
-      const inst = existing.instances[existingSidForCaller]!;
-      const mergedRoles = Array.from(new Set([...inst.roles, ...roles]));
-      const next: Binding = {
-        ...existing,
-        lastHeartbeat: now,
-        instances: {
-          ...existing.instances,
-          [existingSidForCaller]: { ...inst, roles: mergedRoles, lastHeartbeat: now }
-        }
-      };
-      writeBinding(projectRoot, next);
-      return { binding: next, sid: existingSidForCaller };
-    }
-
-    // New caller joining an existing scope.
-    const sid = generateSid();
-    const next: Binding = {
-      ...existing,
-      lastHeartbeat: now,
-      instances: {
-        ...existing.instances,
-        [sid]: {
-          startedAt: now,
-          roles,
-          callerId,
-          lastHeartbeat: now
-        }
-      }
-    };
-    writeBinding(projectRoot, next);
-    return { binding: next, sid };
+    return registerIntoExisting(existing, projectRoot, callerId, roles, now, opts.existingSid);
   }
 
   // First binding in this scope.
@@ -192,32 +205,7 @@ export function rebuildBindingFromLegacy(projectRoot: string): RebuildResult {
       return { rewritten: 0, preserved: 0, errors: [], noop: true };
     }
 
-    const errors: string[] = [];
-    let rewritten = 0;
-    let preserved = 0;
-    const nextInstances: Record<string, InstanceRecord> = {};
-
-    for (const [sid, inst] of Object.entries(binding.instances)) {
-      if (inst.callerId.includes('#')) {
-        // Already in the v2.18.0+ shape — keep as-is.
-        nextInstances[sid] = inst;
-        preserved += 1;
-        continue;
-      }
-      if (inst.callerId === 'unknown') {
-        // No identity to preserve — keep the instance as-is and
-        // report. Re-encoding `unknown#${pid}` would be a
-        // misleading claim about process-uniqueness (any two no-env
-        // processes share the `unknown` signal). Counts as
-        // `preserved` because the entry is unchanged on disk.
-        nextInstances[sid] = inst;
-        preserved += 1;
-        errors.push(`sid ${sid}: callerId="unknown" has no pid suffix source — skipped`);
-        continue;
-      }
-      nextInstances[sid] = { ...inst, callerId: `${inst.callerId}#${binding.pid}` };
-      rewritten += 1;
-    }
+    const { nextInstances, rewritten, preserved, errors } = rebuildInstances(binding);
 
     if (rewritten === 0) {
       return { rewritten: 0, preserved, errors, noop: true };
@@ -234,27 +222,7 @@ export function rebuildBindingFromLegacy(projectRoot: string): RebuildResult {
       instances: nextInstances
     };
 
-    // Atomic write: temp + rename, so a crash mid-write cannot leave
-    // a partial binding on disk.
-    const canonical = getCanonicalPath(projectRoot);
-    const dir = dirname(canonical);
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    const tmpPath = `${canonical}.tmp.${process.pid}`;
-    const validated = BindingSchema.parse(next);
-    writeFileSync(tmpPath, JSON.stringify(validated, null, 2), 'utf8');
-    try {
-      renameSync(tmpPath, canonical);
-    } catch (renameErr) {
-      // Clean up the tmp file and surface the rename error.
-      try {
-        unlinkSync(tmpPath);
-      } catch (cleanupErr) {
-        process.stderr.write(
-          `[binding-store] cleanup tmp ${tmpPath} after rename failure failed: ${String(cleanupErr)}\n`
-        );
-      }
-      throw renameErr;
-    }
+    writeBindingAtomically(projectRoot, next);
     return { rewritten, preserved, errors, noop: false };
   } finally {
     releaseRebuildLock(lock);

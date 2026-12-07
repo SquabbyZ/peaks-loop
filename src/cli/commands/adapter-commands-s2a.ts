@@ -58,36 +58,7 @@ export function registerAdapterS2ACommands(program: Command, io: ProgramIO): voi
       .command('list')
       .description('List user-registered vendor adapters')
       .option('--project <path>', 'project root (defaults to cwd)')
-  ).action((options: AdapterListOptions) => {
-    try {
-      const projectRoot = resolveProjectRoot(options.project);
-      const file = registryFileFor(projectRoot);
-      const reg = new AdapterRegistry();
-      if (existsSync(file)) reg.load(file);
-      const records = reg.list();
-      printResult(
-        io,
-        ok(
-          'adapter.list',
-          { projectRoot, file, records, count: records.length },
-          [],
-          [
-            records.length === 0
-              ? 'No adapters registered yet. Run `peaks adapter register --id <vendor> --binary <cmd>` to add one.'
-              : `Run \`peaks runtime compact --via <id>\` to invoke a registered adapter.`
-          ]
-        ),
-        options.json
-      );
-    } catch (error) {
-      printResult(
-        io,
-        fail('adapter.list', 'ADAPTER_LIST_FAILED', getErrorMessage(error), {}, []),
-        options.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action((options: AdapterListOptions) => runAdapterList(io, options));
 
   // -----------------------------------------------------------------
   // 2. peaks adapter register --id <id> --binary <cmd> [--arg <a>]... [--force]
@@ -106,58 +77,91 @@ export function registerAdapterS2ACommands(program: Command, io: ProgramIO): voi
       )
       .option('--force', 'overwrite an existing adapter with the same id')
       .option('--project <path>', 'project root (defaults to cwd)')
-  ).action((options: AdapterRegisterOptions) => {
+  ).action((options: AdapterRegisterOptions) => runAdapterRegister(io, options));
+}
+
+function runAdapterList(io: ProgramIO, options: AdapterListOptions): void {
+  try {
+    const projectRoot = resolveProjectRoot(options.project);
+    const file = registryFileFor(projectRoot);
+    const reg = new AdapterRegistry();
+    if (existsSync(file)) reg.load(file);
+    const records = reg.list();
+    printResult(
+      io,
+      ok(
+        'adapter.list',
+        { projectRoot, file, records, count: records.length },
+        [],
+        [
+          records.length === 0
+            ? 'No adapters registered yet. Run `peaks adapter register --id <vendor> --binary <cmd>` to add one.'
+            : `Run \`peaks runtime compact --via <id>\` to invoke a registered adapter.`
+        ]
+      ),
+      options.json
+    );
+  } catch (error) {
+    printResult(
+      io,
+      fail('adapter.list', 'ADAPTER_LIST_FAILED', getErrorMessage(error), {}, []),
+      options.json
+    );
+    process.exitCode = 1;
+  }
+}
+
+function runAdapterRegister(io: ProgramIO, options: AdapterRegisterOptions): void {
+  try {
+    const projectRoot = resolveProjectRoot(options.project);
+    const file = registryFileFor(projectRoot);
+    const reg = new AdapterRegistry();
+    if (existsSync(file)) reg.load(file);
+
+    const id = options.id ?? '';
+    const record: AdapterRecord =
+      options.arg !== undefined
+        ? { id, displayName: options.name ?? id, binary: options.binary ?? '', args: options.arg }
+        : { id, displayName: options.name ?? id, binary: options.binary ?? '' };
+
+    let result: { record: AdapterRecord; created: boolean };
     try {
-      const projectRoot = resolveProjectRoot(options.project);
-      const file = registryFileFor(projectRoot);
-      const reg = new AdapterRegistry();
-      if (existsSync(file)) reg.load(file);
-
-      const id = options.id ?? '';
-      const record: AdapterRecord =
-        options.arg !== undefined
-          ? { id, displayName: options.name ?? id, binary: options.binary ?? '', args: options.arg }
-          : { id, displayName: options.name ?? id, binary: options.binary ?? '' };
-
-      let result: { record: AdapterRecord; created: boolean };
-      try {
-        result = reg.register(record, { force: options.force === true });
-      } catch (validationError) {
-        printAdapterRegisterInvalidRecord(io, options, id, validationError);
-        return;
-      }
-
-      reg.persist(file);
-
-      const warnings: string[] = [];
-      if (!result.created && options.force !== true) {
-        warnings.push(`adapter "${id}" already registered; pass --force to overwrite`);
-      }
-
-      printResult(
-        io,
-        ok(
-          'adapter.register',
-          {
-            projectRoot,
-            file,
-            adapter: result.record,
-            created: result.created
-          },
-          warnings,
-          [`Run \`peaks runtime compact --via ${id}\` to invoke it.`]
-        ),
-        options.json
-      );
-    } catch (error) {
-      printResult(
-        io,
-        fail('adapter.register', 'ADAPTER_REGISTER_FAILED', getErrorMessage(error), {}, []),
-        options.json
-      );
-      process.exitCode = 1;
+      result = reg.register(record, { force: options.force === true });
+    } catch (validationError) {
+      printAdapterRegisterInvalidRecord(io, options, id, validationError);
+      return;
     }
-  });
+
+    reg.persist(file);
+
+    const warnings: string[] = [];
+    if (!result.created && options.force !== true) {
+      warnings.push(`adapter "${id}" already registered; pass --force to overwrite`);
+    }
+
+    printResult(
+      io,
+      ok(
+        'adapter.register',
+        {
+          projectRoot,
+          file,
+          adapter: result.record,
+          created: result.created
+        },
+        warnings,
+        [`Run \`peaks runtime compact --via ${id}\` to invoke it.`]
+      ),
+      options.json
+    );
+  } catch (error) {
+    printResult(
+      io,
+      fail('adapter.register', 'ADAPTER_REGISTER_FAILED', getErrorMessage(error), {}, []),
+      options.json
+    );
+    process.exitCode = 1;
+  }
 }
 
 function printAdapterRegisterInvalidRecord(

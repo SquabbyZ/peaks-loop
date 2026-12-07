@@ -232,6 +232,7 @@ export function removeStatusLineInstall(
     return { scope, settingsPath, removed: false };
   }
   const { statusLine: _removed, ...rest } = settings;
+  void _removed;
   atomicWriteJson(settingsPath, rest);
   return { scope, settingsPath, removed: true };
 }

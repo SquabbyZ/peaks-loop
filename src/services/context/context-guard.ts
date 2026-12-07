@@ -64,46 +64,36 @@ const EMERGENCY_SUGGEST =
  * it is enforced by the `peaks sub-agent-dispatch-guard` atom's
  * command-line parser, which does not declare a `--force` flag.
  */
+type TierDecision = {
+  allow: boolean;
+  code: ContextGuardCode;
+  suggest: string | null;
+};
+
+function decideForTier(tier: ThresholdTier): TierDecision {
+  switch (tier) {
+    case 'ok':
+      return { allow: true, code: 'OK', suggest: null };
+    case 'soft-warn':
+      return { allow: true, code: 'CONTEXT_SOFT_WARN', suggest: SOFT_WARN_SUGGEST };
+    case 'near-limit':
+      return { allow: true, code: 'CONTEXT_NEAR_LIMIT', suggest: NEAR_LIMIT_SUGGEST };
+    case 'hard-reject':
+      return { allow: false, code: 'PROMPT_TOO_LARGE', suggest: HARD_REJECT_SUGGEST };
+    case 'emergency':
+      return { allow: false, code: 'PROMPT_EMERGENCY', suggest: EMERGENCY_SUGGEST };
+  }
+}
+
 export function evaluatePromptSize(
   promptSize: number,
   opts: ContextGuardOptions = {}
 ): ContextGuardDecision {
   const capacity = opts.capacityBytes ?? CONTEXT_CAPACITY_DEFAULT_BYTES;
   const evaluation = evaluateThresholdTier(promptSize, capacity);
-  const tier: ThresholdTier = evaluation.tier;
-
-  let allow: boolean;
-  let code: ContextGuardCode;
-  let suggest: string | null;
+  const decision = decideForTier(evaluation.tier);
+  let { allow, code, suggest } = decision;
   let forcedAt: string | null = null;
-
-  switch (tier) {
-    case 'ok':
-      allow = true;
-      code = 'OK';
-      suggest = null;
-      break;
-    case 'soft-warn':
-      allow = true;
-      code = 'CONTEXT_SOFT_WARN';
-      suggest = SOFT_WARN_SUGGEST;
-      break;
-    case 'near-limit':
-      allow = true;
-      code = 'CONTEXT_NEAR_LIMIT';
-      suggest = NEAR_LIMIT_SUGGEST;
-      break;
-    case 'hard-reject':
-      allow = false;
-      code = 'PROMPT_TOO_LARGE';
-      suggest = HARD_REJECT_SUGGEST;
-      break;
-    case 'emergency':
-      allow = false;
-      code = 'PROMPT_EMERGENCY';
-      suggest = EMERGENCY_SUGGEST;
-      break;
-  }
 
   // --force override (CLI only; hook layer never reaches this branch)
   if (!allow && opts.force === true) {

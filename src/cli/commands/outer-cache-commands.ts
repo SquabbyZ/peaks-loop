@@ -84,6 +84,146 @@ export type OuterCacheReadOptions = {
   readonly json?: boolean;
 };
 
+/** Print the write envelope for "neither env var is set". */
+function reportNoEnv(
+  io: ProgramIO,
+  options: OuterCacheWriteOptions,
+  cachePath: string,
+  projectRoot: string
+): void {
+  printResult(
+    io,
+    fail(
+      'outer-cache.write',
+      'OUTER_CACHE_NO_ENV',
+      'Neither PEAKS_OUTER_SESSION_ID nor CLAUDE_CODE_SESSION_ID is set; nothing to write',
+      { cachePath, written: false, projectRoot },
+      [
+        'Set PEAKS_OUTER_SESSION_ID=<id> or run from inside Claude Code / Trae / IDE so CLAUDE_CODE_SESSION_ID is exported',
+        'Re-run `peaks hooks install` to wire the SessionStart hook that writes this cache automatically'
+      ]
+    ),
+    options.json === true
+  );
+}
+
+/** Print the write envelope for an atomic-write failure. */
+function reportWriteFailure(
+  io: ProgramIO,
+  options: OuterCacheWriteOptions,
+  context: {
+    cachePath: string;
+    projectRoot: string;
+    outerSessionId: string;
+    capturedAt: string;
+  },
+  message: string
+): void {
+  printResult(
+    io,
+    fail(
+      'outer-cache.write',
+      'OUTER_CACHE_WRITE_FAILED',
+      `Failed to write outer-session cache: ${message}`,
+      {
+        cachePath: context.cachePath,
+        written: false,
+        projectRoot: context.projectRoot,
+        outerSessionId: context.outerSessionId,
+        capturedAt: context.capturedAt
+      },
+      [message]
+    ),
+    options.json === true
+  );
+}
+
+function handleWrite(options: OuterCacheWriteOptions, io: ProgramIO): void {
+  const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const cachePath = resolveCachePath(projectRoot);
+  const outerSessionId = readEnvOuter();
+  if (outerSessionId === undefined) {
+    reportNoEnv(io, options, cachePath, projectRoot);
+    process.exitCode = 1;
+    return;
+  }
+  const capturedAt = new Date().toISOString();
+  const payload = { outerSessionId, capturedAt };
+  try {
+    // rename) so a power-loss mid-write cannot leave the cache file
+    // truncated. `atomicWriteJson` owns its own
+    // `mkdirSync(dir, { recursive: true })` so the inline mkdir
+    // block is removed. The previous `writeFileSync` path was the
+    // 4.0.14 carry-forward QA issue #1; the bridge's cache-miss
+    // fallback treated the truncated state as a miss (safe) but
+    // the file was stuck in "permanent bad state" until the next
+    // SessionStart fired.
+    atomicWriteJson(cachePath, payload);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    reportWriteFailure(
+      io,
+      options,
+      { cachePath, projectRoot, outerSessionId, capturedAt },
+      message
+    );
+    process.exitCode = 1;
+    return;
+  }
+  printResult(
+    io,
+    ok(
+      'outer-cache.write',
+      { cachePath, written: true, projectRoot, outerSessionId, capturedAt },
+      [],
+      [
+        `Wrote ${cachePath}; getCurrentOuterSessionId() will resolve to "${outerSessionId}" until the next SessionStart fires.`
+      ]
+    ),
+    options.json === true
+  );
+}
+
+function handleRead(options: OuterCacheReadOptions, io: ProgramIO): void {
+  const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const cachePath = resolveCachePath(projectRoot);
+  const result = readCacheFile(cachePath);
+  if (result.ok) {
+    printResult(
+      io,
+      ok(
+        'outer-cache.read',
+        {
+          cachePath,
+          missing: false,
+          projectRoot,
+          outerSessionId: result.outerSessionId,
+          capturedAt: result.capturedAt
+        },
+        [],
+        [`outer-session-id resolved: ${result.outerSessionId} (captured ${result.capturedAt})`]
+      ),
+      options.json === true
+    );
+    return;
+  }
+  printResult(
+    io,
+    ok(
+      'outer-cache.read',
+      { cachePath, missing: true, projectRoot },
+      [
+        'No outer-session cache present — getCurrentOuterSessionId() will return undefined for this project.'
+      ],
+      [
+        'Re-run `peaks hooks install` to wire the SessionStart hook that writes this cache automatically',
+        'Or set PEAKS_OUTER_SESSION_ID=<id> so env-first resolution wins without touching the cache'
+      ]
+    ),
+    options.json === true
+  );
+}
+
 export function registerOuterCacheCommands(program: Command, io: ProgramIO): void {
   const outerCache = program
     .command('outer-cache')
@@ -99,67 +239,7 @@ export function registerOuterCacheCommands(program: Command, io: ProgramIO): voi
       )
       .option('--project <path>', 'target project root (defaults to git root or cwd)')
   ).action((options: OuterCacheWriteOptions) => {
-    const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-    const cachePath = resolveCachePath(projectRoot);
-    const outerSessionId = readEnvOuter();
-    if (outerSessionId === undefined) {
-      printResult(
-        io,
-        fail(
-          'outer-cache.write',
-          'OUTER_CACHE_NO_ENV',
-          'Neither PEAKS_OUTER_SESSION_ID nor CLAUDE_CODE_SESSION_ID is set; nothing to write',
-          { cachePath, written: false, projectRoot },
-          [
-            'Set PEAKS_OUTER_SESSION_ID=<id> or run from inside Claude Code / Trae / IDE so CLAUDE_CODE_SESSION_ID is exported',
-            'Re-run `peaks hooks install` to wire the SessionStart hook that writes this cache automatically'
-          ]
-        ),
-        options.json === true
-      );
-      process.exitCode = 1;
-      return;
-    }
-    const capturedAt = new Date().toISOString();
-    const payload = { outerSessionId, capturedAt };
-    try {
-      // rename) so a power-loss mid-write cannot leave the cache file
-      // truncated. `atomicWriteJson` owns its own
-      // `mkdirSync(dir, { recursive: true })` so the inline mkdir
-      // block is removed. The previous `writeFileSync` path was the
-      // 4.0.14 carry-forward QA issue #1; the bridge's cache-miss
-      // fallback treated the truncated state as a miss (safe) but
-      // the file was stuck in "permanent bad state" until the next
-      // SessionStart fired.
-      atomicWriteJson(cachePath, payload);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      printResult(
-        io,
-        fail(
-          'outer-cache.write',
-          'OUTER_CACHE_WRITE_FAILED',
-          `Failed to write outer-session cache: ${message}`,
-          { cachePath, written: false, projectRoot, outerSessionId, capturedAt },
-          [message]
-        ),
-        options.json === true
-      );
-      process.exitCode = 1;
-      return;
-    }
-    printResult(
-      io,
-      ok(
-        'outer-cache.write',
-        { cachePath, written: true, projectRoot, outerSessionId, capturedAt },
-        [],
-        [
-          `Wrote ${cachePath}; getCurrentOuterSessionId() will resolve to "${outerSessionId}" until the next SessionStart fires.`
-        ]
-      ),
-      options.json === true
-    );
+    handleWrite(options, io);
   });
 
   addJsonOption(
@@ -170,42 +250,6 @@ export function registerOuterCacheCommands(program: Command, io: ProgramIO): voi
       )
       .option('--project <path>', 'target project root (defaults to git root or cwd)')
   ).action((options: OuterCacheReadOptions) => {
-    const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-    const cachePath = resolveCachePath(projectRoot);
-    const result = readCacheFile(cachePath);
-    if (result.ok) {
-      printResult(
-        io,
-        ok(
-          'outer-cache.read',
-          {
-            cachePath,
-            missing: false,
-            projectRoot,
-            outerSessionId: result.outerSessionId,
-            capturedAt: result.capturedAt
-          },
-          [],
-          [`outer-session-id resolved: ${result.outerSessionId} (captured ${result.capturedAt})`]
-        ),
-        options.json === true
-      );
-      return;
-    }
-    printResult(
-      io,
-      ok(
-        'outer-cache.read',
-        { cachePath, missing: true, projectRoot },
-        [
-          'No outer-session cache present — getCurrentOuterSessionId() will return undefined for this project.'
-        ],
-        [
-          'Re-run `peaks hooks install` to wire the SessionStart hook that writes this cache automatically',
-          'Or set PEAKS_OUTER_SESSION_ID=<id> so env-first resolution wins without touching the cache'
-        ]
-      ),
-      options.json === true
-    );
+    handleRead(options, io);
   });
 }

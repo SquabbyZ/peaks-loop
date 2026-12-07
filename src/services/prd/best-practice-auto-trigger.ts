@@ -52,10 +52,10 @@ export type BestPracticeTriggerResult = {
  *  Pure function — exported separately so unit tests can target the
  *  extraction logic without spawning child processes. */
 export function extractBusinessGoal(prdBody: string): string | null {
-  const goalsMatch = /##\s+Goals\s*\n([\s\S]*?)(?=\n##\s|\n#\s|\Z)/.exec(prdBody);
+  const goalsMatch = /##\s+Goals\s*\n([\s\S]*?)(?=\n##\s|\n#\s|Z)/.exec(prdBody);
   if (goalsMatch !== null && goalsMatch[1] !== undefined) {
     for (const raw of goalsMatch[1].split(/\r?\n/)) {
-      const line = raw.replace(/^[\s>*\-]+/, '').trim();
+      const line = raw.replace(/^[-\s>*]+/, '').trim();
       if (line.length > 0 && line !== '...') return line;
     }
   }
@@ -99,7 +99,18 @@ export async function triggerBestPracticeScan(opts: {
   if (!existsSync(peaksBin)) {
     return { status: 'skipped-artifact-missing', reason: `peaks binary not found at ${peaksBin}` };
   }
-  return await new Promise<BestPracticeTriggerResult>((resolveTrigger) => {
+  return await spawnBestPracticeScan(opts.projectRoot, peaksBin, businessGoal);
+}
+
+/** Spawn the detached scan child and resolve on the first 'spawn' / 'error'
+ *  event (or the 5 s timeout). Extracted from the exported entrypoint so the
+ *  public function stays within the per-function line cap. */
+function spawnBestPracticeScan(
+  projectRoot: string,
+  peaksBin: string,
+  businessGoal: string
+): Promise<BestPracticeTriggerResult> {
+  return new Promise<BestPracticeTriggerResult>((resolveTrigger) => {
     let resolved = false;
     const resolveOnce = (result: BestPracticeTriggerResult): void => {
       if (resolved) return;
@@ -112,13 +123,13 @@ export async function triggerBestPracticeScan(opts: {
         peaksBin,
         'best-practice-scan',
         '--project',
-        opts.projectRoot,
+        projectRoot,
         '--intent',
         businessGoal,
         '--json'
       ],
       {
-        cwd: opts.projectRoot,
+        cwd: projectRoot,
         stdio: 'ignore',
         detached: true,
         windowsHide: true,

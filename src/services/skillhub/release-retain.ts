@@ -58,6 +58,113 @@ function checkOverflow({ table, col }: { table: string; col: string }, value: st
   if (len > 16 * 1024) warnOverflow(`${table}.${col}`, len);
 }
 
+function insertSegmentRefs(db: SqliteDatabase, id: number, manifest: BeeManifest): void {
+  for (const s of manifest.segments) {
+    const inputsJson = JSON.stringify(s.inputs);
+    const outputsJson = JSON.stringify(s.outputs);
+    const sideEffectsStr = s.sideEffects.join(',');
+    checkOverflow({ table: 'bee_segment_ref', col: 'inputs_json' }, inputsJson);
+    checkOverflow({ table: 'bee_segment_ref', col: 'outputs_json' }, outputsJson);
+    checkOverflow({ table: 'bee_segment_ref', col: 'side_effects' }, sideEffectsStr);
+    db.prepare(
+      `INSERT INTO bee_segment_ref (release_id, segment_name, inputs_json, outputs_json, side_effects) VALUES (?, ?, ?, ?, ?)`
+    ).run(id, s.name, inputsJson, outputsJson, sideEffectsStr);
+  }
+}
+
+function insertManifestRow(db: SqliteDatabase, id: number, manifest: BeeManifest): void {
+  // Also guard the manifest-level JSON column that holds the segment
+  // name list (can exceed 16KB if a bee advertises thousands of segments).
+  const segmentsJson = JSON.stringify(manifest.segments.map((s) => s.name));
+  checkOverflow({ table: 'bee_manifest', col: 'segments_json' }, segmentsJson);
+  db.prepare(
+    `INSERT INTO bee_manifest (release_id, schema_version, description, segments_json, entrypoint_preamble, promotion, min_cycles, requires_human, requires_smoke, retire_on_misses) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    id,
+    manifest.schemaVersion,
+    manifest.description,
+    segmentsJson,
+    manifest.entrypoint.preamble,
+    manifest.promotion_status,
+    manifest.promotion.minCycles,
+    manifest.promotion.requiresHumanApproval ? 1 : 0,
+    manifest.promotion.requiresSmokeTest ? 1 : 0,
+    manifest.promotion.retireOnMissesInRow ?? null
+  );
+}
+
+function insertFileRows(
+  db: SqliteDatabase,
+  id: number,
+  blobsDir: string,
+  scratchDir: string,
+  manifest: BeeManifest
+): void {
+  const insFile = db.prepare(
+    `INSERT INTO bee_file (release_id, owner_kind, owner_name, path, kind, size_bytes, sha256, blob_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  for (const f of walk(scratchDir)) {
+    // The top-level manifest.json is release METADATA, not a body file.
+    // It is already captured structurally in bee_manifest / bee_segment_ref
+    // above; recording it here too would list it as a bee_file, duplicate
+    // the stored bytes into the blob store, and make `release-show` claim
+    // the manifest is part of the bee's body.
+    if (f.rel === 'manifest.json') continue;
+    const { sha, bytes } = sha256OfFile(f.abs);
+    const blobPath = ensureBlob(blobsDir, sha, f.abs);
+    const kind = f.rel.endsWith('.md')
+      ? 'markdown'
+      : f.rel.startsWith('scripts/')
+        ? 'script'
+        : f.rel.startsWith('references/')
+          ? 'reference'
+          : 'other';
+    insFile.run(id, 'bee', manifest.name, f.rel, kind, bytes, sha, blobPath);
+  }
+}
+
+/**
+ * Insert one release (plus pointers, segments, manifest and files) inside a
+ * single transaction; returns the new release id.
+ */
+function insertRetainedRelease(
+  db: SqliteDatabase,
+  blobsDir: string,
+  scratchDir: string,
+  manifest: BeeManifest,
+  version: string,
+  parentVersion: string | undefined,
+  changelog: string | undefined
+): number {
+  const tx = transaction(db, () => {
+    // M3 / spec §4.2: `shareable` and `desktop_visible` are written
+    // with their spec defaults (true). The two new columns were added by
+    // migration 004-loop-bee-extension.sql.
+    const ins = db.prepare(
+      `INSERT INTO bee_release (bee_name, version, source, archived_at, archived_by, user_intent_raw, description, parent_version, changelog, shareable, desktop_visible) VALUES (?, ?, 'user', ?, ?, ?, ?, ?, ?, 1, 1)`
+    );
+    const info = ins.run(
+      manifest.name,
+      version,
+      new Date().toISOString(),
+      'llm',
+      null,
+      manifest.description,
+      parentVersion ?? null,
+      changelog ?? null
+    );
+    const id = info.lastInsertRowid as number;
+    db.prepare(
+      `INSERT OR REPLACE INTO bee_release_pointer (bee_name, latest_version, released_at) VALUES (?, ?, ?)`
+    ).run(manifest.name, version, new Date().toISOString());
+    insertSegmentRefs(db, id, manifest);
+    insertManifestRow(db, id, manifest);
+    insertFileRows(db, id, blobsDir, scratchDir, manifest);
+    return id;
+  });
+  return tx();
+}
+
 export function retainRelease({
   db,
   blobsDir,
@@ -76,81 +183,13 @@ export function retainRelease({
   changelog?: string;
 }): number {
   const version = explicitVersion ?? '0.1.0';
-  const tx = transaction(db, () => {
-    // M3 / spec §4.2: `shareable` and `desktop_visible` are written
-    // with their spec defaults (true). M7 will add a CLI flag to
-    // override on retain; M3 keeps the defaulting on the insert path
-    // so existing call sites stay source-compatible. The two new
-    // columns were added by migration 004-loop-bee-extension.sql.
-    const ins = db.prepare(
-      `INSERT INTO bee_release (bee_name, version, source, archived_at, archived_by, user_intent_raw, description, parent_version, changelog, shareable, desktop_visible) VALUES (?, ?, 'user', ?, ?, ?, ?, ?, ?, 1, 1)`
-    );
-    const info = ins.run(
-      manifest.name,
-      version,
-      new Date().toISOString(),
-      'llm',
-      null,
-      manifest.description,
-      parentVersion ?? null,
-      changelog ?? null
-    );
-    const id = info.lastInsertRowid as number;
-    db.prepare(
-      `INSERT OR REPLACE INTO bee_release_pointer (bee_name, latest_version, released_at) VALUES (?, ?, ?)`
-    ).run(manifest.name, version, new Date().toISOString());
-    for (const s of manifest.segments) {
-      const inputsJson = JSON.stringify(s.inputs);
-      const outputsJson = JSON.stringify(s.outputs);
-      const sideEffectsStr = s.sideEffects.join(',');
-      checkOverflow({ table: 'bee_segment_ref', col: 'inputs_json' }, inputsJson);
-      checkOverflow({ table: 'bee_segment_ref', col: 'outputs_json' }, outputsJson);
-      checkOverflow({ table: 'bee_segment_ref', col: 'side_effects' }, sideEffectsStr);
-      db.prepare(
-        `INSERT INTO bee_segment_ref (release_id, segment_name, inputs_json, outputs_json, side_effects) VALUES (?, ?, ?, ?, ?)`
-      ).run(id, s.name, inputsJson, outputsJson, sideEffectsStr);
-    }
-    // Also guard the manifest-level JSON column that holds the segment
-    // name list (can exceed 16KB if a bee advertises thousands of
-    // segments).
-    const segmentsJson = JSON.stringify(manifest.segments.map((s) => s.name));
-    checkOverflow({ table: 'bee_manifest', col: 'segments_json' }, segmentsJson);
-    db.prepare(
-      `INSERT INTO bee_manifest (release_id, schema_version, description, segments_json, entrypoint_preamble, promotion, min_cycles, requires_human, requires_smoke, retire_on_misses) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      id,
-      manifest.schemaVersion,
-      manifest.description,
-      segmentsJson,
-      manifest.entrypoint.preamble,
-      manifest.promotion_status,
-      manifest.promotion.minCycles,
-      manifest.promotion.requiresHumanApproval ? 1 : 0,
-      manifest.promotion.requiresSmokeTest ? 1 : 0,
-      manifest.promotion.retireOnMissesInRow ?? null
-    );
-    const insFile = db.prepare(
-      `INSERT INTO bee_file (release_id, owner_kind, owner_name, path, kind, size_bytes, sha256, blob_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    for (const f of walk(scratchDir)) {
-      // The top-level manifest.json is release METADATA, not a body file.
-      // It is already captured structurally in bee_manifest / bee_segment_ref
-      // above; recording it here too would list it as a bee_file, duplicate
-      // the stored bytes into the blob store, and make `release-show` claim
-      // the manifest is part of the bee's body.
-      if (f.rel === 'manifest.json') continue;
-      const { sha, bytes } = sha256OfFile(f.abs);
-      const blobPath = ensureBlob(blobsDir, sha, f.abs);
-      const kind = f.rel.endsWith('.md')
-        ? 'markdown'
-        : f.rel.startsWith('scripts/')
-          ? 'script'
-          : f.rel.startsWith('references/')
-            ? 'reference'
-            : 'other';
-      insFile.run(id, 'bee', manifest.name, f.rel, kind, bytes, sha, blobPath);
-    }
-    return id;
-  });
-  return tx();
+  return insertRetainedRelease(
+    db,
+    blobsDir,
+    scratchDir,
+    manifest,
+    version,
+    parentVersion,
+    changelog
+  );
 }

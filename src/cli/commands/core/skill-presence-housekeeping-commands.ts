@@ -146,7 +146,7 @@ function leaseGcData(
 async function runLeaseGc(options: LeaseGcOptions, io: ProgramIO): Promise<void> {
   const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
   try {
-    const result = await gcStalePresenceLeases({
+    const result = gcStalePresenceLeases({
       projectRoot,
       ...(options.now !== undefined ? { now: options.now } : {}),
       trigger: 'manual'

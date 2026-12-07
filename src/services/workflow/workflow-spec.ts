@@ -34,6 +34,182 @@ import { leadingSpaces, parseScalar } from './workflow-spec-yaml.js';
 import { buildSpec } from './workflow-spec-builders.js';
 import type { WorkflowSpec } from './workflow-spec-types.js';
 
+type Frame =
+  | { kind: 'object'; container: Record<string, unknown>; key: string }
+  | { kind: 'array'; container: unknown[]; key: string };
+
+function pushChild(parent: Frame, childKey: string, child: unknown): void {
+  if (parent.kind === 'object') {
+    parent.container[childKey] = child;
+  }
+}
+
+/** Pop the stack to the correct depth (indent 0 → root only). */
+function popStackToIndent(stack: Frame[], indent: number): void {
+  while (stack.length > 1) {
+    const expectedIndent = (stack.length - 1) * 2;
+    if (indent <= expectedIndent - 2) {
+      stack.pop();
+    } else {
+      break;
+    }
+  }
+}
+
+/** Open a new top-level key as an object or array container. */
+function openTopLevelKey(
+  top: Frame,
+  trimmed: string,
+  lines: string[],
+  i: number,
+  stack: Frame[]
+): void {
+  const key = trimmed.slice(0, -1);
+  const peek = (lines[i + 1] ?? '').trim();
+  if (peek.startsWith('- ') || peek === '-') {
+    const arr: unknown[] = [];
+    pushChild(top, key, arr);
+    stack.push({ kind: 'array', container: arr, key });
+  } else {
+    const obj: Record<string, unknown> = {};
+    pushChild(top, key, obj);
+    stack.push({ kind: 'object', container: obj, key });
+  }
+}
+
+/** A `<key>: <scalar>` line at column 0. */
+function parseTopLevelScalar(top: Frame, trimmed: string): void {
+  const key = trimmed.split(':')[0] ?? '';
+  const value = trimmed.split(':').slice(1).join(':').trim();
+  pushChild(top, key, parseScalar(value));
+}
+
+/**
+ * Array item — peek the next line for a nested-key continuation. Detects
+ * `- files:` (nested array), `- id: foo` (inline object) or `- src/foo`
+ * (scalar).
+ */
+interface ArrayItemContext {
+  readonly lines: string[];
+  readonly i: number;
+  readonly indent: number;
+  readonly stack: Frame[];
+}
+
+function parseArrayItem(
+  top: Frame & { kind: 'array' },
+  itemText: string,
+  context: ArrayItemContext
+): void {
+  const { lines, i, indent, stack } = context;
+  const nextLine = (lines[i + 1] ?? '').trim();
+  const nextIndent = leadingSpaces(lines[i + 1] ?? '');
+  if (
+    itemText.endsWith(':') &&
+    (nextLine.startsWith('- ') || nextLine === '-') &&
+    nextIndent > indent
+  ) {
+    // Nested array under object.
+    const obj: Record<string, unknown> = {};
+    const childKey = itemText.slice(0, -1);
+    obj['__pendingArrayKey'] = childKey;
+    top.container.push(obj);
+    // We push a new frame so subsequent `- ` lines belong to the inner array.
+    stack.push({
+      kind: 'array',
+      container: top.container,
+      key: childKey
+    });
+    // Convert the last pushed object into { [childKey]: [] } and push the
+    // array as a new frame.
+    const arr: unknown[] = [];
+    const placeholder = { [childKey]: arr } as Record<string, unknown>;
+    top.container.pop();
+    top.container.push(placeholder);
+    stack[stack.length - 1] = { kind: 'array', container: arr, key: childKey };
+  } else if (itemText.includes(':')) {
+    // Inline object.
+    const obj: Record<string, unknown> = {};
+    const inlineParts = itemText.split(':');
+    obj[inlineParts[0] ?? ''] = parseScalar(inlineParts.slice(1).join(':').trim());
+    top.container.push(obj);
+    stack.push({ kind: 'object', container: obj, key: inlineParts[0] ?? '' });
+  } else {
+    top.container.push(parseScalar(itemText));
+  }
+}
+
+/** Continuation of the last array object. */
+function parseArrayContinuation(top: Frame & { kind: 'array' }, trimmed: string): void {
+  const lastItem = top.container[top.container.length - 1];
+  if (
+    lastItem !== undefined &&
+    lastItem !== null &&
+    typeof lastItem === 'object' &&
+    !Array.isArray(lastItem)
+  ) {
+    const parts = trimmed.split(':');
+    const key = parts[0] ?? '';
+    const value = parts.slice(1).join(':').trim();
+    (lastItem as Record<string, unknown>)[key] = parseScalar(value);
+  }
+}
+
+/** Read a literal (`|`) or folded (`>`) block scalar starting after line `i`. */
+function readBlockScalar(
+  lines: string[],
+  i: number,
+  indent: number,
+  value: string
+): { text: string; nextIndex: number } {
+  const blockLines: string[] = [];
+  const blockIndent = indent + 2;
+  let j = i + 1;
+  while (j < lines.length) {
+    const bl = lines[j] ?? '';
+    if (bl.trim() === '') {
+      blockLines.push('');
+      j++;
+      continue;
+    }
+    if (leadingSpaces(bl) < blockIndent && bl.trim() !== '') break;
+    blockLines.push(bl.slice(blockIndent));
+    j++;
+  }
+  const joined = value === '|' ? blockLines.join('\n') : blockLines.join(' ');
+  return { text: joined.replace(/\n+$/, '').trim(), nextIndex: j - 1 };
+}
+
+/** A `key: value` line inside an object frame; returns the (possibly advanced) line index. */
+function parseObjectEntry(
+  top: Frame & { kind: 'object' },
+  trimmed: string,
+  lines: string[],
+  i: number,
+  indent: number,
+  stack: Frame[]
+): number {
+  const parts = trimmed.split(':');
+  const key = parts[0] ?? '';
+  const value = parts.slice(1).join(':').trim();
+  const peek = (lines[i + 1] ?? '').trim();
+  const nextIndent = leadingSpaces(lines[i + 1] ?? '');
+  if (value === '' && (peek.startsWith('- ') || peek === '-') && nextIndent > indent) {
+    // Nested array under this object key.
+    const arr: unknown[] = [];
+    top.container[key] = arr;
+    stack.push({ kind: 'array', container: arr, key });
+    return i;
+  }
+  if (value === '|' || value === '>') {
+    const block = readBlockScalar(lines, i, indent, value);
+    top.container[key] = block.text;
+    return block.nextIndex;
+  }
+  top.container[key] = parseScalar(value);
+  return i;
+}
+
 /** Parse a raw yaml string into a workflow spec. Pure (no IO), throws on
  *  unparseable input. Use `lintWorkflowSpec` after parsing for semantic checks. */
 export function parseWorkflowYaml(raw: string, expectedId: string): WorkflowSpec {
@@ -44,28 +220,17 @@ export function parseWorkflowYaml(raw: string, expectedId: string): WorkflowSpec
     throw new Error('workflow yaml: input is empty');
   }
   const lines = raw.split(/\r?\n/);
-  // First non-blank line should be `schemaVersion: 1`. Detect blank-header
-  // tolerance: skip leading blanks/comments.
+  // Detect blank-header tolerance: skip leading blanks/comments.
   const root: Record<string, unknown> = {};
   let i = 0;
   while (i < lines.length && (lines[i]?.trim() === '' || lines[i]?.trim().startsWith('#'))) i++;
   // Strip a leading `---` document marker (YAML frontmatter) if present.
   if (lines[i]?.trim() === '---') i++;
 
-  // Read key: value pairs at column 0. Nested values use 2-space indent.
   // Path stack tracks the chain of object/array containers so we can
   // disambiguate `phases: [...]` (root array) from
   // `contextSnapshot: { files: [...] }` (nested array under an object).
-  type Frame =
-    | { kind: 'object'; container: Record<string, unknown>; key: string }
-    | { kind: 'array'; container: unknown[]; key: string };
   const stack: Frame[] = [{ kind: 'object', container: root, key: '__root__' }];
-
-  function pushChild(parent: Frame, childKey: string, child: unknown): void {
-    if (parent.kind === 'object') {
-      parent.container[childKey] = child;
-    }
-  }
 
   for (; i < lines.length; i++) {
     const line = lines[i] ?? '';
@@ -73,136 +238,27 @@ export function parseWorkflowYaml(raw: string, expectedId: string): WorkflowSpec
     const indent = leadingSpaces(line);
     const trimmed = line.trim();
 
-    // Pop the stack to the correct depth.
-    // indent 0 → root only; indent 2 → 1 deep; indent 4 → 2 deep; etc.
-    while (stack.length > 1) {
-      const top = stack[stack.length - 1]!;
-      const expectedIndent = (stack.length - 1) * 2;
-      if (indent <= expectedIndent - 2) {
-        stack.pop();
-      } else {
-        break;
-      }
-      void top;
-    }
-
+    popStackToIndent(stack, indent);
     const top = stack[stack.length - 1]!;
 
     if (indent === 0 && trimmed.endsWith(':')) {
-      // New top-level key — open a child container.
-      const key = trimmed.slice(0, -1);
-      const peek = (lines[i + 1] ?? '').trim();
-      if (peek.startsWith('- ') || peek === '-') {
-        const arr: unknown[] = [];
-        pushChild(top, key, arr);
-        stack.push({ kind: 'array', container: arr, key });
-      } else {
-        const obj: Record<string, unknown> = {};
-        pushChild(top, key, obj);
-        stack.push({ kind: 'object', container: obj, key });
-      }
+      openTopLevelKey(top, trimmed, lines, i, stack);
       continue;
     }
     if (indent === 0 && trimmed.includes(':')) {
-      const key = trimmed.split(':')[0] ?? '';
-      const value = trimmed.split(':').slice(1).join(':').trim();
-      pushChild(top, key, parseScalar(value));
+      parseTopLevelScalar(top, trimmed);
       continue;
     }
     if (top.kind === 'array' && trimmed.startsWith('- ')) {
-      // Array item — peek next line for nested-key continuation.
-      const itemText = trimmed.slice(2);
-      // Detect: `- files:` (nested array) or `- id: foo` (inline object) or
-      // `- src/foo` (scalar).
-      const nextLine = (lines[i + 1] ?? '').trim();
-      const nextIndent = leadingSpaces(lines[i + 1] ?? '');
-      if (
-        itemText.endsWith(':') &&
-        (nextLine.startsWith('- ') || nextLine === '-') &&
-        nextIndent > indent
-      ) {
-        // Nested array under object.
-        const obj: Record<string, unknown> = {};
-        const childKey = itemText.slice(0, -1);
-        obj['__pendingArrayKey'] = childKey;
-        top.container.push(obj);
-        // We push a new frame so subsequent `- ` lines belong to the inner array.
-        stack.push({
-          kind: 'array',
-          container: top.container,
-          key: childKey
-        });
-        // Replace top's last item with the placeholder object — but we
-        // actually need a separate child array. Simpler: convert the
-        // last pushed object into { [childKey]: [] } and push the array
-        // as a new frame.
-        const arr: unknown[] = [];
-        const placeholder = { [childKey]: arr } as Record<string, unknown>;
-        top.container.pop();
-        top.container.push(placeholder);
-        // Replace the top frame's container with the new array.
-        stack[stack.length - 1] = { kind: 'array', container: arr, key: childKey };
-      } else if (itemText.includes(':')) {
-        // Inline object.
-        const obj: Record<string, unknown> = {};
-        const inlineParts = itemText.split(':');
-        obj[inlineParts[0] ?? ''] = parseScalar(inlineParts.slice(1).join(':').trim());
-        top.container.push(obj);
-        stack.push({ kind: 'object', container: obj, key: inlineParts[0] ?? '' });
-      } else {
-        top.container.push(parseScalar(itemText));
-      }
+      parseArrayItem(top, trimmed.slice(2), { lines, i, indent, stack });
       continue;
     }
     if (top.kind === 'array' && trimmed.includes(':') && !trimmed.startsWith('- ')) {
-      // Continuation of the last array object.
-      const lastItem = top.container[top.container.length - 1];
-      if (
-        lastItem !== undefined &&
-        lastItem !== null &&
-        typeof lastItem === 'object' &&
-        !Array.isArray(lastItem)
-      ) {
-        const parts = trimmed.split(':');
-        const key = parts[0] ?? '';
-        const value = parts.slice(1).join(':').trim();
-        (lastItem as Record<string, unknown>)[key] = parseScalar(value);
-      }
+      parseArrayContinuation(top, trimmed);
       continue;
     }
     if (top.kind === 'object' && trimmed.includes(':')) {
-      const parts = trimmed.split(':');
-      const key = parts[0] ?? '';
-      const value = parts.slice(1).join(':').trim();
-      const peek = (lines[i + 1] ?? '').trim();
-      const nextIndent = leadingSpaces(lines[i + 1] ?? '');
-      if (value === '' && (peek.startsWith('- ') || peek === '-') && nextIndent > indent) {
-        // Nested array under this object key.
-        const arr: unknown[] = [];
-        top.container[key] = arr;
-        stack.push({ kind: 'array', container: arr, key });
-      } else if (value === '|' || value === '>') {
-        // Block scalar (literal / folded) — accumulate lines at indent > key.
-        const blockLines: string[] = [];
-        const blockIndent = indent + 2;
-        let j = i + 1;
-        while (j < lines.length) {
-          const bl = lines[j] ?? '';
-          if (bl.trim() === '') {
-            blockLines.push('');
-            j++;
-            continue;
-          }
-          if (leadingSpaces(bl) < blockIndent && bl.trim() !== '') break;
-          blockLines.push(bl.slice(blockIndent));
-          j++;
-        }
-        const joined = value === '|' ? blockLines.join('\n') : blockLines.join(' ');
-        top.container[key] = joined.replace(/\n+$/, '').trim();
-        i = j - 1;
-      } else {
-        top.container[key] = parseScalar(value);
-      }
+      i = parseObjectEntry(top, trimmed, lines, i, indent, stack);
       continue;
     }
   }

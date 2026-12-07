@@ -89,33 +89,40 @@ function inspectDrift(
   memoryIndexPath: string,
   indexedCount: number
 ): readonly DoctorCheck[] {
-  const checks: DoctorCheck[] = [];
   const diskFiles = listMarkdownFiles(memoryDir).filter(
     (filePath) => basename(filePath) !== MEMORY_MD_FILENAME
   );
+  return [
+    coverageCheck(diskFiles, indexedCount),
+    orphanCheck(memoryIndexPath),
+    unclassifiedCheck(diskFiles)
+  ];
+}
 
-  // --- coverage ---------------------------------------------------------
+// --- coverage ---------------------------------------------------------
+function coverageCheck(diskFiles: readonly string[], indexedCount: number): DoctorCheck {
   const gap = diskFiles.length - indexedCount;
   if (Math.abs(gap) > COVERAGE_GAP_WARN_THRESHOLD) {
     const direction =
       gap > 0
         ? `${gap} file(s) on disk are not in the index`
         : `${-gap} index entr(ies) have no matching file`;
-    checks.push({
+    return {
       id: 'L3:l3-memory-coverage',
       ok: false,
       severity: 'warning',
       message: `Memory index coverage gap: ${diskFiles.length} file(s) on disk vs ${indexedCount} indexed — ${direction}. Run \`peaks memory reindex\` for the full drift report.`
-    });
-  } else {
-    checks.push({
-      id: 'L3:l3-memory-coverage',
-      ok: true,
-      message: `Memory index coverage: ${diskFiles.length} file(s) on disk, ${indexedCount} indexed (within threshold ${COVERAGE_GAP_WARN_THRESHOLD})`
-    });
+    };
   }
+  return {
+    id: 'L3:l3-memory-coverage',
+    ok: true,
+    message: `Memory index coverage: ${diskFiles.length} file(s) on disk, ${indexedCount} indexed (within threshold ${COVERAGE_GAP_WARN_THRESHOLD})`
+  };
+}
 
-  // --- orphans (both directions) ---------------------------------------
+// --- orphans (both directions) ---------------------------------------
+function orphanCheck(memoryIndexPath: string): DoctorCheck {
   const missingSources = readIndexSourcePaths(memoryIndexPath)
     .filter(
       (entry) =>
@@ -126,21 +133,22 @@ function inspectDrift(
     .map((entry) => entry.name ?? entry.sourcePath ?? '<unnamed>')
     .sort((left, right) => left.localeCompare(right));
   if (missingSources.length > 0) {
-    checks.push({
+    return {
       id: 'L3:l3-memory-orphans',
       ok: false,
       severity: 'error',
       message: `${missingSources.length} index entr(ies) point at a missing sourcePath: ${previewNames(missingSources)}. Run \`peaks memory reindex\` to rebuild the index.`
-    });
-  } else {
-    checks.push({
-      id: 'L3:l3-memory-orphans',
-      ok: true,
-      message: 'No memory index entries point at missing files'
-    });
+    };
   }
+  return {
+    id: 'L3:l3-memory-orphans',
+    ok: true,
+    message: 'No memory index entries point at missing files'
+  };
+}
 
-  // --- unclassified -----------------------------------------------------
+// --- unclassified -----------------------------------------------------
+function unclassifiedCheck(diskFiles: readonly string[]): DoctorCheck {
   const unclassified: string[] = [];
   for (const filePath of diskFiles) {
     try {
@@ -153,21 +161,18 @@ function inspectDrift(
   }
   unclassified.sort((left, right) => left.localeCompare(right));
   if (unclassified.length > 0) {
-    checks.push({
+    return {
       id: 'L3:l3-memory-unclassified',
       ok: false,
       severity: 'warning',
       message: `${unclassified.length} memory file(s) have no resolvable kind (no metadata.type / kind / type): ${previewNames(unclassified)}. Add \`metadata.type\` then run \`peaks memory reindex\`.`
-    });
-  } else {
-    checks.push({
-      id: 'L3:l3-memory-unclassified',
-      ok: true,
-      message: 'Every memory file on disk has a resolvable kind'
-    });
+    };
   }
-
-  return checks;
+  return {
+    id: 'L3:l3-memory-unclassified',
+    ok: true,
+    message: 'Every memory file on disk has a resolvable kind'
+  };
 }
 
 function run({ resolvedL3Root }: DoctorContext): readonly DoctorCheck[] {
@@ -220,18 +225,28 @@ function run({ resolvedL3Root }: DoctorContext): readonly DoctorCheck[] {
 
   // Drift inspection is best-effort: a scan failure must not turn a
   // well-formed index into a hard failure.
-  try {
-    checks.push(...inspectDrift(memoryDir, memoryIndexPath, hotCount + warmCount));
-  } catch (error) {
-    checks.push({
-      id: 'L3:l3-memory-coverage',
-      ok: true,
-      severity: 'warning',
-      message: `Memory drift inspection skipped: ${getErrorMessage(error)}`
-    });
-  }
+  checks.push(...collectDriftChecks(memoryDir, memoryIndexPath, hotCount + warmCount));
 
   return checks;
+}
+
+function collectDriftChecks(
+  memoryDir: string,
+  memoryIndexPath: string,
+  indexedCount: number
+): readonly DoctorCheck[] {
+  try {
+    return inspectDrift(memoryDir, memoryIndexPath, indexedCount);
+  } catch (error) {
+    return [
+      {
+        id: 'L3:l3-memory-coverage',
+        ok: true,
+        severity: 'warning',
+        message: `Memory drift inspection skipped: ${getErrorMessage(error)}`
+      }
+    ];
+  }
 }
 
 export const check: DoctorCheckPlugin = {

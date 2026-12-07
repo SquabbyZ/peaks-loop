@@ -36,6 +36,7 @@ import {
 import type {
   ExtractSessionMemoriesOptions,
   ExtractSessionMemoriesResult,
+  ExtractedProjectMemory,
   MemoryBlockDrop,
   MemoryWriteSkip,
   SessionScanFailure
@@ -60,47 +61,14 @@ export {
   summarizeProjectMemoryExtractResult
 } from './project-memory-plan-exec.js';
 
-export function extractSessionMemories(
-  options: ExtractSessionMemoriesOptions
-): ExtractSessionMemoriesResult {
-  const projectRoot = normalizeRoot(options.projectRoot);
-  const apply = options.apply ?? false;
-  const primaryMemoryDir = assertSafeProjectMemoryDir(projectRoot);
-  const memoryIndexPath = join(primaryMemoryDir, 'index.json');
+interface SessionScan {
+  allExtracted: ExtractedProjectMemory[];
+  droppedBlocks: MemoryBlockDrop[];
+  scanFailures: SessionScanFailure[];
+}
 
-  // Resolve sessionDir through realpath + inside-project guard so a hostile
-  // sessionId (`..`, abs path, symlink chain) cannot walk the scanner outside
-  // the project root. A sentinel "SESSION_DIR_NOT_FOUND" distinguishes a
-  // benign miss from an escape attempt.
-  let sessionDir: string;
-  try {
-    sessionDir = assertSafeSessionDir(projectRoot, options.sessionId);
-  } catch (error) {
-    if (error instanceof Error && error.message === 'SESSION_DIR_NOT_FOUND') {
-      return {
-        apply,
-        projectRoot,
-        sessionId: options.sessionId,
-        primaryMemoryDir,
-        memoryIndexPath,
-        scannedFiles: 0,
-        extractedCount: 0,
-        writtenFiles: [],
-        updatedIndex: false,
-        skippedWrites: [],
-        droppedBlocks: [],
-        scanFailures: []
-      };
-    }
-    throw error;
-  }
-  const scannedFiles = listMarkdownFiles(sessionDir, { maxDepth: 6, skipDotfiles: true });
-
-  const allExtracted: import('../types.js').ExtractedProjectMemory[] = [];
-  // Symmetric with `createProjectMemoryExtractPlan`, which has reported the
-  // rejected blocks since M2. This path used to call the diagnostic-free
-  // projection, so a session handoff whose blocks were all malformed returned
-  // `extractedCount: 0` with nothing anywhere saying a block had been found.
+function scanSessionFiles(scannedFiles: readonly string[], projectRoot: string): SessionScan {
+  const allExtracted: ExtractedProjectMemory[] = [];
   const droppedBlocks: MemoryBlockDrop[] = [];
   const scanFailures: SessionScanFailure[] = [];
   for (const filePath of scannedFiles) {
@@ -111,46 +79,18 @@ export function extractSessionMemories(
       allExtracted.push(...extracted.memories);
       droppedBlocks.push(...extracted.dropped);
     } catch (error) {
-      // G2 resolution for this site: this was a bare `catch {}` carrying the
-      // repo-wide G2 grace marker that `scripts/lint/silent-warning-detector.mjs`
-      // reads (anti-pattern #1, `empty-catch`). The throw is no longer
-      // swallowed — the file is named in the same `warnings` channel as the
-      // block drops, which is what the grace period was deferring, so the
-      // marker is gone from this line. Still non-fatal: one unreadable artifact
-      // must not abort the scan of the rest, so the catch keeps its control
-      // flow and only gains a channel.
-      //
-      // `relativePath` is computed above the `try` so the catch can name the
-      // file. That is safe rather than convenient: `path.relative` is pure
-      // string arithmetic on two already-validated absolute path strings and
-      // does not throw for them, so hoisting it cannot turn a path-join problem
-      // into a fatal error that the old swallow would have absorbed.
       scanFailures.push({
         file: relativePath,
         detail: error instanceof Error ? error.message : String(error)
       });
     }
   }
+  return { allExtracted, droppedBlocks, scanFailures };
+}
 
-  if (allExtracted.length === 0) {
-    return {
-      apply,
-      projectRoot,
-      sessionId: options.sessionId,
-      primaryMemoryDir,
-      memoryIndexPath,
-      scannedFiles: scannedFiles.length,
-      extractedCount: 0,
-      writtenFiles: [],
-      updatedIndex: false,
-      skippedWrites: [],
-      droppedBlocks,
-      scanFailures
-    };
-  }
-
+function assertNoDuplicateTitles(memories: readonly ExtractedProjectMemory[]): void {
   const slugCounts = new Map<string, number>();
-  for (const memory of allExtracted) {
+  for (const memory of memories) {
     const slug = slugify(memory.title);
     slugCounts.set(slug, (slugCounts.get(slug) ?? 0) + 1);
   }
@@ -160,51 +100,158 @@ export function extractSessionMemories(
   if (duplicateTitles.length > 0) {
     throw new Error(`Duplicate memory titles are not allowed: ${duplicateTitles.join(', ')}`);
   }
+}
 
-  // Idempotency: pre-read existing memory names so a re-run of the same
-  // session does not throw EEXIST. `writtenFiles` reports only the new
-  // writes so callers can still tell what the run actually produced.
+function writeExtractedMemories(
+  memories: readonly ExtractedProjectMemory[],
+  primaryMemoryDir: string,
+  existingNames: ReadonlySet<string>,
+  writtenFiles: string[],
+  skippedWrites: MemoryWriteSkip[]
+): void {
+  mkdirSync(primaryMemoryDir, { recursive: true });
+  for (const memory of memories) {
+    const slug = slugify(memory.title);
+    if (existingNames.has(slug)) {
+      skippedWrites.push({
+        slug,
+        title: memory.title,
+        sourceArtifact: memory.sourceArtifact,
+        filePath: join(primaryMemoryDir, `${slug}.md`)
+      });
+      continue;
+    }
+
+    const targetPath = join(primaryMemoryDir, `${slug}.md`);
+    const safePath = resolveInputPath(targetPath);
+    const stableSafePath = stablePath(safePath);
+    if (!isInsidePath(stableSafePath, stableRealPath(primaryMemoryDir))) {
+      throw new Error('Project memory write target must stay inside the project memory directory');
+    }
+    writeNewFile(safePath, renderMemoryFile(memory));
+    writtenFiles.push(safePath);
+  }
+}
+
+/**
+ * Pre-read existing memory names (so a re-run does not throw EEXIST), write
+ * the new memories, and regenerate the index. `writtenFiles` reports only the
+ * new writes so callers can tell what the run actually produced.
+ */
+function persistExtractedMemories(
+  memories: readonly ExtractedProjectMemory[],
+  projectRoot: string,
+  primaryMemoryDir: string,
+  memoryIndexPath: string,
+  apply: boolean
+): { writtenFiles: string[]; skippedWrites: MemoryWriteSkip[] } {
   const existingNames = apply ? readStoredMemoryNames(primaryMemoryDir) : new Set<string>();
   const writtenFiles: string[] = [];
   const skippedWrites: MemoryWriteSkip[] = [];
   if (apply) {
-    mkdirSync(primaryMemoryDir, { recursive: true });
-
-    for (const memory of allExtracted) {
-      const slug = slugify(memory.title);
-      if (existingNames.has(slug)) {
-        // Same defect as the artifact path, one function over: the skip left no
-        // trace, so `extractedCount: 5` with 4 files on disk read as success.
-        skippedWrites.push({
-          slug,
-          title: memory.title,
-          sourceArtifact: memory.sourceArtifact,
-          filePath: join(primaryMemoryDir, `${slug}.md`)
-        });
-        continue;
-      }
-
-      const targetPath = join(primaryMemoryDir, `${slug}.md`);
-      const safePath = resolveInputPath(targetPath);
-      const stableSafePath = stablePath(safePath);
-      if (!isInsidePath(stableSafePath, stableRealPath(primaryMemoryDir))) {
-        throw new Error(
-          'Project memory write target must stay inside the project memory directory'
-        );
-      }
-      writeNewFile(safePath, renderMemoryFile(memory));
-      writtenFiles.push(safePath);
-    }
-
+    writeExtractedMemories(memories, primaryMemoryDir, existingNames, writtenFiles, skippedWrites);
     generateMemoryIndexFile(projectRoot, primaryMemoryDir, memoryIndexPath);
   }
+  return { writtenFiles, skippedWrites };
+}
 
-  return {
+interface SessionResultBase {
+  apply: boolean;
+  projectRoot: string;
+  sessionId: string;
+  primaryMemoryDir: string;
+  memoryIndexPath: string;
+}
+
+type SessionResultRest = Pick<
+  ExtractSessionMemoriesResult,
+  | 'scannedFiles'
+  | 'extractedCount'
+  | 'writtenFiles'
+  | 'updatedIndex'
+  | 'skippedWrites'
+  | 'droppedBlocks'
+  | 'scanFailures'
+>;
+
+function buildSessionResult(
+  base: SessionResultBase,
+  rest: SessionResultRest
+): ExtractSessionMemoriesResult {
+  return { ...base, ...rest };
+}
+
+/**
+ * Resolve sessionDir through realpath + inside-project guard so a hostile
+ * sessionId (`..`, abs path, symlink chain) cannot walk the scanner outside
+ * the project root. Returns null for a benign "SESSION_DIR_NOT_FOUND"; any
+ * other error rethrows.
+ */
+function resolveSessionDirOrMissing(projectRoot: string, sessionId: string): string | null {
+  try {
+    return assertSafeSessionDir(projectRoot, sessionId);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'SESSION_DIR_NOT_FOUND') return null;
+    throw error;
+  }
+}
+
+function missingSessionResult(base: SessionResultBase): ExtractSessionMemoriesResult {
+  return buildSessionResult(base, {
+    scannedFiles: 0,
+    extractedCount: 0,
+    writtenFiles: [],
+    updatedIndex: false,
+    skippedWrites: [],
+    droppedBlocks: [],
+    scanFailures: []
+  });
+}
+
+export function extractSessionMemories(
+  options: ExtractSessionMemoriesOptions
+): ExtractSessionMemoriesResult {
+  const projectRoot = normalizeRoot(options.projectRoot);
+  const apply = options.apply ?? false;
+  const primaryMemoryDir = assertSafeProjectMemoryDir(projectRoot);
+  const memoryIndexPath = join(primaryMemoryDir, 'index.json');
+  const base: SessionResultBase = {
     apply,
     projectRoot,
     sessionId: options.sessionId,
     primaryMemoryDir,
+    memoryIndexPath
+  };
+
+  const sessionDir = resolveSessionDirOrMissing(projectRoot, options.sessionId);
+  if (sessionDir === null) return missingSessionResult(base);
+
+  const scannedFiles = listMarkdownFiles(sessionDir, { maxDepth: 6, skipDotfiles: true });
+  const { allExtracted, droppedBlocks, scanFailures } = scanSessionFiles(scannedFiles, projectRoot);
+
+  if (allExtracted.length === 0) {
+    return buildSessionResult(base, {
+      scannedFiles: scannedFiles.length,
+      extractedCount: 0,
+      writtenFiles: [],
+      updatedIndex: false,
+      skippedWrites: [],
+      droppedBlocks,
+      scanFailures
+    });
+  }
+
+  assertNoDuplicateTitles(allExtracted);
+
+  const { writtenFiles, skippedWrites } = persistExtractedMemories(
+    allExtracted,
+    projectRoot,
+    primaryMemoryDir,
     memoryIndexPath,
+    apply
+  );
+
+  return buildSessionResult(base, {
     scannedFiles: scannedFiles.length,
     extractedCount: allExtracted.length,
     writtenFiles,
@@ -212,5 +259,5 @@ export function extractSessionMemories(
     skippedWrites,
     droppedBlocks,
     scanFailures
-  };
+  });
 }

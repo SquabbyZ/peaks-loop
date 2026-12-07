@@ -16,12 +16,9 @@ export interface AdapterResult {
   active?: string;
 }
 
-/** Dispatch an adapter verb. `home` is accepted for API symmetry
- *  with runSediment, but the in-scope verbs don't read from disk yet. */
-export async function runAdapter(
-  argv: string[],
-  { home: _home }: { home: string }
-): Promise<AdapterResult> {
+/** Dispatch an adapter verb. The in-scope verbs don't read from disk yet,
+ *  so no project root is needed. */
+export async function runAdapter(argv: string[]): Promise<AdapterResult> {
   const verb = argv[0];
   if (verb === 'list') {
     return { adapters: ['claude', 'codex', 'copilot'] };
@@ -49,8 +46,7 @@ export function registerAdapterCommands(program: Command, io: ProgramIO): void {
     .command('adapter <args...>')
     .description('Adapter selection and detection')
     .action(async (args: string[]) => {
-      const home = process.env.HOME ?? process.env.USERPROFILE ?? process.cwd();
-      const r = await runAdapter(args, { home });
+      const r = await runAdapter(args);
       io.stdout(JSON.stringify(r));
     });
 }

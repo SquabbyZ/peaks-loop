@@ -8,7 +8,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/cli/commands/code-job-shape-commands.ts",
+      "path": "src/cli/commands/code-job-shape-commands-validation.ts",
       "occurrences": 1,
       "versions": ["unversioned"]
     },
@@ -68,7 +68,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/cli/commands/preferences-commands.ts",
+      "path": "src/cli/commands/preferences-commands-run.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -148,7 +148,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/compact/suggest-service.ts",
+      "path": "src/services/compact/suggest-service-signals.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -174,11 +174,6 @@
     },
     {
       "path": "src/services/dispatch/dispatch-record-lifecycle.ts",
-      "occurrences": 1,
-      "versions": ["v2.14.0"]
-    },
-    {
-      "path": "src/services/dispatch/sub-agent-dispatcher.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -348,7 +343,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/slice/cross-pass-edge-merger.ts",
+      "path": "src/services/slice/cross-pass-edge-merger-helpers.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },
@@ -358,7 +353,7 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/services/slice/slice-decompose-runners.ts",
+      "path": "src/services/slice/slice-decompose-runners-import-edge.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]
     },

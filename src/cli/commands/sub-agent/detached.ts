@@ -23,19 +23,17 @@ export interface DispatchFlags {
   maxConcurrent?: number;
 }
 
-export async function dispatch(f: DispatchFlags) {
-  if (f.mode !== 'detached') {
-    throw new Error(
-      'src/cli/commands/sub-agent/detached.ts only handles --mode detached; ' +
-        'peaks sub-agent dispatch default mode remains in-process (backward compat)'
-    );
-  }
+type DetachedDispatchResult = {
+  pid: number;
+  dispatchRecordPath: string;
+  spawnError?: NodeJS.ErrnoException | null;
+};
 
+function applyResourceBudgetGuard(f: DispatchFlags, warnings: string[]): number {
   // Task 11.5: ResourceBudgetGuard gate
   const maxConcurrent = f.maxConcurrent ?? 8;
   const guard = new ResourceBudgetGuard({ maxRssMb: 200, maxCpuPct: 5 });
   const enforce = guard.enforce({ active: 1 }, { maxConcurrent });
-  const warnings: string[] = [];
   if (enforce.throttle && !f.noThrottle) {
     throw new Error(
       'RESOURCE_BUDGET_THROTTLED: concurrent fan-out > max-concurrent; pass --no-throttle to bypass'
@@ -44,48 +42,16 @@ export async function dispatch(f: DispatchFlags) {
   if (f.noThrottle) {
     warnings.push('user-overrode: --no-throttle (peak runtime may exceed performance ceiling)');
   }
+  return maxConcurrent;
+}
 
-  // The vendor CLI's ChildProcess is owned by
-  // peaks-loop-internal-runtime/dispatch.dispatchDetached, and this handler
-  // deliberately attaches NO 'error' listener to it.
-  //
-  // The handler that used to live here — an 'error' listener attached to
-  // `r.child` after the await — could never fire. `ProcessSupervisor.spawn`
-  // attaches its own 'error' + 'spawn' listeners in the SAME synchronous turn
-  // the child is created, and `dispatchDetached` awaits the resulting `settled` promise
-  // before returning. A missing binary is emitted on the nextTick queue,
-  // which drains BEFORE the awaiting caller resumes — so by the time this
-  // function holds `r`, the event has already been consumed and turned into
-  // the typed `spawnError` value below. Attaching a listener here is not
-  // merely late; it is unreachable by construction.
-  const sid = process.env.PEAKS_SESSION_ID ?? 'local';
-  // `spawnError` is optional in this annotation, not because the value is
-  // uncertain but because the type this resolves against is: the workspace
-  // package's `types` entry points at `dist/index.d.ts`, and a `dist` built
-  // before the field was added does not declare it. Reading it defensively
-  // (`?? null`, below) is correct in both worlds; requiring it here would make
-  // the handler fail to compile against a stale build.
-  let r: { pid: number; dispatchRecordPath: string; spawnError?: NodeJS.ErrnoException | null };
-  r = await dispatchDetached({
-    sid,
-    rid: f.requestId,
-    role: f.role as 'rd' | 'qa' | 'ui' | 'txt' | 'general-purpose',
-    vendor: f.vendor ?? 'claude',
-    userTask: f.prompt,
-    files: [],
-    refs: [],
-    runtimeDir: `.peaks/_runtime/${sid}/detached`,
-    subAgentsDir: `.peaks/_sub_agents/${sid}`
-  });
-  // The launch outcome is the envelope's `ok`, not a footnote. A vendor CLI
-  // that is not installed is an expected environment, and the dispatch record
-  // `pid: -1` and a "⏳ Spawning …" hint, so the two surfaces disagreed and the
-  // orchestrator read a launch that never happened as a running one.
-  //
-  // `?? null` covers a DispatchResult-shaped value produced by a test double
-  // that omits the field; a real `dispatchDetached` always sets it.
-  const spawnError = r.spawnError ?? null;
-
+function buildDetachedEnvelope(
+  f: DispatchFlags,
+  r: DetachedDispatchResult,
+  spawnError: NodeJS.ErrnoException | null,
+  maxConcurrent: number,
+  warnings: string[]
+) {
   return {
     ok: spawnError === null,
     command: 'sub-agent.dispatch.detached',
@@ -119,4 +85,57 @@ export async function dispatch(f: DispatchFlags) {
             'Either install the vendor CLI on PATH, or re-dispatch without --mode detached to use the in-process path.'
           ]
   };
+}
+
+export async function dispatch(f: DispatchFlags) {
+  if (f.mode !== 'detached') {
+    throw new Error(
+      'src/cli/commands/sub-agent/detached.ts only handles --mode detached; ' +
+        'peaks sub-agent dispatch default mode remains in-process (backward compat)'
+    );
+  }
+
+  const warnings: string[] = [];
+  const maxConcurrent = applyResourceBudgetGuard(f, warnings);
+
+  // The vendor CLI's ChildProcess is owned by
+  // peaks-loop-internal-runtime/dispatch.dispatchDetached, and this handler
+  // deliberately attaches NO 'error' listener to it.
+  //
+  // The handler that used to live here — an 'error' listener attached to
+  // `r.child` after the await — could never fire. `ProcessSupervisor.spawn`
+  // attaches its own 'error' + 'spawn' listeners in the SAME synchronous turn
+  // the child is created, and `dispatchDetached` awaits the resulting `settled` promise
+  // before returning. A missing binary is emitted on the nextTick queue,
+  // which drains BEFORE the awaiting caller resumes — so by the time this
+  // function holds `r`, the event has already been consumed and turned into
+  // the typed `spawnError` value below. Attaching a listener here is not
+  // merely late; it is unreachable by construction.
+  const sid = process.env.PEAKS_SESSION_ID ?? 'local';
+  // `spawnError` is optional in this annotation, not because the value is
+  // uncertain but because the type this resolves against is: the workspace
+  // package's `types` entry points at `dist/index.d.ts`, and a `dist` built
+  // before the field was added does not declare it. Reading it defensively
+  // (`?? null`, below) is correct in both worlds; requiring it here would make
+  // the handler fail to compile against a stale build.
+  const r: DetachedDispatchResult = await dispatchDetached({
+    sid,
+    rid: f.requestId,
+    role: f.role as 'rd' | 'qa' | 'ui' | 'txt' | 'general-purpose',
+    vendor: f.vendor ?? 'claude',
+    userTask: f.prompt,
+    files: [],
+    refs: [],
+    runtimeDir: `.peaks/_runtime/${sid}/detached`,
+    subAgentsDir: `.peaks/_sub_agents/${sid}`
+  });
+  // The launch outcome is the envelope's `ok`, not a footnote. A vendor CLI
+  // that is not installed is an expected environment, and the dispatch record
+  // `pid: -1` and a "⏳ Spawning …" hint, so the two surfaces disagreed and the
+  // orchestrator read a launch that never happened as a running one.
+  //
+  // `?? null` covers a DispatchResult-shaped value produced by a test double
+  // that omits the field; a real `dispatchDetached` always sets it.
+  const spawnError = r.spawnError ?? null;
+  return buildDetachedEnvelope(f, r, spawnError, maxConcurrent, warnings);
 }

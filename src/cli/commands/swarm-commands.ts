@@ -29,41 +29,71 @@ function projectContext(): { workspaceRoot: string; workspace?: RdSwarmPlanReque
   };
 }
 
+function printUnsupportedSwarmSkill(
+  io: ProgramIO,
+  skill: string | undefined,
+  json: boolean | undefined
+): void {
+  printResult(
+    io,
+    fail('swarm.plan', 'UNSUPPORTED_SWARM_SKILL', `Unsupported skill ${skill}`, {}, [
+      'Use --skill rd'
+    ]),
+    json
+  );
+  process.exitCode = 1;
+}
+
+function printUnsupportedNonDryRun(io: ProgramIO, json: boolean | undefined): void {
+  printResult(
+    io,
+    fail('swarm.plan', 'UNSUPPORTED_NON_DRY_RUN', 'Only dry-run planning is supported', {}, [
+      'Rerun with --dry-run or omit --no-dry-run'
+    ]),
+    json
+  );
+  process.exitCode = 1;
+}
+
+function printUnsupportedCodeMode(
+  io: ProgramIO,
+  codeMode: string,
+  json: boolean | undefined
+): void {
+  printResult(
+    io,
+    fail('swarm.plan', 'UNSUPPORTED_CODE_MODE', `Unsupported code mode ${codeMode}`, {}, [
+      'Use --code-mode full-auto, guided, or rnd'
+    ]),
+    json
+  );
+  process.exitCode = 1;
+}
+
+function printSwarmPlanError(io: ProgramIO, error: unknown, json: boolean | undefined): void {
+  const mapping = mapServiceError(error);
+  printResult(
+    io,
+    fail('swarm.plan', mapping.code, getErrorMessage(error), {}, [...mapping.nextActions]),
+    json
+  );
+  process.exitCode = 1;
+}
+
 export async function runSwarmPlan(io: ProgramIO, options: SwarmPlanOptions): Promise<void> {
   if ((options.skill ?? 'rd') !== 'rd') {
-    printResult(
-      io,
-      fail('swarm.plan', 'UNSUPPORTED_SWARM_SKILL', `Unsupported skill ${options.skill}`, {}, [
-        'Use --skill rd'
-      ]),
-      options.json
-    );
-    process.exitCode = 1;
+    printUnsupportedSwarmSkill(io, options.skill, options.json);
     return;
   }
   if (options.dryRun === false) {
-    printResult(
-      io,
-      fail('swarm.plan', 'UNSUPPORTED_NON_DRY_RUN', 'Only dry-run planning is supported', {}, [
-        'Rerun with --dry-run or omit --no-dry-run'
-      ]),
-      options.json
-    );
-    process.exitCode = 1;
+    printUnsupportedNonDryRun(io, options.json);
     return;
   }
   if (
     options.codeMode !== undefined &&
     !['full-auto', 'guided', 'rnd'].includes(options.codeMode)
   ) {
-    printResult(
-      io,
-      fail('swarm.plan', 'UNSUPPORTED_CODE_MODE', `Unsupported code mode ${options.codeMode}`, {}, [
-        'Use --code-mode full-auto, guided, or rnd'
-      ]),
-      options.json
-    );
-    process.exitCode = 1;
+    printUnsupportedCodeMode(io, options.codeMode, options.json);
     return;
   }
   const maxWorkers = Number(options.maxWorkers ?? '25');
@@ -93,13 +123,7 @@ export async function runSwarmPlan(io: ProgramIO, options: SwarmPlanOptions): Pr
     }
     printResult(io, ok('swarm.plan', plan), options.json);
   } catch (error) {
-    const mapping = mapServiceError(error);
-    printResult(
-      io,
-      fail('swarm.plan', mapping.code, getErrorMessage(error), {}, [...mapping.nextActions]),
-      options.json
-    );
-    process.exitCode = 1;
+    printSwarmPlanError(io, error, options.json);
   }
 }
 

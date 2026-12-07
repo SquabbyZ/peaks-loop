@@ -40,42 +40,31 @@ function scoreFor(status: GuardRunResult['status']): number {
   return status === 'pass' ? 1 : status === 'fail' ? 0 : 0.5;
 }
 
-export async function runAudit(input: RunAuditInput): Promise<CapabilityAuditResult> {
-  const degraded = input.scorerMode === 'stub';
-  // A stub run performs no evaluation, so the checker is not run either — its
-  // result would be misread as an evaluation that happened.
-  const check = degraded
-    ? null
-    : runIndependentCheck({
-        projectRoot: input.projectRoot,
-        baselineRows: input.baselineRows,
-        contracts: input.contracts,
-        guardResults: input.guardSummary.results
-      });
+type IndependentCheck = ReturnType<typeof runIndependentCheck>;
 
-  const xc = crossCheck({
-    guardPass: input.guardSummary.pass,
-    guardFail: input.guardSummary.fail,
-    // A degraded run has no independent verdict to compare; 0/0 keeps the
-    // cross-check shape without inventing one.
-    independentPass: check?.verdict === 'consistent' ? 1 : 0,
-    independentFail: check?.verdict === 'drifted' ? 1 : 0,
-    karpathy: 'skipped'
-  });
+// S1's rule is unchanged and load-bearing: a run that performed no separate
+// evaluation can never be `consistent`. S11 adds the live branch. Every
+// concrete deviation — a failed guard contract, or a finding from the
+// independent checker — reports `drifted` instead of hiding behind
+// `inconclusive`. So `inconclusive` is now reachable only when no evaluation
+// ran at all, which is what it should mean.
+function computeVerdict(
+  degraded: boolean,
+  check: IndependentCheck | null,
+  guardFail: number
+): CapabilityAuditResult['verdict'] {
+  if (degraded) return 'inconclusive';
+  if (guardFail > 0) return 'drifted';
+  if ((check?.findings.length ?? 0) > 0) return 'drifted';
+  return 'consistent';
+}
 
-  // S1's rule is unchanged and load-bearing: a run that performed no separate
-  // evaluation can never be `consistent`. S11 adds the live branch. Every
-  // concrete deviation — a failed guard contract, or a finding from the
-  // independent checker — reports `drifted` instead of hiding behind
-  // `inconclusive`. So `inconclusive` is now reachable only when no evaluation
-  // ran at all, which is what it should mean.
-  let verdict: CapabilityAuditResult['verdict'] = 'consistent';
-  if (degraded) verdict = 'inconclusive';
-  else if (input.guardSummary.fail > 0) verdict = 'drifted';
-  else if ((check?.findings.length ?? 0) > 0) verdict = 'drifted';
-
-  // One dimension per journey actually run, scored from the guard result —
-  // previously this was a single row whose score was derived from the stub.
+// One dimension per journey actually run, scored from the guard result —
+// previously this was a single row whose score was derived from the stub.
+function buildDimensions(
+  input: RunAuditInput,
+  verdict: CapabilityAuditResult['verdict']
+): AuditDimension[] {
   const dimensions: AuditDimension[] = input.guardSummary.results.map((g) => {
     // When the contract fails, include the diff detail in the evidence summary
     // so the gate step log (and any artifact) carries a real diagnostic
@@ -109,10 +98,21 @@ export async function runAudit(input: RunAuditInput): Promise<CapabilityAuditRes
       ]
     });
   }
+  return dimensions;
+}
 
-  const independentRef = degraded
-    ? 'audit-independent-checker:stub'
-    : 'audit-independent-checker:deterministic';
+function independentSummary(check: IndependentCheck | null): string {
+  if (check === null) {
+    return 'degraded: stub scorer (no independent context ran); the verdict was not derived from an evaluation';
+  }
+  return `independent verdict: ${check.verdict}; observations ${String(check.coverage.observations)}/${String(check.coverage.observationsExpected)}; invariants armed ${String(check.coverage.invariantsArmed)}/${String(check.coverage.invariantsFrozen)}; findings: ${check.findings.length === 0 ? 'none' : check.findings.map((f) => `${f.code}(${f.journeyId})`).join(',')}`;
+}
+
+function attachIndependentEvidence(
+  dimensions: AuditDimension[],
+  check: IndependentCheck | null,
+  independentRef: string
+): void {
   const first = dimensions[0]!;
   dimensions[0] = {
     ...first,
@@ -121,13 +121,42 @@ export async function runAudit(input: RunAuditInput): Promise<CapabilityAuditRes
       {
         kind: 'independent-eval',
         ref: independentRef,
-        summary:
-          check === null
-            ? 'degraded: stub scorer (no independent context ran); the verdict was not derived from an evaluation'
-            : `independent verdict: ${check.verdict}; observations ${String(check.coverage.observations)}/${String(check.coverage.observationsExpected)}; invariants armed ${String(check.coverage.invariantsArmed)}/${String(check.coverage.invariantsFrozen)}; findings: ${check.findings.length === 0 ? 'none' : check.findings.map((f) => `${f.code}(${f.journeyId})`).join(',')}`
+        summary: independentSummary(check)
       }
     ]
   };
+}
+
+export async function runAudit(input: RunAuditInput): Promise<CapabilityAuditResult> {
+  const degraded = input.scorerMode === 'stub';
+  // A stub run performs no evaluation, so the checker is not run either — its
+  // result would be misread as an evaluation that happened.
+  const check = degraded
+    ? null
+    : runIndependentCheck({
+        projectRoot: input.projectRoot,
+        baselineRows: input.baselineRows,
+        contracts: input.contracts,
+        guardResults: input.guardSummary.results
+      });
+
+  const xc = crossCheck({
+    guardPass: input.guardSummary.pass,
+    guardFail: input.guardSummary.fail,
+    // A degraded run has no independent verdict to compare; 0/0 keeps the
+    // cross-check shape without inventing one.
+    independentPass: check?.verdict === 'consistent' ? 1 : 0,
+    independentFail: check?.verdict === 'drifted' ? 1 : 0,
+    karpathy: 'skipped'
+  });
+
+  const verdict = computeVerdict(degraded, check, input.guardSummary.fail);
+
+  const dimensions = buildDimensions(input, verdict);
+  const independentRef = degraded
+    ? 'audit-independent-checker:stub'
+    : 'audit-independent-checker:deterministic';
+  attachIndependentEvidence(dimensions, check, independentRef);
 
   const auditId = `audit-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
   const out: CapabilityAuditResult = {

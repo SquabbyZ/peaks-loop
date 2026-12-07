@@ -16,7 +16,7 @@ import { runTypecheck } from './slice-check-typecheck.js';
 export { BINARY_UNRESOLVED_CODE } from './slice-check-runner.js';
 export { TYPECHECK_PREEXISTING_BASELINE } from './slice-check-typecheck.js';
 
-export async function sliceCheck(options: SliceCheckOptions): Promise<SliceCheckResult> {
+async function resolveProjectRid(options: SliceCheckOptions): Promise<string> {
   const peaksRoot = join(options.projectRoot, '.peaks');
   if (!(await isDirectory(peaksRoot))) {
     throw new Error(`.peaks/ not found at ${options.projectRoot}. Run peaks workspace init first.`);
@@ -40,34 +40,37 @@ export async function sliceCheck(options: SliceCheckOptions): Promise<SliceCheck
       `Invalid request id: ${rid} (expected letters, digits, dots, underscores, or dashes)`
     );
   }
+  return rid;
+}
 
-  const totalStart = Date.now();
-  const stages: SliceCheckStage[] = [];
-  let unitTestsRunMode: SliceCheckResult['unitTestsRunMode'] = 'skipped';
+function skippedUnitTestsStage(): SliceCheckStage {
+  return {
+    name: 'unit-tests',
+    description: 'vitest run (skipped per --skip-tests)',
+    status: 'skipped',
+    durationMs: 0,
+    detail:
+      'Skipped: --skip-tests was set. Use the peaks-test skill to run the full suite manually.'
+  };
+}
 
-  // Stage 1: typecheck
-  stages.push(await runTypecheck(options.projectRoot));
-
+async function unitTestsStage(options: SliceCheckOptions): Promise<{
+  stage: SliceCheckStage;
+  mode: SliceCheckResult['unitTestsRunMode'];
+}> {
   // Stage 2: unit-tests — by default changed-only suite, opt-in to full
   if (options.skipTests) {
-    stages.push({
-      name: 'unit-tests',
-      description: 'vitest run (skipped per --skip-tests)',
-      status: 'skipped',
-      durationMs: 0,
-      detail:
-        'Skipped: --skip-tests was set. Use the peaks-test skill to run the full suite manually.'
-    });
-    unitTestsRunMode = 'skipped';
-  } else {
-    const unitTests = await runUnitTests(options.projectRoot, options.runTests === true);
-    // A unit-test stage failure is downgraded to `skipped` with a reason that
-    // names the failure count and points to the long-term fix. It does NOT
-    // affect the other stages. Only meaningful when the stage actually runs
-    // (the skipped-tests branch above short-circuits it).
-    if (options.allowPreExistingFailures === true && unitTests.status === 'fail') {
-      const failureCount = (unitTests.data?.failed as number | undefined) ?? 0;
-      stages.push({
+    return { stage: skippedUnitTestsStage(), mode: 'skipped' };
+  }
+  const unitTests = await runUnitTests(options.projectRoot, options.runTests === true);
+  // A unit-test stage failure is downgraded to `skipped` with a reason that
+  // names the failure count and points to the long-term fix. It does NOT
+  // affect the other stages. Only meaningful when the stage actually runs
+  // (the skipped-tests branch above short-circuits it).
+  if (options.allowPreExistingFailures === true && unitTests.status === 'fail') {
+    const failureCount = (unitTests.data?.failed as number | undefined) ?? 0;
+    return {
+      stage: {
         name: 'unit-tests',
         description:
           `vitest run ${options.runTests === true ? '' : '--changed '} (overridden via --allow-pre-existing-failures)`.trim(),
@@ -75,13 +78,46 @@ export async function sliceCheck(options: SliceCheckOptions): Promise<SliceCheck
         durationMs: unitTests.durationMs,
         detail: `pre-existing failures: ${failureCount} failing test(s) under coverage.exclude or unrelated to this slice; user opted in via --allow-pre-existing-failures. For the long-term fix, mark these tests .skip or move to coverage.exclude (see dogfood-2-f1-f4.md F17c).`,
         data: { ...(unitTests.data ?? {}), overriddenFrom: 'fail', failureCount }
-      });
-      unitTestsRunMode = 'overridden';
-    } else {
-      stages.push(unitTests);
-      unitTestsRunMode = options.runTests === true ? 'full' : 'changed';
-    }
+      },
+      mode: 'overridden'
+    };
   }
+  return { stage: unitTests, mode: options.runTests === true ? 'full' : 'changed' };
+}
+
+function buildNextActions(
+  stages: readonly SliceCheckStage[],
+  boundaryReady: boolean,
+  rid: string
+): string[] {
+  const nextActions: string[] = [];
+  if (!boundaryReady) {
+    const failed = stages.filter((s) => s.status === 'fail');
+    for (const f of failed) {
+      nextActions.push(`Fix ${f.name}: ${f.detail.split('\n')[0]}`);
+    }
+  } else {
+    nextActions.push(
+      `peaks request transition ${rid} --role rd --state qa-handoff --confirm --project <path>`
+    );
+    nextActions.push(
+      `peaks request transition ${rid} --role qa --state verdict-issued --confirm --project <path>`
+    );
+  }
+  return nextActions;
+}
+
+export async function sliceCheck(options: SliceCheckOptions): Promise<SliceCheckResult> {
+  const rid = await resolveProjectRid(options);
+  const totalStart = Date.now();
+  const stages: SliceCheckStage[] = [];
+
+  // Stage 1: typecheck
+  stages.push(await runTypecheck(options.projectRoot));
+
+  const unitTests = await unitTestsStage(options);
+  stages.push(unitTests.stage);
+  const unitTestsRunMode = unitTests.mode;
 
   // Stage 3: 3-way review fanout check
   stages.push(await runReviewFanout(options.projectRoot, rid, options.refreshFanout));
@@ -103,21 +139,6 @@ export async function sliceCheck(options: SliceCheckOptions): Promise<SliceCheck
 
   const boundaryReady = stages.every((s) => s.status === 'pass' || s.status === 'skipped');
 
-  const nextActions: string[] = [];
-  if (!boundaryReady) {
-    const failed = stages.filter((s) => s.status === 'fail');
-    for (const f of failed) {
-      nextActions.push(`Fix ${f.name}: ${f.detail.split('\n')[0]}`);
-    }
-  } else {
-    nextActions.push(
-      `peaks request transition ${rid} --role rd --state qa-handoff --confirm --project <path>`
-    );
-    nextActions.push(
-      `peaks request transition ${rid} --role qa --state verdict-issued --confirm --project <path>`
-    );
-  }
-
   return {
     projectRoot: options.projectRoot,
     rid,
@@ -125,6 +146,6 @@ export async function sliceCheck(options: SliceCheckOptions): Promise<SliceCheck
     unitTestsRunMode,
     boundaryReady,
     totalDurationMs: Date.now() - totalStart,
-    nextActions
+    nextActions: buildNextActions(stages, boundaryReady, rid)
   };
 }

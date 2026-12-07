@@ -58,7 +58,7 @@ export { isLinkedSettingsFile };
  * applies to this file; there are now two writers, and both must leave the
  * other's rows alone.
  */
-export function syncHarnessWindow(input: {
+type SyncHarnessWindowInput = {
   readonly location: HarnessWindowLocation;
   readonly tokens: number | null;
   readonly env?: NodeJS.ProcessEnv | undefined;
@@ -68,7 +68,82 @@ export function syncHarnessWindow(input: {
    * not become the project's configuration. Omitted by explicit callers (init).
    */
   readonly onlyFillEmptySlot?: boolean;
-}): HarnessWindowSyncResult {
+};
+
+type SyncGate =
+  | { readonly action: 'skipped'; readonly reason: string; readonly tokens: number | null }
+  | { readonly action: 'unchanged'; readonly tokens: number };
+
+/**
+ * Every refusal gate, evaluated in the original order. Returns null when the
+ * write should proceed. The H1 guard never targets the user's home directory;
+ * the E1 band check runs before idempotence/ownership; the link guard runs
+ * before editability; idempotence compares the FILE, not the process env; the
+ * B1 guard never overwrites a value peaks-loop did not write; and a
+ * `onlyFillEmptySlot` probe may fill an empty slot but never replace a
+ * configured one.
+ */
+function evaluateSyncGates(
+  input: SyncHarnessWindowInput,
+  current: ReturnType<typeof readHarnessWindow>,
+  fileRaw: unknown,
+  fileTokens: number | null
+): SyncGate | null {
+  if (current.optedOut) {
+    return { action: 'skipped', reason: 'opted-out', tokens: current.tokens };
+  }
+  if (input.location.projectRoot !== undefined && isUserHome(input.location.projectRoot)) {
+    return { action: 'skipped', reason: 'unsafe-project-root', tokens: current.tokens };
+  }
+  if (input.tokens === null) {
+    return { action: 'skipped', reason: 'no-window-resolved', tokens: current.tokens };
+  }
+  if (!isHarnessWindowInRange(input.tokens)) {
+    return { action: 'skipped', reason: 'out-of-harness-range', tokens: current.tokens };
+  }
+  if (isLinkedSettingsFile(input.location.settingsPath)) {
+    return { action: 'skipped', reason: 'symlinked-settings', tokens: current.tokens };
+  }
+  if (!isEditable(input.location.settingsPath)) {
+    return { action: 'skipped', reason: 'unreadable-settings', tokens: current.tokens };
+  }
+  if (fileTokens === input.tokens) {
+    return { action: 'unchanged', tokens: input.tokens };
+  }
+  const peakOwned = fileRaw === undefined || current.peakWritten;
+  if (!peakOwned) {
+    return { action: 'skipped', reason: 'not-peaks-owned', tokens: current.tokens };
+  }
+  if (input.onlyFillEmptySlot === true && fileRaw !== undefined) {
+    return { action: 'skipped', reason: 'file-configures-window', tokens: current.tokens };
+  }
+  return null;
+}
+
+/** Build the settings object carrying the window and its provenance marker. */
+function buildSyncedSettings(
+  settings: ReturnType<typeof readSettingsObject>,
+  envVar: string,
+  tokens: number
+): ReturnType<typeof readSettingsObject> {
+  const base = settings ?? {};
+  const env =
+    typeof base.env === 'object' && base.env !== null && !Array.isArray(base.env) ? base.env : {};
+  return {
+    ...base,
+    // A JSON env block is string-valued. `String(tokens)` is the plain token
+    // count the harness documents — never a `500k`-style suffix. The provenance
+    // marker is written in the SAME object, so value and provenance can never
+    // be split across two writes (see `HARNESS_WINDOW_WRITTEN_KEY`).
+    env: {
+      ...env,
+      [envVar]: String(tokens),
+      [HARNESS_WINDOW_WRITTEN_KEY]: String(tokens)
+    }
+  };
+}
+
+export function syncHarnessWindow(input: SyncHarnessWindowInput): HarnessWindowSyncResult {
   const settingsPath = input.location.settingsPath;
   const current = readHarnessWindow({ location: input.location, env: input.env });
   const fileSettings = readSettingsObject(settingsPath);
@@ -85,100 +160,29 @@ export function syncHarnessWindow(input: {
     peakWritten: current.peakWritten
   };
 
-  if (current.optedOut) {
-    return { ...base, action: 'skipped', reason: 'opted-out', tokens: current.tokens };
+  const gate = evaluateSyncGates(input, current, fileRaw, fileTokens);
+  if (gate?.action === 'skipped') {
+    return { ...base, action: 'skipped', reason: gate.reason, tokens: gate.tokens };
   }
-  // The H1 guard: never target the user's own home directory. See
-  // `HarnessWindowLocation.projectRoot` for the trigger (`--project .` from a
-  // fresh terminal, whose cwd is `$HOME`). Refused here rather than by
-  // narrowing the shared project-root resolver: `findProjectRoot` deliberately
-  // stops below `$HOME` and `resolveCanonicalProjectRoot` is called from every
-  // command in the CLI, so a change there would move behaviour for all of them
-  // to close one writer's hazard. The check is exact-home only — `~/my-project`
-  // is a perfectly good project and is still written.
-  if (input.location.projectRoot !== undefined && isUserHome(input.location.projectRoot)) {
-    return { ...base, action: 'skipped', reason: 'unsafe-project-root', tokens: current.tokens };
+  if (gate?.action === 'unchanged') {
+    return { ...base, action: 'unchanged', tokens: gate.tokens };
   }
-  if (input.tokens === null) {
+  const { tokens } = input;
+  if (tokens === null) {
     return { ...base, action: 'skipped', reason: 'no-window-resolved', tokens: current.tokens };
   }
-  // THE E1 BAND CHECK — before the idempotence and ownership gates, so an
-  // out-of-band request is refused whatever the file happens to hold. Writing it
-  // would be worse than useless: the harness ignores or caps it, so the file
-  // would carry a number that LOOKS managed while the ratio divides by a number
-  // the harness is not using. See `HARNESS_WINDOW_MIN_TOKENS`.
-  if (!isHarnessWindowInRange(input.tokens)) {
-    return { ...base, action: 'skipped', reason: 'out-of-harness-range', tokens: current.tokens };
-  }
-  // THE LINK GUARD, before the editability test: a symlinked file — or a linked
-  // `.claude` directory above an ordinary one — parses fine, so `isEditable`
-  // would pass and the write below would follow the link.
-  if (isLinkedSettingsFile(settingsPath)) {
-    return { ...base, action: 'skipped', reason: 'symlinked-settings', tokens: current.tokens };
-  }
-  if (!isEditable(settingsPath)) {
-    return { ...base, action: 'skipped', reason: 'unreadable-settings', tokens: current.tokens };
-  }
-  // Idempotence is a property of the FILE, not of the process env. A running
-  // session keeps the value it captured at start-up, so comparing against the
-  // read (env first) would report "changed" on every probe of that session and
-  // rewrite a byte-identical file each time.
-  if (fileTokens === input.tokens) {
-    return { ...base, action: 'unchanged', tokens: input.tokens };
-  }
-  // THE B1 GUARD. peaks-loop may update a value it wrote itself, and it may
-  // FILL an empty slot — but it must never overwrite a value it did not write.
-  //
-  // Round 2 decided this gate by comparing the file against the resolved
-  // window, and the resolved window is read env-first. So provenance gated the
-  // 1M *bump* but never the *write*: a human hand-edited the key from the
-  // 200000 peaks-loop wrote to 150000, a stale process env still said 200000,
-  // and the next probe reverted the human's edit and re-armed the marker — the
-  // marker then authorising the very rescue that raised the human's key to
-  // 1000000. No human was even needed: another session's stale env downgraded a
-  // 1M file the same way. Comparing the file against its own marker is the only
-  // question that has an answer stable across a frozen env.
-  const peakOwned = fileRaw === undefined || current.peakWritten;
-  if (!peakOwned) {
-    return { ...base, action: 'skipped', reason: 'not-peaks-owned', tokens: current.tokens };
-  }
-  // THE FILE WINS OVER A PROBE. `onlyFillEmptySlot` marks the calls a context
-  // probe makes: they may FILL an absent key (the write below) but never
-  // replace a value the file already configures — the file is the project's
-  // configuration and the probe is an observation. Placed AFTER the B1 guard
-  // so a human pin still reports `not-peaks-owned`; this reason is only for a
-  // peaks-owned value the probe would otherwise have replaced.
-  if (input.onlyFillEmptySlot === true && fileRaw !== undefined) {
-    return { ...base, action: 'skipped', reason: 'file-configures-window', tokens: current.tokens };
-  }
 
-  const settings = fileSettings ?? {};
-  const env =
-    typeof settings.env === 'object' && settings.env !== null && !Array.isArray(settings.env)
-      ? settings.env
-      : {};
-  const next = {
-    ...settings,
-    // A JSON env block is string-valued. `String(tokens)` is the plain token
-    // count the harness documents — never a `500k`-style suffix. The provenance
-    // marker is written in the SAME object, so value and provenance can never
-    // be split across two writes (see `HARNESS_WINDOW_WRITTEN_KEY`).
-    env: {
-      ...env,
-      [input.location.envVar]: String(input.tokens),
-      [HARNESS_WINDOW_WRITTEN_KEY]: String(input.tokens)
-    }
-  };
+  const settings = buildSyncedSettings(fileSettings, input.location.envVar, tokens);
   const dir = dirname(settingsPath);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   // 2-space JSON + trailing newline matches the other writer of this file
   // (`.claude/settings.local.json`), so a diff after a sync stays minimal.
-  writeFileSync(settingsPath, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+  writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
   // `peakWritten` describes the file AFTER this call, and this call is what
   // armed the marker — the pre-write read necessarily said `false`, because a
   // write only happens when the file did not already hold the wanted value
   // under a matching marker.
-  return { ...base, action: 'written', tokens: input.tokens, peakWritten: true };
+  return { ...base, action: 'written', tokens, peakWritten: true };
 }
 
 /**

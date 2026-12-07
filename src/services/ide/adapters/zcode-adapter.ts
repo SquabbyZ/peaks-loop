@@ -80,7 +80,7 @@ function readZcodeConfig(path: string): unknown {
  */
 export function resolveZcodeCurrentModel(
   config: unknown,
-  envOverride?: string | undefined
+  envOverride?: string
 ): string | undefined {
   const providers = (config as { provider?: unknown } | null | undefined)?.provider;
   if (!providers || typeof providers !== 'object') return undefined;

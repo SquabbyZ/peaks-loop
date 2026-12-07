@@ -1,5 +1,34 @@
-import { Fzf, type FzfResultItem } from 'fzf';
+import { Fzf as RawFzf } from 'fzf';
 import type { FuzzyMatchOptions, FuzzyMatchResult } from './types.js';
+
+/**
+ * Local structural view of the tiny slice of `fzf` this module uses. The
+ * package ships extensionless relative imports in its `.d.ts` files, which
+ * NodeNext resolution cannot follow, so the imported value is re-typed here
+ * instead of leaking error types into the public surface.
+ */
+interface FzfResultItem<T> {
+  readonly item: T;
+  readonly score: number;
+  readonly positions: Iterable<number>;
+}
+
+interface FzfInstance<T> {
+  find(query: string): FzfResultItem<T>[];
+}
+
+interface FzfConstructor {
+  new <T>(
+    items: T[],
+    options: {
+      readonly selector: (item: T) => string;
+      readonly limit: number;
+      readonly casing: 'case-sensitive' | 'case-insensitive';
+    }
+  ): FzfInstance<T>;
+}
+
+const Fzf = RawFzf as unknown as FzfConstructor;
 
 /**
  * Default limit for fuzzy-match. Aligned with the spec's "--limit default 6".

@@ -53,66 +53,30 @@ import {
  * path; the legacy fallback preserves existing CLI behaviour for
  * projects without an active IDE adapter.
  */
-export async function ensureSession(projectRoot: string): Promise<string> {
-  const callerBinding = resolveCallerBindingForEnsure(projectRoot);
-  if (callerBinding !== null) {
-    // Already-bound path via caller-binding (primary). Stamp the
-    // current outer-session-id onto the bound session's meta (G3).
-    const outerSessionId = getCurrentOuterSessionId(projectRoot);
-    if (outerSessionId !== undefined) {
-      setSessionMeta(projectRoot, callerBinding.sessionId, { outerSessionId });
-    }
-    // the legacy `session.json` (denormalized cache) when missing,
-    // so legacy consumers (e.g. `getSessionId` callers without a
-    // resolved callerId) still find the binding. The per-caller
-    // file is the source of truth; `session.json` is regenerated
-    // here for back-compat.
-    if (readSessionFile(projectRoot) === null) {
-      writeSessionFile(projectRoot, {
-        sessionId: callerBinding.sessionId,
-        createdAt: callerBinding.createdAt,
-        projectRoot
-      });
-    }
-    return callerBinding.sessionId;
+/** Stamp the current outer-session-id onto a bound session's meta (G3). */
+function stampBoundSession(projectRoot: string, sessionId: string): void {
+  const outerSessionId = getCurrentOuterSessionId(projectRoot);
+  if (outerSessionId !== undefined) {
+    setSessionMeta(projectRoot, sessionId, { outerSessionId });
   }
+}
 
-  const existing = readSessionFile(projectRoot);
-  if (existing) {
-    // already-bound invocation, stamp the current outer-session-id
-    // onto the bound session's meta so the on-disk
-    // `.peaks/_runtime/<sid>/session.json` always reflects the latest
-    // outer signal — not a stale value captured at session creation
-    // time. `setSessionMeta` is read-modify-write: every other field
-    // (title / skill / mode / gate / createdAt / lastActivity) is
-    // preserved. `getCurrentOuterSessionId(projectRoot)` reads env
-    // → file-cache → undefined; an undefined value is NOT written,
-    // so the previously-stamped outer (if any) survives.
-    const outerSessionId = getCurrentOuterSessionId(projectRoot);
-    if (outerSessionId !== undefined) {
-      setSessionMeta(projectRoot, existing.sessionId, { outerSessionId });
-    }
-    return existing.sessionId;
+/** Regenerate the legacy `session.json` cache from the per-caller file. */
+function ensureLegacySessionFile(
+  projectRoot: string,
+  binding: { sessionId: string; createdAt: string }
+): void {
+  if (readSessionFile(projectRoot) === null) {
+    writeSessionFile(projectRoot, {
+      sessionId: binding.sessionId,
+      createdAt: binding.createdAt,
+      projectRoot
+    });
   }
+}
 
-  // read returns null (e.g. the binding was written with the relative
-  // form "." from inside the project dir, but the caller passes the
-  // absolute realpath), fall through to the canonical-fallback read.
-  // `ensureSession` is a session-creating primitive — its caller
-  // wants the existing binding if one exists, even if the projectRoot
-  // forms differ. Without this fallback, a sub-agent that anchors via
-  // `cd <repo> && peaks skill presence:set` and then runs
-  // `peaks request init --project <abs-path>` would auto-generate a
-  // new session and create an orphan dir.
-  //
-  // The strict-equality read is preserved for modules that depend on
-  // the "no session bound" code path. The canonical-fallback is opt-in
-  // for `ensureSession` only.
-  const canonical = getSessionIdCanonical(projectRoot);
-  if (canonical !== null) {
-    return canonical;
-  }
-
+/** Create a brand-new session (per-caller binding + legacy file + workspace). */
+async function createFreshSession(projectRoot: string): Promise<string> {
   const sessionId = generateSessionId();
   const now = new Date().toISOString();
   const info = {
@@ -168,6 +132,49 @@ export async function ensureSession(projectRoot: string): Promise<string> {
   });
 
   return sessionId;
+}
+
+export async function ensureSession(projectRoot: string): Promise<string> {
+  const callerBinding = resolveCallerBindingForEnsure(projectRoot);
+  if (callerBinding !== null) {
+    // Already-bound path via caller-binding (primary). Stamp the
+    // current outer-session-id onto the bound session's meta (G3), then
+    // regenerate the legacy `session.json` cache when it is missing.
+    stampBoundSession(projectRoot, callerBinding.sessionId);
+    ensureLegacySessionFile(projectRoot, callerBinding);
+    return callerBinding.sessionId;
+  }
+
+  const existing = readSessionFile(projectRoot);
+  if (existing) {
+    // already-bound invocation, stamp the current outer-session-id
+    // onto the bound session's meta so the on-disk
+    // `.peaks/_runtime/<sid>/session.json` always reflects the latest
+    // outer signal — not a stale value captured at session creation
+    // time.
+    stampBoundSession(projectRoot, existing.sessionId);
+    return existing.sessionId;
+  }
+
+  // read returns null (e.g. the binding was written with the relative
+  // form "." from inside the project dir, but the caller passes the
+  // absolute realpath), fall through to the canonical-fallback read.
+  // `ensureSession` is a session-creating primitive — its caller
+  // wants the existing binding if one exists, even if the projectRoot
+  // forms differ. Without this fallback, a sub-agent that anchors via
+  // `cd <repo> && peaks skill presence:set` and then runs
+  // `peaks request init --project <abs-path>` would auto-generate a
+  // new session and create an orphan dir.
+  //
+  // The strict-equality read is preserved for modules that depend on
+  // the "no session bound" code path. The canonical-fallback is opt-in
+  // for `ensureSession` only.
+  const canonical = getSessionIdCanonical(projectRoot);
+  if (canonical !== null) {
+    return canonical;
+  }
+
+  return createFreshSession(projectRoot);
 }
 
 /**

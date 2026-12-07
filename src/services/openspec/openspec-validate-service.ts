@@ -40,10 +40,7 @@ function defaultOpenSpecRoot(): string {
   return join(process.cwd(), 'openspec');
 }
 
-async function defaultExternalRunner(
-  _command: string,
-  _args: string[]
-): Promise<ExternalRunnerOutcome> {
+async function defaultExternalRunner(): Promise<ExternalRunnerOutcome> {
   return { available: false, exitCode: null, stdout: '', stderr: '' };
 }
 

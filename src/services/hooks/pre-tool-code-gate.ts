@@ -29,7 +29,7 @@ import {
 export { normalizeGatePath };
 export type { GateRoots };
 
-export type GateToolName = 'Edit' | 'Write' | 'MultiEdit' | string;
+export type GateToolName = string;
 
 export type GatePathKey = 'file_path' | 'path' | 'notebook_path';
 

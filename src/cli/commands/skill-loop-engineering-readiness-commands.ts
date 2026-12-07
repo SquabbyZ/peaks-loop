@@ -133,35 +133,43 @@ export function runReadinessLint(rawPath: string): {
   };
 }
 
+function printUnknownLintCategory(io: ProgramIO, options: LintOptions): void {
+  printResult(
+    io,
+    fail(
+      'skill.lint',
+      'UNKNOWN_LINT_CATEGORY',
+      `only --category ${LOOP_ENGINEERING_READINESS_CATEGORY} is implemented in M6`,
+      { category: options.category ?? null },
+      [`Pass --category ${LOOP_ENGINEERING_READINESS_CATEGORY}.`]
+    ),
+    options.json
+  );
+  process.exitCode = 1;
+}
+
+function printMissingLintPath(io: ProgramIO, options: LintOptions): void {
+  printResult(
+    io,
+    fail(
+      'skill.lint',
+      'MISSING_PATH',
+      '--path <skill-dir> is required',
+      { category: options.category },
+      ['Pass --path pointing at a peaks-* skill directory containing SKILL.md.']
+    ),
+    options.json
+  );
+  process.exitCode = 1;
+}
+
 function lintAction(options: LintOptions, io: ProgramIO): void {
   if (options.category !== LOOP_ENGINEERING_READINESS_CATEGORY) {
-    printResult(
-      io,
-      fail(
-        'skill.lint',
-        'UNKNOWN_LINT_CATEGORY',
-        `only --category ${LOOP_ENGINEERING_READINESS_CATEGORY} is implemented in M6`,
-        { category: options.category ?? null },
-        [`Pass --category ${LOOP_ENGINEERING_READINESS_CATEGORY}.`]
-      ),
-      options.json
-    );
-    process.exitCode = 1;
+    printUnknownLintCategory(io, options);
     return;
   }
   if (!options.path) {
-    printResult(
-      io,
-      fail(
-        'skill.lint',
-        'MISSING_PATH',
-        '--path <skill-dir> is required',
-        { category: options.category },
-        ['Pass --path pointing at a peaks-* skill directory containing SKILL.md.']
-      ),
-      options.json
-    );
-    process.exitCode = 1;
+    printMissingLintPath(io, options);
     return;
   }
   try {

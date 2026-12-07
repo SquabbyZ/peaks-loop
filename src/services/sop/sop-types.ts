@@ -18,7 +18,7 @@ export type SopGateCheck =
    * and no `--allow-commands` escalation.
    *
    * Set `stripMeta: true` to evaluate the regex on a meta-stripped copy of the
-   * file (HTML comments + fenced code blocks + `/* … *​/` block comments
+   * file (HTML comments + fenced code blocks + C-style block comments
    * removed). This lets content-publishing SOPs avoid the "literal-word trap"
    * where the author discussing the gate's behavior in the post would itself
    * trigger the gate. Default `false` preserves byte-identical behavior.

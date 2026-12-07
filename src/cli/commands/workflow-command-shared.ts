@@ -79,16 +79,20 @@ export function deriveCallerId(): string {
   try {
     return resolveCallerId({});
   } catch (err) {
-    // The thrown value is the `fail` envelope, not an `Error`: the callers'
-    // catch reads `.code` off it. Left as-is — changing the thrown type would
-    // change the envelope those callers render.
-    throw fail(
+    // The thrown value must be a real Error for only-throw-error, but the
+    // callers read `.code` off it and render getErrorMessage(); keep both
+    // observable values identical to the former fail-envelope throw.
+    const envelope = fail(
       'workflow.init',
       'PEAKS_CALLER_NOT_RESOLVED',
       getErrorMessage(err),
       { callerId: null } as never,
       ['Resolve the IDE session identity before running workflow commands.']
     );
+    const error = new Error(getErrorMessage(envelope));
+    Object.assign(error, envelope);
+    error.message = getErrorMessage(envelope);
+    throw error;
   }
 }
 

@@ -136,23 +136,62 @@ export async function scanExistingSystem(
   // monorepo project adopting the ACL convention still gets it reported.
   const hookConvention = await scanHookConvention({ projectRoot, hookDirs: HOOK_DIRS });
   if (archetypeReport.archetype === 'greenfield' || archetypeReport.archetype === 'unknown') {
-    return {
-      archetype: archetypeReport.archetype,
-      scanned: false,
-      scanSkippedReason: `archetype=${archetypeReport.archetype} — extraction only runs on legacy projects`,
-      visualTokens: { colors: [], spacing: [], typography: [], radii: [], sources: [] },
-      conventions: {
-        componentNaming: 'unknown',
-        componentDir: null,
-        serviceDir: null,
-        hookDir: null,
-        samples: [],
-        hookConvention
-      },
-      inconsistencies: hookConvention.inconsistencies
-    };
+    return skippedExistingSystemReport(archetypeReport.archetype, hookConvention);
   }
 
+  const { sources, rawTokens } = await collectStyleTokens(projectRoot);
+  const { colors, spacing, typography, radii } = categorizeTokens(rawTokens);
+  const { componentDir, serviceDir, hookDir, componentSamples, samples } =
+    await collectConventionSamples(projectRoot, maxSamples);
+
+  return {
+    archetype: archetypeReport.archetype,
+    scanned: true,
+    visualTokens: {
+      colors: dedupeTokens(colors, maxTokens),
+      spacing: dedupeTokens(spacing, maxTokens),
+      typography: dedupeTokens(typography, maxTokens),
+      radii: dedupeTokens(radii, maxTokens),
+      sources
+    },
+    conventions: {
+      componentNaming: classifyComponentNaming(componentSamples),
+      componentDir,
+      serviceDir,
+      hookDir,
+      samples,
+      hookConvention
+    },
+    inconsistencies: [...findInconsistencies(rawTokens), ...hookConvention.inconsistencies]
+  };
+}
+
+type HookConventionResult = Awaited<ReturnType<typeof scanHookConvention>>;
+
+function skippedExistingSystemReport(
+  archetype: ExistingSystemReport['archetype'],
+  hookConvention: HookConventionResult
+): ExistingSystemReport {
+  return {
+    archetype,
+    scanned: false,
+    scanSkippedReason: `archetype=${archetype} — extraction only runs on legacy projects`,
+    visualTokens: { colors: [], spacing: [], typography: [], radii: [], sources: [] },
+    conventions: {
+      componentNaming: 'unknown',
+      componentDir: null,
+      serviceDir: null,
+      hookDir: null,
+      samples: [],
+      hookConvention
+    },
+    inconsistencies: hookConvention.inconsistencies
+  };
+}
+
+async function collectStyleTokens(
+  projectRoot: string
+): Promise<{ sources: VisualTokenSource[]; rawTokens: VisualToken[] }> {
   const sources: VisualTokenSource[] = [];
   const rawTokens: VisualToken[] = [];
 
@@ -186,7 +225,15 @@ export async function scanExistingSystem(
     sources.push(tailwind.source);
     rawTokens.push(...tailwind.tokens);
   }
+  return { sources, rawTokens };
+}
 
+function categorizeTokens(rawTokens: readonly VisualToken[]): {
+  colors: VisualToken[];
+  spacing: VisualToken[];
+  typography: VisualToken[];
+  radii: VisualToken[];
+} {
   const colors: VisualToken[] = [];
   const spacing: VisualToken[] = [];
   const typography: VisualToken[] = [];
@@ -198,7 +245,19 @@ export async function scanExistingSystem(
     else if (category === 'typography') typography.push(token);
     else if (category === 'radius') radii.push(token);
   }
+  return { colors, spacing, typography, radii };
+}
 
+async function collectConventionSamples(
+  projectRoot: string,
+  maxSamples: number
+): Promise<{
+  componentDir: string | null;
+  serviceDir: string | null;
+  hookDir: string | null;
+  componentSamples: FileSample[];
+  samples: ConventionSample[];
+}> {
   const componentDir = await firstExistingDir(projectRoot, COMPONENT_DIRS);
   const serviceDir = await firstExistingDir(projectRoot, SERVICE_DIRS);
   const hookDir = await firstExistingDir(projectRoot, HOOK_DIRS);
@@ -235,24 +294,5 @@ export async function scanExistingSystem(
     }))
   ];
 
-  return {
-    archetype: archetypeReport.archetype,
-    scanned: true,
-    visualTokens: {
-      colors: dedupeTokens(colors, maxTokens),
-      spacing: dedupeTokens(spacing, maxTokens),
-      typography: dedupeTokens(typography, maxTokens),
-      radii: dedupeTokens(radii, maxTokens),
-      sources
-    },
-    conventions: {
-      componentNaming: classifyComponentNaming(componentSamples),
-      componentDir,
-      serviceDir,
-      hookDir,
-      samples,
-      hookConvention
-    },
-    inconsistencies: [...findInconsistencies(rawTokens), ...hookConvention.inconsistencies]
-  };
+  return { componentDir, serviceDir, hookDir, componentSamples, samples };
 }

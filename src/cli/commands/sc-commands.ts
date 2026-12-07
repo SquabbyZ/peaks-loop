@@ -40,30 +40,73 @@ function registerSCStatusCommands(sc: Command, io: ProgramIO): void {
   );
 }
 
-function registerSCArtifactCommands(sc: Command, io: ProgramIO): void {
-  // longer accepted on `peaks sc impact`. The CLI surfaces a
-  // per-`(module, file)` impact report without a top-level
-  // change-id binding.
-  addJsonOption(
-    sc
-      .command('impact')
-      .description('Generate change impact artifact')
-      .option('--module <module>', 'affected module', multipleOption)
-      .option('--file <file>', 'affected file', multipleOption)
-  ).action((options: { module?: string[]; file?: string[]; json?: boolean }) => {
-    const impactOptions: {
-      sessionId: string;
-      sourceArtifacts?: string[];
-      affectedModules?: string[];
-      affectedFiles?: string[];
-    } = {
-      sessionId: '',
-      ...(options.module ? { affectedModules: options.module } : {}),
-      ...(options.file ? { affectedFiles: options.file } : {})
-    };
-    printResult(io, ok('sc.impact', createChangeImpact(impactOptions)), options.json);
-  });
+function runScImpact(
+  io: ProgramIO,
+  options: { module?: string[]; file?: string[]; json?: boolean }
+): void {
+  const impactOptions: {
+    sessionId: string;
+    sourceArtifacts?: string[];
+    affectedModules?: string[];
+    affectedFiles?: string[];
+  } = {
+    sessionId: '',
+    ...(options.module ? { affectedModules: options.module } : {}),
+    ...(options.file ? { affectedFiles: options.file } : {})
+  };
+  printResult(io, ok('sc.impact', createChangeImpact(impactOptions)), options.json);
+}
 
+function runScRetention(
+  io: ProgramIO,
+  options: {
+    sliceId: string;
+    prd?: string[];
+    rd?: string[];
+    qa?: string[];
+    coverage?: string[];
+    review?: string[];
+    code?: string[];
+    json?: boolean;
+  }
+): void {
+  printResult(
+    io,
+    ok(
+      'sc.retention',
+      createArtifactRetentionReport({
+        sliceId: options.sliceId,
+        ...(options.prd ? { prdArtifacts: options.prd } : {}),
+        ...(options.rd ? { rdArtifacts: options.rd } : {}),
+        ...(options.qa ? { qaArtifacts: options.qa } : {}),
+        ...(options.coverage ? { coverageArtifacts: options.coverage } : {}),
+        ...(options.review ? { reviewArtifacts: options.review } : {}),
+        ...(options.code ? { codeChanges: options.code } : {})
+      })
+    ),
+    options.json
+  );
+}
+
+function runScBoundary(
+  io: ProgramIO,
+  options: { sliceId: string; artifact?: string[]; code?: string[]; json?: boolean }
+): void {
+  printResult(
+    io,
+    ok(
+      'sc.boundary',
+      recordCommitBoundary({
+        sliceId: options.sliceId,
+        ...(options.artifact ? { artifacts: options.artifact } : {}),
+        ...(options.code ? { codeFiles: options.code } : {})
+      })
+    ),
+    options.json
+  );
+}
+
+function addScRetentionCommand(sc: Command, io: ProgramIO): void {
   addJsonOption(
     sc
       .command('retention')
@@ -85,25 +128,25 @@ function registerSCArtifactCommands(sc: Command, io: ProgramIO): void {
       review?: string[];
       code?: string[];
       json?: boolean;
-    }) => {
-      printResult(
-        io,
-        ok(
-          'sc.retention',
-          createArtifactRetentionReport({
-            sliceId: options.sliceId,
-            ...(options.prd ? { prdArtifacts: options.prd } : {}),
-            ...(options.rd ? { rdArtifacts: options.rd } : {}),
-            ...(options.qa ? { qaArtifacts: options.qa } : {}),
-            ...(options.coverage ? { coverageArtifacts: options.coverage } : {}),
-            ...(options.review ? { reviewArtifacts: options.review } : {}),
-            ...(options.code ? { codeChanges: options.code } : {})
-          })
-        ),
-        options.json
-      );
-    }
+    }) => runScRetention(io, options)
   );
+}
+
+function registerSCArtifactCommands(sc: Command, io: ProgramIO): void {
+  // longer accepted on `peaks sc impact`. The CLI surfaces a
+  // per-`(module, file)` impact report without a top-level
+  // change-id binding.
+  addJsonOption(
+    sc
+      .command('impact')
+      .description('Generate change impact artifact')
+      .option('--module <module>', 'affected module', multipleOption)
+      .option('--file <file>', 'affected file', multipleOption)
+  ).action((options: { module?: string[]; file?: string[]; json?: boolean }) =>
+    runScImpact(io, options)
+  );
+
+  addScRetentionCommand(sc, io);
 
   addJsonOption(
     sc
@@ -121,18 +164,7 @@ function registerSCArtifactCommands(sc: Command, io: ProgramIO): void {
       .requiredOption('--slice-id <id>', 'slice identifier')
       .option('--artifact <path>', 'artifact path', multipleOption)
       .option('--code <file>', 'code file path', multipleOption)
-  ).action((options: { sliceId: string; artifact?: string[]; code?: string[]; json?: boolean }) => {
-    printResult(
-      io,
-      ok(
-        'sc.boundary',
-        recordCommitBoundary({
-          sliceId: options.sliceId,
-          ...(options.artifact ? { artifacts: options.artifact } : {}),
-          ...(options.code ? { codeFiles: options.code } : {})
-        })
-      ),
-      options.json
-    );
-  });
+  ).action((options: { sliceId: string; artifact?: string[]; code?: string[]; json?: boolean }) =>
+    runScBoundary(io, options)
+  );
 }

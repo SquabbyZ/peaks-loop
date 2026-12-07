@@ -171,7 +171,7 @@ function pushHooksActions(nextActions: string[], hooksOutcome: FirstTimeHooksIns
  */
 async function collectLeaseSweepWarning(warnings: string[], projectRoot: string): Promise<void> {
   try {
-    const gcResult = await gcStalePresenceLeases({
+    const gcResult = gcStalePresenceLeases({
       projectRoot,
       trigger: 'workspace-init'
     });

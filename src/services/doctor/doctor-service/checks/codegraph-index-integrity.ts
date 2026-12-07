@@ -174,10 +174,14 @@ function run({ options, resolvedL3Root }: DoctorContext): readonly DoctorCheck[]
     report.indexedFileCount
   );
 
-  // Option C: advisory by default, blocking on opt-in. `ok: false` in both
-  // modes — the finding is reported either way; only `severity` (and with
-  // it the doctor exit code) moves. The advisory suffix is the discovery
-  // path for the switch, so an operator who wants blocking is told how.
+  return renderGapCheck(gapMessage, strict);
+}
+
+// Option C: advisory by default, blocking on opt-in. `ok: false` in both
+// modes — the finding is reported either way; only `severity` (and with
+// it the doctor exit code) moves. The advisory suffix is the discovery
+// path for the switch, so an operator who wants blocking is told how.
+function renderGapCheck(gapMessage: string, strict: boolean): readonly DoctorCheck[] {
   return strict
     ? [{ id: CHECK_ID, ok: false, message: `${gapMessage} ${remediation()}` }]
     : [

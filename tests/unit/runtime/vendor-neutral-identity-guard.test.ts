@@ -260,10 +260,23 @@ const KNOWN_DEBT: readonly {
   },
   {
     file: 'src/services/dispatch/dispatch-record-writer.ts',
+    comparisons: 0,
+    ideValues: 0,
+    settingsPaths: 0,
+    reason:
+      'same runtime-vendor axis as dispatch-record-upgrade.ts; the `vendor` ' +
+      'comparison moved verbatim to dispatch-record-writer-initial.ts in the ' +
+      '5.0.14 split, so this row drops 1 -> 0 and pins the file as clean'
+  },
+  {
+    file: 'src/services/dispatch/dispatch-record-writer-initial.ts',
     comparisons: 1,
     ideValues: 0,
     settingsPaths: 0,
-    reason: 'same runtime-vendor axis as dispatch-record-upgrade.ts'
+    reason:
+      '`vendor === claude || vendor === codex || vendor === copilot` in ' +
+      '`resolveVendor`, moved verbatim out of dispatch-record-writer.ts by the ' +
+      '5.0.14 split — the same runtime-vendor debt, re-homed rather than added'
   },
   {
     file: 'scripts/install-skills.mjs',

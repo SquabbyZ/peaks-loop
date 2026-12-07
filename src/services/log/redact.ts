@@ -19,7 +19,7 @@
  */
 
 const SECRET_KEY_PATTERN =
-  /^(?:.*[\._-])?(api[_-]?key|apikey|api[_-]?secret|secret|password|passwd|token|authorization|access[_-]?token|refresh[_-]?token|cookie|set[_-]?cookie|client[_-]?secret)$/i;
+  /^(?:.*[._-])?(api[_-]?key|apikey|api[_-]?secret|secret|password|passwd|token|authorization|access[_-]?token|refresh[_-]?token|cookie|set[_-]?cookie|client[_-]?secret)$/i;
 
 /**
  * Returns true when the given key name should be treated as a
@@ -37,7 +37,7 @@ export function isSecretKey(key: unknown): boolean {
  * are left alone.
  */
 const TOKEN_VALUE_PATTERN =
-  /^(?:Bearer\s+[A-Za-z0-9._\-+/=]{8,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9]{16,}|[A-Za-z0-9_\-]{32,})$/;
+  /^(?:Bearer\s+[A-Za-z0-9._+/=-]{8,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9]{16,}|[A-Za-z0-9_-]{32,})$/;
 
 const REDACTED = '<redacted>';
 
@@ -67,27 +67,36 @@ const LINE_KEY_VALUE_PATTERN = new RegExp(
   'gi'
 );
 
-const AUTH_HEADER_PATTERN = /Authorization\s*:\s*Bearer\s+[A-Za-z0-9._\-+/=]+/gi;
+const AUTH_HEADER_PATTERN = /Authorization\s*:\s*Bearer\s+[A-Za-z0-9._+/=-]+/gi;
 
 export function redactLine(line: string): string {
   if (typeof line !== 'string' || line.length === 0) return line;
   let out = line;
   out = out.replace(AUTH_HEADER_PATTERN, (match) => {
-    return match.replace(/Bearer\s+[A-Za-z0-9._\-+/=]+/, `Bearer ${REDACTED}`);
+    return match.replace(/Bearer\s+[A-Za-z0-9._+/=-]+/, `Bearer ${REDACTED}`);
   });
-  out = out.replace(LINE_KEY_VALUE_PATTERN, (_match, key, q1, q2, bare) => {
-    if (q1 !== undefined) return `${key}=${REDACTED}`;
-    if (q2 !== undefined) return `${key}=${REDACTED}`;
-    if (bare !== undefined) {
-      // For bare (unquoted) key=value pairs, any value longer than 4
-      // chars is treated as a secret — these are config dumps where
-      // the value is always opaque (the test fixture
-      // `api_key=supersecret12345` is 19 chars; production secrets
-      // are usually ≥ 16). This is conservative on purpose.
-      if (bare.length >= 4) return `${key}=${REDACTED}`;
-      return `${key}=${bare}`;
+  out = out.replace(
+    LINE_KEY_VALUE_PATTERN,
+    (
+      _match: string,
+      key: string,
+      q1: string | undefined,
+      q2: string | undefined,
+      bare: string | undefined
+    ) => {
+      if (q1 !== undefined) return `${key}=${REDACTED}`;
+      if (q2 !== undefined) return `${key}=${REDACTED}`;
+      if (bare !== undefined) {
+        // For bare (unquoted) key=value pairs, any value longer than 4
+        // chars is treated as a secret — these are config dumps where
+        // the value is always opaque (the test fixture
+        // `api_key=supersecret12345` is 19 chars; production secrets
+        // are usually ≥ 16). This is conservative on purpose.
+        if (bare.length >= 4) return `${key}=${REDACTED}`;
+        return `${key}=${bare}`;
+      }
+      return _match;
     }
-    return _match;
-  });
+  );
   return out;
 }

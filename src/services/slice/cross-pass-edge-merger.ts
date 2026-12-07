@@ -46,6 +46,7 @@ import {
   resolveImport,
   TYPE_IMPORT_RE
 } from './cross-pass-edge-static-scan-support.js';
+import { forEachMatch, parseDependsReply } from './cross-pass-edge-merger-helpers.js';
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -119,6 +120,38 @@ export async function merge(
 // Static detectors — append matched edges to `edges` in-place.
 // ---------------------------------------------------------------------------
 
+type StaticDetectorArgs = {
+  readonly file: string;
+  readonly lowerSliceId: string;
+  readonly fromPass: PassNumber;
+  readonly toPass: PassNumber;
+  readonly upperFileToSlice: ReadonlyMap<string, string>;
+  readonly edges: CrossPassEdge[];
+};
+
+function pushStructuralEdge(
+  args: StaticDetectorArgs,
+  kind: 'type-shares' | 'import-re-export' | 'fixture-shares',
+  spec: string,
+  evidence: string
+): void {
+  const resolved = resolveImport(args.file, spec);
+  const upperSliceId = args.upperFileToSlice.get(resolved);
+  if (upperSliceId === undefined) return;
+  args.edges.push(
+    buildEdge({
+      fromPass: args.fromPass,
+      toPass: args.toPass,
+      fromSliceId: upperSliceId,
+      toSliceId: args.lowerSliceId,
+      kind,
+      confidence: 'structural',
+      evidence,
+      arbitratedBy: null
+    })
+  );
+}
+
 function detectStaticEdges(
   file: string,
   lowerSliceId: string,
@@ -131,66 +164,29 @@ function detectStaticEdges(
     return;
   }
   const content = readFileSync(file, 'utf8');
+  const args: StaticDetectorArgs = {
+    file,
+    lowerSliceId,
+    fromPass,
+    toPass,
+    upperFileToSlice,
+    edges
+  };
 
   // 1. type-shares — `import type ... from '...'`
   forEachMatch(TYPE_IMPORT_RE, content, (spec, evidence) => {
-    const resolved = resolveImport(file, spec);
-    const upperSliceId = upperFileToSlice.get(resolved);
-    if (upperSliceId !== undefined) {
-      edges.push(
-        buildEdge({
-          fromPass,
-          toPass,
-          fromSliceId: upperSliceId,
-          toSliceId: lowerSliceId,
-          kind: 'type-shares',
-          confidence: 'structural',
-          evidence,
-          arbitratedBy: null
-        })
-      );
-    }
+    pushStructuralEdge(args, 'type-shares', spec, evidence);
   });
 
   // 2. import-re-export — `export ... from '...'`
   forEachMatch(RE_EXPORT_RE, content, (spec, evidence) => {
-    const resolved = resolveImport(file, spec);
-    const upperSliceId = upperFileToSlice.get(resolved);
-    if (upperSliceId !== undefined) {
-      edges.push(
-        buildEdge({
-          fromPass,
-          toPass,
-          fromSliceId: upperSliceId,
-          toSliceId: lowerSliceId,
-          kind: 'import-re-export',
-          confidence: 'structural',
-          evidence,
-          arbitratedBy: null
-        })
-      );
-    }
+    pushStructuralEdge(args, 'import-re-export', spec, evidence);
   });
 
   // 3. fixture-shares — test file imports an upper module.
   if (isTestFile(file)) {
     forEachMatch(ANY_FROM_RE, content, (spec, evidence) => {
-      const resolved = resolveImport(file, spec);
-      const upperSliceId = upperFileToSlice.get(resolved);
-      if (upperSliceId !== undefined) {
-        edges.push(
-          buildEdge({
-            fromPass,
-            toPass,
-            fromSliceId: upperSliceId,
-            toSliceId: lowerSliceId,
-            kind: 'fixture-shares',
-            confidence: 'structural',
-            evidence,
-            arbitratedBy: null
-          })
-        );
-      }
+      pushStructuralEdge(args, 'fixture-shares', spec, evidence);
     });
   }
 }
@@ -198,6 +194,27 @@ function detectStaticEdges(
 // ---------------------------------------------------------------------------
 // LLM fallback
 // ---------------------------------------------------------------------------
+
+function recordLlmCall(
+  llmCalls: LlmCallTrace[],
+  call: {
+    readonly callId: string;
+    readonly output: string | null;
+    readonly tokens: { readonly input: number; readonly output: number } | null;
+  },
+  promptHash: string,
+  prompt: string,
+  confidence: LlmConfidence
+): void {
+  llmCalls.push({
+    callId: call.callId,
+    promptHash,
+    input: prompt,
+    output: call.output ?? '',
+    confidence,
+    tokens: call.tokens
+  });
+}
 
 async function runLlmFallback(
   upper: PassResult,
@@ -229,14 +246,7 @@ async function runLlmFallback(
     result.callId === 'error';
   const confidence: LlmConfidence = isFailurePath ? 'low' : 'medium';
 
-  llmCalls.push({
-    callId: result.callId,
-    promptHash,
-    input: prompt,
-    output: result.output ?? '',
-    confidence,
-    tokens: result.tokens
-  });
+  recordLlmCall(llmCalls, result, promptHash, prompt, confidence);
 
   if (result.output === null) {
     return;
@@ -262,35 +272,3 @@ async function runLlmFallback(
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function forEachMatch(
-  re: RegExp,
-  content: string,
-  cb: (spec: string, evidence: string) => void
-): void {
-  re.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(content)) !== null) {
-    const spec = match[1]!;
-    cb(spec, match[0]);
-  }
-}
-
-function parseDependsReply(
-  raw: string
-): { readonly depends: boolean; readonly reason: string } | null {
-  // Accept either a pure JSON object or a fenced ```json { ... } ``` block.
-  const fence = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const candidate = fence ? fence[1]! : raw;
-  try {
-    const obj = JSON.parse(candidate) as { depends?: unknown; reason?: unknown };
-    if (typeof obj.depends !== 'boolean') return null;
-    return {
-      depends: obj.depends,
-      reason: typeof obj.reason === 'string' ? obj.reason : ''
-    };
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    return null;
-  }
-}

@@ -24,7 +24,8 @@ import {
   LOCKFILE_STALE_DAYS,
   readPackageJsonDeps
 } from './archetype-detection.js';
-import { detectFrontendEvidence, frontendSignals, readRootBin } from './frontend-evidence.js';
+import { detectFrontendEvidence, readRootBin } from './frontend-evidence.js';
+import { buildArchetypeSignals } from './archetype-signals.js';
 
 export type ArchetypeScanOptions = {
   projectRoot: string;
@@ -75,64 +76,23 @@ function hasBackendEvidence(detected: ArchetypeReport['detected']): boolean {
   );
 }
 
-function decideArchetype(detected: ArchetypeReport['detected']): {
+interface ArchetypeDecision {
   archetype: ProjectArchetype;
   confidence: 'high' | 'medium' | 'low';
   signals: ArchetypeSignal[];
-} {
-  const signals: ArchetypeSignal[] = [];
+}
 
+function decideArchetype(detected: ArchetypeReport['detected']): ArchetypeDecision {
   const hasBackend = hasBackendEvidence(detected);
-  signals.push({
-    name: 'backend-presence',
-    matched: hasBackend,
-    detail: hasBackend
-      ? [
-          detected.backendFrameworks.length > 0
-            ? `framework: ${detected.backendFrameworks.join(', ')}`
-            : null,
-          detected.hasNextApiRoutes ? 'next-api-routes' : null,
-          detected.hasNextServerActions ? 'next-server-actions' : null,
-          detected.backendDirsPresent.length > 0
-            ? `dirs: ${detected.backendDirsPresent.join(', ')}`
-            : null,
-          detected.nestedServiceEvidence.length > 0
-            ? `nested: ${detected.nestedServiceEvidence.join(', ')}`
-            : null
-        ]
-          .filter(Boolean)
-          .join('; ')
-      : 'no backend framework, no next API routes, no backend dirs'
-  });
+  const signals = buildArchetypeSignals(detected, hasBackend);
+  return classifyArchetype(detected, hasBackend, signals);
+}
 
-  signals.push({
-    name: 'swagger-or-proto',
-    matched: detected.hasSwaggerOrProto,
-    detail: detected.hasSwaggerOrProto
-      ? detected.swaggerPaths.join(', ')
-      : 'no swagger/openapi/proto'
-  });
-
-  signals.push({
-    name: 'monorepo-config',
-    matched: detected.hasMonorepoConfig,
-    detail: detected.hasMonorepoConfig ? detected.monorepoConfigs.join(', ') : 'no monorepo config'
-  });
-
-  signals.push({
-    name: 'src-size',
-    matched: detected.srcFileCount >= GREENFIELD_MAX_SRC_FILES,
-    detail: `${detected.srcFileCount} source files in src/`
-  });
-
-  signals.push({
-    name: 'lockfile-age',
-    matched: detected.lockfileAgeDays !== null && detected.lockfileAgeDays > LOCKFILE_STALE_DAYS,
-    detail: detected.lockfileAgeDays === null ? 'no lockfile' : `${detected.lockfileAgeDays} days`
-  });
-
-  signals.push(...frontendSignals(detected.hasBin, detected.frontendEvidence));
-
+function classifyArchetype(
+  detected: ArchetypeReport['detected'],
+  hasBackend: boolean,
+  signals: ArchetypeSignal[]
+): ArchetypeDecision {
   if (!detected.hasPackageJson) {
     return { archetype: 'unknown', confidence: 'low', signals };
   }
@@ -163,6 +123,24 @@ function decideArchetype(detected: ArchetypeReport['detected']): {
     return { archetype: 'legacy-fullstack', confidence: 'high', signals };
   }
 
+  const greenfield = classifyGreenfield(detected, hasBackend, signals);
+  if (greenfield !== null) return greenfield;
+
+  const legacyFrontend = classifyLegacyFrontend(detected, hasBackend, signals);
+  if (legacyFrontend !== null) return legacyFrontend;
+
+  if (hasBackend) {
+    return { archetype: 'legacy-fullstack', confidence: 'medium', signals };
+  }
+
+  return { archetype: 'unknown', confidence: 'low', signals };
+}
+
+function classifyGreenfield(
+  detected: ArchetypeReport['detected'],
+  hasBackend: boolean,
+  signals: ArchetypeSignal[]
+): ArchetypeDecision | null {
   const greenfieldSignals = [
     detected.srcFileCount < GREENFIELD_MAX_SRC_FILES,
     detected.lockfileAgeDays === null || detected.lockfileAgeDays <= GREENFIELD_MAX_LOCKFILE_DAYS,
@@ -177,7 +155,14 @@ function decideArchetype(detected: ArchetypeReport['detected']): {
       signals
     };
   }
+  return null;
+}
 
+function classifyLegacyFrontend(
+  detected: ArchetypeReport['detected'],
+  hasBackend: boolean,
+  signals: ArchetypeSignal[]
+): ArchetypeDecision | null {
   const legacySignalCount = [
     !hasBackend,
     !detected.hasSwaggerOrProto,
@@ -192,12 +177,7 @@ function decideArchetype(detected: ArchetypeReport['detected']): {
       signals
     };
   }
-
-  if (hasBackend) {
-    return { archetype: 'legacy-fullstack', confidence: 'medium', signals };
-  }
-
-  return { archetype: 'unknown', confidence: 'low', signals };
+  return null;
 }
 
 /** The report before the derived mode fields are attached to it. */

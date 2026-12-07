@@ -30,6 +30,66 @@ function probeService(): CrystallizationService {
   return new CrystallizationService(openSqlite(':memory:'), opts);
 }
 
+interface ReadyTask {
+  task_id: string;
+  task_status: 'completed';
+  gates_passed: true;
+  evidence_collected: true;
+}
+
+interface SchemaProbes {
+  acceptsReady: boolean;
+  rejectsGatesFalse: boolean;
+  rejectsNotCompleted: boolean;
+  rejectsNoEvidence: boolean;
+}
+
+function probeSchema(ready: ReadyTask): SchemaProbes {
+  return {
+    acceptsReady: CrystallizationTaskStateSchema.safeParse(ready).success,
+    rejectsGatesFalse: !CrystallizationTaskStateSchema.safeParse({
+      ...ready,
+      gates_passed: false
+    }).success,
+    rejectsNotCompleted: !CrystallizationTaskStateSchema.safeParse({
+      ...ready,
+      task_status: 'in_progress'
+    }).success,
+    rejectsNoEvidence: !CrystallizationTaskStateSchema.safeParse({
+      ...ready,
+      evidence_collected: false
+    }).success
+  };
+}
+
+function probeServiceAccepts(svc: CrystallizationService, ready: ReadyTask): boolean {
+  try {
+    return svc.assertReady(ready).task_id === 'guard-J08';
+  } catch {
+    return false;
+  }
+}
+
+function collectServiceRefusals(
+  svc: CrystallizationService,
+  ready: ReadyTask
+): ReadonlyArray<string> {
+  const refused: string[] = [];
+  const badStates: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+    ['gates_passed=false', { ...ready, gates_passed: false }],
+    ['task_status=in_progress', { ...ready, task_status: 'in_progress' }],
+    ['evidence_collected=false', { ...ready, evidence_collected: false }]
+  ];
+  for (const [label, task] of badStates) {
+    try {
+      svc.assertReady(task as unknown as typeof ready);
+    } catch (e) {
+      if (e instanceof CrystallizationIntegrityError) refused.push(label);
+    }
+  }
+  return refused;
+}
+
 /**
  * Behavioural probe of the crystallization gate.
  *
@@ -45,55 +105,24 @@ export async function runJ08Contract(ctx: GuardContext): Promise<GuardRunResult>
   const row = requireBaselineRow(ctx);
   const missing = missingSourceFiles(ctx, row);
 
-  const ready = {
+  const ready: ReadyTask = {
     task_id: 'guard-J08',
-    task_status: 'completed' as const,
-    gates_passed: true as const,
-    evidence_collected: true as const
+    task_status: 'completed',
+    gates_passed: true,
+    evidence_collected: true
   };
 
-  const schemaAcceptsReady = CrystallizationTaskStateSchema.safeParse(ready).success;
-  const schemaRejectsGatesFalse = !CrystallizationTaskStateSchema.safeParse({
-    ...ready,
-    gates_passed: false
-  }).success;
-  const schemaRejectsNotCompleted = !CrystallizationTaskStateSchema.safeParse({
-    ...ready,
-    task_status: 'in_progress'
-  }).success;
-  const schemaRejectsNoEvidence = !CrystallizationTaskStateSchema.safeParse({
-    ...ready,
-    evidence_collected: false
-  }).success;
-
+  const schema = probeSchema(ready);
   const svc = probeService();
-  let serviceAcceptsReady = false;
-  try {
-    serviceAcceptsReady = svc.assertReady(ready).task_id === 'guard-J08';
-  } catch {
-    serviceAcceptsReady = false;
-  }
-
-  const refused: string[] = [];
-  const badStates: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
-    ['gates_passed=false', { ...ready, gates_passed: false }],
-    ['task_status=in_progress', { ...ready, task_status: 'in_progress' }],
-    ['evidence_collected=false', { ...ready, evidence_collected: false }]
-  ];
-  for (const [label, task] of badStates) {
-    try {
-      svc.assertReady(task as unknown as typeof ready);
-    } catch (e) {
-      if (e instanceof CrystallizationIntegrityError) refused.push(label);
-    }
-  }
+  const serviceAcceptsReady = probeServiceAccepts(svc, ready);
+  const refused = collectServiceRefusals(svc, ready);
 
   const result = combineProbes([
     probe(missing.length === 0, `baseline sourceFiles present (${row.sourceFiles.length})`),
-    probe(schemaAcceptsReady, 'a completed, gate-passed, evidenced task passes the schema'),
-    probe(schemaRejectsGatesFalse, 'gates_passed=false is refused by the schema'),
-    probe(schemaRejectsNotCompleted, 'task_status!=completed is refused by the schema'),
-    probe(schemaRejectsNoEvidence, 'evidence_collected=false is refused by the schema'),
+    probe(schema.acceptsReady, 'a completed, gate-passed, evidenced task passes the schema'),
+    probe(schema.rejectsGatesFalse, 'gates_passed=false is refused by the schema'),
+    probe(schema.rejectsNotCompleted, 'task_status!=completed is refused by the schema'),
+    probe(schema.rejectsNoEvidence, 'evidence_collected=false is refused by the schema'),
     probe(serviceAcceptsReady, 'the service accepts a ready task'),
     probe(
       refused.length === 3,

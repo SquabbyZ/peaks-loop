@@ -63,7 +63,6 @@ const SKILL_NAMES = [
 ] as const;
 
 const REQUIRED_FRONTMATTER_FIELDS = ['name', 'description'] as const;
-const OPTIONAL_FRONTMATTER_FIELDS = ['task-level', 'loadStrategy', 'outputStyle'] as const;
 const MAX_LINE_COUNT = 800;
 
 const CLI_BACK_PATTERNS: readonly RegExp[] = [
@@ -112,87 +111,101 @@ export interface SkillConformanceInput {
   readonly projectRoot: string;
 }
 
-export function auditSkillConformance(input: SkillConformanceInput): ConformanceReport {
-  const skillsDir = join(input.projectRoot, 'skills');
+// 1. task-level frontmatter
+function auditFrontmatter(
+  skillName: string,
+  fm: ReturnType<typeof readSkillFrontmatter>
+): ConformanceCheck[] {
+  if (fm === null) {
+    return [
+      { id: 'frontmatter:present', skill: skillName, level: 'fail', message: 'SKILL.md missing' }
+    ];
+  }
   const checks: ConformanceCheck[] = [];
-
-  for (const skillName of SKILL_NAMES) {
-    // LLM-internal skills live under `skills/bee/<name>/` per spec 2026-07-05.
-    const topPath = join(skillsDir, skillName, 'SKILL.md');
-    const beePath = join(skillsDir, 'bee', skillName, 'SKILL.md');
-    const skillPath = existsSync(topPath) ? topPath : beePath;
-    const fm = readSkillFrontmatter(skillPath);
-
-    // 1. task-level frontmatter
-    if (fm === null) {
+  for (const required of REQUIRED_FRONTMATTER_FIELDS) {
+    if (fm.fields[required] === undefined) {
       checks.push({
-        id: 'frontmatter:present',
+        id: `frontmatter:${required}`,
         skill: skillName,
         level: 'fail',
-        message: 'SKILL.md missing'
-      });
-    } else {
-      for (const required of REQUIRED_FRONTMATTER_FIELDS) {
-        if (fm.fields[required] === undefined) {
-          checks.push({
-            id: `frontmatter:${required}`,
-            skill: skillName,
-            level: 'fail',
-            message: `frontmatter missing required field "${required}"`
-          });
-        }
-      }
-    }
-
-    // 2. CLI-back annotation
-    if (fm !== null) {
-      const content = readFileSync(skillPath, 'utf-8');
-      const cliCount = countCliBackReferences(content);
-      if (cliCount === 0) {
-        checks.push({
-          id: 'cli-back:present',
-          skill: skillName,
-          level: 'warn',
-          message:
-            'no `peaks <cmd>` references in SKILL.md body; consider documenting which CLI primitives the skill composes'
-        });
-      }
-    }
-
-    // 3. loadStrategy on-demand 标注
-    if (fm !== null && fm.fields['loadStrategy'] === undefined) {
-      checks.push({
-        id: 'loadStrategy:declared',
-        skill: skillName,
-        level: 'warn',
-        message: 'loadStrategy not declared in frontmatter (eager | on-demand)'
-      });
-    }
-
-    // 4. 800-line cap
-    if (fm !== null) {
-      const lines = lineCount(skillPath);
-      if (lines > MAX_LINE_COUNT) {
-        checks.push({
-          id: 'line-count:cap',
-          skill: skillName,
-          level: 'fail',
-          message: `${lines} lines > ${MAX_LINE_COUNT} cap (Karpathy)`
-        });
-      }
-    }
-
-    // 5. outputStyle: peaks-concise-v1
-    if (fm !== null && fm.fields['outputStyle'] === undefined) {
-      checks.push({
-        id: 'outputStyle:declared',
-        skill: skillName,
-        level: 'warn',
-        message: 'outputStyle not declared in frontmatter'
+        message: `frontmatter missing required field "${required}"`
       });
     }
   }
+  return checks;
+}
 
+// 2. CLI-back annotation
+function auditCliBack(skillName: string, skillPath: string): ConformanceCheck[] {
+  const content = readFileSync(skillPath, 'utf-8');
+  if (countCliBackReferences(content) !== 0) return [];
+  return [
+    {
+      id: 'cli-back:present',
+      skill: skillName,
+      level: 'warn',
+      message:
+        'no `peaks <cmd>` references in SKILL.md body; consider documenting which CLI primitives the skill composes'
+    }
+  ];
+}
+
+// 3-5. loadStrategy / line cap / outputStyle
+function auditSkillBody(
+  skillName: string,
+  skillPath: string,
+  fm: ReturnType<typeof readSkillFrontmatter>
+): ConformanceCheck[] {
+  if (fm === null) return [];
+  const checks: ConformanceCheck[] = [];
+
+  // 3. loadStrategy on-demand 标注
+  if (fm.fields['loadStrategy'] === undefined) {
+    checks.push({
+      id: 'loadStrategy:declared',
+      skill: skillName,
+      level: 'warn',
+      message: 'loadStrategy not declared in frontmatter (eager | on-demand)'
+    });
+  }
+
+  // 4. 800-line cap
+  const lines = lineCount(skillPath);
+  if (lines > MAX_LINE_COUNT) {
+    checks.push({
+      id: 'line-count:cap',
+      skill: skillName,
+      level: 'fail',
+      message: `${lines} lines > ${MAX_LINE_COUNT} cap (Karpathy)`
+    });
+  }
+
+  // 5. outputStyle: peaks-concise-v1
+  if (fm.fields['outputStyle'] === undefined) {
+    checks.push({
+      id: 'outputStyle:declared',
+      skill: skillName,
+      level: 'warn',
+      message: 'outputStyle not declared in frontmatter'
+    });
+  }
+  return checks;
+}
+
+function auditOneSkill(skillName: string, skillsDir: string): ConformanceCheck[] {
+  // LLM-internal skills live under `skills/bee/<name>/` per spec 2026-07-05.
+  const topPath = join(skillsDir, skillName, 'SKILL.md');
+  const beePath = join(skillsDir, 'bee', skillName, 'SKILL.md');
+  const skillPath = existsSync(topPath) ? topPath : beePath;
+  const fm = readSkillFrontmatter(skillPath);
+  return [
+    ...auditFrontmatter(skillName, fm),
+    ...(fm === null ? [] : auditCliBack(skillName, skillPath)),
+    ...auditSkillBody(skillName, skillPath, fm)
+  ];
+}
+
+function buildReport(checks: ConformanceCheck[]): ConformanceReport {
   const failed = checks.filter((c) => c.level === 'fail').length;
   const warned = checks.filter((c) => c.level === 'warn').length;
   const passed = checks.filter((c) => c.level === 'pass').length;
@@ -207,4 +220,13 @@ export function auditSkillConformance(input: SkillConformanceInput): Conformance
         ? 'all hard checks pass; warnings are advisory'
         : `${failed} hard failure(s); fix before shipping`
   };
+}
+
+export function auditSkillConformance(input: SkillConformanceInput): ConformanceReport {
+  const skillsDir = join(input.projectRoot, 'skills');
+  const checks: ConformanceCheck[] = [];
+  for (const skillName of SKILL_NAMES) {
+    checks.push(...auditOneSkill(skillName, skillsDir));
+  }
+  return buildReport(checks);
 }

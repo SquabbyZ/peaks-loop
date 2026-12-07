@@ -103,6 +103,39 @@ const defaultWebSearchLookup: LookupFn = async (intent, language) => {
   };
 };
 
+type LookupOutcome = { ok: boolean; results: readonly DocFragment[] };
+
+async function runContext7(
+  lookup: LookupFn,
+  opts: ScanOptions,
+  timeoutMs: number
+): Promise<LookupOutcome | null> {
+  try {
+    const ctxPromise = lookup(opts.intent, opts.language);
+    const ctxTimer = new Promise<never>((_, reject) => {
+      setTimeout(
+        () => reject(new Error(`context7 timeout after ${timeoutMs}ms`)),
+        timeoutMs
+      ).unref();
+    });
+    return await Promise.race([ctxPromise, ctxTimer]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    opts.io.stderr(`[scan-orchestrator] context7 failed: ${message}`);
+    return null;
+  }
+}
+
+async function runWebSearch(lookup: LookupFn, opts: ScanOptions): Promise<LookupOutcome | null> {
+  try {
+    return await lookup(opts.intent, opts.language);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    opts.io.stderr(`[scan-orchestrator] websearch failed: ${message}`);
+    return null;
+  }
+}
+
 export async function scanBestPractice(opts: ScanOptions): Promise<ScanResult> {
   const timeoutMs = opts.context7TimeoutMs ?? DEFAULT_CONTEXT7_TIMEOUT_MS;
   const startedAt = Date.now();
@@ -114,21 +147,7 @@ export async function scanBestPractice(opts: ScanOptions): Promise<ScanResult> {
   const webSearchStub = opts.webSearchLookup === undefined;
 
   opts.io.stdout(`[scan-orchestrator] querying context7 for "${opts.intent}" (${opts.language})`);
-  let context7Outcome: { ok: boolean; results: readonly DocFragment[] } | null = null;
-  let context7Error: string | null = null;
-  try {
-    const ctxPromise = context7Lookup(opts.intent, opts.language);
-    const ctxTimer = new Promise<never>((_, reject) => {
-      setTimeout(
-        () => reject(new Error(`context7 timeout after ${timeoutMs}ms`)),
-        timeoutMs
-      ).unref();
-    });
-    context7Outcome = await Promise.race([ctxPromise, ctxTimer]);
-  } catch (err) {
-    context7Error = err instanceof Error ? err.message : String(err);
-    opts.io.stderr(`[scan-orchestrator] context7 failed: ${context7Error}`);
-  }
+  const context7Outcome = await runContext7(context7Lookup, opts, timeoutMs);
 
   if (context7Outcome !== null && context7Outcome.ok && context7Outcome.results.length > 0) {
     return {
@@ -143,14 +162,7 @@ export async function scanBestPractice(opts: ScanOptions): Promise<ScanResult> {
   opts.io.stdout(
     `[scan-orchestrator] falling back to websearch for "${opts.intent}" (${opts.language})`
   );
-  let webOutcome: { ok: boolean; results: readonly DocFragment[] } | null = null;
-  let webError: string | null = null;
-  try {
-    webOutcome = await webSearchLookup(opts.intent, opts.language);
-  } catch (err) {
-    webError = err instanceof Error ? err.message : String(err);
-    opts.io.stderr(`[scan-orchestrator] websearch failed: ${webError}`);
-  }
+  const webOutcome = await runWebSearch(webSearchLookup, opts);
 
   if (webOutcome !== null && webOutcome.ok && webOutcome.results.length > 0) {
     return {

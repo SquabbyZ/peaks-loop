@@ -19,6 +19,51 @@ import { getErrorMessage } from 'peaks-loop-shared/result';
 
 import type { ProgramIO } from '../cli-helpers.js';
 
+async function runSkillSearch(
+  io: ProgramIO,
+  options: {
+    query?: string;
+    tag?: string;
+    domain?: string;
+    limit?: number;
+    includeInternal?: boolean;
+  }
+): Promise<void> {
+  // 1) Coerce + validate input via the service's Zod schema.
+  //    The schema's refine rejects empty input — that is the
+  //    "all-empty → error" contract the spec mandates.
+  const raw: Record<string, unknown> = {};
+  if (options.query !== undefined) raw['query'] = options.query;
+  if (options.tag !== undefined) raw['tag'] = options.tag;
+  if (options.domain !== undefined) raw['domain'] = options.domain;
+  if (options.limit !== undefined) raw['limit'] = options.limit;
+  if (options.includeInternal === true) raw['includeInternal'] = true;
+
+  const parsed = SkillSearchInputSchema.safeParse(raw);
+  if (!parsed.success) {
+    // Exit code 1 = invalid args. Emit a human-readable message
+    // on stderr so the LLM-side caller can act on it; do NOT
+    // pollute stdout (which downstream tools parse as JSON).
+    for (const issue of parsed.error.issues) {
+      io.stderr(`${issue.path.join('.') || '<root>'}: ${issue.message}`);
+    }
+    process.exitCode = 1;
+    return;
+  }
+
+  // 2) Call the service. Any unexpected error (skill pool read
+  //    fail, etc.) maps to exit code 2.
+  try {
+    const results = await searchSkills(parsed.data);
+    // Always emit a JSON array on stdout. The plan locks this
+    // contract: even no-match returns `[]`, never `null`.
+    io.stdout(JSON.stringify(results));
+  } catch (error) {
+    io.stderr(`skill.search failed: ${getErrorMessage(error)}`);
+    process.exitCode = 2;
+  }
+}
+
 /**
  * Validate the raw CLI flags, call the service, and emit a JSON
  * envelope on stdout. Errors flow through stderr + non-zero exit
@@ -71,40 +116,6 @@ export function registerSkillSearchCommand(program: Command, io: ProgramIO): voi
         domain?: string;
         limit?: number;
         includeInternal?: boolean;
-      }) => {
-        // 1) Coerce + validate input via the service's Zod schema.
-        //    The schema's refine rejects empty input — that is the
-        //    "all-empty → error" contract the spec mandates.
-        const raw: Record<string, unknown> = {};
-        if (options.query !== undefined) raw['query'] = options.query;
-        if (options.tag !== undefined) raw['tag'] = options.tag;
-        if (options.domain !== undefined) raw['domain'] = options.domain;
-        if (options.limit !== undefined) raw['limit'] = options.limit;
-        if (options.includeInternal === true) raw['includeInternal'] = true;
-
-        const parsed = SkillSearchInputSchema.safeParse(raw);
-        if (!parsed.success) {
-          // Exit code 1 = invalid args. Emit a human-readable message
-          // on stderr so the LLM-side caller can act on it; do NOT
-          // pollute stdout (which downstream tools parse as JSON).
-          for (const issue of parsed.error.issues) {
-            io.stderr(`${issue.path.join('.') || '<root>'}: ${issue.message}`);
-          }
-          process.exitCode = 1;
-          return;
-        }
-
-        // 2) Call the service. Any unexpected error (skill pool read
-        //    fail, etc.) maps to exit code 2.
-        try {
-          const results = await searchSkills(parsed.data);
-          // Always emit a JSON array on stdout. The plan locks this
-          // contract: even no-match returns `[]`, never `null`.
-          io.stdout(JSON.stringify(results));
-        } catch (error) {
-          io.stderr(`skill.search failed: ${getErrorMessage(error)}`);
-          process.exitCode = 2;
-        }
-      }
+      }) => runSkillSearch(io, options)
     );
 }

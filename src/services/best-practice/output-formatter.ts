@@ -51,42 +51,39 @@ function recommendedColumnHeader(label: string, isRecommended: boolean): string 
   return isRecommended ? `**${label} ★**` : label;
 }
 
-export function formatOutputTable(opts: FormatOptions): string {
-  const cols: ReadonlyArray<{ choice: RecommendationChoice; label: string; body: string }> = [
+type Column = { choice: RecommendationChoice; label: string; body: string };
+
+function buildColumns(recommendation: RecommendationChoice): ReadonlyArray<Column> {
+  return [
     {
       choice: 'A',
-      label: recommendedColumnHeader('方案 A', opts.recommendation === 'A'),
+      label: recommendedColumnHeader('方案 A', recommendation === 'A'),
       body: '面向长期维护,组件复用度高,适合多人协作。'
     },
     {
       choice: 'B',
-      label: recommendedColumnHeader('方案 B', opts.recommendation === 'B'),
+      label: recommendedColumnHeader('方案 B', recommendation === 'B'),
       body: '中等复杂度,上手快,适合迭代中的小团队。'
     },
     {
       choice: 'C',
-      label: recommendedColumnHeader('方案 C', opts.recommendation === 'C'),
+      label: recommendedColumnHeader('方案 C', recommendation === 'C'),
       body: '极简实现,适合一次性脚本或概念验证。'
     }
   ];
+}
 
-  const colA = cols[0];
-  const colB = cols[1];
-  const colC = cols[2];
-  if (colA === undefined || colB === undefined || colC === undefined) {
-    throw new Error('formatOutputTable: column triple must be present');
-  }
-
-  const head = `| ${ROW_LABELS[0]} | ${colA.label} | ${colB.label} | ${colC.label} |`;
-  const sep = '| --- | --- | --- | --- |';
-
+function buildBodyRows(
+  cols: ReadonlyArray<Column>,
+  recommendation: RecommendationChoice
+): string[] {
   const bodyRows: string[] = [];
   for (let i = 0; i < ROW_LABELS.length; i += 1) {
     const label = ROW_LABELS[i];
     if (label === undefined) continue;
     if (label === 'LLM 推荐') {
       const recCell = cols
-        .map((c) => (c.choice === opts.recommendation ? `**${c.choice}**` : c.choice))
+        .map((c) => (c.choice === recommendation ? `**${c.choice}**` : c.choice))
         .join(' / ');
       bodyRows.push(`| **${label}** | ${recCell} | ${recCell} | ${recCell} |`);
       continue;
@@ -99,6 +96,23 @@ export function formatOutputTable(opts: FormatOptions): string {
     }
     bodyRows.push(rowLabel(label));
   }
+  return bodyRows;
+}
+
+export function formatOutputTable(opts: FormatOptions): string {
+  const cols = buildColumns(opts.recommendation);
+
+  const colA = cols[0];
+  const colB = cols[1];
+  const colC = cols[2];
+  if (colA === undefined || colB === undefined || colC === undefined) {
+    throw new Error('formatOutputTable: column triple must be present');
+  }
+
+  const head = `| ${ROW_LABELS[0]} | ${colA.label} | ${colB.label} | ${colC.label} |`;
+  const sep = '| --- | --- | --- | --- |';
+
+  const bodyRows = buildBodyRows(cols, opts.recommendation);
 
   const reasoningBlock = `> **LLM 推理:** ${opts.reasoning}`;
 

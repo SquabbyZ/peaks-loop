@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.14 — 2026-12-07
+
+**版本级别**：**patch**（清零被容忍的 ESLint error；不改变产品行为）。
+
+- **ESLint errors 395 → 0**，被容忍的 findings 总量 1,254 → **808**。239 个文件分 8 组治理：257 个 `max-lines-per-function` 通过抽内聚 helper/模块解决，其余 unused-vars、useless-escape、类型安全类（no-unsafe-*、no-base-to-string、restrict-* 等）逐条修正；**没有新增任何 `eslint-disable` / `@ts-expect-error` / `as any`**。
+- 重构导致 56 个文件涨过 300 行、新增 6 个重复 catch、1 个 empty-catch、2 行 narrative 注释、6 个 per-file warning 行——全部在同一批内治理：56 个文件重新拆成 72 个模块（仍 **0 超帽 / 0 多余行**），catch 去重回到 `catch-return-null 38 / empty-catch 49`，narrative 回到 19，per-file 行全部回落，gate baseline 只降不升。
+- 8 个静态不变量（final-review 拷贝计数、vendor-neutral 债务、expired-grace 行、gratuitous-async pins）按新路径重定向，无断言删除或弱化。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.118、peaks-loop-mut 0.1.132、peaks-loop-shared 0.0.167、peaks-loop-shared-channel 0.0.135、peaks-loop-workspace-runtime 0.0.52。
+
 ## 5.0.13 — 2026-12-07
 
 **版本级别**：**patch**（债务清零 + 状态栏空目录修复；公共 API 与行为不变）。

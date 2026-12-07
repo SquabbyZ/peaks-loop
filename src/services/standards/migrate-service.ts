@@ -154,6 +154,26 @@ export function rewriteLegacyBlock(
   return { rewritten, replaced: true };
 }
 
+function buildResult(data: MigrateStandardsData): MigrateStandardsResult {
+  return { ok: true, data, warnings: [] };
+}
+
+function lineCount(text: string): number {
+  return text.split('\n').length;
+}
+
+function missingConstitutionResult(): MigrateStandardsResult {
+  return buildResult({
+    file: null,
+    foundOldBlock: false,
+    wouldChange: false,
+    applied: false,
+    before: null,
+    after: null,
+    nextActions: ['AGENTS.md does not exist; nothing to migrate']
+  });
+}
+
 export function migrateStandards(input: MigrateStandardsInput): MigrateStandardsResult {
   const project = input.project;
   const projectRoot = isAbsolute(project) ? project : resolve(project);
@@ -161,89 +181,43 @@ export function migrateStandards(input: MigrateStandardsInput): MigrateStandards
   const apply = input.apply === true;
   const dryRun = input.dryRun === true || apply === false;
 
-  if (filePath === null) {
-    return {
-      ok: true,
-      data: {
-        file: null,
-        foundOldBlock: false,
-        wouldChange: false,
-        applied: false,
-        before: null,
-        after: null,
-        nextActions: ['AGENTS.md does not exist; nothing to migrate']
-      },
-      warnings: []
-    };
-  }
+  if (filePath === null) return missingConstitutionResult();
 
   const original = readFileSync(filePath, 'utf8');
   const detection = detectLegacyBlock(original);
 
   if (!detection.found) {
-    if (original.includes(NEW_TEMPLATE_FINGERPRINT)) {
-      return {
-        ok: true,
-        data: {
-          file: filePath,
-          foundOldBlock: false,
-          wouldChange: false,
-          applied: false,
-          before: { lines: original.split('\n').length },
-          after: null,
-          nextActions: ['AGENTS.md is already up to date']
-        },
-        warnings: []
-      };
-    }
-    return {
-      ok: true,
-      data: {
-        file: filePath,
-        foundOldBlock: false,
-        wouldChange: false,
-        applied: false,
-        before: { lines: original.split('\n').length },
-        after: null,
-        nextActions: ['AGENTS.md has no peaks-loop block; nothing to migrate']
-      },
-      warnings: []
-    };
+    const upToDate = original.includes(NEW_TEMPLATE_FINGERPRINT);
+    return buildResult({
+      file: filePath,
+      foundOldBlock: false,
+      wouldChange: false,
+      applied: false,
+      before: { lines: lineCount(original) },
+      after: null,
+      nextActions: [
+        upToDate
+          ? 'AGENTS.md is already up to date'
+          : 'AGENTS.md has no peaks-loop block; nothing to migrate'
+      ]
+    });
   }
 
   const { rewritten } = rewriteLegacyBlock(original);
   const nextActions: string[] = [];
-
   if (dryRun) {
     nextActions.push('Re-run with --apply to perform the rewrite');
-    return {
-      ok: true,
-      data: {
-        file: filePath,
-        foundOldBlock: true,
-        wouldChange: true,
-        applied: false,
-        before: { lines: original.split('\n').length },
-        after: { lines: rewritten.split('\n').length },
-        nextActions
-      },
-      warnings: []
-    };
+  } else {
+    writeFileSync(filePath, rewritten, 'utf8');
+    nextActions.push('AGENTS.md rewritten; no further action required');
   }
-
-  writeFileSync(filePath, rewritten, 'utf8');
-  nextActions.push('AGENTS.md rewritten; no further action required');
-  return {
-    ok: true,
-    data: {
-      file: filePath,
-      foundOldBlock: true,
-      wouldChange: true,
-      applied: true,
-      before: { lines: original.split('\n').length },
-      after: { lines: rewritten.split('\n').length },
-      nextActions
-    },
-    warnings: []
-  };
+  return buildResult({
+    file: filePath,
+    foundOldBlock: true,
+    wouldChange: true,
+    applied: !dryRun,
+    before: { lines: lineCount(original) },
+    after: { lines: lineCount(rewritten) },
+    nextActions
+  });
 }

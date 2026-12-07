@@ -47,12 +47,13 @@ export function validateRowShape(
 export function validateBaselineFile(
   file: CapabilityBaselineFile
 ): { readonly ok: true } | { readonly ok: false; readonly error: BaselineError } {
-  if (file.schemaVersion !== '2026-08-03') {
+  const schemaVersion: string = file.schemaVersion;
+  if (schemaVersion !== '2026-08-03') {
     return {
       ok: false,
       error: {
         code: 'BASELINE_ROW_SHAPE_INVALID',
-        message: `unsupported schemaVersion ${file.schemaVersion}`
+        message: `unsupported schemaVersion ${schemaVersion}`
       }
     };
   }

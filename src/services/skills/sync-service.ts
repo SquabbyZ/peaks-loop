@@ -62,6 +62,7 @@ let cachedInstaller: InstallerFn | typeof NO_INSTALLER_SENTINEL | null = null;
  * with an explainable `skipped` line.
  */
 function noopInstaller(_opts: InstallBundledSkillsOptions): InstallResult {
+  void _opts;
   return {
     installed: [],
     skipped: [
@@ -193,6 +194,41 @@ async function loadInstaller(): Promise<InstallerFn> {
   return noopInstaller;
 }
 
+function syncOnePlatform(
+  platform: IdeId,
+  installer: InstallerFn,
+  input: SyncServiceInput,
+  dryRun: boolean
+): PlatformSyncResult {
+  const start = Date.now();
+  try {
+    const result = installer({
+      ideId: platform,
+      projectRoot: input.projectRoot,
+      ...(dryRun ? { dryRun: true } : {}),
+      ...(input.reconcileJunctions === true ? { reconcileJunctions: true } : {})
+    });
+    return {
+      platform,
+      ok: true,
+      installed: result.installed,
+      skipped: result.skipped,
+      ...(result.entries !== undefined ? { entries: result.entries } : {}),
+      durationMs: Date.now() - start
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      platform,
+      ok: false,
+      installed: [],
+      skipped: [],
+      error: message,
+      durationMs: Date.now() - start
+    };
+  }
+}
+
 export async function runSkillSync(input: SyncServiceInput): Promise<SyncServiceResult> {
   const platforms: readonly IdeId[] = input.platforms ?? SYNC_PLATFORMS;
   for (const p of platforms) {
@@ -207,34 +243,12 @@ export async function runSkillSync(input: SyncServiceInput): Promise<SyncService
   let totalInstalled = 0;
 
   for (const platform of platforms) {
-    const start = Date.now();
-    try {
-      const result = installer({
-        ideId: platform,
-        projectRoot: input.projectRoot,
-        ...(dryRun ? { dryRun: true } : {}),
-        ...(input.reconcileJunctions === true ? { reconcileJunctions: true } : {})
-      });
-      perPlatform.push({
-        platform,
-        ok: true,
-        installed: result.installed,
-        skipped: result.skipped,
-        ...(result.entries !== undefined ? { entries: result.entries } : {}),
-        durationMs: Date.now() - start
-      });
+    const result = syncOnePlatform(platform, installer, input, dryRun);
+    perPlatform.push(result);
+    if (result.ok) {
       syncedCount += 1;
       totalInstalled += result.installed.length;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      perPlatform.push({
-        platform,
-        ok: false,
-        installed: [],
-        skipped: [],
-        error: message,
-        durationMs: Date.now() - start
-      });
+    } else {
       failedCount += 1;
     }
   }

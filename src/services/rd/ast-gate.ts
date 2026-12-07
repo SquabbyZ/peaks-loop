@@ -41,59 +41,79 @@ export interface RunAstGateInput {
 const IMPORT_RE = /import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g;
 const CALL_RE = /\b([a-zA-Z_$][\w$]*)\s*\(/g;
 
+interface FileScan {
+  readonly violations: AstViolation[];
+  readonly externalCalls: ExternalApiCall[];
+}
+
+/** Scan one file's external imports and their call sites. */
+async function scanFile(
+  file: string,
+  fullPath: string,
+  context: AstGateContext
+): Promise<FileScan | null> {
+  let content: string | null = null;
+  try {
+    content = await readFile(fullPath, 'utf8');
+  } catch {
+    content = null;
+  }
+  if (content === null) return null;
+
+  const violations: AstViolation[] = [];
+  const externalCalls: ExternalApiCall[] = [];
+
+  // Find imports from external deps.
+  const imports = [...content.matchAll(IMPORT_RE)];
+  const importMap = new Map<string, string>(); // localName -> depName
+  for (const imp of imports) {
+    const depName = imp[2]!;
+    if (context.deps[depName] === undefined) continue; // not an external dep
+    const names = imp[1]!.split(',').map((n) => n.trim().split(/\s+as\s+/)[0]!);
+    for (const n of names) {
+      if (n) importMap.set(n, depName);
+    }
+  }
+
+  // Find call expressions that match imported names.
+  const calls = [...content.matchAll(CALL_RE)];
+  for (const c of calls) {
+    const name = c[1]!;
+    const dep = importMap.get(name);
+    if (!dep) continue;
+    const idx = c.index ?? 0;
+    const line = content.slice(0, idx).split('\n').length;
+
+    const depVersion = context.deps[dep]?.version ?? '';
+    const docSummary = context.docSummaries.find((d) => d.dep === dep && d.version === depVersion);
+    const apis = docSummary?.apis ?? [];
+
+    externalCalls.push({ file, line, api: name, version: depVersion });
+
+    if (apis.length > 0 && !apis.includes(name)) {
+      violations.push({
+        file,
+        line,
+        api: name,
+        expectedVersion: depVersion,
+        actualVersion: 'unknown', // could resolve via npm view if needed
+        severity: 'error'
+      });
+    }
+  }
+
+  return { violations, externalCalls };
+}
+
 export async function runAstGate(input: RunAstGateInput): Promise<AstGateResult> {
   const violations: AstViolation[] = [];
   const externalCalls: ExternalApiCall[] = [];
 
   for (const file of input.changedFiles) {
-    const fullPath = join(input.project, file);
-    let content: string;
-    try {
-      content = await readFile(fullPath, 'utf8');
-    } catch {
-      continue;
-    }
-
-    // Find imports from external deps.
-    const imports = [...content.matchAll(IMPORT_RE)];
-    const importMap = new Map<string, string>(); // localName -> depName
-    for (const imp of imports) {
-      const depName = imp[2]!;
-      if (input.context.deps[depName] === undefined) continue; // not an external dep
-      const names = imp[1]!.split(',').map((n) => n.trim().split(/\s+as\s+/)[0]!);
-      for (const n of names) {
-        if (n) importMap.set(n, depName);
-      }
-    }
-
-    // Find call expressions that match imported names.
-    const calls = [...content.matchAll(CALL_RE)];
-    for (const c of calls) {
-      const name = c[1]!;
-      const dep = importMap.get(name);
-      if (!dep) continue;
-      const idx = c.index ?? 0;
-      const line = content.slice(0, idx).split('\n').length;
-
-      const depVersion = input.context.deps[dep]?.version ?? '';
-      const docSummary = input.context.docSummaries.find(
-        (d) => d.dep === dep && d.version === depVersion
-      );
-      const apis = docSummary?.apis ?? [];
-
-      externalCalls.push({ file, line, api: name, version: depVersion });
-
-      if (apis.length > 0 && !apis.includes(name)) {
-        violations.push({
-          file,
-          line,
-          api: name,
-          expectedVersion: depVersion,
-          actualVersion: 'unknown', // could resolve via npm view if needed
-          severity: 'error'
-        });
-      }
-    }
+    const scan = await scanFile(file, join(input.project, file), input.context);
+    if (scan === null) continue;
+    violations.push(...scan.violations);
+    externalCalls.push(...scan.externalCalls);
   }
 
   return {

@@ -37,7 +37,106 @@ function splitList(value: string | undefined): string[] {
     .filter((s) => s.length > 0);
 }
 
+function printNoActiveSession(json: boolean | undefined): void {
+  if (json === true) {
+    process.stdout.write(
+      JSON.stringify({
+        ok: false,
+        error: 'NO_ACTIVE_SESSION: run `peaks workspace init` first or pass --session-id'
+      }) + '\n'
+    );
+  } else {
+    process.stderr.write(
+      'NO_ACTIVE_SESSION: run `peaks workspace init` first or pass --session-id\n'
+    );
+  }
+  process.exitCode = 1;
+}
+
+function printInvalidReason(reasonRaw: string, json: boolean | undefined): void {
+  if (json === true) {
+    process.stdout.write(
+      JSON.stringify({
+        ok: false,
+        error: `INVALID_REASON: --reason must be one of ${CHECKPOINT_REASONS.join(', ')} (got "${reasonRaw}")`
+      }) + '\n'
+    );
+  } else {
+    process.stderr.write(
+      `INVALID_REASON: --reason must be one of ${CHECKPOINT_REASONS.join(', ')} (got "${reasonRaw}")\n`
+    );
+  }
+  process.exitCode = 1;
+}
+
+async function resolveCheckpointSessionId(
+  projectRoot: string,
+  opts: SessionCheckpointOptions
+): Promise<string | undefined> {
+  let sid: string | undefined = opts.sessionId;
+  if (!sid) {
+    const { getSessionIdCanonical } = await import('../../services/session/session-manager.js');
+    sid = getSessionIdCanonical(projectRoot) ?? undefined;
+  }
+  return sid;
+}
+
+function writeSessionCheckpoint(
+  projectRoot: string,
+  sid: string,
+  opts: SessionCheckpointOptions,
+  reason: CheckpointReason
+): void {
+  const result = writeCheckpoint(projectRoot, {
+    sessionId: sid,
+    reason,
+    ...(opts.currentPlan !== undefined ? { currentPlan: opts.currentPlan } : {}),
+    ...(opts.gitStatus !== undefined ? { gitStatus: opts.gitStatus } : {}),
+    openQuestions: splitList(opts.openQuestions),
+    recentDecisions: splitList(opts.recentDecisions),
+    recentArtifactPaths: splitList(opts.recentArtifactPaths),
+    skillsActive: splitList(opts.skillsActive),
+    todoState: splitList(opts.todoState)
+  });
+  if (opts.json === true) {
+    process.stdout.write(JSON.stringify({ ok: true, data: result }) + '\n');
+  } else {
+    process.stdout.write(
+      `checkpoint: ${result.path} (reason=${result.reason}, retained=${result.totalRetained})\n`
+    );
+  }
+}
+
+function printCheckpointError(error: unknown, json: boolean | undefined): void {
+  if (json === true) {
+    process.stdout.write(JSON.stringify({ ok: false, error: getErrorMessage(error) }) + '\n');
+  } else {
+    process.stderr.write(getErrorMessage(error) + '\n');
+  }
+  process.exitCode = 1;
+}
+
+async function runSessionCheckpointAction(opts: SessionCheckpointOptions): Promise<void> {
+  try {
+    const projectRoot = resolveCanonicalProjectRoot(opts.project ?? process.cwd());
+    const sid = await resolveCheckpointSessionId(projectRoot, opts);
+    if (!sid) {
+      printNoActiveSession(opts.json);
+      return;
+    }
+    const reasonRaw = opts.reason ?? 'periodic';
+    if (!(CHECKPOINT_REASONS as readonly string[]).includes(reasonRaw)) {
+      printInvalidReason(reasonRaw, opts.json);
+      return;
+    }
+    writeSessionCheckpoint(projectRoot, sid, opts, reasonRaw as CheckpointReason);
+  } catch (error) {
+    printCheckpointError(error, opts.json);
+  }
+}
+
 export function registerSessionCheckpointCommand(session: Command, _io: ProgramIO): void {
+  void _io;
   session
     .command('checkpoint')
     .description(
@@ -63,74 +162,5 @@ export function registerSessionCheckpointCommand(session: Command, _io: ProgramI
     .option('--skills-active <list>', 'newline-separated active skill names')
     .option('--todo-state <list>', 'newline-separated todo lines')
     .option('--json', 'emit a JSON envelope { ok, data } to stdout')
-    .action(async (opts: SessionCheckpointOptions) => {
-      try {
-        const projectRoot = resolveCanonicalProjectRoot(opts.project ?? process.cwd());
-        let sid: string | undefined = opts.sessionId;
-        if (!sid) {
-          const { getSessionIdCanonical } =
-            await import('../../services/session/session-manager.js');
-          sid = getSessionIdCanonical(projectRoot) ?? undefined;
-        }
-        if (!sid) {
-          if (opts.json === true) {
-            process.stdout.write(
-              JSON.stringify({
-                ok: false,
-                error: 'NO_ACTIVE_SESSION: run `peaks workspace init` first or pass --session-id'
-              }) + '\n'
-            );
-          } else {
-            process.stderr.write(
-              'NO_ACTIVE_SESSION: run `peaks workspace init` first or pass --session-id\n'
-            );
-          }
-          process.exitCode = 1;
-          return;
-        }
-        const reasonRaw = opts.reason ?? 'periodic';
-        if (!(CHECKPOINT_REASONS as readonly string[]).includes(reasonRaw)) {
-          if (opts.json === true) {
-            process.stdout.write(
-              JSON.stringify({
-                ok: false,
-                error: `INVALID_REASON: --reason must be one of ${CHECKPOINT_REASONS.join(', ')} (got "${reasonRaw}")`
-              }) + '\n'
-            );
-          } else {
-            process.stderr.write(
-              `INVALID_REASON: --reason must be one of ${CHECKPOINT_REASONS.join(', ')} (got "${reasonRaw}")\n`
-            );
-          }
-          process.exitCode = 1;
-          return;
-        }
-        const reason = reasonRaw as CheckpointReason;
-        const result = writeCheckpoint(projectRoot, {
-          sessionId: sid,
-          reason,
-          ...(opts.currentPlan !== undefined ? { currentPlan: opts.currentPlan } : {}),
-          ...(opts.gitStatus !== undefined ? { gitStatus: opts.gitStatus } : {}),
-          openQuestions: splitList(opts.openQuestions),
-          recentDecisions: splitList(opts.recentDecisions),
-          recentArtifactPaths: splitList(opts.recentArtifactPaths),
-          skillsActive: splitList(opts.skillsActive),
-          todoState: splitList(opts.todoState)
-        });
-        if (opts.json === true) {
-          process.stdout.write(JSON.stringify({ ok: true, data: result }) + '\n');
-        } else {
-          process.stdout.write(
-            `checkpoint: ${result.path} (reason=${result.reason}, retained=${result.totalRetained})\n`
-          );
-        }
-      } catch (error) {
-        if (opts.json === true) {
-          process.stdout.write(JSON.stringify({ ok: false, error: getErrorMessage(error) }) + '\n');
-        } else {
-          process.stderr.write(getErrorMessage(error) + '\n');
-        }
-        process.exitCode = 1;
-      }
-    });
+    .action(async (opts: SessionCheckpointOptions) => runSessionCheckpointAction(opts));
 }

@@ -100,6 +100,44 @@ function getNextActions(
   return [...fallbackActions, invokeAction];
 }
 
+type MissingCapability = ReturnType<typeof resolveCapabilityAvailability>[number];
+
+function buildPresentation(
+  workflow: CreateRecommendationPlanOptions['workflow'],
+  language: string,
+  missingCapabilities: readonly MissingCapability[]
+): RecommendationPlan['presentation'] {
+  return {
+    language,
+    summary: getWorkflowSummary(workflow, language),
+    options: [
+      {
+        id: 'recommended-foundation-route',
+        label: localize(language, '使用推荐基础路线', 'Use recommended foundation route'),
+        why: localize(
+          language,
+          '先检查能力是否可用，再决定执行或降级，避免模型发散。',
+          'Check capability availability before execution or fallback to avoid model drift.'
+        )
+      }
+    ],
+    warnings: missingCapabilities.map((item) =>
+      localize(
+        language,
+        `缺少能力：${item.capabilityId}，将使用 fallback。`,
+        `Missing capability: ${item.capabilityId}; fallback will be used.`
+      )
+    ),
+    explanations: [
+      localize(
+        language,
+        '机器层保持稳定英文契约，给人看的摘要跟随当前语言。',
+        'The machine layer keeps stable English contracts while human summaries follow the selected language.'
+      )
+    ]
+  };
+}
+
 export function createRecommendationPlan(
   options: CreateRecommendationPlanOptions
 ): RecommendationPlan {
@@ -134,34 +172,6 @@ export function createRecommendationPlan(
       constraints: ['do-not-install-capabilities', 'do-not-mutate-remote-state'],
       stopConditions: ['missing-required-capability-without-fallback']
     },
-    presentation: {
-      language,
-      summary: getWorkflowSummary(options.workflow, language),
-      options: [
-        {
-          id: 'recommended-foundation-route',
-          label: localize(language, '使用推荐基础路线', 'Use recommended foundation route'),
-          why: localize(
-            language,
-            '先检查能力是否可用，再决定执行或降级，避免模型发散。',
-            'Check capability availability before execution or fallback to avoid model drift.'
-          )
-        }
-      ],
-      warnings: missingCapabilities.map((item) =>
-        localize(
-          language,
-          `缺少能力：${item.capabilityId}，将使用 fallback。`,
-          `Missing capability: ${item.capabilityId}; fallback will be used.`
-        )
-      ),
-      explanations: [
-        localize(
-          language,
-          '机器层保持稳定英文契约，给人看的摘要跟随当前语言。',
-          'The machine layer keeps stable English contracts while human summaries follow the selected language.'
-        )
-      ]
-    }
+    presentation: buildPresentation(options.workflow, language, missingCapabilities)
   };
 }

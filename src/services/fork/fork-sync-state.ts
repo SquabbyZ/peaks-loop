@@ -152,7 +152,7 @@ export function recommendStableTags(
     const toParts = (t: string): number[] =>
       t
         .replace(/^v/i, '')
-        .split(/[.\-]/)
+        .split(/[.-]/)
         .map((s) => Number.parseInt(s, 10) || 0);
     const pa = toParts(a);
     const pb = toParts(b);

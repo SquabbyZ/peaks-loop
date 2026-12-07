@@ -23,24 +23,21 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { dispatchEvaluator, type EvaluatorVerdictEnvelope } from './evaluator-dispatcher.js';
 import {
   checkMonotonicImprovement,
-  toScoreRow,
   DEFAULT_MONOTONIC_THRESHOLD,
   type MonotonicCycle,
   type MonotonicScoreRow
 } from './monotonic-guard.js';
-import { appendMetricLine, readMetricLines } from '../observability/jsonl-store.js';
+import { readMetricLines } from '../observability/jsonl-store.js';
 import { getSessionDir } from '../session/getSessionDir.js';
 import { emitMonotonicReport } from './loop-observability.js';
 import { findProjectRoot } from '../config/config-safety.js';
+import { collectRunnerRows, persistCycleLine } from './monotonic-runner-exec.js';
 import {
   classifyFsError,
   MONOTONIC_CYCLE_KIND,
-  WALKED_EVALUATORS,
   type LoadResult,
-  type MonotonicCycleLine,
   type RunMonotonicOptions,
   type RunMonotonicResult
 } from './monotonic-runner-types.js';
@@ -216,33 +213,9 @@ export function nextCycleIndex(projectRoot: string, sid: string, rid: string): n
  *  return a structured report. */
 export function runMonotonicCheck(options: RunMonotonicOptions): RunMonotonicResult {
   const threshold = options.threshold ?? DEFAULT_MONOTONIC_THRESHOLD;
-  const persist = options.persist !== false;
   const cycle = options.cycle ?? nextCycleIndex(options.projectRoot, options.sid, options.rid);
 
-  const rows: MonotonicScoreRow[] = [];
-  for (const kind of WALKED_EVALUATORS) {
-    let env: EvaluatorVerdictEnvelope;
-    try {
-      env = dispatchEvaluator(kind, {
-        projectRoot: options.projectRoot,
-        rid: options.rid,
-        ...(options.peaksBin !== undefined ? { peaksBin: options.peaksBin } : {})
-      });
-    } catch {
-      // Per-evaluator failures never abort the loop — degrade to warn,
-      // score 0.25, degraded=true, observed-at=now.
-      const now = new Date().toISOString();
-      rows.push({
-        evaluator: kind,
-        score: 0.25,
-        gateAction: 'warn',
-        degraded: true,
-        observedAt: now
-      });
-      continue;
-    }
-    rows.push(toScoreRow(env.kind, env.gateAction, env.degraded, new Date().toISOString()));
-  }
+  const rows = collectRunnerRows(options);
 
   const currentCycle: MonotonicCycle = { cycle, scores: rows };
   const previousCycle = loadPreviousCycle(options.projectRoot, options.sid, options.rid);
@@ -251,24 +224,8 @@ export function runMonotonicCheck(options: RunMonotonicOptions): RunMonotonicRes
   // line after the verdict exists.
   emitMonotonicReport(options.projectRoot, options.sid, report);
 
-  let persistedAt: string | null = null;
-  const envelopeWarns: string[] = [];
-  if (persist) {
-    const line: MonotonicCycleLine = {
-      kind: MONOTONIC_CYCLE_KIND,
-      rid: options.rid,
-      cycle,
-      persistedAt: new Date().toISOString(),
-      scores: rows
-    };
-    const ok = appendMetricLine(options.projectRoot, options.sid, JSON.stringify(line));
-    if (ok) {
-      persistedAt = `jsonl:${options.sid}#cycle=${cycle}`;
-    } else {
-      persistedAt = null;
-      envelopeWarns.push(`append-failed: jsonl-store for sid=${options.sid} cycle=${cycle}`);
-    }
-  }
+  const persisted = persistCycleLine(options, cycle, rows);
+  const envelopeWarns: string[] = persisted.warning !== null ? [persisted.warning] : [];
 
   return {
     projectRoot: options.projectRoot,
@@ -276,7 +233,7 @@ export function runMonotonicCheck(options: RunMonotonicOptions): RunMonotonicRes
     rid: options.rid,
     currentCycle: cycle,
     previousCycle: previousCycle === null ? null : previousCycle.cycle,
-    persistedAt,
+    persistedAt: persisted.persistedAt,
     rows,
     report,
     ...(envelopeWarns.length > 0 ? { warnings: envelopeWarns } : {})

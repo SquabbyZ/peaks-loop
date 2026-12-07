@@ -61,12 +61,9 @@ function buildExportIndex(
   return index;
 }
 
-export function integrateSlices(opts: IntegrateOptions): IntegrationReport {
-  const contracts = opts.contracts;
+// 1. duplicate exports: the same export name declared by multiple slices.
+function collectDuplicateExports(contracts: readonly SliceContract[]): IntegrationFinding[] {
   const findings: IntegrationFinding[] = [];
-  const index = buildExportIndex(contracts);
-
-  // 1. duplicate exports: the same export name declared by multiple slices.
   const seen = new Map<string, string[]>(); // export → [sliceIds]
   for (const c of contracts) {
     for (const exp of c.exports) {
@@ -85,8 +82,12 @@ export function integrateSlices(opts: IntegrateOptions): IntegrationReport {
       });
     }
   }
+  return findings;
+}
 
-  // 2. signature drift: same export, different publicSignatures across slices.
+// 2. signature drift: same export, different publicSignatures across slices.
+function collectSignatureDrift(contracts: readonly SliceContract[]): IntegrationFinding[] {
+  const findings: IntegrationFinding[] = [];
   const signatureByExport = new Map<string, Map<string, string[]>>(); // exp → signature → [sliceIds]
   for (const c of contracts) {
     for (const sig of c.publicSignatures) {
@@ -114,17 +115,28 @@ export function integrateSlices(opts: IntegrateOptions): IntegrationReport {
       });
     }
   }
+  return findings;
+}
 
-  // 3. info: total export count (for visibility).
-  if (index.size > 0) {
-    findings.push({
-      severity: 'info',
-      ownerSliceId: contracts[0]?.sliceId ?? '<none>',
-      consumerSliceId: '<all>',
-      kind: 'missing-export',
-      message: `${index.size} unique exports / types indexed across ${contracts.length} contracts`
-    });
-  }
+// 3. info: total export count (for visibility).
+function infoFinding(contracts: readonly SliceContract[], indexSize: number): IntegrationFinding {
+  return {
+    severity: 'info',
+    ownerSliceId: contracts[0]?.sliceId ?? '<none>',
+    consumerSliceId: '<all>',
+    kind: 'missing-export',
+    message: `${indexSize} unique exports / types indexed across ${contracts.length} contracts`
+  };
+}
+
+export function integrateSlices(opts: IntegrateOptions): IntegrationReport {
+  const contracts = opts.contracts;
+  const index = buildExportIndex(contracts);
+  const findings: IntegrationFinding[] = [
+    ...collectDuplicateExports(contracts),
+    ...collectSignatureDrift(contracts),
+    ...(index.size > 0 ? [infoFinding(contracts, index.size)] : [])
+  ];
 
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.filter((f) => f.severity === 'warning').length;

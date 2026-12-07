@@ -119,7 +119,7 @@ export function migrateOldRuntimeState(projectRoot: string): {
       mkdirSync(dirname(newPath), { recursive: true });
       try {
         renameSync(oldPath, newPath);
-      } catch (renameError) {
+      } catch {
         // Cross-device or locked-file fallback: copy + unlink.
         const stat = lstatSync(oldPath);
         if (stat.isDirectory()) {
@@ -215,7 +215,7 @@ export function migrateSubAgentState(projectRoot: string): {
       try {
         try {
           renameSync(oldPath, newPath);
-        } catch (renameError) {
+        } catch {
           // Cross-device or locked-file fallback: copy + unlink.
           copyFileSync(oldPath, newPath);
           unlinkSync(oldPath);

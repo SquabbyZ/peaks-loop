@@ -62,95 +62,9 @@ export function registerBeeCommands(program: Command, io: ProgramIO): void {
       )
       .requiredOption('--out <path>', 'output .tar.gz path')
       .option('--project <path>', 'target project root (defaults to cwd)')
-  ).action((options: { bee: string; out: string; project?: string; json?: boolean }) => {
-    const asJson = options.json === true;
-    const beeId = Number(options.bee);
-    if (!Number.isInteger(beeId) || beeId <= 0) {
-      printResult(
-        io,
-        fail(
-          'bee.export',
-          'INVALID_BEE_ID',
-          `--bee must be a positive integer (got '${options.bee}')`,
-          { bee: options.bee },
-          ['Re-run with --bee <numeric-id>.']
-        ),
-        asJson
-      );
-      process.exitCode = 1;
-      return;
-    }
-    try {
-      const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-      if (!existsSync(join(projectRoot, '.peaks'))) {
-        mkdirSync(join(projectRoot, '.peaks'), { recursive: true });
-      }
-      const db = openStateDb(join(projectRoot, '.peaks', 'state.db'));
-      try {
-        const result = writeBundle({
-          db,
-          blobsDir: join(projectRoot, '.peaks', 'blobs'),
-          kind: 'bee',
-          id: beeId,
-          outPath: options.out
-        });
-        printResult(
-          io,
-          ok(
-            'bee.export',
-            {
-              outPath: result.outPath,
-              kind: result.kind,
-              assetId: result.assetId,
-              importedAs: 'candidate' as const
-            },
-            [],
-            [
-              `Receiver must run \`peaks bee import --in ${result.outPath}\` to land this bundle, then run an independent evolution_evaluation before any promote.`
-            ]
-          ),
-          asJson
-        );
-      } finally {
-        db.close();
-      }
-    } catch (error: unknown) {
-      if (error instanceof BundleNotShareableError) {
-        printResult(
-          io,
-          fail('bee.export', error.code, error.message, { bee: options.bee } as never, [
-            'Set shareable=true on the bee_release row, or stop sharing.'
-          ]),
-          asJson
-        );
-        process.exitCode = 1;
-        return;
-      }
-      if (error instanceof BundleAssetNotFoundError) {
-        printResult(
-          io,
-          fail('bee.export', error.code, error.message, { bee: options.bee } as never, [
-            'Verify the bee id with `peaks asset status --bee <name>`.'
-          ]),
-          asJson
-        );
-        process.exitCode = 1;
-        return;
-      }
-      printResult(
-        io,
-        fail(
-          'bee.export',
-          'BEE_EXPORT_FAILED',
-          getErrorMessage(error),
-          { bee: options.bee } as never,
-          ['Verify --bee id and --out path.']
-        ),
-        asJson
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action((options: { bee: string; out: string; project?: string; json?: boolean }) =>
+    runBeeExport(io, options)
+  );
 
   // ---------- peaks bee import ----------
   addJsonOption(
@@ -162,105 +76,210 @@ export function registerBeeCommands(program: Command, io: ProgramIO): void {
       .requiredOption('--in <path>', 'input .tar.gz path')
       .option('--as <name>', 'optional rename for the bee name when landing')
       .option('--project <path>', 'target project root (defaults to cwd)')
-  ).action((options: { in: string; as?: string; project?: string; json?: boolean }) => {
-    const asJson = options.json === true;
-    try {
-      const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-      if (!existsSync(join(projectRoot, '.peaks'))) {
-        mkdirSync(join(projectRoot, '.peaks'), { recursive: true });
-      }
-      const db = openStateDb(join(projectRoot, '.peaks', 'state.db'));
-      try {
-        const result = readBundle({
-          db,
-          blobsDir: join(projectRoot, '.peaks', 'blobs'),
-          inPath: options.in,
-          ...(options.as !== undefined ? { asName: options.as } : {})
-        });
-        printResult(
-          io,
-          ok(
-            'bee.import',
-            {
-              assetId: result.assetId,
-              kind: result.kind,
-              importedAs: result.importedAs,
-              warnings: result.warnings,
-              evidenceBriefCount: result.evidenceBriefCount
-            },
-            result.warnings,
-            [
-              `Run an independent evaluation against this release before promoting; peaks bee promote refuses without an evolution_evaluation row.`
-            ]
-          ),
-          asJson
-        );
-      } finally {
-        db.close();
-      }
-    } catch (error: unknown) {
-      if (error instanceof BundleMajorVersionMismatchError) {
-        printResult(
-          io,
-          fail(
-            'bee.import',
-            error.code,
-            error.message,
-            { receivedMajor: error.receivedMajor } as never,
-            [
-              'Use the matching peaks.bundle/<major> reader; this peaks build only supports major=1.'
-            ]
-          ),
-          asJson
-        );
-        process.exitCode = 1;
-        return;
-      }
-      if (error instanceof BundleSchemaVersionsMismatchError) {
-        printResult(
-          io,
-          fail('bee.import', error.code, error.message, {} as never, [
-            'Source bundle did not declare the canonical schema versions; refuse the bundle.'
-          ]),
-          asJson
-        );
-        process.exitCode = 1;
-        return;
-      }
-      if (error instanceof BundleImportToStableForbiddenError) {
-        printResult(
-          io,
-          fail('bee.import', error.code, error.message, {} as never, [
-            'Bundles always land as candidate; promotion to stable requires an evolution_evaluation row (AC-26).'
-          ]),
-          asJson
-        );
-        process.exitCode = 1;
-        return;
-      }
-      if (error instanceof BundleMalformedError) {
-        printResult(
-          io,
-          fail('bee.import', error.code, error.message, { inPath: options.in } as never, [
-            'Re-export from the source via `peaks bee export`.'
-          ]),
-          asJson
-        );
-        process.exitCode = 1;
-        return;
-      }
-      printResult(
-        io,
-        fail(
-          'bee.import',
-          'BEE_IMPORT_FAILED',
-          getErrorMessage(error),
-          { inPath: options.in } as never,
-          ['Verify the bundle path and integrity.']
-        ),
-        asJson
-      );
-      process.exitCode = 1;
-    }
-  });
+  ).action((options: { in: string; as?: string; project?: string; json?: boolean }) =>
+    runBeeImport(io, options)
+  );
+}
+
+function runBeeExport(
+  io: ProgramIO,
+  options: { bee: string; out: string; project?: string; json?: boolean }
+): void {
+  const asJson = options.json === true;
+  const beeId = Number(options.bee);
+  if (!Number.isInteger(beeId) || beeId <= 0) {
+    printResult(
+      io,
+      fail(
+        'bee.export',
+        'INVALID_BEE_ID',
+        `--bee must be a positive integer (got '${options.bee}')`,
+        { bee: options.bee },
+        ['Re-run with --bee <numeric-id>.']
+      ),
+      asJson
+    );
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    exportBeeBundle(io, beeId, options, asJson);
+  } catch (error: unknown) {
+    reportBeeExportError(io, options, error, asJson);
+  }
+}
+
+function exportBeeBundle(
+  io: ProgramIO,
+  beeId: number,
+  options: { bee: string; out: string; project?: string },
+  asJson: boolean
+): void {
+  const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  if (!existsSync(join(projectRoot, '.peaks'))) {
+    mkdirSync(join(projectRoot, '.peaks'), { recursive: true });
+  }
+  const db = openStateDb(join(projectRoot, '.peaks', 'state.db'));
+  try {
+    const result = writeBundle({
+      db,
+      blobsDir: join(projectRoot, '.peaks', 'blobs'),
+      kind: 'bee',
+      id: beeId,
+      outPath: options.out
+    });
+    printResult(
+      io,
+      ok(
+        'bee.export',
+        {
+          outPath: result.outPath,
+          kind: result.kind,
+          assetId: result.assetId,
+          importedAs: 'candidate' as const
+        },
+        [],
+        [
+          `Receiver must run \`peaks bee import --in ${result.outPath}\` to land this bundle, then run an independent evolution_evaluation before any promote.`
+        ]
+      ),
+      asJson
+    );
+  } finally {
+    db.close();
+  }
+}
+
+function failBeeExport(
+  io: ProgramIO,
+  asJson: boolean,
+  code: string,
+  message: string,
+  data: Record<string, unknown>,
+  nextActions: string[]
+): void {
+  printResult(io, fail('bee.export', code, message, data, nextActions), asJson);
+  process.exitCode = 1;
+}
+
+function reportBeeExportError(
+  io: ProgramIO,
+  options: { bee: string },
+  error: unknown,
+  asJson: boolean
+): void {
+  if (error instanceof BundleNotShareableError) {
+    failBeeExport(io, asJson, error.code, error.message, { bee: options.bee }, [
+      'Set shareable=true on the bee_release row, or stop sharing.'
+    ]);
+    return;
+  }
+  if (error instanceof BundleAssetNotFoundError) {
+    failBeeExport(io, asJson, error.code, error.message, { bee: options.bee }, [
+      'Verify the bee id with `peaks asset status --bee <name>`.'
+    ]);
+    return;
+  }
+  failBeeExport(io, asJson, 'BEE_EXPORT_FAILED', getErrorMessage(error), { bee: options.bee }, [
+    'Verify --bee id and --out path.'
+  ]);
+}
+
+function runBeeImport(
+  io: ProgramIO,
+  options: { in: string; as?: string; project?: string; json?: boolean }
+): void {
+  const asJson = options.json === true;
+  try {
+    importBeeBundle(io, options, asJson);
+  } catch (error: unknown) {
+    reportBeeImportError(io, options, error, asJson);
+  }
+}
+
+function importBeeBundle(
+  io: ProgramIO,
+  options: { in: string; as?: string; project?: string },
+  asJson: boolean
+): void {
+  const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  if (!existsSync(join(projectRoot, '.peaks'))) {
+    mkdirSync(join(projectRoot, '.peaks'), { recursive: true });
+  }
+  const db = openStateDb(join(projectRoot, '.peaks', 'state.db'));
+  try {
+    const result = readBundle({
+      db,
+      blobsDir: join(projectRoot, '.peaks', 'blobs'),
+      inPath: options.in,
+      ...(options.as !== undefined ? { asName: options.as } : {})
+    });
+    printResult(
+      io,
+      ok(
+        'bee.import',
+        {
+          assetId: result.assetId,
+          kind: result.kind,
+          importedAs: result.importedAs,
+          warnings: result.warnings,
+          evidenceBriefCount: result.evidenceBriefCount
+        },
+        result.warnings,
+        [
+          `Run an independent evaluation against this release before promoting; peaks bee promote refuses without an evolution_evaluation row.`
+        ]
+      ),
+      asJson
+    );
+  } finally {
+    db.close();
+  }
+}
+
+function failBeeImport(
+  io: ProgramIO,
+  asJson: boolean,
+  code: string,
+  message: string,
+  data: Record<string, unknown>,
+  nextActions: string[]
+): void {
+  printResult(io, fail('bee.import', code, message, data, nextActions), asJson);
+  process.exitCode = 1;
+}
+
+function reportBeeImportError(
+  io: ProgramIO,
+  options: { in: string },
+  error: unknown,
+  asJson: boolean
+): void {
+  if (error instanceof BundleMajorVersionMismatchError) {
+    failBeeImport(io, asJson, error.code, error.message, { receivedMajor: error.receivedMajor }, [
+      'Use the matching peaks.bundle/<major> reader; this peaks build only supports major=1.'
+    ]);
+    return;
+  }
+  if (error instanceof BundleSchemaVersionsMismatchError) {
+    failBeeImport(io, asJson, error.code, error.message, {}, [
+      'Source bundle did not declare the canonical schema versions; refuse the bundle.'
+    ]);
+    return;
+  }
+  if (error instanceof BundleImportToStableForbiddenError) {
+    failBeeImport(io, asJson, error.code, error.message, {}, [
+      'Bundles always land as candidate; promotion to stable requires an evolution_evaluation row (AC-26).'
+    ]);
+    return;
+  }
+  if (error instanceof BundleMalformedError) {
+    failBeeImport(io, asJson, error.code, error.message, { inPath: options.in }, [
+      'Re-export from the source via `peaks bee export`.'
+    ]);
+    return;
+  }
+  failBeeImport(io, asJson, 'BEE_IMPORT_FAILED', getErrorMessage(error), { inPath: options.in }, [
+    'Verify the bundle path and integrity.'
+  ]);
 }

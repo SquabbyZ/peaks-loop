@@ -8,14 +8,7 @@ import { type ProjectContext } from './project-context.js';
 import type { StandardsLanguage } from './project-standards-service.js';
 import { renderHeader } from './standards-render-common.js';
 
-export function renderCommonCodingStyle(ctx: ProjectContext): string {
-  const baseRules = [
-    '- Prefer simple, readable code over clever abstractions.',
-    '- Keep functions focused and files cohesive.',
-    '- Use immutable updates unless a language-specific convention explicitly favors mutation.',
-    '- Validate user input, external data, file paths, and configuration at system boundaries.',
-    '- Preserve existing project conventions when they are stricter than this baseline.'
-  ];
+function buildStackRules(ctx: ProjectContext): string[] {
   const stackRules: string[] = [];
   const lib = ctx.componentLibrary.name;
   if (lib === 'antd' || lib === 'antd-pro') {
@@ -57,7 +50,18 @@ export function renderCommonCodingStyle(ctx: ProjectContext): string {
       `- Reuse the existing data-fetching pattern (${ctx.dataFetching.join(', ')}) for new API calls.`
     );
   for (const signal of ctx.legacySignals) stackRules.push(`- ${signal}`);
+  return stackRules;
+}
 
+export function renderCommonCodingStyle(ctx: ProjectContext): string {
+  const baseRules = [
+    '- Prefer simple, readable code over clever abstractions.',
+    '- Keep functions focused and files cohesive.',
+    '- Use immutable updates unless a language-specific convention explicitly favors mutation.',
+    '- Validate user input, external data, file paths, and configuration at system boundaries.',
+    '- Preserve existing project conventions when they are stricter than this baseline.'
+  ];
+  const stackRules = buildStackRules(ctx);
   const rules =
     stackRules.length > 0
       ? [...baseRules, '', '## Project-specific rules', ...stackRules]

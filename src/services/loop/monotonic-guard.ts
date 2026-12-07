@@ -17,13 +17,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type {
-  CheckMonotonicOptions,
-  MonotonicCycle,
-  MonotonicRegression,
-  MonotonicReport,
-  MonotonicScoreRow
-} from './monotonic-guard-types.js';
+import type { MonotonicCycle, MonotonicScoreRow } from './monotonic-guard-types.js';
+import { gateActionToScore } from './monotonic-guard-score.js';
 
 export type {
   CheckMonotonicOptions,
@@ -32,149 +27,8 @@ export type {
   MonotonicReport,
   MonotonicScoreRow
 } from './monotonic-guard-types.js';
-
-/** Score normalisation — gateAction maps to a 0..1 score:
- *    pass  → 1.0
- *    warn  → 0.5
- *    block → 0.0
- *
- *  `degraded` (evaluator fell back to stub) collapses to 0.25 so the
- *  guard never regresses past the boundary value; downstream callers
- *  can surface `degraded` separately.
- */
-function gateActionToScore(gateAction: 'pass' | 'warn' | 'block', degraded: boolean): number {
-  if (degraded) return 0.25;
-  if (gateAction === 'pass') return 1.0;
-  if (gateAction === 'warn') return 0.5;
-  return 0.0;
-}
-
-/** Strict-greater-than with a small epsilon to absorb FP rounding
- *  (e.g. 1.0 - 0.95 = 0.04999999…). The boundary at exactly
- *  threshold stays a pass. */
-const DELTA_EPSILON = 1e-9;
-
-/** Convert an envelope-shaped verdict row to `MonotonicScoreRow`.
- *  Pure helper, exported for the CLI layer. */
-export function toScoreRow(
-  evaluator: string,
-  gateAction: 'pass' | 'warn' | 'block',
-  degraded: boolean,
-  observedAtIso = new Date(0).toISOString()
-): MonotonicScoreRow {
-  return {
-    evaluator,
-    score: gateActionToScore(gateAction, degraded),
-    gateAction,
-    degraded,
-    observedAt: observedAtIso
-  };
-}
-
-/** Default threshold = 5% of [0,1] scale → 0.05. */
-export const DEFAULT_MONOTONIC_THRESHOLD = 0.05;
-
-/** Compare `previous` against `current` and report monotonicity.
- *
- *    - missing previous cycle → skip (`MONOTONIC_NO_PREVIOUS`)
- *    - evaluators not present in both cycles → skip that evaluator
- *    - score unchanged / up → ok
- *    - score ↓ ≤ threshold → ok
- *    - score ↓ > threshold → regression row + status 'block'
- *      with `code = MONOTONICITY_VIOLATION`.
- */
-export function checkMonotonicImprovement(
-  previous: MonotonicCycle | null,
-  current: MonotonicCycle,
-  options: CheckMonotonicOptions = {}
-): MonotonicReport {
-  const threshold = options.threshold ?? DEFAULT_MONOTONIC_THRESHOLD;
-  const at = options.nowIso ?? new Date().toISOString();
-
-  if (previous === null) {
-    return {
-      status: 'skip',
-      ok: true,
-      reason:
-        'no previous cycle recorded — monotonicity check is a no-op (first run is allowed to start anywhere)',
-      threshold,
-      previousCycle: null,
-      currentCycle: current.cycle,
-      regressions: [],
-      monotonicityViolation: false,
-      code: 'MONOTONIC_NO_PREVIOUS'
-    };
-  }
-
-  // Build previous evaluator → score lookup.
-  const prevMap = new Map<string, MonotonicScoreRow>();
-  for (const row of previous.scores) prevMap.set(row.evaluator, row);
-
-  const regressions: MonotonicRegression[] = [];
-  let comparable = 0;
-  for (const cur of current.scores) {
-    const prev = prevMap.get(cur.evaluator);
-    if (prev === undefined) continue; // incomparable evaluator → skip
-    comparable++;
-    const delta = prev.score - cur.score; // positive = regression
-    if (delta > threshold + DELTA_EPSILON) {
-      regressions.push({
-        evaluator: cur.evaluator,
-        previousScore: prev.score,
-        currentScore: cur.score,
-        delta: round4(delta)
-      });
-    }
-  }
-
-  regressions.sort((a, b) => b.delta - a.delta);
-
-  if (comparable === 0) {
-    return {
-      status: 'skip',
-      ok: true,
-      reason: 'no evaluator appears in both the previous and current cycle — nothing to compare',
-      threshold,
-      previousCycle: previous.cycle,
-      currentCycle: current.cycle,
-      regressions: [],
-      monotonicityViolation: false,
-      code: 'MONOTONIC_INCOMPARABLE_EVALUATORS'
-    };
-  }
-
-  if (regressions.length > 0) {
-    const summary = regressions
-      .map(
-        (r) =>
-          `${r.evaluator} ${r.previousScore.toFixed(4)}→${r.currentScore.toFixed(4)} (Δ=${r.delta.toFixed(4)})`
-      )
-      .join(', ');
-    return {
-      status: 'block',
-      ok: false,
-      reason: `MONOTONICITY_VIOLATION: ${regressions.length} evaluator(s) regressed beyond threshold ${threshold} (at ${at}): ${summary}`,
-      threshold,
-      previousCycle: previous.cycle,
-      currentCycle: current.cycle,
-      regressions,
-      monotonicityViolation: true,
-      code: 'MONOTONIC_VIOLATION'
-    };
-  }
-
-  return {
-    status: 'pass',
-    ok: true,
-    reason: `all ${comparable} evaluators held or improved (threshold ${threshold})`,
-    threshold,
-    previousCycle: previous.cycle,
-    currentCycle: current.cycle,
-    regressions: [],
-    monotonicityViolation: false,
-    code: 'MONOTONIC_OK'
-  };
-}
+export { DEFAULT_MONOTONIC_THRESHOLD, toScoreRow } from './monotonic-guard-score.js';
+export { checkMonotonicImprovement } from './monotonic-guard-check.js';
 
 /** Local discriminated result for cross-session IO. Callers coalesce
  *  `ok: false` to `null` at the boundary so the public
@@ -188,6 +42,39 @@ function classifyFsError(err: unknown): 'NOT_FOUND' | 'IO_ERROR' {
   const code = (err as { code?: string } | null)?.code;
   if (code === 'ENOENT') return 'NOT_FOUND';
   return 'IO_ERROR';
+}
+
+/** Parse one persisted score row, or null when its shape is unusable. */
+function parseCrossSessionScoreRow(s: unknown): MonotonicScoreRow | null {
+  if (s === null || typeof s !== 'object') return null;
+  const r = s as Record<string, unknown>;
+  if (typeof r['evaluator'] !== 'string') return null;
+  const gate = r['gateAction'];
+  if (gate !== 'pass' && gate !== 'warn' && gate !== 'block') return null;
+  const observedAt =
+    typeof r['observedAt'] === 'string' ? r['observedAt'] : new Date(0).toISOString();
+  const degraded = r['degraded'] === true;
+  return {
+    evaluator: r['evaluator'],
+    score: typeof r['score'] === 'number' ? r['score'] : gateActionToScore(gate, degraded),
+    gateAction: gate,
+    degraded,
+    observedAt
+  };
+}
+
+/** Parse a persisted `cycle-<n>.json` payload into a cycle, or null. */
+function parseCrossSessionCycle(parsed: unknown, fallbackCycle: number): MonotonicCycle | null {
+  if (parsed === null || typeof parsed !== 'object') return null;
+  const obj = parsed as Record<string, unknown>;
+  const cycleNo = typeof obj['cycle'] === 'number' ? obj['cycle'] : fallbackCycle;
+  const scoresRaw = Array.isArray(obj['scores']) ? obj['scores'] : [];
+  const scores: MonotonicScoreRow[] = [];
+  for (const s of scoresRaw) {
+    const row = parseCrossSessionScoreRow(s);
+    if (row !== null) scores.push(row);
+  }
+  return { cycle: cycleNo, scores };
 }
 
 /** Read `.peaks/_sub_agents/<sid>/shared/` cross-session signal — on
@@ -232,32 +119,5 @@ export function loadCrossSessionSignal(projectRoot: string, sid: string): Monoto
     }
   })();
   if (!parse.ok) return null;
-  const parsed = parse.value;
-  if (parsed === null || typeof parsed !== 'object') return null;
-  const obj = parsed as Record<string, unknown>;
-  const cycleNo = typeof obj['cycle'] === 'number' ? obj['cycle'] : best;
-  const scoresRaw = Array.isArray(obj['scores']) ? obj['scores'] : [];
-  const scores: MonotonicScoreRow[] = [];
-  for (const s of scoresRaw) {
-    if (s === null || typeof s !== 'object') continue;
-    const r = s as Record<string, unknown>;
-    if (typeof r['evaluator'] !== 'string') continue;
-    const gate = r['gateAction'];
-    if (gate !== 'pass' && gate !== 'warn' && gate !== 'block') continue;
-    const observedAt =
-      typeof r['observedAt'] === 'string' ? r['observedAt'] : new Date(0).toISOString();
-    const degraded = r['degraded'] === true;
-    scores.push({
-      evaluator: r['evaluator'],
-      score: typeof r['score'] === 'number' ? r['score'] : gateActionToScore(gate, degraded),
-      gateAction: gate,
-      degraded,
-      observedAt
-    });
-  }
-  return { cycle: cycleNo, scores };
-}
-
-function round4(n: number): number {
-  return Math.round(n * 10000) / 10000;
+  return parseCrossSessionCycle(parse.value, best);
 }

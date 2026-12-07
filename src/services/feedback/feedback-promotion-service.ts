@@ -124,14 +124,114 @@ async function generateLayerAArtifact(
  * file across git history); the sidecar is a machine-readable mirror. Both are
  * written; either alone is enough for the scanner.
  */
-export async function promoteFeedback(opts: {
+type PromoteFeedbackOptions = {
   feedbackPath: string;
   layer: PromotionLayer;
   promotedBy: string;
   sessionId: string;
   projectRoot: string;
   dryRun?: boolean;
-}): Promise<FeedbackPromoteEnvelope> {
+};
+
+function buildPromotionEnvelope(
+  parsed: FeedbackMemory,
+  opts: PromoteFeedbackOptions,
+  stub: { snippet: string },
+  required: ReturnType<typeof promotionArtifactChecks>,
+  now: string
+): FeedbackPromoteEnvelope {
+  return {
+    name: parsed.name,
+    feedbackPath: parsed.path,
+    layer: opts.layer,
+    layerDetail: PROMOTION_LAYER_DETAILS.find((l) => l.layer === opts.layer)?.label ?? opts.layer,
+    generatedFiles: [],
+    requiredArtifacts: required.map((check) => check.path),
+    effective: false,
+    snippet: stub.snippet,
+    promotedAt: now,
+    promotedBy: opts.promotedBy
+  };
+}
+
+/**
+ * Embed the promotion comment marker in the memory file body. Returns true when
+ * the file was rewritten (false when it has no frontmatter terminator).
+ */
+function embedPromotionMarker(feedbackPath: string, layer: PromotionLayer): boolean {
+  const raw = readFileSync(feedbackPath, 'utf8');
+  const normalized = raw.replace(/\r\n/g, '\n');
+  const endIndex = normalized.indexOf('\n---\n', 4);
+  if (endIndex < 0) return false;
+  const body = normalized.slice(endIndex + '\n---\n'.length);
+  // If a marker already exists, replace it. Otherwise insert one at the top of
+  // the body.
+  const marker = `<!-- peaks-feedback-promoted: layer=${layer} -->`;
+  const newBody = COMMENT_MARKER_RE.test(body)
+    ? body.replace(COMMENT_MARKER_RE, marker)
+    : `${marker}\n${body}`;
+  const newContent = normalized.slice(0, endIndex + '\n---\n'.length) + newBody;
+  writeFileSync(feedbackPath, newContent, 'utf8');
+  return true;
+}
+
+/** Write the machine-readable sidecar mirror; returns the path written. */
+function writePromotionSidecar(
+  feedbackPath: string,
+  envelope: FeedbackPromoteEnvelope,
+  layer: PromotionLayer
+): string {
+  const sidecarPath = feedbackPath.replace(/\.md$/, '.promotion.json');
+  writeFileSync(
+    sidecarPath,
+    JSON.stringify(
+      {
+        name: envelope.name,
+        layer,
+        layerDetail: envelope.layerDetail,
+        generatedFiles: envelope.generatedFiles,
+        requiredArtifacts: envelope.requiredArtifacts,
+        promotedAt: envelope.promotedAt,
+        promotedBy: envelope.promotedBy
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  return sidecarPath;
+}
+
+/**
+ * Write the envelope under the session's runtime directory for QA auditing,
+ * mutating `generatedFiles`/`effective` exactly as the audit record expects.
+ */
+function writeSessionEnvelope(
+  projectRoot: string,
+  sessionId: string,
+  envelope: FeedbackPromoteEnvelope,
+  required: ReturnType<typeof promotionArtifactChecks>
+): void {
+  const envelopePath = join(
+    projectRoot,
+    '.peaks',
+    '_runtime',
+    sessionId,
+    'rd',
+    `feedback-promote-${envelope.name}.json`
+  );
+  const envelopeDir = dirname(envelopePath);
+  if (!existsSync(envelopeDir)) {
+    mkdirSync(envelopeDir, { recursive: true });
+  }
+  envelope.generatedFiles.push(envelopePath);
+  envelope.effective = missingArtifacts(required, projectRoot).length === 0;
+  writeFileSync(envelopePath, JSON.stringify(envelope, null, 2), 'utf8');
+}
+
+export async function promoteFeedback(
+  opts: PromoteFeedbackOptions
+): Promise<FeedbackPromoteEnvelope> {
   const parsed = parseFeedbackMemory(opts.feedbackPath);
   if (parsed === null) {
     throw new Error(`Not a feedback memory: ${opts.feedbackPath}`);
@@ -152,36 +252,13 @@ export async function promoteFeedback(opts: {
   });
   const now = new Date().toISOString();
   const required = promotionArtifactChecks(parsed.name, opts.layer);
-  const envelope: FeedbackPromoteEnvelope = {
-    name: parsed.name,
-    feedbackPath: parsed.path,
-    layer: opts.layer,
-    layerDetail: PROMOTION_LAYER_DETAILS.find((l) => l.layer === opts.layer)?.label ?? opts.layer,
-    generatedFiles: [],
-    requiredArtifacts: required.map((check) => check.path),
-    effective: false,
-    snippet: stub.snippet,
-    promotedAt: now,
-    promotedBy: opts.promotedBy
-  };
+  const envelope = buildPromotionEnvelope(parsed, opts, stub, required, now);
   if (opts.dryRun === true) {
     envelope.effective = missingArtifacts(required, opts.projectRoot).length === 0;
     return envelope;
   }
   // 1. Embed comment marker in the memory file.
-  const raw = readFileSync(opts.feedbackPath, 'utf8');
-  const normalized = raw.replace(/\r\n/g, '\n');
-  const endIndex = normalized.indexOf('\n---\n', 4);
-  if (endIndex >= 0) {
-    const body = normalized.slice(endIndex + '\n---\n'.length);
-    // If a marker already exists, replace it. Otherwise insert one
-    // at the top of the body.
-    const marker = `<!-- peaks-feedback-promoted: layer=${opts.layer} -->`;
-    const newBody = COMMENT_MARKER_RE.test(body)
-      ? body.replace(COMMENT_MARKER_RE, marker)
-      : `${marker}\n${body}`;
-    const newContent = normalized.slice(0, endIndex + '\n---\n'.length) + newBody;
-    writeFileSync(opts.feedbackPath, newContent, 'utf8');
+  if (embedPromotionMarker(opts.feedbackPath, opts.layer)) {
     envelope.generatedFiles.push(opts.feedbackPath);
   }
   // 2. Layer A: the promotion only means something once the SOP engine can see
@@ -190,40 +267,8 @@ export async function promoteFeedback(opts: {
     envelope.generatedFiles.push(...(await generateLayerAArtifact(parsed, opts.projectRoot)));
   }
   // 3. Sidecar (machine-readable mirror).
-  const sidecarPath = opts.feedbackPath.replace(/\.md$/, '.promotion.json');
-  writeFileSync(
-    sidecarPath,
-    JSON.stringify(
-      {
-        name: parsed.name,
-        layer: opts.layer,
-        layerDetail: envelope.layerDetail,
-        generatedFiles: envelope.generatedFiles,
-        requiredArtifacts: envelope.requiredArtifacts,
-        promotedAt: now,
-        promotedBy: opts.promotedBy
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
-  envelope.generatedFiles.push(sidecarPath);
+  envelope.generatedFiles.push(writePromotionSidecar(opts.feedbackPath, envelope, opts.layer));
   // 4. Envelope under the session's runtime directory.
-  const envelopePath = join(
-    opts.projectRoot,
-    '.peaks',
-    '_runtime',
-    opts.sessionId,
-    'rd',
-    `feedback-promote-${parsed.name}.json`
-  );
-  const envelopeDir = dirname(envelopePath);
-  if (!existsSync(envelopeDir)) {
-    mkdirSync(envelopeDir, { recursive: true });
-  }
-  envelope.generatedFiles.push(envelopePath);
-  envelope.effective = missingArtifacts(required, opts.projectRoot).length === 0;
-  writeFileSync(envelopePath, JSON.stringify(envelope, null, 2), 'utf8');
+  writeSessionEnvelope(opts.projectRoot, opts.sessionId, envelope, required);
   return envelope;
 }

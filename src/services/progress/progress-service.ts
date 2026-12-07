@@ -159,59 +159,56 @@ export function readSubAgentProgress(options: ReadProgressOptions): ReadProgress
  * not pollute the history. Phase transitions append a new step
  * to the history and replace `current`.
  */
-export function writeSubAgentProgress(options: WriteProgressOptions): SubAgentProgress {
-  const existing = readSubAgentProgress({ projectRoot: options.projectRoot });
-  const now = nowIso();
-  const path = progressPath(options.projectRoot);
-
-  if (existing.ok) {
-    const prev = existing.data;
-    // Heartbeat on the same current step: just bump updatedAt, do
-    // NOT add a history entry. The shape of `current` is preserved.
-    if (prev.current.step === options.step && prev.current.phase === options.phase) {
-      const next: SubAgentProgress = {
-        ...prev,
-        updatedAt: now,
-        current: {
-          ...prev.current,
-          updatedAt: now,
-          ...(options.verdict !== undefined ? { verdict: options.verdict } : {}),
-          ...(options.counts !== undefined ? { counts: options.counts } : {})
-        }
-      };
-      ensureParentDir(path);
-      writeFileSync(path, JSON.stringify(next, null, 2) + '\n', 'utf8');
-      return next;
-    }
-    // Real phase / step transition: archive the prior current
-    // into history, install the new current.
-    const archived: SubAgentProgressStep = {
+/** Heartbeat on the same current step: bump updatedAt, no history entry. */
+function heartbeatProgress(
+  prev: SubAgentProgress,
+  now: string,
+  options: WriteProgressOptions
+): SubAgentProgress {
+  return {
+    ...prev,
+    updatedAt: now,
+    current: {
       ...prev.current,
-      updatedAt: now
-    };
-    const next: SubAgentProgress = {
-      ...prev,
       updatedAt: now,
-      current: {
-        startedAt: now,
-        updatedAt: now,
-        step: options.step,
-        phase: options.phase,
-        ...(options.verdict !== undefined ? { verdict: options.verdict } : {}),
-        ...(options.counts !== undefined ? { counts: options.counts } : {})
-      },
-      history: [...prev.history, archived]
-    };
-    ensureParentDir(path);
-    writeFileSync(path, JSON.stringify(next, null, 2) + '\n', 'utf8');
-    return next;
-  }
+      ...(options.verdict !== undefined ? { verdict: options.verdict } : {}),
+      ...(options.counts !== undefined ? { counts: options.counts } : {})
+    }
+  };
+}
 
-  // No prior file: this is the first write. Bootstrap a fresh
-  // progress doc. The sessionId is whatever the binding points
-  // at, so cross-session confusion is impossible.
+/** Real phase / step transition: archive the prior current, install the new. */
+function transitionProgress(
+  prev: SubAgentProgress,
+  now: string,
+  options: WriteProgressOptions
+): SubAgentProgress {
+  const archived: SubAgentProgressStep = {
+    ...prev.current,
+    updatedAt: now
+  };
+  return {
+    ...prev,
+    updatedAt: now,
+    current: {
+      startedAt: now,
+      updatedAt: now,
+      step: options.step,
+      phase: options.phase,
+      ...(options.verdict !== undefined ? { verdict: options.verdict } : {}),
+      ...(options.counts !== undefined ? { counts: options.counts } : {})
+    },
+    history: [...prev.history, archived]
+  };
+}
+
+/**
+ * No prior file: bootstrap a fresh progress doc. The sessionId is whatever the
+ * binding points at, so cross-session confusion is impossible.
+ */
+function bootstrapProgress(options: WriteProgressOptions, now: string): SubAgentProgress {
   const sessionId = getSessionIdCanonical(options.projectRoot) ?? 'unbound';
-  const fresh: SubAgentProgress = {
+  return {
     version: 1,
     sessionId,
     ...(options.outerSessionId !== undefined ? { outerSessionId: options.outerSessionId } : {}),
@@ -229,9 +226,27 @@ export function writeSubAgentProgress(options: WriteProgressOptions): SubAgentPr
     },
     history: []
   };
+}
+
+export function writeSubAgentProgress(options: WriteProgressOptions): SubAgentProgress {
+  const existing = readSubAgentProgress({ projectRoot: options.projectRoot });
+  const now = nowIso();
+  const path = progressPath(options.projectRoot);
+
+  let next: SubAgentProgress;
+  if (existing.ok) {
+    const prev = existing.data;
+    next =
+      prev.current.step === options.step && prev.current.phase === options.phase
+        ? heartbeatProgress(prev, now, options)
+        : transitionProgress(prev, now, options);
+  } else {
+    next = bootstrapProgress(options, now);
+  }
+
   ensureParentDir(path);
-  writeFileSync(path, JSON.stringify(fresh, null, 2) + '\n', 'utf8');
-  return fresh;
+  writeFileSync(path, JSON.stringify(next, null, 2) + '\n', 'utf8');
+  return next;
 }
 
 /**

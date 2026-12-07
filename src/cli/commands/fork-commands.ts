@@ -37,7 +37,14 @@ export function registerForkCommands(program: Command, io: ProgramIO): void {
       'v2.15.0 follow-up G11: manage upstream tag sync for forked projects (hermes-style).'
     );
 
-  // 1. status
+  registerForkStatusCommand(fork, io);
+  registerForkUpstreamCheckCommand(fork, io);
+  registerForkSyncPlanCommand(fork, io);
+  registerForkSyncCommand(fork, io);
+  registerForkSyncVerifyCommand(fork, io);
+}
+
+function registerForkStatusCommand(fork: Command, io: ProgramIO): void {
   addJsonOption(
     fork
       .command('status')
@@ -46,27 +53,10 @@ export function registerForkCommands(program: Command, io: ProgramIO): void {
           'Pure read of `.peaks/fork-state.json`.'
       )
       .option('--project <path>', 'project root (default: cwd)')
-  ).action((opts: { project?: string; json?: boolean }) => {
-    const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-    const state = readForkState(projectRoot);
-    const report = buildForkStatusReport(state);
-    printResult(
-      io,
-      ok(
-        'fork.status',
-        { projectRoot, report: serializeReport(report) },
-        [],
-        [
-          report.driftWarning
-            ? 'Drift exceeds 30 commits — consider `peaks fork upstream-check` to plan a sync.'
-            : 'No sync action recommended at this time.'
-        ]
-      ),
-      opts.json ?? false
-    );
-  });
+  ).action((opts: { project?: string; json?: boolean }) => runForkStatus(io, opts));
+}
 
-  // 2. upstream-check
+function registerForkUpstreamCheckCommand(fork: Command, io: ProgramIO): void {
   addJsonOption(
     fork
       .command('upstream-check')
@@ -77,38 +67,12 @@ export function registerForkCommands(program: Command, io: ProgramIO): void {
       )
       .requiredOption('--tags <list>', 'comma-separated list of available upstream tags')
       .option('--project <path>', 'project root (default: cwd)')
-  ).action((opts: { tags: string; project?: string; json?: boolean }) => {
-    const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-    const availableTags = opts.tags
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-    const state = readForkState(projectRoot);
-    const baselineTag = state.baseline?.basedOn ?? null;
-    const recommended = recommendStableTags(availableTags, baselineTag);
-    printResult(
-      io,
-      ok(
-        'fork.upstream-check',
-        {
-          projectRoot,
-          currentBaseline: baselineTag,
-          totalAvailableTags: availableTags.length,
-          recommendedTags: recommended,
-          nextRecommended: recommended[0] ?? null
-        },
-        [],
-        [
-          recommended.length === 0
-            ? 'No stable tags newer than the current baseline.'
-            : `Recommended next sync target: ${recommended[0]}`
-        ]
-      ),
-      opts.json ?? false
-    );
-  });
+  ).action((opts: { tags: string; project?: string; json?: boolean }) =>
+    runForkUpstreamCheck(io, opts)
+  );
+}
 
-  // 3. sync-plan
+function registerForkSyncPlanCommand(fork: Command, io: ProgramIO): void {
   addJsonOption(
     fork
       .command('sync-plan')
@@ -127,49 +91,11 @@ export function registerForkCommands(program: Command, io: ProgramIO): void {
       patches?: string;
       project?: string;
       json?: boolean;
-    }) => {
-      const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-      const state = readForkState(projectRoot);
-      const syncId = makeSyncId(opts.upstream);
-      const conflicts = opts.conflicts
-        ? opts.conflicts
-            .split(',')
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0)
-        : [];
-      const patches = opts.patches
-        ? opts.patches
-            .split(',')
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0)
-        : [];
-      const record: ForkSyncRecord = {
-        syncId,
-        targetTag: opts.upstream,
-        plannedAt: new Date().toISOString(),
-        predictedConflicts: conflicts,
-        businessPatches: patches,
-        status: 'planned'
-      };
-      const next = appendSyncRecord(state, record);
-      writeForkState(projectRoot, next);
-      printResult(
-        io,
-        ok(
-          'fork.sync-plan',
-          { projectRoot, syncId, record },
-          [],
-          [
-            `Run \`peaks fork sync --sync-id ${syncId}\` to mark execution start.`,
-            `Run \`peaks fork sync-verify --sync-id ${syncId} --status verified\` after the sync completes.`
-          ]
-        ),
-        opts.json ?? false
-      );
-    }
+    }) => runForkSyncPlan(io, opts)
   );
+}
 
-  // 4. sync (mark execution)
+function registerForkSyncCommand(fork: Command, io: ProgramIO): void {
   addJsonOption(
     fork
       .command('sync')
@@ -180,42 +106,139 @@ export function registerForkCommands(program: Command, io: ProgramIO): void {
       )
       .requiredOption('--sync-id <id>', 'sync plan id from `peaks fork sync-plan`')
       .option('--project <path>', 'project root (default: cwd)')
-  ).action((opts: { syncId: string; project?: string; json?: boolean }) => {
-    const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
-    const state = readForkState(projectRoot);
-    const target = state.history.find((r) => r.syncId === opts.syncId);
-    if (!target) {
-      printResult(
-        io,
-        fail(
-          'fork.sync',
-          'NOT_FOUND',
-          `sync id "${opts.syncId}" not found in fork-state.json`,
-          { projectRoot },
-          ['Run `peaks fork sync-plan` first to generate a plan.']
-        ),
-        opts.json ?? false
-      );
-      return;
-    }
-    const next = updateSyncRecordStatus(state, opts.syncId, 'in-progress');
-    writeForkState(projectRoot, next);
+  ).action((opts: { syncId: string; project?: string; json?: boolean }) => runForkSync(io, opts));
+}
+
+function runForkStatus(io: ProgramIO, opts: { project?: string; json?: boolean }): void {
+  const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const state = readForkState(projectRoot);
+  const report = buildForkStatusReport(state);
+  printResult(
+    io,
+    ok(
+      'fork.status',
+      { projectRoot, report: serializeReport(report) },
+      [],
+      [
+        report.driftWarning
+          ? 'Drift exceeds 30 commits — consider `peaks fork upstream-check` to plan a sync.'
+          : 'No sync action recommended at this time.'
+      ]
+    ),
+    opts.json ?? false
+  );
+}
+
+function runForkUpstreamCheck(
+  io: ProgramIO,
+  opts: { tags: string; project?: string; json?: boolean }
+): void {
+  const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const availableTags = opts.tags
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  const state = readForkState(projectRoot);
+  const baselineTag = state.baseline?.basedOn ?? null;
+  const recommended = recommendStableTags(availableTags, baselineTag);
+  printResult(
+    io,
+    ok(
+      'fork.upstream-check',
+      {
+        projectRoot,
+        currentBaseline: baselineTag,
+        totalAvailableTags: availableTags.length,
+        recommendedTags: recommended,
+        nextRecommended: recommended[0] ?? null
+      },
+      [],
+      [
+        recommended.length === 0
+          ? 'No stable tags newer than the current baseline.'
+          : `Recommended next sync target: ${recommended[0]}`
+      ]
+    ),
+    opts.json ?? false
+  );
+}
+
+function parseForkList(raw: string | undefined): string[] {
+  return raw
+    ? raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0)
+    : [];
+}
+
+function runForkSyncPlan(
+  io: ProgramIO,
+  opts: { upstream: string; conflicts?: string; patches?: string; project?: string; json?: boolean }
+): void {
+  const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const state = readForkState(projectRoot);
+  const syncId = makeSyncId(opts.upstream);
+  const record: ForkSyncRecord = {
+    syncId,
+    targetTag: opts.upstream,
+    plannedAt: new Date().toISOString(),
+    predictedConflicts: parseForkList(opts.conflicts),
+    businessPatches: parseForkList(opts.patches),
+    status: 'planned'
+  };
+  const next = appendSyncRecord(state, record);
+  writeForkState(projectRoot, next);
+  printResult(
+    io,
+    ok(
+      'fork.sync-plan',
+      { projectRoot, syncId, record },
+      [],
+      [
+        `Run \`peaks fork sync --sync-id ${syncId}\` to mark execution start.`,
+        `Run \`peaks fork sync-verify --sync-id ${syncId} --status verified\` after the sync completes.`
+      ]
+    ),
+    opts.json ?? false
+  );
+}
+
+function runForkSync(
+  io: ProgramIO,
+  opts: { syncId: string; project?: string; json?: boolean }
+): void {
+  const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const state = readForkState(projectRoot);
+  const target = state.history.find((r) => r.syncId === opts.syncId);
+  if (!target) {
     printResult(
       io,
-      ok(
+      fail(
         'fork.sync',
-        { projectRoot, syncId: opts.syncId, status: 'in-progress', targetTag: target.targetTag },
-        [],
-        [
-          'Now run the actual git fetch + merge, then call `peaks fork sync-verify` to record the result.'
-        ]
+        'NOT_FOUND',
+        `sync id "${opts.syncId}" not found in fork-state.json`,
+        { projectRoot },
+        ['Run `peaks fork sync-plan` first to generate a plan.']
       ),
       opts.json ?? false
     );
-  });
-
-  // 5. sync-verify
-  registerForkSyncVerifyCommand(fork, io);
+    return;
+  }
+  const next = updateSyncRecordStatus(state, opts.syncId, 'in-progress');
+  writeForkState(projectRoot, next);
+  printResult(
+    io,
+    ok(
+      'fork.sync',
+      { projectRoot, syncId: opts.syncId, status: 'in-progress', targetTag: target.targetTag },
+      [],
+      [
+        'Now run the actual git fetch + merge, then call `peaks fork sync-verify` to record the result.'
+      ]
+    ),
+    opts.json ?? false
+  );
 }
 
 function serializeReport(r: ReturnType<typeof buildForkStatusReport>): {

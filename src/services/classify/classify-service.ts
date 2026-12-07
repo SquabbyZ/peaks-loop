@@ -29,7 +29,6 @@
 import {
   TASK_LEVELS,
   TASK_LEVEL_GATE_SETS,
-  TASK_LEVEL_ORDER,
   type ClassifyAuditEntry,
   type ClassifyResult,
   type ClassifySignals,
@@ -106,7 +105,6 @@ function detectLevel(
 
 function applyConservatism(level: TaskLevel, conservatism: ClassifyConservatism): TaskLevel {
   if (conservatism === 'default') return level;
-  const order = TASK_LEVEL_ORDER[level];
   const index = TASK_LEVELS.indexOf(level);
   if (conservatism === 'strict') {
     const next = Math.min(index + 1, TASK_LEVELS.length - 1);

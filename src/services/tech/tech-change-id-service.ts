@@ -83,20 +83,12 @@ export function validateTechChangeId(id: string): Result<{ changeId: string }, C
  *
  * Pure path math — does not touch the filesystem.
  */
-export function planTechArtifactPath(input: {
-  changeId: string;
-  workspaceRoot: string;
-  requestId: string;
-}): Result<TechChangeArtifacts, BoundaryError> {
-  const taskGraphResult = planArtifactPath({
-    changeId: input.changeId,
-    workspaceRoot: input.workspaceRoot,
-    role: 'architecture',
-    requestId: input.requestId,
-    template: `${TECH_ARCHITECTURE_ROOT}/tech-task-graph.json`
-  });
-  if (!taskGraphResult.ok) return taskGraphResult;
+type TechChangeIdInput = { changeId: string; workspaceRoot: string; requestId: string };
 
+/** Plan every wave manifest path in order. */
+function planWaveManifests(
+  input: TechChangeIdInput
+): Result<TechArtifactPathResult[], BoundaryError> {
   const waveManifestResults: TechArtifactPathResult[] = [];
   for (let index = 0; index < TECH_CHANGE_ID_WAVES.length; index += 1) {
     const wave = TECH_CHANGE_ID_WAVES[index];
@@ -110,6 +102,23 @@ export function planTechArtifactPath(input: {
     if (!waveResult.ok) return waveResult;
     waveManifestResults.push(waveResult.value);
   }
+  return { ok: true, value: waveManifestResults };
+}
+
+export function planTechArtifactPath(
+  input: TechChangeIdInput
+): Result<TechChangeArtifacts, BoundaryError> {
+  const taskGraphResult = planArtifactPath({
+    changeId: input.changeId,
+    workspaceRoot: input.workspaceRoot,
+    role: 'architecture',
+    requestId: input.requestId,
+    template: `${TECH_ARCHITECTURE_ROOT}/tech-task-graph.json`
+  });
+  if (!taskGraphResult.ok) return taskGraphResult;
+
+  const waveManifestResults = planWaveManifests(input);
+  if (!waveManifestResults.ok) return waveManifestResults;
 
   const reviewChecklistResult = planArtifactPath({
     changeId: input.changeId,
@@ -133,7 +142,7 @@ export function planTechArtifactPath(input: {
     ok: true,
     value: {
       taskGraph: taskGraphResult.value,
-      waveManifests: waveManifestResults,
+      waveManifests: waveManifestResults.value,
       reviewChecklist: reviewChecklistResult.value,
       approvalTemplate: approvalTemplateResult.value
     }

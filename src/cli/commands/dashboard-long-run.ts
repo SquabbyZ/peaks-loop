@@ -17,6 +17,8 @@ const WINDOW_CAP_MS = WINDOW_CAP_HOURS * MS_PER_HOUR;
 
 type ParseResult = { ok: true; ms: number } | { ok: false; error: string };
 
+type LongRunOptions = { since?: string; project?: string; sessionId?: string; json?: boolean };
+
 function parseSince(raw: string | undefined): ParseResult {
   if (!raw) return { ok: false, error: '--since is required (e.g. 24h, 8h, 30m)' };
   const match = SINCE_PATTERN.exec(raw);
@@ -90,98 +92,124 @@ export function registerDashboardLongRunCommand(dashboard: Command, io: ProgramI
     .option('--project <path>', 'project root (defaults to current directory)')
     .option('--session-id <sessionId>', 'explicit session id')
     .option('--json', 'emit machine-readable JSON')
-    .action(
-      async (options: { since?: string; project?: string; sessionId?: string; json?: boolean }) => {
-        const projectRoot = resolveCanonicalProjectRoot(options.project ?? process.cwd());
-        const parsed = parseSince(options.since);
-        if (!parsed.ok) {
-          io.stdout(
-            (options.json === true
-              ? JSON.stringify({ ok: false, code: 'INVALID_SINCE', message: parsed.error })
-              : `${parsed.error}\n`) + '\n'
-          );
-          process.exitCode = 1;
-          return;
-        }
-        const sid =
-          options.sessionId ??
-          (await (async () => {
-            const { getSessionIdCanonical } =
-              await import('../../services/session/session-manager.js');
-            return getSessionIdCanonical(projectRoot);
-          })());
-        if (!sid) {
-          io.stdout(
-            options.json === true
-              ? JSON.stringify({
-                  ok: false,
-                  code: 'NO_ACTIVE_SESSION',
-                  message: 'no --session-id and no canonical binding'
-                })
-              : 'NO_ACTIVE_SESSION: no --session-id and no canonical binding\n'
-          );
-          process.exitCode = 1;
-          return;
-        }
-        const boundary = boundaryLabel(options.since ?? '');
-        try {
-          const snapshot = read24hState(projectRoot, sid);
-          const sliceCount = readSlices(projectRoot, sid);
-          const checkpointAgeMs = readLastCheckpointAgeMs(snapshot);
-          const checkpointFrequency =
-            snapshot.checkpoints > 0 && snapshot.enteredAt
-              ? Math.max(
-                  1,
-                  Math.round(
-                    (Date.now() - Date.parse(snapshot.enteredAt)) /
-                      snapshot.checkpoints /
-                      MS_PER_MINUTE
-                  )
-                )
-              : null;
-          const indicators = {
-            dispatchCount: sliceCount,
-            autoCompactCount: snapshot.autoCompactCount,
-            monotonicTriggerCount: snapshot.monotonicGuards,
-            subAgentFailureCount: Object.values(snapshot.attempts).reduce((a, b) => a + b, 0),
-            checkpointFrequency
-          };
-          const payload = {
-            ok: true,
-            data: {
-              sessionId: sid,
-              since: options.since ?? null,
-              sinceMs: parsed.ms,
-              sinceCapped: parsed.ms === WINDOW_CAP_MS && boundary.key === 'cap',
-              boundary: boundary.key,
-              snapshot: {
-                state: snapshot.state,
-                enteredAt: snapshot.enteredAt,
-                lastCheckpointAt: snapshot.lastCheckpointAt
-              },
-              indicators,
-              checkpointAgeMs
-            }
-          };
-          io.stdout(
-            (options.json === true
-              ? JSON.stringify(payload)
-              : JSON.stringify(payload.data, null, 2)) + '\n'
-          );
-        } catch (error) {
-          io.stdout(
-            (options.json === true
-              ? JSON.stringify({
-                  ok: false,
-                  code: 'LONG_RUN_READ_FAILED',
-                  message: getErrorMessage(error)
-                })
-              : `LONG_RUN_READ_FAILED: ${getErrorMessage(error)}\n`) + '\n'
-          );
-          process.exitCode = 1;
-        }
-      }
+    .action((options: LongRunOptions) => runDashboardLongRun(io, options));
+}
+
+async function runDashboardLongRun(io: ProgramIO, options: LongRunOptions): Promise<void> {
+  const projectRoot = resolveCanonicalProjectRoot(options.project ?? process.cwd());
+  const parsed = parseSince(options.since);
+  if (!parsed.ok) {
+    emitSinceError(io, options, parsed.error);
+    return;
+  }
+  const sid = await resolveLongRunSession(io, options, projectRoot);
+  if (sid === null) return;
+  const boundary = boundaryLabel(options.since ?? '');
+  try {
+    const payload = buildLongRunPayload(projectRoot, sid, parsed, boundary, options);
+    io.stdout(
+      (options.json === true ? JSON.stringify(payload) : JSON.stringify(payload.data, null, 2)) +
+        '\n'
     );
+  } catch (error) {
+    emitLongRunFailure(io, options, getErrorMessage(error));
+  }
+}
+
+async function resolveLongRunSession(
+  io: ProgramIO,
+  options: LongRunOptions,
+  projectRoot: string
+): Promise<string | null> {
+  let sid: string | null = options.sessionId ?? null;
+  if (!sid) {
+    const { getSessionIdCanonical } = await import('../../services/session/session-manager.js');
+    sid = getSessionIdCanonical(projectRoot);
+  }
+  if (!sid) {
+    emitLongRunFailure(
+      io,
+      options,
+      'no --session-id and no canonical binding',
+      'NO_ACTIVE_SESSION',
+      false
+    );
+    return null;
+  }
+  return sid;
+}
+
+function computeLongRunIndicators(
+  snapshot: ReturnType<typeof read24hState>,
+  sliceCount: number
+): Record<string, unknown> {
+  const checkpointFrequency =
+    snapshot.checkpoints > 0 && snapshot.enteredAt
+      ? Math.max(
+          1,
+          Math.round(
+            (Date.now() - Date.parse(snapshot.enteredAt)) / snapshot.checkpoints / MS_PER_MINUTE
+          )
+        )
+      : null;
+  return {
+    dispatchCount: sliceCount,
+    autoCompactCount: snapshot.autoCompactCount,
+    monotonicTriggerCount: snapshot.monotonicGuards,
+    subAgentFailureCount: Object.values(snapshot.attempts).reduce((a, b) => a + b, 0),
+    checkpointFrequency
+  };
+}
+
+function buildLongRunPayload(
+  projectRoot: string,
+  sid: string,
+  parsed: Extract<ParseResult, { ok: true }>,
+  boundary: Boundary,
+  options: LongRunOptions
+): { ok: true; data: Record<string, unknown> } {
+  const snapshot = read24hState(projectRoot, sid);
+  const sliceCount = readSlices(projectRoot, sid);
+  const checkpointAgeMs = readLastCheckpointAgeMs(snapshot);
+  return {
+    ok: true,
+    data: {
+      sessionId: sid,
+      since: options.since ?? null,
+      sinceMs: parsed.ms,
+      sinceCapped: parsed.ms === WINDOW_CAP_MS && boundary.key === 'cap',
+      boundary: boundary.key,
+      snapshot: {
+        state: snapshot.state,
+        enteredAt: snapshot.enteredAt,
+        lastCheckpointAt: snapshot.lastCheckpointAt
+      },
+      indicators: computeLongRunIndicators(snapshot, sliceCount),
+      checkpointAgeMs
+    }
+  };
+}
+
+function emitSinceError(io: ProgramIO, options: LongRunOptions, message: string): void {
+  io.stdout(
+    (options.json === true
+      ? JSON.stringify({ ok: false, code: 'INVALID_SINCE', message })
+      : `${message}\n`) + '\n'
+  );
+  process.exitCode = 1;
+}
+
+function emitLongRunFailure(
+  io: ProgramIO,
+  options: LongRunOptions,
+  message: string,
+  code = 'LONG_RUN_READ_FAILED',
+  trailingNewline = true
+): void {
+  const body =
+    options.json === true ? JSON.stringify({ ok: false, code, message }) : `${code}: ${message}\n`;
+  io.stdout(trailingNewline ? body + '\n' : body);
+  process.exitCode = 1;
 }
 
 export const DASHBOARD_LONG_RUN_CONSTANTS = { WINDOW_CAP_HOURS, WINDOW_CAP_MS } as const;

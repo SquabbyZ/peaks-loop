@@ -40,9 +40,9 @@ export interface MigrateOpts {
 const SKIP_DIRS = ['.peaks/memory', '.peaks/skills/.system/bees'] as const;
 const TARGET_ROOT = '.peaks/_runtime';
 
-const KEY_VALUE_PATTERN = (from: string, to: string): RegExp =>
+const KEY_VALUE_PATTERN = (from: string): RegExp =>
   new RegExp(`"skill"\\s*:\\s*"${escapeRe(from)}"`, 'g');
-const STRING_PATTERN = (from: string, to: string): RegExp => new RegExp(`/${escapeRe(from)}`, 'g');
+const STRING_PATTERN = (from: string): RegExp => new RegExp(`/${escapeRe(from)}`, 'g');
 
 /**
  * Escape regex metachars so an aggressive `--from` value (e.g.
@@ -83,6 +83,92 @@ export function walkRuntimeFiles(root: string): string[] {
   return out;
 }
 
+/** Read a runtime file, surfacing read/parse failures into `result`.
+ *  Returns null when the file cannot be processed. */
+function readRunnableFile(file: string, result: MigrateResult): string | null {
+  let original: string;
+  try {
+    original = readFileSync(file, 'utf-8');
+  } catch (e) {
+    // Unreadable file: surface the error and keep going (other
+    // files may be fine). `ok` flips to false; reporting stops
+    // hiding the failure from the operator.
+    result.errors.push(`${file}: read failed: ${(e as Error).message}`);
+    result.ok = false;
+    return null;
+  }
+
+  // Pin the broken-JSON test: any .json runtime file that fails
+  // to parse MUST be surfaced as an error, EVEN when it does not
+  // contain the from-name (the operator still needs to know the
+  // file is unparseable so they can fix it before re-running).
+  // Per Karpathy §4 honesty, silent skip is the worst kind of
+  // fake-green.
+  if (file.endsWith('.json')) {
+    try {
+      JSON.parse(original);
+    } catch (e) {
+      result.errors.push(`${file}: invalid JSON: ${(e as Error).message}`);
+      result.ok = false;
+      return null;
+    }
+  }
+  return original;
+}
+
+/** Apply the two rewrite patterns to one file's content, bumping the
+ *  replacement counters on `result`. */
+function rewriteSkillNames(original: string, opts: MigrateOpts, result: MigrateResult): string {
+  let mutated = original;
+
+  const kvPattern = KEY_VALUE_PATTERN(opts.from);
+  const kvMatches = mutated.match(kvPattern);
+  if (kvMatches) {
+    mutated = mutated.replace(kvPattern, `"skill": "${opts.to}"`);
+    result.keyValueReplacements += kvMatches.length;
+  }
+
+  const strPattern = STRING_PATTERN(opts.from);
+  const strMatches = mutated.match(strPattern);
+  if (strMatches) {
+    mutated = mutated.replace(strPattern, `/${opts.to}`);
+    result.stringReplacements += strMatches.length;
+  }
+
+  return mutated;
+}
+
+/** Write the mutated content when apply is on and the content changed. */
+function persistMutation(
+  file: string,
+  original: string,
+  mutated: string,
+  apply: boolean,
+  result: MigrateResult
+): void {
+  if (mutated === original) return;
+  if (!apply) return;
+
+  try {
+    if (file.endsWith('.json')) {
+      // Validate the post-edit JSON before touching the disk —
+      // catches accidents (e.g., stray quotes in the renamed
+      // from/to values) without leaving a corrupted runtime file
+      // behind.
+      JSON.parse(mutated);
+    }
+    writeFileSync(file, mutated, 'utf-8');
+    result.modifiedFiles += 1;
+  } catch (e) {
+    result.errors.push(`${file}: ${(e as Error).message}`);
+    result.ok = false;
+  }
+  // Dry-run path intentionally does not bump `modifiedFiles` —
+  // pin: `expect(result.modifiedFiles).toBe(0)` in the dry-run
+  // test. The would-be count lives implicitly in the *Replacement
+  // counters, which both dry-run and apply share.
+}
+
 export function migrateSkillName(opts: MigrateOpts): MigrateResult {
   const runtimeRoot = join(opts.projectRoot, TARGET_ROOT);
   const files = walkRuntimeFiles(runtimeRoot);
@@ -99,72 +185,11 @@ export function migrateSkillName(opts: MigrateOpts): MigrateResult {
   for (const file of files) {
     if (shouldSkip(opts.projectRoot, file)) continue;
 
-    let original: string;
-    try {
-      original = readFileSync(file, 'utf-8');
-    } catch (e) {
-      // Unreadable file: surface the error and keep going (other
-      // files may be fine). `ok` flips to false; reporting stops
-      // hiding the failure from the operator.
-      result.errors.push(`${file}: read failed: ${(e as Error).message}`);
-      result.ok = false;
-      continue;
-    }
+    const original = readRunnableFile(file, result);
+    if (original === null) continue;
 
-    // Pin the broken-JSON test: any .json runtime file that fails
-    // to parse MUST be surfaced as an error, EVEN when it does not
-    // contain the from-name (the operator still needs to know the
-    // file is unparseable so they can fix it before re-running).
-    // Per Karpathy §4 honesty, silent skip is the worst kind of
-    // fake-green.
-    if (file.endsWith('.json')) {
-      try {
-        JSON.parse(original);
-      } catch (e) {
-        result.errors.push(`${file}: invalid JSON: ${(e as Error).message}`);
-        result.ok = false;
-        continue;
-      }
-    }
-
-    let mutated = original;
-
-    const kvPattern = KEY_VALUE_PATTERN(opts.from, opts.to);
-    const kvMatches = mutated.match(kvPattern);
-    if (kvMatches) {
-      mutated = mutated.replace(kvPattern, `"skill": "${opts.to}"`);
-      result.keyValueReplacements += kvMatches.length;
-    }
-
-    const strPattern = STRING_PATTERN(opts.from, opts.to);
-    const strMatches = mutated.match(strPattern);
-    if (strMatches) {
-      mutated = mutated.replace(strPattern, `/${opts.to}`);
-      result.stringReplacements += strMatches.length;
-    }
-
-    if (mutated === original) continue;
-
-    if (opts.apply) {
-      try {
-        if (file.endsWith('.json')) {
-          // Validate the post-edit JSON before touching the disk —
-          // catches accidents (e.g., stray quotes in the renamed
-          // from/to values) without leaving a corrupted runtime file
-          // behind.
-          JSON.parse(mutated);
-        }
-        writeFileSync(file, mutated, 'utf-8');
-        result.modifiedFiles += 1;
-      } catch (e) {
-        result.errors.push(`${file}: ${(e as Error).message}`);
-        result.ok = false;
-      }
-    }
-    // Dry-run path intentionally does not bump `modifiedFiles` —
-    // pin: `expect(result.modifiedFiles).toBe(0)` in the dry-run
-    // test. The would-be count lives implicitly in the *Replacement
-    // counters, which both dry-run and apply share.
+    const mutated = rewriteSkillNames(original, opts, result);
+    persistMutation(file, original, mutated, opts.apply, result);
   }
 
   return result;

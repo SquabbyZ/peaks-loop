@@ -43,15 +43,10 @@ import { defaultCodegraphProcessRunner } from './codegraph-process-runner.js';
 import { dropSqliteBackendAdvice, isBackendRuleLine } from './codegraph-backend-advice.js';
 import { repairCodegraphExcludeFromProject } from './codegraph-exclude-repair.js';
 import {
-  CODEGRAPH_STRUCTURE_MAX_DIRS,
-  CODEGRAPH_STRUCTURE_MAX_ROOT_FILES,
-  normalizeCodegraphPath,
   parseFilesPayload,
-  type CodegraphPreflightResult,
-  type CodegraphStructureFileEntry,
-  type CodegraphStructureRenderOptions,
-  type CodegraphStructureSummary
+  type CodegraphPreflightResult
 } from './codegraph-preflight-structure.js';
+import { renderCodegraphStructureBlock } from './codegraph-preflight-render.js';
 
 export {
   CODEGRAPH_STRUCTURE_MAX_DIRS,
@@ -63,71 +58,7 @@ export type {
   CodegraphStructureRenderOptions,
   CodegraphStructureSummary
 } from './codegraph-preflight-structure.js';
-
-/**
- * Pure renderer: turn the codegraph `files --json` payload into a bounded
- * `## Codegraph structure` block. Files are aggregated into a directory
- * histogram (immediate parent dir; bare root files bucket separately),
- * sorted by file count descending then name ascending, and capped at
- * `maxDirs` rows / `maxRootFiles` root entries. Exported separately so the
- * bounded-output contract is unit-testable without a filesystem.
- */
-export function renderCodegraphStructureBlock(
-  files: readonly CodegraphStructureFileEntry[],
-  options: CodegraphStructureRenderOptions = {}
-): CodegraphStructureSummary {
-  const maxDirs = options.maxDirs ?? CODEGRAPH_STRUCTURE_MAX_DIRS;
-  const maxRootFiles = options.maxRootFiles ?? CODEGRAPH_STRUCTURE_MAX_ROOT_FILES;
-  const dirCounts = new Map<string, number>();
-  const rootFiles: string[] = [];
-  let total = 0;
-
-  for (const file of files) {
-    const raw = normalizeCodegraphPath(file.path).replace(/\\/g, '/');
-    if (raw.length === 0) continue;
-    total += 1;
-    const slash = raw.lastIndexOf('/');
-    if (slash === -1) {
-      rootFiles.push(raw);
-      continue;
-    }
-    const dir = raw.slice(0, slash);
-    dirCounts.set(dir, (dirCounts.get(dir) ?? 0) + 1);
-  }
-
-  const sortedDirs = [...dirCounts.entries()].sort(
-    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
-  );
-  const shownDirs = sortedDirs.slice(0, maxDirs);
-  const truncatedDirs = sortedDirs.length > maxDirs;
-
-  const sortedRoot = [...rootFiles].sort((a, b) => a.localeCompare(b));
-  const shownRoot = sortedRoot.slice(0, maxRootFiles);
-  const truncatedRoot = sortedRoot.length > maxRootFiles;
-
-  const lines: string[] = ['## Codegraph structure', ''];
-  lines.push(
-    total === 0
-      ? 'No files are indexed yet. Run `peaks codegraph index` before dispatching planning work for symbol-accurate structure.'
-      : `${total} file${total === 1 ? '' : 's'} indexed in the codegraph index:`
-  );
-  for (const [dir, count] of shownDirs) {
-    lines.push(`- \`${dir}/\` — ${count} file${count === 1 ? '' : 's'}`);
-  }
-  if (truncatedDirs) {
-    lines.push(
-      `- … and ${sortedDirs.length - maxDirs} more director${sortedDirs.length - maxDirs === 1 ? 'y' : 'ies'}`
-    );
-  }
-  if (sortedRoot.length > 0) {
-    lines.push(
-      `- (root) — ${shownRoot.map((f) => `\`${f}\``).join(', ')}${truncatedRoot ? ' …' : ''}`
-    );
-  }
-
-  const block = lines.join('\n').replace(/\s+$/, '') + '\n\n';
-  return { block, total, truncated: truncatedDirs || truncatedRoot };
-}
+export { renderCodegraphStructureBlock } from './codegraph-preflight-render.js';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

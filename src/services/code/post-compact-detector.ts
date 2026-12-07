@@ -25,7 +25,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { getSkillPresence, type SkillPresenceMode } from '../skills/skill-presence-service.js';
+import { getSkillPresence } from '../skills/skill-presence-service.js';
 import { tryGetSessionDir } from '../session/getSessionDir.js';
 import { isExpectedFsMiss } from '../../shared/fs-utils.js';
 
@@ -38,53 +38,23 @@ import {
   isToday,
   safeReadCheckpoint
 } from './post-compact-checkpoint.js';
-import { isCodeMode, type CodeMode } from './mode-gate.js';
+import type {
+  DetectPostCompactResumeOptions,
+  PostCompactResumeProbe
+} from './post-compact-detector-types.js';
+import {
+  activeSkillRefusal,
+  buildSuccessProbe,
+  noModeRefusal,
+  resolveMode
+} from './post-compact-detector-probe.js';
 
-export type PostCompactResumeReason =
-  | 'post-compact-match'
-  | 'sid-unbound'
-  | 'runtime-dir-missing'
-  | 'no-checkpoint-today'
-  | 'no-mode-field'
-  | 'stale-checkpoint'
-  | 'multiple-checkpoints-ambiguous'
-  | 'active-skill-mismatch'
-  | 'checkpoint-read-failed';
-
-export const POST_COMPACT_RESUME_REASONS: readonly PostCompactResumeReason[] = [
-  'post-compact-match',
-  'sid-unbound',
-  'runtime-dir-missing',
-  'no-checkpoint-today',
-  'no-mode-field',
-  'stale-checkpoint',
-  'multiple-checkpoints-ambiguous',
-  'active-skill-mismatch',
-  'checkpoint-read-failed'
-] as const;
-
-export interface PostCompactResumeProbe {
-  readonly shouldAutoResume: boolean;
-  readonly reason: PostCompactResumeReason;
-  readonly mode?: CodeMode;
-  readonly checkpointPath?: string;
-  readonly checkpointMtime?: string;
-  readonly task?: string;
-  readonly openQuestions?: readonly string[];
-  readonly recentDecisions?: readonly string[];
-  readonly warnings: readonly string[];
-}
-
-export interface DetectPostCompactResumeOptions {
-  readonly sessionId: string;
-  readonly projectRoot: string;
-  /** Injectable clock for deterministic tests; defaults to `new Date()`. */
-  readonly now?: (() => Date) | undefined;
-  /** Override the active-skill check (test seam; defaults to read presence). */
-  readonly activeSkill?: string | undefined;
-  /** Override mode read from presence (test seam). */
-  readonly presenceModeOverride?: SkillPresenceMode | undefined;
-}
+export type {
+  DetectPostCompactResumeOptions,
+  PostCompactResumeProbe,
+  PostCompactResumeReason
+} from './post-compact-detector-types.js';
+export { POST_COMPACT_RESUME_REASONS } from './post-compact-detector-types.js';
 
 function readLatestTodayCheckpoint(
   runtimeDir: string,
@@ -135,6 +105,48 @@ function readLatestTodayCheckpoint(
  * after anchoring. Pure-ish: only filesystem reads of the checkpoint
  * dir; no LLM calls.
  */
+/**
+ * The session runtime dir, or `null` when the id cannot name one or the
+ * directory does not exist — the same answer `existsSync` gives for an absent
+ * directory. The TOTAL entry: this probe reports its own misses as reasons.
+ */
+function resolveRuntimeDir(opts: DetectPostCompactResumeOptions): string | null {
+  const sessionDir = tryGetSessionDir(opts.projectRoot, opts.sessionId);
+  if (!sessionDir.ok) return null;
+  return existsSync(sessionDir.dir) ? sessionDir.dir : null;
+}
+
+/** Today's checkpoint, or the refusal probe when none / several exist. */
+function locateCheckpoint(
+  runtimeDir: string,
+  now: Date,
+  warnings: string[]
+):
+  | { readonly ok: true; readonly file: CheckpointFile }
+  | {
+      readonly ok: false;
+      readonly probe: PostCompactResumeProbe;
+    } {
+  const probe = readLatestTodayCheckpoint(runtimeDir, now);
+  if (probe.found === 'multiple') {
+    return {
+      ok: false,
+      probe: {
+        shouldAutoResume: false,
+        reason: 'multiple-checkpoints-ambiguous',
+        warnings: [`${probe.files.length} sessions have today's checkpoint; ambiguous`]
+      }
+    };
+  }
+  if (probe.found === 'none') {
+    return {
+      ok: false,
+      probe: { shouldAutoResume: false, reason: 'no-checkpoint-today', warnings }
+    };
+  }
+  return { ok: true, file: probe.file };
+}
+
 export async function detectPostCompactResume(
   opts: DetectPostCompactResumeOptions
 ): Promise<PostCompactResumeProbe> {
@@ -145,98 +157,32 @@ export async function detectPostCompactResume(
     return { shouldAutoResume: false, reason: 'sid-unbound', warnings };
   }
 
-  // The TOTAL entry: this probe reports its own misses as reasons, and an id
-  // that cannot name a session dir has no directory to probe — the same
-  // answer `existsSync` gives for a directory that is not there.
-  const sessionDir = tryGetSessionDir(opts.projectRoot, opts.sessionId);
-  if (!sessionDir.ok) {
-    return { shouldAutoResume: false, reason: 'runtime-dir-missing', warnings };
-  }
-  const runtimeDir = sessionDir.dir;
-  if (!existsSync(runtimeDir)) {
+  const runtimeDir = resolveRuntimeDir(opts);
+  if (runtimeDir === null) {
     return { shouldAutoResume: false, reason: 'runtime-dir-missing', warnings };
   }
 
-  const probe = readLatestTodayCheckpoint(runtimeDir, now());
-  if (probe.found === 'multiple') {
-    return {
-      shouldAutoResume: false,
-      reason: 'multiple-checkpoints-ambiguous',
-      warnings: [`${probe.files.length} sessions have today's checkpoint; ambiguous`]
-    };
-  }
-  if (probe.found === 'none') {
-    return { shouldAutoResume: false, reason: 'no-checkpoint-today', warnings };
-  }
-
-  const file = probe.file;
+  const located = locateCheckpoint(runtimeDir, now(), warnings);
+  if (!located.ok) return located.probe;
+  const file = located.file;
   const checkpointMode = file.content.mode;
   if (checkpointMode === undefined) {
-    return {
-      shouldAutoResume: false,
-      reason: 'no-mode-field',
-      checkpointPath: file.path,
-      checkpointMtime: file.mtime.toISOString(),
-      warnings
-    };
+    return noModeRefusal(file, warnings);
   }
 
   // Active skill check (D7.a.4). Defaults to reading from skill presence.
   const expectedActiveSkill = 'peaks-code';
   const observedActiveSkill = opts.activeSkill ?? readActiveSkillName(opts.projectRoot);
   if (observedActiveSkill !== expectedActiveSkill) {
-    return {
-      shouldAutoResume: false,
-      reason: 'active-skill-mismatch',
-      checkpointPath: file.path,
-      checkpointMtime: file.mtime.toISOString(),
-      warnings: [`active skill "${observedActiveSkill ?? 'unset'}" is not peaks-code`]
-    };
+    return activeSkillRefusal(file, observedActiveSkill);
   }
 
-  // Mode: prefer the checkpoint's mode; fall back to the presence override
-  // (test seam) or to a fresh skill-presence read.
-  let mode: CodeMode | undefined;
-  if (isCodeMode(checkpointMode)) {
-    mode = checkpointMode;
-  } else if (opts.presenceModeOverride !== undefined) {
-    mode = opts.presenceModeOverride;
-  } else {
-    try {
-      const presence = getSkillPresence(opts.projectRoot);
-      const presenceMode = presence?.mode;
-      if (presenceMode !== undefined && isCodeMode(presenceMode)) {
-        mode = presenceMode;
-      }
-    } catch (err) {
-      warnings.push(`presence read failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
+  const mode = resolveMode(opts, checkpointMode, warnings);
   if (mode === undefined) {
-    return {
-      shouldAutoResume: false,
-      reason: 'no-mode-field',
-      checkpointPath: file.path,
-      checkpointMtime: file.mtime.toISOString(),
-      warnings
-    };
+    return noModeRefusal(file, warnings);
   }
 
-  const successProbe: PostCompactResumeProbe = {
-    shouldAutoResume: true,
-    reason: 'post-compact-match',
-    mode,
-    checkpointPath: file.path,
-    checkpointMtime: file.mtime.toISOString(),
-    ...(file.content.currentPlan !== undefined ? { task: file.content.currentPlan } : {}),
-    ...(file.content.openQuestions !== undefined
-      ? { openQuestions: file.content.openQuestions }
-      : {}),
-    ...(file.content.recentDecisions !== undefined
-      ? { recentDecisions: file.content.recentDecisions }
-      : {}),
-    warnings
-  };
+  const successProbe = buildSuccessProbe(file, mode, warnings);
   emitPostCompactEvent({
     projectRoot: opts.projectRoot,
     sessionId: opts.sessionId,

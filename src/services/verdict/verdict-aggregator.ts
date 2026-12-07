@@ -169,117 +169,126 @@ function mergeSources(
   return [...existing, next];
 }
 
+type Elevate = (candidate: AggregatorVerdict) => void;
+
+/** 1. Security audit envelope (v2.12.0 schema — preserved). */
+function aggregateSecurity(state: DedupState, elevate: Elevate, env: SecurityAuditEnvelope): void {
+  if (env.verdict === 'pass') return;
+  elevate(env.verdict);
+  for (const v of env.violations) {
+    pushFix(
+      state,
+      {
+        source: 'security-audit',
+        sources: ['security-audit'],
+        signal: env.verdict,
+        severity: v.severity,
+        file: v.file,
+        line: v.line,
+        hint: v.hint
+      },
+      { file: v.file, line: v.line, hint: v.hint }
+    );
+  }
+}
+
+/** 2. Perf audit envelope (v2.12.0 schema — preserved). */
+function aggregatePerf(state: DedupState, elevate: Elevate, env: PerfAuditEnvelope): void {
+  if (env.verdict === 'pass') return;
+  elevate(env.verdict);
+  for (const v of env.violations) {
+    pushFix(
+      state,
+      {
+        source: 'perf-audit',
+        sources: ['perf-audit'],
+        signal: env.verdict,
+        severity: v.severity,
+        file: v.file,
+        line: v.line,
+        hint: v.hint
+      },
+      { file: v.file, line: v.line, hint: v.hint }
+    );
+  }
+}
+
+/** 3. Karpathy reviewer — gateAction drives precedence. */
+function aggregateKarpathy(state: DedupState, elevate: Elevate, env: KarpathyEnvelope): void {
+  if (env.gateAction === 'pass') return;
+  elevate(env.gateAction);
+  for (const v of env.violations) {
+    pushFix(
+      state,
+      {
+        source: 'karpathy-reviewer',
+        sources: ['karpathy-reviewer'],
+        signal: env.gateAction,
+        severity: v.severity,
+        file: v.file,
+        line: v.line,
+        hint: v.hint
+      },
+      { file: v.file, line: v.line, hint: v.hint }
+    );
+  }
+}
+
+/** 4. peaks-mut — passed:false → block with per-violation reason. */
+function aggregateMut(state: DedupState, elevate: Elevate, env: MutEnvelope): void {
+  if (env.passed) return;
+  elevate('block');
+  for (const violation of env.violations) {
+    state.reasons.push({
+      source: 'peaks-mut',
+      sources: ['peaks-mut'],
+      signal: 'block',
+      kind: violation.kind,
+      actual: violation.actual,
+      threshold: violation.threshold,
+      hint:
+        violation.kind === 'mutationKillRateMin'
+          ? `kill rate ${violation.actual.toFixed(3)} < ${violation.threshold.toFixed(3)}`
+          : `weak-assert rate ${violation.actual.toFixed(3)} > ${violation.threshold.toFixed(3)}`
+    });
+  }
+}
+
+/** 5. peaks-qa — verdict drives precedence. */
+function aggregateQa(state: DedupState, elevate: Elevate, env: QaEnvelope): void {
+  if (env.verdict === 'pass') return;
+  if (env.verdict === 'blocked') {
+    elevate('block');
+    state.reasons.push({
+      source: 'peaks-qa',
+      sources: ['peaks-qa'],
+      signal: 'blocked',
+      ...(env.reportPath !== undefined ? { reportPath: env.reportPath } : {})
+    });
+    return;
+  }
+  // 'return-to-rd'
+  elevate('return-to-rd');
+  state.reasons.push({
+    source: 'peaks-qa',
+    sources: ['peaks-qa'],
+    signal: 'return-to-rd',
+    ...(env.reportPath !== undefined ? { reportPath: env.reportPath } : {})
+  });
+}
+
 export function aggregateVerdict(input: AggregatorInput): AggregatorResult {
   const state: DedupState = { reasons: [], seen: new Set(), indexByKey: new Map() };
   let top: AggregatorVerdict = 'pass';
-  const elevate = (candidate: AggregatorVerdict): void => {
+  const elevate: Elevate = (candidate) => {
     if (bucketOf(candidate) > bucketOf(top)) top = candidate;
   };
 
-  // 1. Security audit envelope (v2.12.0 schema — preserved).
-  if (input.security !== undefined && input.security.verdict !== 'pass') {
-    const env = input.security;
-    elevate(env.verdict);
-    for (const v of env.violations) {
-      pushFix(
-        state,
-        {
-          source: 'security-audit',
-          sources: ['security-audit'],
-          signal: env.verdict,
-          severity: v.severity,
-          file: v.file,
-          line: v.line,
-          hint: v.hint
-        },
-        { file: v.file, line: v.line, hint: v.hint }
-      );
-    }
-  }
-
-  // 2. Perf audit envelope (v2.12.0 schema — preserved).
-  if (input.perf !== undefined && input.perf.verdict !== 'pass') {
-    const env = input.perf;
-    elevate(env.verdict);
-    for (const v of env.violations) {
-      pushFix(
-        state,
-        {
-          source: 'perf-audit',
-          sources: ['perf-audit'],
-          signal: env.verdict,
-          severity: v.severity,
-          file: v.file,
-          line: v.line,
-          hint: v.hint
-        },
-        { file: v.file, line: v.line, hint: v.hint }
-      );
-    }
-  }
-
-  // 3. Karpathy reviewer — gateAction drives precedence.
-  if (input.karpathy !== undefined && input.karpathy.gateAction !== 'pass') {
-    const env = input.karpathy;
-    elevate(env.gateAction);
-    for (const v of env.violations) {
-      pushFix(
-        state,
-        {
-          source: 'karpathy-reviewer',
-          sources: ['karpathy-reviewer'],
-          signal: env.gateAction,
-          severity: v.severity,
-          file: v.file,
-          line: v.line,
-          hint: v.hint
-        },
-        { file: v.file, line: v.line, hint: v.hint }
-      );
-    }
-  }
-
-  // 4. peaks-mut — passed:false → block with per-violation reason.
-  if (input.mut !== undefined && !input.mut.passed) {
-    elevate('block');
-    for (const violation of input.mut.violations) {
-      state.reasons.push({
-        source: 'peaks-mut',
-        sources: ['peaks-mut'],
-        signal: 'block',
-        kind: violation.kind,
-        actual: violation.actual,
-        threshold: violation.threshold,
-        hint:
-          violation.kind === 'mutationKillRateMin'
-            ? `kill rate ${violation.actual.toFixed(3)} < ${violation.threshold.toFixed(3)}`
-            : `weak-assert rate ${violation.actual.toFixed(3)} > ${violation.threshold.toFixed(3)}`
-      });
-    }
-  }
-
-  // 5. peaks-qa — verdict drives precedence.
-  if (input.qa !== undefined && input.qa.verdict !== 'pass') {
-    const env = input.qa;
-    if (env.verdict === 'blocked') {
-      elevate('block');
-      state.reasons.push({
-        source: 'peaks-qa',
-        sources: ['peaks-qa'],
-        signal: 'blocked',
-        ...(env.reportPath !== undefined ? { reportPath: env.reportPath } : {})
-      });
-    } else {
-      // 'return-to-rd'
-      elevate('return-to-rd');
-      state.reasons.push({
-        source: 'peaks-qa',
-        sources: ['peaks-qa'],
-        signal: 'return-to-rd',
-        ...(env.reportPath !== undefined ? { reportPath: env.reportPath } : {})
-      });
-    }
-  }
+  if (input.security !== undefined) aggregateSecurity(state, elevate, input.security);
+  if (input.perf !== undefined) aggregatePerf(state, elevate, input.perf);
+  if (input.karpathy !== undefined) aggregateKarpathy(state, elevate, input.karpathy);
+  if (input.mut !== undefined) aggregateMut(state, elevate, input.mut);
+  if (input.qa !== undefined) aggregateQa(state, elevate, input.qa);
 
   return { verdict: top, reasons: state.reasons };
 }

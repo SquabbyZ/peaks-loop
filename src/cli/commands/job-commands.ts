@@ -47,7 +47,7 @@ function registerJobRotateNowCommand(job: Command, io: ProgramIO): void {
     const store = new JobStateStore(resolveJobStateRoot(opts, opts.jobId).rootDir);
     const rotation = new JobRotation(
       store,
-      async (_jid) => {
+      async () => {
         /* delegate to peaks session rotate — implementation wired in M6.5 batch-fix */ return {
           rotated: true
         };

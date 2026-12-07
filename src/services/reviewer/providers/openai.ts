@@ -12,6 +12,16 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_TOKENS = 1024;
 const TEMPERATURE = 0;
 
+/** The Chat Completions request body for one prompt. */
+function buildRequestBody(input: ProviderCallInput): string {
+  return JSON.stringify({
+    model: input.provider.model,
+    max_tokens: MAX_TOKENS,
+    temperature: TEMPERATURE,
+    messages: [{ role: 'user', content: input.prompt }]
+  });
+}
+
 export async function callOpenAI(input: ProviderCallInput): Promise<ProviderCallResult> {
   const start = Date.now();
   const envVar = input.provider.apiKeyEnv ?? DEFAULT_API_KEY_ENV;
@@ -31,12 +41,7 @@ export async function callOpenAI(input: ProviderCallInput): Promise<ProviderCall
         'content-type': 'application/json',
         authorization: `Bearer ${apiKey}`
       },
-      body: JSON.stringify({
-        model: input.provider.model,
-        max_tokens: MAX_TOKENS,
-        temperature: TEMPERATURE,
-        messages: [{ role: 'user', content: input.prompt }]
-      }),
+      body: buildRequestBody(input),
       signal
     });
     if (!res.ok) {

@@ -98,6 +98,21 @@ function listScreenshotFiles(sourceDir: string, targetDir: string): string[] {
   return out;
 }
 
+/** Destination for one screenshot; a collision gains an ISO-timestamp suffix. */
+function resolveDestination(targetDir: string, src: string, now: Date): string {
+  const baseName = src.split(/[\\/]/).pop() ?? 'unknown.png';
+  let dst = join(targetDir, baseName);
+  if (existsSync(dst)) {
+    // collision: suffix with ISO timestamp
+    const dot = baseName.lastIndexOf('.');
+    const stem = dot > 0 ? baseName.slice(0, dot) : baseName;
+    const ext = dot > 0 ? baseName.slice(dot) : '';
+    const stamp = now.toISOString().replace(/[:.]/g, '-');
+    dst = join(targetDir, `${stem}-${stamp}${ext}`);
+  }
+  return dst;
+}
+
 export function archiveScreenshots(options: ArchiveScreenshotOptions): ArchiveScreenshotEnvelope {
   const sourceDir = resolve(options.sourceDir);
   const targetDir = resolve(options.targetDir);
@@ -124,16 +139,7 @@ export function archiveScreenshots(options: ArchiveScreenshotOptions): ArchiveSc
   const skipped: Array<{ path: string; reason: string }> = [];
 
   for (const src of candidates) {
-    const baseName = src.split(/[\\/]/).pop() ?? 'unknown.png';
-    let dst = join(targetDir, baseName);
-    if (existsSync(dst)) {
-      // collision: suffix with ISO timestamp
-      const dot = baseName.lastIndexOf('.');
-      const stem = dot > 0 ? baseName.slice(0, dot) : baseName;
-      const ext = dot > 0 ? baseName.slice(dot) : '';
-      const stamp = now.toISOString().replace(/[:.]/g, '-');
-      dst = join(targetDir, `${stem}-${stamp}${ext}`);
-    }
+    const dst = resolveDestination(targetDir, src, now);
     try {
       renameSync(src, dst);
       moved.push({ from: src, to: dst });

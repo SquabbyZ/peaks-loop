@@ -5,55 +5,17 @@ import { assertNotSystemPath } from '../sediment/pool-paths.js';
 import { runTar } from './tar-runtime.js';
 import type { ExportPayload } from './types.js';
 
-export function importRelease({
-  db,
-  blobsDir,
-  inPath,
-  asName
-}: {
-  db: SqliteDatabase;
-  blobsDir: string;
-  inPath: string;
-  asName?: string;
-}): void {
-  const stageDir = inPath + '.extract';
-  if (existsSync(stageDir)) rmSync(stageDir, { recursive: true, force: true });
-  mkdirSync(stageDir, { recursive: true });
-  let extractOk = false;
-  try {
-    runTar(['-xzf', inPath, '-C', stageDir]);
-    extractOk = true;
-  } finally {
-    if (!extractOk) rmSync(stageDir, { recursive: true, force: true });
-  }
-  // ExportPayload (defined in ./types.ts) is the structural contract
-  // shared with release-export.ts, which writes the same JSON shape
-  // into <stageDir>/manifest.json. Minor #13: replace the previous
-  // inline anonymous type so producer and consumer stay in lock-step.
-  const payload = JSON.parse(
-    readFileSync(join(stageDir, 'manifest.json'), 'utf-8')
-  ) as ExportPayload;
-  const beeName = asName ?? payload.bee_name;
-  assertNotSystemPath(beeName);
-  // Always check collision (the asName path previously skipped it and
-  // fell through to a UNIQUE-constraint mid-INSERT failure). Whether
-  // the user gave an explicit asName or relied on payload.bee_name, a
-  // pre-existing row must be reported cleanly.
-  if (db.prepare('SELECT 1 FROM bee_release WHERE bee_name = ?').get(beeName)) {
-    throw new Error('IMPORT_NAME_COLLIDES');
-  }
-  // Copy blobs
+/** Copy every payload blob into the content-addressed store. */
+function copyBlobs(stageDir: string, blobsDir: string, payload: ExportPayload): void {
   for (const f of payload.fileRows) {
     const dest = join(blobsDir, f.sha256.slice(0, 2));
     mkdirSync(dest, { recursive: true });
     writeFileSync(join(dest, f.sha256), readFileSync(join(stageDir, 'blobs', f.sha256)));
   }
-  // Re-insert rows: pick a new release id, mirror payload rows.
-  // M3 / spec §4.2: the new `shareable` and `desktop_visible` columns
-  // are written with their spec defaults (true). Future import
-  // payloads may carry these explicitly (M7 bundle format); until
-  // then M3 keeps defaulting on the insert path so existing call
-  // sites stay source-compatible.
+}
+
+/** Re-insert every payload row under a fresh release id. */
+function insertReleaseRows(db: SqliteDatabase, beeName: string, payload: ExportPayload): void {
   const tx = transaction(db, () => {
     const ins = db.prepare(
       `INSERT INTO bee_release (bee_name, version, source, archived_at, archived_by, user_intent_raw, description, parent_version, changelog, shareable, desktop_visible) VALUES (?, ?, 'user', ?, 'user', ?, ?, ?, ?, 1, 1)`
@@ -96,5 +58,47 @@ export function importRelease({
     }
   });
   tx();
+}
+
+export function importRelease({
+  db,
+  blobsDir,
+  inPath,
+  asName
+}: {
+  db: SqliteDatabase;
+  blobsDir: string;
+  inPath: string;
+  asName?: string;
+}): void {
+  const stageDir = inPath + '.extract';
+  if (existsSync(stageDir)) rmSync(stageDir, { recursive: true, force: true });
+  mkdirSync(stageDir, { recursive: true });
+  let extractOk = false;
+  try {
+    runTar(['-xzf', inPath, '-C', stageDir]);
+    extractOk = true;
+  } finally {
+    if (!extractOk) rmSync(stageDir, { recursive: true, force: true });
+  }
+  // ExportPayload (defined in ./types.ts) is the structural contract
+  // shared with release-export.ts, which writes the same JSON shape
+  // into <stageDir>/manifest.json. Minor #13: replace the previous
+  // inline anonymous type so producer and consumer stay in lock-step.
+  const payload = JSON.parse(
+    readFileSync(join(stageDir, 'manifest.json'), 'utf-8')
+  ) as ExportPayload;
+  const beeName = asName ?? payload.bee_name;
+  assertNotSystemPath(beeName);
+  // Always check collision (the asName path previously skipped it and
+  // fell through to a UNIQUE-constraint mid-INSERT failure). Whether
+  // the user gave an explicit asName or relied on payload.bee_name, a
+  // pre-existing row must be reported cleanly.
+  if (db.prepare('SELECT 1 FROM bee_release WHERE bee_name = ?').get(beeName)) {
+    throw new Error('IMPORT_NAME_COLLIDES');
+  }
+  // Copy blobs, then re-insert rows under a fresh release id.
+  copyBlobs(stageDir, blobsDir, payload);
+  insertReleaseRows(db, beeName, payload);
   rmSync(stageDir, { recursive: true, force: true });
 }

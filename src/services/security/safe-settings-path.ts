@@ -102,7 +102,7 @@ export function assertSafeDispatchRecordPath(recordPath: string, projectRoot: st
     const realParent = realpathSync(parent);
     realRecord = resolve(realParent, recordPath.slice(parent.length + 1));
     realRoot = realpathSync(projectRoot);
-  } catch (error: unknown) {
+  } catch {
     // Realpath can fail if the parent does not exist yet (CLI is about
     // to create it). Fall back to lexical comparison against the
     // canonical projectRoot — the write will then create the file,

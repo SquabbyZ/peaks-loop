@@ -1,7 +1,6 @@
 import type { Command } from 'commander';
 import { readConfig } from '../../services/config/config-service.js';
 import { findProjectRoot } from '../../services/config/config-safety.js';
-import type { PeaksConfig } from '../../services/config/config-types.js';
 import { resolveCapabilityAvailability } from '../../services/recommendations/capability-availability.js';
 import { detectInstalledCapabilityIds } from '../../services/recommendations/installed-capability-detector.js';
 import { createCapabilityMapPlan } from '../../services/recommendations/capability-map-service.js';
@@ -43,7 +42,7 @@ export function registerCapabilityCommands(program: Command, io: ProgramIO): voi
 
 export function runCapabilityStatus(io: ProgramIO, options: { json?: boolean }): void {
   const availability = resolveCapabilityAvailability(seedCapabilityItems, {
-    installedCapabilityIds: getInstalledCapabilityIds(readConfig())
+    installedCapabilityIds: getInstalledCapabilityIds()
   });
   printResult(
     io,
@@ -86,7 +85,7 @@ export function runCapabilityMap(io: ProgramIO, options: CapabilityMapOptions): 
   }
 
   const config = readConfig();
-  const installedCapabilityIds = getInstalledCapabilityIds(config);
+  const installedCapabilityIds = getInstalledCapabilityIds();
   const httpProxy = config.proxy?.httpProxy;
   printResult(
     io,
@@ -105,10 +104,9 @@ export function runCapabilityMap(io: ProgramIO, options: CapabilityMapOptions): 
 /**
  * Read-only detection of already-satisfied capabilities. Delegates to
  * `detectInstalledCapabilityIds` (no install side effect, fail-soft).
- * `_config` is retained for signature back-compat — the probe needs the
- * project root, which comes from the process cwd.
+ * The probe needs the project root, which comes from the process cwd.
  */
-export function getInstalledCapabilityIds(_config: PeaksConfig): string[] {
+export function getInstalledCapabilityIds(): string[] {
   return detectInstalledCapabilityIds({ projectRoot: resolveProbeRoot() });
 }
 

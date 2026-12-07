@@ -197,16 +197,7 @@ function run({ options }: DoctorContext): readonly DoctorCheck[] {
         }
       ];
     }
-    const rootPart =
-      finding.rootKeys.length === 0 ? '' : `at the root: ${finding.rootKeys.join(', ')}; `;
-    return [
-      {
-        id: CHECK_ID,
-        ok: false,
-        severity: 'warning',
-        message: `ECC plugin hooks.json at ${hooksPath} carries ${finding.unknownKeyCount} key(s) that Claude Code's plugin hook schema ignores (${rootPart}on ${finding.entryCount} matcher group(s): ${finding.entryKeys.join(', ')}). Claude Code prints \`ecc: hooks.json: unknown keys ... ignored\` at startup; every hook still loads, so this warning is cosmetic. Source: the third-party ECC plugin (github.com/affaan-m/ECC) ships these keys in every release (v2.2.0 / v2.2.1 / main) — peaks-loop does NOT write this file. Fix: none inside peaks-loop; upstream ECC must drop them from its hooks/hooks.json (its scripts/ci/validate-hooks.js validates shape only, never a key allow-list, so ECC's own CI stays green). Upgrading ECC will not help.`
-      }
-    ];
+    return renderDriftFinding(hooksPath, finding);
   } catch (error) {
     return [
       {
@@ -216,6 +207,22 @@ function run({ options }: DoctorContext): readonly DoctorCheck[] {
       }
     ];
   }
+}
+
+function renderDriftFinding(
+  hooksPath: string,
+  finding: ReturnType<typeof findEccHooksSchemaDrift>
+): readonly DoctorCheck[] {
+  const rootPart =
+    finding.rootKeys.length === 0 ? '' : `at the root: ${finding.rootKeys.join(', ')}; `;
+  return [
+    {
+      id: CHECK_ID,
+      ok: false,
+      severity: 'warning',
+      message: `ECC plugin hooks.json at ${hooksPath} carries ${finding.unknownKeyCount} key(s) that Claude Code's plugin hook schema ignores (${rootPart}on ${finding.entryCount} matcher group(s): ${finding.entryKeys.join(', ')}). Claude Code prints \`ecc: hooks.json: unknown keys ... ignored\` at startup; every hook still loads, so this warning is cosmetic. Source: the third-party ECC plugin (github.com/affaan-m/ECC) ships these keys in every release (v2.2.0 / v2.2.1 / main) — peaks-loop does NOT write this file. Fix: none inside peaks-loop; upstream ECC must drop them from its hooks/hooks.json (its scripts/ci/validate-hooks.js validates shape only, never a key allow-list, so ECC's own CI stays green). Upgrading ECC will not help.`
+    }
+  ];
 }
 
 export const check: DoctorCheckPlugin = {

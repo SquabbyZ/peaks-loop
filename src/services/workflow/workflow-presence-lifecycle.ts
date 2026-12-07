@@ -10,15 +10,11 @@
  * store and lease service.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { type WorkflowGraph, type WorkflowId, TERMINAL_REASONS } from './workflow-graph-types.js';
 import {
   writeGraph,
   validateGraph,
-  graphPathFor,
   PEAKS_GRAPH_NOT_FOUND,
-  PEAKS_GRAPH_CORRUPTED,
   PEAKS_TERMINALIZE_ATOMICITY_FAILED,
   PEAKS_TERMINAL_REASON_INVALID
 } from './workflow-graph-store.js';
@@ -35,6 +31,13 @@ import {
   type TerminalizeWorkflowResult,
   type TerminalizeError
 } from './workflow-presence-lifecycle-types.js';
+import {
+  graphFileExists,
+  readGraphFile,
+  readWorkflowLease
+} from './workflow-presence-lifecycle-read.js';
+
+export { graphFileExists, readGraphFile, readWorkflowLease };
 
 export type {
   InitWorkflowInput,
@@ -58,22 +61,27 @@ function lifeError(
 
 /* ---------- Init ---------- */
 
-export async function initWorkflow(input: InitWorkflowInput): Promise<InitWorkflowResult> {
-  const workflowId: WorkflowId = input.workflowId ?? `wf-${Date.now().toString(36)}`;
-  const graphRef = input.graphRef ?? `graphs/${workflowId}.json`;
+/** The graphRef must normalize to `graphs/<workflowId>.json`. */
+function assertGraphRefNormalized(workflowId: WorkflowId, graphRef: string): void {
   if (graphRef !== `graphs/${workflowId}.json`) {
     throw lifeError(
       PEAKS_GRAPH_NOT_FOUND,
       `graphRef must normalize to graphs/${workflowId}.json; got ${graphRef}`
     );
   }
+}
+
+/** Phase 1: create and write the initial graph. */
+function writeInitialGraph(
+  input: InitWorkflowInput,
+  workflowId: WorkflowId,
+  graphRef: string
+): WorkflowGraph {
   const graph = newWorkflowGraph({
     workflowId,
     rootSkill: input.skill,
     ...(input.parentWorkflowId ? { parentWorkflowId: input.parentWorkflowId } : {})
   });
-
-  // Phase 1: write graph first.
   writeGraph({
     projectRoot: input.projectRoot,
     sessionId: input.sessionId,
@@ -82,6 +90,34 @@ export async function initWorkflow(input: InitWorkflowInput): Promise<InitWorkfl
     graph,
     holder: `initWorkflow:${input.callerId}`
   });
+  return graph;
+}
+
+/** The single `workflow-initialized` event. */
+function initEvents(
+  input: InitWorkflowInput,
+  workflowId: WorkflowId,
+  graphRef: string
+): Record<string, unknown>[] {
+  return [
+    {
+      kind: 'workflow-initialized',
+      schemaVersion: 1,
+      ts: new Date().toISOString(),
+      sessionId: input.sessionId,
+      callerId: input.callerId,
+      workflowId,
+      graphRef
+    }
+  ];
+}
+
+export async function initWorkflow(input: InitWorkflowInput): Promise<InitWorkflowResult> {
+  const workflowId: WorkflowId = input.workflowId ?? `wf-${Date.now().toString(36)}`;
+  const graphRef = input.graphRef ?? `graphs/${workflowId}.json`;
+  assertGraphRefNormalized(workflowId, graphRef);
+
+  const graph = writeInitialGraph(input, workflowId, graphRef);
 
   // Phase 2: write lease + index.
   const setResult = setPresenceLease({
@@ -96,29 +132,90 @@ export async function initWorkflow(input: InitWorkflowInput): Promise<InitWorkfl
     ...(input.now ? { now: input.now } : {})
   });
 
-  const events: Record<string, unknown>[] = [
-    {
-      kind: 'workflow-initialized',
-      schemaVersion: 1,
-      ts: new Date().toISOString(),
-      sessionId: input.sessionId,
-      callerId: input.callerId,
-      workflowId,
-      graphRef
-    }
-  ];
-
   return {
     workflowId,
     graphRef,
     graph,
     lease: setResult.lease,
     index: setResult.index,
-    events
+    events: initEvents(input, workflowId, graphRef)
   };
 }
 
 /* ---------- Terminalize ---------- */
+
+/**
+ * Phase 0/1: the lease IS the workflow's identity — read it first, then the
+ * graph. A graph that was never written is repaired; a CORRUPT one keeps
+ * failing closed.
+ */
+function readGraphWithLease(input: TerminalizeWorkflowInput): WorkflowGraph {
+  const currentLease = readPresenceLease({
+    projectRoot: input.projectRoot,
+    sessionId: input.sessionId,
+    callerId: input.callerId,
+    workflowId: input.workflowId,
+    graphRef: input.graphRef
+  });
+  return readGraphOrRepair({
+    projectRoot: input.projectRoot,
+    sessionId: input.sessionId,
+    workflowId: input.workflowId,
+    graphRef: input.graphRef,
+    skill: currentLease.skill
+  });
+}
+
+/** Phase 2: check unconsumed envelopes (RD §4 terminalize contract). */
+function assertEnvelopesConsumed(input: TerminalizeWorkflowInput, graph: WorkflowGraph): void {
+  if (input.requireConsumed !== true) return;
+  const pending = graph.nodes.filter((n) => n.status === 'envelope-received');
+  if (pending.length > 0) {
+    throw lifeError(
+      'PEAKS_UNCONSUMED_ENVELOPE',
+      `graph has ${pending.length} unconsumed envelope(s)`
+    );
+  }
+}
+
+/** Phase 3: move the terminal node to terminalized / lost and validate. */
+function transitionTerminalNode(
+  graph: WorkflowGraph,
+  targetStatus: 'terminalized' | 'lost'
+): WorkflowGraph {
+  const updatedNodes = graph.nodes.map((n) =>
+    n.kind === 'terminal' ? { ...n, status: targetStatus } : n
+  );
+  const updatedGraph: WorkflowGraph = { ...graph, nodes: updatedNodes };
+  validateGraph(updatedGraph);
+  return updatedGraph;
+}
+
+/** Phase 4: write the updated graph under the terminalize holder. */
+function writeTerminalGraph(input: TerminalizeWorkflowInput, graph: WorkflowGraph): void {
+  writeGraph({
+    projectRoot: input.projectRoot,
+    sessionId: input.sessionId,
+    graphRef: input.graphRef,
+    workflowId: input.workflowId,
+    graph,
+    holder: `terminalize:${input.callerId}`
+  });
+}
+
+/** The single `workflow-terminalized` event. */
+function terminalizedEvent(input: TerminalizeWorkflowInput): Record<string, unknown> {
+  return {
+    kind: 'workflow-terminalized',
+    schemaVersion: 1,
+    ts: new Date().toISOString(),
+    sessionId: input.sessionId,
+    callerId: input.callerId,
+    workflowId: input.workflowId,
+    graphRef: input.graphRef,
+    terminalReason: input.reason
+  };
+}
 
 export async function terminalizeWorkflow(
   input: TerminalizeWorkflowInput
@@ -131,59 +228,16 @@ export async function terminalizeWorkflow(
   let successEventCount = 0;
 
   try {
-    // Phase 0: the lease IS the workflow's identity. It is read before the
-    // graph so a terminalize aimed at a workflow this lease does not carry
-    // is refused before anything is written, and so the repair below can
-    // take the lease's own skill as the graph's rootSkill.
-    const currentLease = readPresenceLease({
-      projectRoot: input.projectRoot,
-      sessionId: input.sessionId,
-      callerId: input.callerId,
-      workflowId: input.workflowId,
-      graphRef: input.graphRef
-    });
-
-    // Phase 1: read the graph. A graph that was never written is repaired —
-    // the same graph the write path creates — while a graph that is on disk
-    // but CORRUPT keeps failing closed (PEAKS_GRAPH_CORRUPTED is rethrown
-    // untouched).
-    const graph = readGraphOrRepair({
-      projectRoot: input.projectRoot,
-      sessionId: input.sessionId,
-      workflowId: input.workflowId,
-      graphRef: input.graphRef,
-      skill: currentLease.skill
-    });
-
-    // Phase 2: check unconsumed envelopes (RD §4 terminalize contract).
-    if (input.requireConsumed === true) {
-      const pending = graph.nodes.filter((n) => n.status === 'envelope-received');
-      if (pending.length > 0) {
-        throw lifeError(
-          'PEAKS_UNCONSUMED_ENVELOPE',
-          `graph has ${pending.length} unconsumed envelope(s)`
-        );
-      }
-    }
+    const graph = readGraphWithLease(input);
+    assertEnvelopesConsumed(input, graph);
 
     // Phase 3: transition the terminal node to terminalized / lost.
     const targetStatus =
       input.reason === 'success' || input.reason === 'aborted' ? 'terminalized' : 'lost';
-    const updatedNodes = graph.nodes.map((n) =>
-      n.kind === 'terminal' ? { ...n, status: targetStatus as typeof n.status } : n
-    );
-    const updatedGraph: WorkflowGraph = { ...graph, nodes: updatedNodes };
-    validateGraph(updatedGraph);
+    const updatedGraph = transitionTerminalNode(graph, targetStatus);
 
     // Phase 4: write the updated graph atomically.
-    writeGraph({
-      projectRoot: input.projectRoot,
-      sessionId: input.sessionId,
-      graphRef: input.graphRef,
-      workflowId: input.workflowId,
-      graph: updatedGraph,
-      holder: `terminalize:${input.callerId}`
-    });
+    writeTerminalGraph(input, updatedGraph);
 
     // Phase 5: mark the lease lost/terminalized. This will throw on
     // EACCES / ENOSPC — caught at the boundary so we can emit
@@ -201,16 +255,7 @@ export async function terminalizeWorkflow(
     });
 
     // Phase 6: emit exactly one terminalized observability event.
-    events.push({
-      kind: 'workflow-terminalized',
-      schemaVersion: 1,
-      ts: new Date().toISOString(),
-      sessionId: input.sessionId,
-      callerId: input.callerId,
-      workflowId: input.workflowId,
-      graphRef: input.graphRef,
-      terminalReason: input.reason
-    });
+    events.push(terminalizedEvent(input));
     successEventCount = 1;
 
     return {
@@ -233,52 +278,3 @@ export async function terminalizeWorkflow(
     });
   }
 }
-
-/* ---------- Read-only projection (used by hooks / statusline) ---------- */
-
-export function readWorkflowLease(
-  projectRoot: string,
-  sessionId: string,
-  callerId: string,
-  workflowId: string
-) {
-  return readPresenceLease({
-    projectRoot,
-    sessionId,
-    callerId,
-    workflowId,
-    graphRef: `graphs/${workflowId}.json`
-  });
-}
-
-/* ---------- Helper for tests: probe whether a graph file exists ---------- */
-
-export function graphFileExists(
-  projectRoot: string,
-  sessionId: string,
-  workflowId: string
-): boolean {
-  const path = graphPathFor({
-    projectRoot,
-    sessionId,
-    graphRef: `graphs/${workflowId}.json`,
-    workflowId
-  });
-  return existsSync(path);
-}
-
-export function readGraphFile(projectRoot: string, sessionId: string, workflowId: string): string {
-  const path = graphPathFor({
-    projectRoot,
-    sessionId,
-    graphRef: `graphs/${workflowId}.json`,
-    workflowId
-  });
-  if (!existsSync(path)) {
-    throw new Error(`graph not found: ${path}`);
-  }
-  return readFileSync(path, 'utf8');
-}
-
-void join;
-void PEAKS_GRAPH_CORRUPTED;

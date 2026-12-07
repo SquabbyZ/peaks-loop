@@ -78,134 +78,158 @@ export function registerFixtureCommands(program: Command, io: ProgramIO): void {
         '--fixture-id <id>',
         'override the fixtureId (auto-derived from rid/variant otherwise)'
       )
-  ).action((options: CaptureOptions) => {
-    const out = resolve(process.cwd(), options.out ?? 'tests/fixtures/replay');
+  ).action((options: CaptureOptions) => runFixtureCapture(io, options));
+}
 
-    // Mode 1: derived-variant
-    if (options.variantFrom !== undefined || options.variant !== undefined) {
-      if (options.variantFrom === undefined || options.variant === undefined) {
-        printResult(
-          io,
-          fail(
-            'fixture.capture',
-            'VARIANT_ARGS_REQUIRED',
-            '--variant-from and --variant must be supplied together',
-            {},
-            ['Rerun with both --variant-from <path> --variant <edge-case>']
-          ),
-          options.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      if (!isEdgeCaseVariant(options.variant)) {
-        printResult(
-          io,
-          fail(
-            'fixture.capture',
-            'VARIANT_UNKNOWN',
-            `unknown variant '${options.variant}'`,
-            { knownVariants: EDGE_CASE_VARIANTS },
-            [`Use one of: ${EDGE_CASE_VARIANTS.join(', ')}`]
-          ),
-          options.json
-        );
-        process.exitCode = 1;
-        return;
-      }
-      const fixtureId =
-        options.fixtureId ?? deriveVariantFixtureId(options.variantFrom, options.variant);
-      try {
-        const captured = captureDerivedVariant({
-          mode: 'derived-variant',
-          parentFixturePath: resolve(process.cwd(), options.variantFrom),
-          variant: options.variant,
-          fixtureId,
-          outDir: out
-        });
-        printResult(
-          io,
-          ok('fixture.capture', { mode: 'derived-variant', ...captured }),
-          options.json
-        );
-      } catch (err: unknown) {
-        printResult(
-          io,
-          fail(
-            'fixture.capture',
-            'CAPTURE_FAILED',
-            err instanceof Error ? err.message : String(err),
-            {},
-            ['Verify the parent fixture path exists']
-          ),
-          options.json
-        );
-        process.exitCode = 1;
-      }
-      return;
-    }
+function runFixtureCapture(io: ProgramIO, options: CaptureOptions): void {
+  const out = resolve(process.cwd(), options.out ?? 'tests/fixtures/replay');
 
-    // Mode 2: historical
-    if (options.fromRid === undefined || options.envelope === undefined) {
-      printResult(
-        io,
-        fail(
-          'fixture.capture',
-          'CAPTURE_ARGS_REQUIRED',
-          'Either --variant-from/--variant OR --from-rid/--envelope must be supplied',
-          { envelopeKinds: ENVELOPE_KINDS, edgeCases: EDGE_CASE_VARIANTS },
-          [
-            'Rerun with --from-rid <rid> --envelope <kind>',
-            'OR --variant-from <path> --variant <edge-case>'
-          ]
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-      return;
-    }
-    if (!isEnvelopeKind(options.envelope)) {
-      printResult(
-        io,
-        fail(
-          'fixture.capture',
-          'ENVELOPE_UNKNOWN',
-          `unknown envelope kind '${options.envelope}'`,
-          { knownKinds: ENVELOPE_KINDS },
-          [`Use one of: ${ENVELOPE_KINDS.join(', ')}`]
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-      return;
-    }
-    const fixtureId =
-      options.fixtureId ?? deriveHistoricalFixtureId(options.fromRid, options.envelope);
-    try {
-      const captured = captureHistoricalFixture({
-        mode: 'historical',
-        sessionId: options.sid ?? 'default',
-        envelopeKind: options.envelope,
-        fixtureId,
-        outDir: out,
-        requireSource: true
-      });
-      printResult(io, ok('fixture.capture', { mode: 'historical', ...captured }), options.json);
-    } catch (err: unknown) {
-      printResult(
-        io,
-        fail(
-          'fixture.capture',
-          'CAPTURE_FAILED',
-          err instanceof Error ? err.message : String(err),
-          {},
-          ['Verify --sid / --envelope point to an existing session artifact']
-        ),
-        options.json
-      );
-      process.exitCode = 1;
-    }
-  });
+  // Mode 1: derived-variant
+  if (options.variantFrom !== undefined || options.variant !== undefined) {
+    runDerivedVariantCapture(io, options, out);
+    return;
+  }
+
+  // Mode 2: historical
+  runHistoricalCapture(io, options, out);
+}
+
+function resolveVariantArgs(
+  io: ProgramIO,
+  options: CaptureOptions
+): { variantFrom: string; variant: EdgeCaseVariant } | null {
+  if (options.variantFrom === undefined || options.variant === undefined) {
+    printResult(
+      io,
+      fail(
+        'fixture.capture',
+        'VARIANT_ARGS_REQUIRED',
+        '--variant-from and --variant must be supplied together',
+        {},
+        ['Rerun with both --variant-from <path> --variant <edge-case>']
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+    return null;
+  }
+  if (!isEdgeCaseVariant(options.variant)) {
+    printResult(
+      io,
+      fail(
+        'fixture.capture',
+        'VARIANT_UNKNOWN',
+        `unknown variant '${options.variant}'`,
+        { knownVariants: EDGE_CASE_VARIANTS },
+        [`Use one of: ${EDGE_CASE_VARIANTS.join(', ')}`]
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+    return null;
+  }
+  return { variantFrom: options.variantFrom, variant: options.variant };
+}
+
+function runDerivedVariantCapture(io: ProgramIO, options: CaptureOptions, out: string): void {
+  const validated = resolveVariantArgs(io, options);
+  if (validated === null) return;
+  const fixtureId =
+    options.fixtureId ?? deriveVariantFixtureId(validated.variantFrom, validated.variant);
+  try {
+    const captured = captureDerivedVariant({
+      mode: 'derived-variant',
+      parentFixturePath: resolve(process.cwd(), validated.variantFrom),
+      variant: validated.variant,
+      fixtureId,
+      outDir: out
+    });
+    printResult(io, ok('fixture.capture', { mode: 'derived-variant', ...captured }), options.json);
+  } catch (err: unknown) {
+    printResult(
+      io,
+      fail(
+        'fixture.capture',
+        'CAPTURE_FAILED',
+        err instanceof Error ? err.message : String(err),
+        {},
+        ['Verify the parent fixture path exists']
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+  }
+}
+
+function resolveHistoricalArgs(
+  io: ProgramIO,
+  options: CaptureOptions
+): { rid: string; envelope: EnvelopeKind } | null {
+  if (options.fromRid === undefined || options.envelope === undefined) {
+    printResult(
+      io,
+      fail(
+        'fixture.capture',
+        'CAPTURE_ARGS_REQUIRED',
+        'Either --variant-from/--variant OR --from-rid/--envelope must be supplied',
+        { envelopeKinds: ENVELOPE_KINDS, edgeCases: EDGE_CASE_VARIANTS },
+        [
+          'Rerun with --from-rid <rid> --envelope <kind>',
+          'OR --variant-from <path> --variant <edge-case>'
+        ]
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+    return null;
+  }
+  if (!isEnvelopeKind(options.envelope)) {
+    printResult(
+      io,
+      fail(
+        'fixture.capture',
+        'ENVELOPE_UNKNOWN',
+        `unknown envelope kind '${options.envelope}'`,
+        { knownKinds: ENVELOPE_KINDS },
+        [`Use one of: ${ENVELOPE_KINDS.join(', ')}`]
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+    return null;
+  }
+  return { rid: options.fromRid, envelope: options.envelope };
+}
+
+function runHistoricalCapture(io: ProgramIO, options: CaptureOptions, out: string): void {
+  const validated = resolveHistoricalArgs(io, options);
+  if (validated === null) return;
+  const fixtureId =
+    options.fixtureId ?? deriveHistoricalFixtureId(validated.rid, validated.envelope);
+  try {
+    const captured = captureHistoricalFixture({
+      mode: 'historical',
+      sessionId: options.sid ?? 'default',
+      envelopeKind: validated.envelope,
+      fixtureId,
+      outDir: out,
+      requireSource: true
+    });
+    printResult(io, ok('fixture.capture', { mode: 'historical', ...captured }), options.json);
+  } catch (err: unknown) {
+    printResult(
+      io,
+      fail(
+        'fixture.capture',
+        'CAPTURE_FAILED',
+        err instanceof Error ? err.message : String(err),
+        {},
+        ['Verify --sid / --envelope point to an existing session artifact']
+      ),
+      options.json
+    );
+    process.exitCode = 1;
+  }
 }
 
 function deriveHistoricalFixtureId(rid: string, envelope: EnvelopeKind): string {

@@ -125,40 +125,7 @@ function buildPlan(projectRoot: string): MigrationPlanEntry[] {
     for (const rel of PER_SESSION_ARTIFACT_TYPES) {
       const from = join(legacyRoot, rel);
       if (!existsSync(from)) continue;
-      const content = readFileSync(from, 'utf8');
-      const hash = sha256(content);
-      const to = join(canonicalRoot, rel);
-      if (existsSync(to)) {
-        const existing = readFileSync(to, 'utf8');
-        if (sha256(existing) === hash) {
-          plan.push({
-            sessionId: sid,
-            relativePath: rel,
-            from,
-            to,
-            sha256: hash,
-            reason: 'identical-content-already-canonical'
-          });
-        } else {
-          plan.push({
-            sessionId: sid,
-            relativePath: rel,
-            from,
-            to,
-            sha256: hash,
-            reason: 'content-mismatch'
-          });
-        }
-      } else {
-        plan.push({
-          sessionId: sid,
-          relativePath: rel,
-          from,
-          to,
-          sha256: hash,
-          reason: 'legacy-only'
-        });
-      }
+      pushPlanEntry(plan, sid, rel, from, join(canonicalRoot, rel));
     }
     // Per-request files (with <rid> template).
     const rids = listRequestIdsForSession(legacyRoot);
@@ -167,44 +134,42 @@ function buildPlan(projectRoot: string): MigrationPlanEntry[] {
         const expanded = rel.replace('<rid>', rid);
         const from = join(legacyRoot, expanded);
         if (!existsSync(from)) continue;
-        const content = readFileSync(from, 'utf8');
-        const hash = sha256(content);
-        const to = join(canonicalRoot, expanded);
-        if (existsSync(to)) {
-          const existing = readFileSync(to, 'utf8');
-          if (sha256(existing) === hash) {
-            plan.push({
-              sessionId: sid,
-              relativePath: expanded,
-              from,
-              to,
-              sha256: hash,
-              reason: 'identical-content-already-canonical'
-            });
-          } else {
-            plan.push({
-              sessionId: sid,
-              relativePath: expanded,
-              from,
-              to,
-              sha256: hash,
-              reason: 'content-mismatch'
-            });
-          }
-        } else {
-          plan.push({
-            sessionId: sid,
-            relativePath: expanded,
-            from,
-            to,
-            sha256: hash,
-            reason: 'legacy-only'
-          });
-        }
+        pushPlanEntry(plan, sid, expanded, from, join(canonicalRoot, expanded));
       }
     }
   }
   return plan;
+}
+
+function pushPlanEntry(
+  plan: MigrationPlanEntry[],
+  sessionId: string,
+  relativePath: string,
+  from: string,
+  to: string
+): void {
+  const content = readFileSync(from, 'utf8');
+  const hash = sha256(content);
+  if (existsSync(to)) {
+    const existing = readFileSync(to, 'utf8');
+    plan.push({
+      sessionId,
+      relativePath,
+      from,
+      to,
+      sha256: hash,
+      reason: sha256(existing) === hash ? 'identical-content-already-canonical' : 'content-mismatch'
+    });
+  } else {
+    plan.push({
+      sessionId,
+      relativePath,
+      from,
+      to,
+      sha256: hash,
+      reason: 'legacy-only'
+    });
+  }
 }
 
 export function planMigrate1_4_1(projectRoot: string): MigrationResult {

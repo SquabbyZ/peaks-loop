@@ -20,6 +20,96 @@ function registryPath(projectRoot: string): string {
   return join(projectRoot, '.peaks', 'sops', 'registry.json');
 }
 
+interface IdGuardProbes {
+  patternRejects: boolean;
+  patternAccepts: boolean;
+  reservedRefused: ReadonlyArray<string>;
+  traversalRefused: boolean;
+}
+
+async function probeIdGuards(root: string): Promise<IdGuardProbes> {
+  const patternRejects = ['a.b', 'a/b', '../escape', 'Bad-Id', ''].every(
+    (id) => !SOP_ID_PATTERN.test(id)
+  );
+  const patternAccepts = ['demo', 'my-sop', 'a', 'sop2'].every((id) => SOP_ID_PATTERN.test(id));
+
+  const reservedRefused: string[] = [];
+  for (const id of ['peaks-x', 'peaks']) {
+    try {
+      await initSop({ id, projectRoot: root, apply: true });
+    } catch (e) {
+      if (/reserved/i.test((e as Error).message)) reservedRefused.push(id);
+    }
+  }
+
+  let traversalRefused = false;
+  try {
+    await initSop({ id: '../escape', projectRoot: root, apply: true });
+  } catch (e) {
+    traversalRefused = /invalid sop id|pattern|kebab/i.test((e as Error).message);
+  }
+
+  return { patternRejects, patternAccepts, reservedRefused, traversalRefused };
+}
+
+/** Rewrite the SOP manifest with a mismatched id so lint must fail it. */
+function corruptManifest(root: string): void {
+  rmSync(registryPath(root), { force: true });
+  const manifestPath = join(root, '.peaks', 'sops', VALID_ID, 'sop.json');
+  if (existsSync(manifestPath)) {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+    manifest['id'] = 'not-the-directory-id';
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+  } else {
+    mkdirSync(join(root, '.peaks', 'sops', VALID_ID), { recursive: true });
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({ id: 'not-the-directory-id', name: 'x', phases: ['p'], gates: [] })
+    );
+  }
+}
+
+interface RegistrationProbes {
+  cleanRegisters: boolean;
+  registerError: string;
+  dirtyRefused: boolean;
+  dirtyCode: string;
+  wroteRegistryDespiteLintFailure: boolean;
+}
+
+async function probeRegistration(root: string): Promise<RegistrationProbes> {
+  // Positive control: a real SOP initialises and registers cleanly.
+  let cleanRegisters = false;
+  let registerError = '';
+  try {
+    await initSop({ id: VALID_ID, projectRoot: root, apply: true });
+    const reg = await registerSop({ id: VALID_ID, projectRoot: root });
+    cleanRegisters = reg.applied === true && existsSync(registryPath(root));
+  } catch (e) {
+    registerError = `${(e as Error).name}: ${(e as Error).message.slice(0, 140)}`;
+  }
+
+  // Negative control: break the manifest so lint must fail, then register.
+  corruptManifest(root);
+  let dirtyRefused = false;
+  let dirtyCode = 'none';
+  try {
+    await registerSop({ id: VALID_ID, projectRoot: root });
+  } catch (e) {
+    dirtyCode = e instanceof SopRegisterError ? e.code : (e as Error).name;
+    dirtyRefused = dirtyCode === 'SOP_INVALID';
+  }
+  const wroteRegistryDespiteLintFailure = existsSync(registryPath(root));
+
+  return {
+    cleanRegisters,
+    registerError,
+    dirtyRefused,
+    dirtyCode,
+    wroteRegistryDespiteLintFailure
+  };
+}
+
 /**
  * Behavioural probe of the SOP id guard and the lint-before-register ordering.
  *
@@ -39,81 +129,31 @@ export async function runJ09Contract(ctx: GuardContext): Promise<GuardRunResult>
 
   const root = mkdtempSync(join(tmpdir(), 'cbl-J09-'));
   try {
-    const patternRejects = ['a.b', 'a/b', '../escape', 'Bad-Id', ''].every(
-      (id) => !SOP_ID_PATTERN.test(id)
-    );
-    const patternAccepts = ['demo', 'my-sop', 'a', 'sop2'].every((id) => SOP_ID_PATTERN.test(id));
-
-    const reservedRefused: string[] = [];
-    for (const id of ['peaks-x', 'peaks']) {
-      try {
-        await initSop({ id, projectRoot: root, apply: true });
-      } catch (e) {
-        if (/reserved/i.test((e as Error).message)) reservedRefused.push(id);
-      }
-    }
-
-    let traversalRefused = false;
-    try {
-      await initSop({ id: '../escape', projectRoot: root, apply: true });
-    } catch (e) {
-      traversalRefused = /invalid sop id|pattern|kebab/i.test((e as Error).message);
-    }
-
-    // Positive control: a real SOP initialises and registers cleanly.
-    let cleanRegisters = false;
-    let registerError = '';
-    try {
-      await initSop({ id: VALID_ID, projectRoot: root, apply: true });
-      const reg = await registerSop({ id: VALID_ID, projectRoot: root });
-      cleanRegisters = reg.applied === true && existsSync(registryPath(root));
-    } catch (e) {
-      registerError = `${(e as Error).name}: ${(e as Error).message.slice(0, 140)}`;
-    }
-
-    // Negative control: break the manifest so lint must fail, then register.
-    let dirtyRefused = false;
-    let dirtyCode = 'none';
-    rmSync(registryPath(root), { force: true });
-    const manifestPath = join(root, '.peaks', 'sops', VALID_ID, 'sop.json');
-    if (existsSync(manifestPath)) {
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
-      manifest['id'] = 'not-the-directory-id';
-      writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
-    } else {
-      mkdirSync(join(root, '.peaks', 'sops', VALID_ID), { recursive: true });
-      writeFileSync(
-        manifestPath,
-        JSON.stringify({ id: 'not-the-directory-id', name: 'x', phases: ['p'], gates: [] })
-      );
-    }
-    try {
-      await registerSop({ id: VALID_ID, projectRoot: root });
-    } catch (e) {
-      dirtyCode = e instanceof SopRegisterError ? e.code : (e as Error).name;
-      dirtyRefused = dirtyCode === 'SOP_INVALID';
-    }
-    const wroteRegistryDespiteLintFailure = existsSync(registryPath(root));
+    const idGuards = await probeIdGuards(root);
+    const registration = await probeRegistration(root);
 
     const result = combineProbes([
       probe(missing.length === 0, `baseline sourceFiles present (${row.sourceFiles.length})`),
-      probe(patternRejects, 'SOP_ID_PATTERN rejects dots, slashes, traversal and empty ids'),
-      probe(patternAccepts, 'SOP_ID_PATTERN accepts lowercase kebab ids'),
       probe(
-        reservedRefused.length === 2,
-        `reserved ids are refused (refused: ${reservedRefused.join(',') || 'none'})`
+        idGuards.patternRejects,
+        'SOP_ID_PATTERN rejects dots, slashes, traversal and empty ids'
       ),
-      probe(traversalRefused, "initSop refuses '../escape'"),
+      probe(idGuards.patternAccepts, 'SOP_ID_PATTERN accepts lowercase kebab ids'),
       probe(
-        cleanRegisters,
-        `a clean SOP registers and writes registry.json${registerError ? ` [${registerError}]` : ''}`
+        idGuards.reservedRefused.length === 2,
+        `reserved ids are refused (refused: ${idGuards.reservedRefused.join(',') || 'none'})`
+      ),
+      probe(idGuards.traversalRefused, "initSop refuses '../escape'"),
+      probe(
+        registration.cleanRegisters,
+        `a clean SOP registers and writes registry.json${registration.registerError ? ` [${registration.registerError}]` : ''}`
       ),
       probe(
-        dirtyRefused,
-        `a manifest that fails lint is refused with SOP_INVALID (saw ${dirtyCode})`
+        registration.dirtyRefused,
+        `a manifest that fails lint is refused with SOP_INVALID (saw ${registration.dirtyCode})`
       ),
       probe(
-        !wroteRegistryDespiteLintFailure,
+        !registration.wroteRegistryDespiteLintFailure,
         'lint failure halts registration before registry.json is written'
       )
     ]);

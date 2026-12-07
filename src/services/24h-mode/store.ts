@@ -11,7 +11,13 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { getSessionDir } from '../session/getSessionDir.js';
-import { emptyAttempts, isDecisionKey, isState, type State24hSnapshot } from './state.js';
+import {
+  emptyAttempts,
+  isDecisionKey,
+  isState,
+  type State,
+  type State24hSnapshot
+} from './state.js';
 
 const STATE_FILENAME = '24h-state.json';
 
@@ -31,10 +37,29 @@ function nonBlankString(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value : null;
 }
 
-function coerceSnapshot(raw: unknown): State24hSnapshot {
-  if (!isPlainObject(raw)) {
-    throw new Error('24H_STATE_INVALID: root must be an object');
-  }
+interface ValidatedSnapshotFields {
+  state: State;
+  enteredAt: string;
+  enteredFrom: State | null;
+  activeSlices: string[];
+  monotonicGuards: number;
+  autoCompactCount: number;
+  checkpoints: number;
+  lastCheckpointAt: string | null;
+  exitCondition: string | null;
+}
+
+type IdentityFields = Pick<
+  ValidatedSnapshotFields,
+  'state' | 'enteredAt' | 'enteredFrom' | 'activeSlices'
+>;
+type NumericFields = Pick<
+  ValidatedSnapshotFields,
+  'monotonicGuards' | 'autoCompactCount' | 'checkpoints' | 'lastCheckpointAt' | 'exitCondition'
+>;
+
+/** Validate the state-machine identity fields; throws `24H_STATE_INVALID` on drift. */
+function validateIdentityFields(raw: Record<string, unknown>): IdentityFields {
   if (typeof raw['state'] !== 'string' || !isState(raw['state'])) {
     throw new Error(
       `24H_STATE_INVALID: state must be one of IDLE|BRAINSTORM|USER_CONFIRM|24H_ACTIVE|WAITING_USER|HANDOFF (got ${JSON.stringify(raw['state'])})`
@@ -55,6 +80,16 @@ function coerceSnapshot(raw: unknown): State24hSnapshot {
   ) {
     throw new Error('24H_STATE_INVALID: activeSlices must be string[]');
   }
+  return {
+    state: raw['state'],
+    enteredAt: raw['enteredAt'],
+    enteredFrom: raw['enteredFrom'],
+    activeSlices: raw['activeSlices']
+  };
+}
+
+/** Validate the counter/nullable scalar fields; throws `24H_STATE_INVALID` on drift. */
+function validateNumericFields(raw: Record<string, unknown>): NumericFields {
   if (typeof raw['monotonicGuards'] !== 'number' || !Number.isInteger(raw['monotonicGuards'])) {
     throw new Error('24H_STATE_INVALID: monotonicGuards must be a non-negative integer');
   }
@@ -80,6 +115,23 @@ function coerceSnapshot(raw: unknown): State24hSnapshot {
   ) {
     throw new Error('24H_STATE_INVALID: driverSince must be ISO string or null');
   }
+  return {
+    monotonicGuards: raw['monotonicGuards'],
+    autoCompactCount: raw['autoCompactCount'],
+    checkpoints: raw['checkpoints'],
+    lastCheckpointAt: raw['lastCheckpointAt'],
+    exitCondition: raw['exitCondition']
+  };
+}
+
+/** Validate every required scalar field; throws `24H_STATE_INVALID` on drift. */
+function validateSnapshotFields(raw: Record<string, unknown>): ValidatedSnapshotFields {
+  const identity = validateIdentityFields(raw);
+  const numeric = validateNumericFields(raw);
+  return { ...identity, ...numeric };
+}
+
+function coerceAttempts(raw: Record<string, unknown>): Record<string, number> {
   const rawAttempts = raw['attempts'];
   if (!isPlainObject(rawAttempts)) {
     throw new Error('24H_STATE_INVALID: attempts must be an object');
@@ -94,22 +146,22 @@ function coerceSnapshot(raw: unknown): State24hSnapshot {
     }
     attempts[k] = v;
   }
+  return attempts;
+}
+
+function coerceSnapshot(raw: unknown): State24hSnapshot {
+  if (!isPlainObject(raw)) {
+    throw new Error('24H_STATE_INVALID: root must be an object');
+  }
+  const fields = validateSnapshotFields(raw);
+  const attempts = coerceAttempts(raw);
   // `...raw` first, so a field this version does not know is carried through a
   // read/rewrite instead of being silently dropped. The known fields below are
-  // the validated/coerced values and always win. The runtime checks above are
-  // what make the asserted output shape safe.
+  // the validated/coerced values and always win.
   return {
     ...raw,
-    state: raw['state'],
-    enteredAt: raw['enteredAt'],
-    enteredFrom: raw['enteredFrom'],
-    activeSlices: raw['activeSlices'],
-    monotonicGuards: raw['monotonicGuards'],
-    autoCompactCount: raw['autoCompactCount'],
-    checkpoints: raw['checkpoints'],
-    lastCheckpointAt: raw['lastCheckpointAt'],
+    ...fields,
     attempts,
-    exitCondition: raw['exitCondition'],
     driver: nonBlankString(raw['driver']),
     driverSince: nonBlankString(raw['driverSince'])
   };

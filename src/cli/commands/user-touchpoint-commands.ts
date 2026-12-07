@@ -25,6 +25,75 @@ import { fail, ok } from 'peaks-loop-shared/result';
 
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
 
+function runGateClassify(io: ProgramIO, opts: { step: string; json?: boolean }): void {
+  const c = classifyGate(opts.step);
+  if (c === null) {
+    printResult(
+      io,
+      fail('code.gate-classify', 'UNKNOWN_STEP', `unknown step "${opts.step}"`, {}, [
+        'Run `peaks code user-touchpoints` to list all known steps.'
+      ]),
+      opts.json ?? false
+    );
+    process.exitCode = 1;
+    return;
+  }
+  printResult(
+    io,
+    ok(
+      'code.gate-classify',
+      { classification: c },
+      [],
+      [
+        c.userShouldReview === 'always'
+          ? 'User must review this gate in all modes.'
+          : c.userShouldReview === 'business-only'
+            ? 'User reviews this gate only when it surfaces a business decision.'
+            : 'AI auto-decides this gate in full-auto. User does not need to review.'
+      ]
+    ),
+    opts.json ?? false
+  );
+}
+
+function runUserTouchpoints(io: ProgramIO, opts: { json?: boolean }): void {
+  const must = userMustReviewGates();
+  const auto = aiAutoDecidesGates();
+  printResult(
+    io,
+    ok(
+      'code.user-touchpoints',
+      {
+        userMustReview: must,
+        aiAutoDecides: auto,
+        counts: {
+          userMustReview: must.length,
+          aiAutoDecides: auto.length
+        }
+      },
+      [],
+      [
+        `User reviews ${must.length} gate(s); AI auto-decides ${auto.length} in full-auto.`,
+        'Goal: 减少 user 被打扰次数 from 14 → 6-8 (the must-review count).'
+      ]
+    ),
+    opts.json ?? false
+  );
+}
+
+function runCommitBoundaryActions(io: ProgramIO, opts: { json?: boolean }): void {
+  printResult(
+    io,
+    ok(
+      'code.commit-boundary-actions',
+      { actions: COMMIT_BOUNDARY_ACTIONS_LIST },
+      [],
+      ['Even in full-auto, the user must explicitly confirm these actions.']
+    ),
+    opts.json ?? false
+  );
+}
+
 export function registerUserTouchpointCommands(program: Command, io: ProgramIO): void {
   // G4 commands are registered as TOP-LEVEL commands (not sub-commands
   // of `peaks code`) because `peaks code` is a SKILL (consumed by the
@@ -44,36 +113,7 @@ export function registerUserTouchpointCommands(program: Command, io: ProgramIO):
           'Returns null when the step is unknown.'
       )
       .requiredOption('--step <step-id>', 'step id (e.g. step-1-mode-select, phase-2-prd-confirm)')
-  ).action((opts: { step: string; json?: boolean }) => {
-    const c = classifyGate(opts.step);
-    if (c === null) {
-      printResult(
-        io,
-        fail('code.gate-classify', 'UNKNOWN_STEP', `unknown step "${opts.step}"`, {}, [
-          'Run `peaks code user-touchpoints` to list all known steps.'
-        ]),
-        opts.json ?? false
-      );
-      process.exitCode = 1;
-      return;
-    }
-    printResult(
-      io,
-      ok(
-        'code.gate-classify',
-        { classification: c },
-        [],
-        [
-          c.userShouldReview === 'always'
-            ? 'User must review this gate in all modes.'
-            : c.userShouldReview === 'business-only'
-              ? 'User reviews this gate only when it surfaces a business decision.'
-              : 'AI auto-decides this gate in full-auto. User does not need to review.'
-        ]
-      ),
-      opts.json ?? false
-    );
-  });
+  ).action((opts: { step: string; json?: boolean }) => runGateClassify(io, opts));
 
   addJsonOption(
     program
@@ -83,30 +123,7 @@ export function registerUserTouchpointCommands(program: Command, io: ProgramIO):
           'memory: user 在循环里 = 业务/产品审阅者,不参与技术决策。 ' +
           'These are the only gates where the user is asked to decide.'
       )
-  ).action((opts: { json?: boolean }) => {
-    const must = userMustReviewGates();
-    const auto = aiAutoDecidesGates();
-    printResult(
-      io,
-      ok(
-        'code.user-touchpoints',
-        {
-          userMustReview: must,
-          aiAutoDecides: auto,
-          counts: {
-            userMustReview: must.length,
-            aiAutoDecides: auto.length
-          }
-        },
-        [],
-        [
-          `User reviews ${must.length} gate(s); AI auto-decides ${auto.length} in full-auto.`,
-          'Goal: 减少 user 被打扰次数 from 14 → 6-8 (the must-review count).'
-        ]
-      ),
-      opts.json ?? false
-    );
-  });
+  ).action((opts: { json?: boolean }) => runUserTouchpoints(io, opts));
 
   addJsonOption(
     program
@@ -116,16 +133,5 @@ export function registerUserTouchpointCommands(program: Command, io: ProgramIO):
           'actions that PAUSE even in full-auto (v2.15.0 slice 002 AC-4 rule: ' +
           '"full-auto 只做到 commit"). The user is always asked to confirm.'
       )
-  ).action((opts: { json?: boolean }) => {
-    printResult(
-      io,
-      ok(
-        'code.commit-boundary-actions',
-        { actions: COMMIT_BOUNDARY_ACTIONS_LIST },
-        [],
-        ['Even in full-auto, the user must explicitly confirm these actions.']
-      ),
-      opts.json ?? false
-    );
-  });
+  ).action((opts: { json?: boolean }) => runCommitBoundaryActions(io, opts));
 }

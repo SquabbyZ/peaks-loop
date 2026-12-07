@@ -138,6 +138,73 @@ export const noopRerankChat: RerankChatFn = async () => {
  * The caller can use `topK` as a drop-in replacement for the
  * fuzzy top-K regardless of degradation mode.
  */
+function makeResult(
+  topKList: readonly MemorySearchResult[],
+  tokens: RerankResult['tokens'],
+  degradation: RerankResult['degradation'],
+  warning: string | null
+): RerankResult {
+  return { topK: topKList, tokens, degradation, warning };
+}
+
+type ChatOutcome = { ok: true; raw: string } | { ok: false; result: RerankResult };
+
+async function callChat(
+  chat: RerankChatFn,
+  prompt: string,
+  topK: number,
+  truncated: readonly MemorySearchResult[],
+  promptTokens: number,
+  chatTimeoutMs: number
+): Promise<ChatOutcome> {
+  // Chat call with timeout (AbortController-based).
+  const controller = new AbortController();
+  const timeoutHandle = setTimeout(() => controller.abort(), chatTimeoutMs);
+  try {
+    const raw = await chat([{ role: 'user', content: prompt }], controller.signal);
+    clearTimeout(timeoutHandle);
+    return { ok: true, raw };
+  } catch (chatError) {
+    clearTimeout(timeoutHandle);
+    const message = chatError instanceof Error ? chatError.message : String(chatError);
+    const isTimeout = controller.signal.aborted && /abort/i.test(message);
+    return {
+      ok: false,
+      result: makeResult(
+        truncated.slice(0, topK),
+        { promptTokens, responseTokens: 0, total: promptTokens },
+        isTimeout ? 'timeout-fallback' : 'chat-failed-fallback',
+        isTimeout
+          ? `Chat timeout after ${chatTimeoutMs}ms; returning original fuzzy order.`
+          : `Chat failed: ${message}; returning original fuzzy order.`
+      )
+    };
+  }
+}
+
+function earlyExit(candidates: readonly MemorySearchResult[], topK: number): RerankResult | null {
+  // Edge case 1: empty input. Return empty result, no warning.
+  if (candidates.length === 0) {
+    return makeResult(
+      [],
+      { promptTokens: 0, responseTokens: 0, total: 0 },
+      'noop-empty-input',
+      null
+    );
+  }
+  // Edge case 2: input fits within topK already. Rerank would be
+  // a no-op — return as-is without paying the LLM cost.
+  if (candidates.length <= topK) {
+    return makeResult(
+      candidates.slice(0, topK),
+      { promptTokens: 0, responseTokens: 0, total: 0 },
+      'noop-empty-input',
+      null
+    );
+  }
+  return null;
+}
+
 export async function rerank(
   query: string,
   candidates: readonly MemorySearchResult[],
@@ -148,26 +215,8 @@ export async function rerank(
   const chatTimeoutMs = options.chatTimeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
   const chat = options.chat ?? noopRerankChat;
 
-  // Edge case 1: empty input. Return empty result, no warning.
-  if (candidates.length === 0) {
-    return {
-      topK: [],
-      tokens: { promptTokens: 0, responseTokens: 0, total: 0 },
-      degradation: 'noop-empty-input',
-      warning: null
-    };
-  }
-
-  // Edge case 2: input fits within topK already. Rerank would be
-  // a no-op — return as-is without paying the LLM cost.
-  if (candidates.length <= topK) {
-    return {
-      topK: candidates.slice(0, topK),
-      tokens: { promptTokens: 0, responseTokens: 0, total: 0 },
-      degradation: 'noop-empty-input',
-      warning: null
-    };
-  }
+  const early = earlyExit(candidates, topK);
+  if (early !== null) return early;
 
   // Slice to topN (fuzzy already returns in score-descending order).
   const truncated = candidates.slice(0, topN);
@@ -176,53 +225,35 @@ export async function rerank(
 
   // Edge case 3: no chat function. Fail-open per AC-ZA-8 L1.
   if (options.chat === undefined) {
-    return {
-      topK: truncated.slice(0, topK),
-      tokens: { promptTokens, responseTokens: 0, total: promptTokens },
-      degradation: 'skipped-no-chat-fn',
-      warning: 'No chat function provided; returning original fuzzy order.'
-    };
+    return makeResult(
+      truncated.slice(0, topK),
+      { promptTokens, responseTokens: 0, total: promptTokens },
+      'skipped-no-chat-fn',
+      'No chat function provided; returning original fuzzy order.'
+    );
   }
 
-  // Chat call with timeout (AbortController-based).
-  const controller = new AbortController();
-  const timeoutHandle = setTimeout(() => controller.abort(), chatTimeoutMs);
-  let raw = '';
-  try {
-    raw = await chat([{ role: 'user', content: prompt }], controller.signal);
-  } catch (chatError) {
-    clearTimeout(timeoutHandle);
-    const message = chatError instanceof Error ? chatError.message : String(chatError);
-    const isTimeout = controller.signal.aborted && /abort/i.test(message);
-    return {
-      topK: truncated.slice(0, topK),
-      tokens: { promptTokens, responseTokens: 0, total: promptTokens },
-      degradation: isTimeout ? 'timeout-fallback' : 'chat-failed-fallback',
-      warning: isTimeout
-        ? `Chat timeout after ${chatTimeoutMs}ms; returning original fuzzy order.`
-        : `Chat failed: ${message}; returning original fuzzy order.`
-    };
-  }
-  clearTimeout(timeoutHandle);
+  const outcome = await callChat(chat, prompt, topK, truncated, promptTokens, chatTimeoutMs);
+  if (!outcome.ok) return outcome.result;
+  const raw = outcome.raw;
 
   // Parse the response.
   const order = parseRerankResponse(raw);
   const responseTokens = estimateTokens(raw);
   if (order === null) {
-    return {
-      topK: truncated.slice(0, topK),
-      tokens: { promptTokens, responseTokens, total: promptTokens + responseTokens },
-      degradation: 'parse-failed-fallback',
-      warning: 'LLM response was not a valid JSON index array; returning original fuzzy order.'
-    };
+    return makeResult(
+      truncated.slice(0, topK),
+      { promptTokens, responseTokens, total: promptTokens + responseTokens },
+      'parse-failed-fallback',
+      'LLM response was not a valid JSON index array; returning original fuzzy order.'
+    );
   }
 
   // Apply the order and return.
-  const topKResult = applyRerankOrder(truncated, order, topK);
-  return {
-    topK: topKResult,
-    tokens: { promptTokens, responseTokens, total: promptTokens + responseTokens },
-    degradation: 'reranked',
-    warning: null
-  };
+  return makeResult(
+    applyRerankOrder(truncated, order, topK),
+    { promptTokens, responseTokens, total: promptTokens + responseTokens },
+    'reranked',
+    null
+  );
 }

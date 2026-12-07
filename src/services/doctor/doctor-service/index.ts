@@ -207,51 +207,21 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   const projectRootResolver = options.projectRootResolver ?? defaultProjectRootResolver;
   const isValidSessionId = options.isValidSessionIdProbe ?? defaultIsValidSessionId;
 
-  const fsModule = await import('peaks-loop-shared/fs');
-  const listDirectoriesImpl = (target: string): Promise<string[]> =>
-    fsModule.listDirectories(target);
-  const pathExistsImpl = (target: string): Promise<boolean> => fsModule.pathExists(target);
-  const readTextImpl = (target: string): Promise<string> => fsModule.readText(target);
-
-  const loadSkills =
-    options.loadSkills ??
-    ((baseDir?: string) =>
-      defaultLoadSkills(baseDir, listDirectoriesImpl, pathExistsImpl, readTextImpl));
-  const registry = await loadSkills(options.skillsBaseDir);
-  const skills = registry.skills;
-
-  const schemaRoot = options.schemasBaseDir ?? schemasDir;
+  const { registry, skills, schemaRoot } = await resolveSkills(options);
 
   // Skill presence: probe once up front, swallowing probe errors.
-  let presence: DoctorSkillPresence | null = null;
-  if (options.skillPresenceProbe !== undefined) {
-    try {
-      presence = options.skillPresenceProbe();
-    } catch {
-      presence = null;
-    }
-  }
+  const presence = probeSkillPresence(options);
 
   // Workspace initialized: probe once up front, swallowing probe errors.
-  const workspaceProbe =
+  const workspaceInitialized = safeProbe(
     options.workspaceInitializedProbe ??
-    (() => defaultWorkspaceInitializedProbe(projectRootResolver));
-  let workspaceInitialized = false;
-  try {
-    workspaceInitialized = workspaceProbe();
-  } catch {
-    workspaceInitialized = false;
-  }
+      (() => defaultWorkspaceInitializedProbe(projectRootResolver)),
+    false
+  );
 
   // Statusline installed: the legacy code uses a fallback wrapper that
   // returns false when the CLI injects nothing. Replicate that here.
-  const statusLineProbe = options.statusLineInstalledProbe ?? (() => false);
-  let statusLineInstalled = false;
-  try {
-    statusLineInstalled = statusLineProbe();
-  } catch {
-    statusLineInstalled = false;
-  }
+  const statusLineInstalled = safeProbe(options.statusLineInstalledProbe ?? (() => false), false);
 
   const platform = options.platform ?? process.platform;
   const resolvedL3Root = options.l3ProjectRoot ?? projectRootResolver() ?? process.cwd();
@@ -284,4 +254,43 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   }
 
   return buildReport(accumulated);
+}
+
+async function resolveSkills(options: DoctorOptions): Promise<{
+  registry: DoctorSkillsResult;
+  skills: DoctorSkillsResult['skills'];
+  schemaRoot: string;
+}> {
+  const fsModule = await import('peaks-loop-shared/fs');
+  const listDirectoriesImpl = (target: string): Promise<string[]> =>
+    fsModule.listDirectories(target);
+  const pathExistsImpl = (target: string): Promise<boolean> => fsModule.pathExists(target);
+  const readTextImpl = (target: string): Promise<string> => fsModule.readText(target);
+
+  const loadSkills =
+    options.loadSkills ??
+    ((baseDir?: string) =>
+      defaultLoadSkills(baseDir, listDirectoriesImpl, pathExistsImpl, readTextImpl));
+  const registry = await loadSkills(options.skillsBaseDir);
+  return { registry, skills: registry.skills, schemaRoot: options.schemasBaseDir ?? schemasDir };
+}
+
+function probeSkillPresence(options: DoctorOptions): DoctorSkillPresence | null {
+  let presence: DoctorSkillPresence | null = null;
+  if (options.skillPresenceProbe !== undefined) {
+    try {
+      presence = options.skillPresenceProbe();
+    } catch {
+      presence = null;
+    }
+  }
+  return presence;
+}
+
+function safeProbe<T>(probe: () => T, fallback: T): T {
+  try {
+    return probe();
+  } catch {
+    return fallback;
+  }
 }

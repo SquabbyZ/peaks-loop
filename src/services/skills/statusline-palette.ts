@@ -80,7 +80,6 @@ interface CompactPalette {
 /** Brand accent: per project request, this is the slate-purple `#5A65D8`. */
 const BRAND_RGB = '38;2;90;101;216';
 const BRAND_SGR_OPEN = `\x1b[1;${BRAND_RGB}m`;
-const BRAND_SGR_FULL_OPEN = `\x1b[${BRAND_RGB}m`;
 const BRAND_SGR_CLOSE = '\x1b[0m';
 
 /**
@@ -93,14 +92,6 @@ const BRAND_SGR_CLOSE = '\x1b[0m';
  */
 const HIGHLIGHT_RGB = '38;2;224;224;224';
 export const HIGHLIGHT_SGR_OPEN = `\x1b[1;${HIGHLIGHT_RGB}m`;
-
-function accent(text: string): string {
-  return `${BRAND_SGR_OPEN}${text}${BRAND_SGR_CLOSE}`;
-}
-
-function accentGlyph(glyph: string): string {
-  return `${BRAND_SGR_OPEN}${glyph}${BRAND_SGR_CLOSE}`;
-}
 
 // (kept for the brandText/active-dot helpers that inline the same SGR; the
 // buildPalette factory owns per-token SGR injection now and does not call
@@ -119,71 +110,45 @@ export function brandRun(text: string, noColor: boolean, capability: StatusLineC
   return `${BRAND_SGR_OPEN}${text}${BRAND_SGR_CLOSE}`;
 }
 
-/**
- * Slow-blink variant of the accent glyph. Used for the idle indicator
- * so the user perceives a pulse on the statusline. The ANSI slow-blink
- * SGR (`\x1b[5m`) is honored by most modern terminals (iTerm2, Windows
- * Terminal, GNOME Terminal with the right profile). Hosts that ignore
- * the SGR render the glyph statically — graceful degradation.
- */
-function blinkingAccentGlyph(glyph: string): string {
-  return `\x1b[5;1;${BRAND_RGB}m${glyph}\x1b[0m`;
+type BrandPaint = (text: string) => string;
+
+function buildAsciiPalette(warning: string, failed: string): StatusPalette {
+  return {
+    active: '*',
+    idle: 'o',
+    // glyph as `idle` (`o`) but stays static (no slow-blink — the user
+    // is reading a *previous* session's residue, not a live idle state).
+    // The neutral copy `(previous session · N days ago)` is the
+    // decisive signal; the glyph is auxiliary.
+    idleStale: 'o',
+    warning,
+    inlineSeparator: ' . ',
+    trailSeparator: ' -> ',
+    idleLabel: 'empty',
+    invalidMessage: 'presence unreadable',
+    compact: {
+      queued: '[',
+      preparing: '+',
+      compacting: '+',
+      armed: '~',
+      verifying: '+',
+      completed: '*',
+      failed
+    },
+    barFilled: '#',
+    barEmpty: '-',
+    ratioArrow: '->'
+  };
 }
 
-/**
- * Build the per-capability palette. `noColor=true` strips every brand
- * ANSI SGR (warning / failed remain because they are SEMANTIC alarms,
- * not brand colour). The unicode glyphs are kept as-is — NO_COLOR
- * (https://no-color.org) addresses ANSI sequences, not UTF-8 chars.
- */
-function buildPalette(capability: StatusLineCapability, noColor: boolean): StatusPalette {
-  // Brand SGR helpers, noColor-aware.
-  const brand = (text: string): string =>
-    noColor || capability === 'ascii' ? text : `${BRAND_SGR_OPEN}${text}${BRAND_SGR_CLOSE}`;
-  const brandGlyph = (glyph: string): string =>
-    noColor || capability === 'ascii' ? glyph : `${BRAND_SGR_OPEN}${glyph}${BRAND_SGR_CLOSE}`;
-  const dimBrand = (text: string): string => {
-    if (noColor || capability === 'ascii') return text;
-    return `\x1b[2;${BRAND_RGB}m${text}\x1b[0m`;
-  };
-  const blinkBrand = (glyph: string): string => {
-    if (noColor || capability === 'ascii') return glyph;
-    return `\x1b[5;1;${BRAND_RGB}m${glyph}\x1b[0m`;
-  };
-  // Warning + failed stay semantic — they are alarms, not brand colour.
-  // noColor still suppresses them because a tiny log consumer that
-  // sets NO_COLOR expects raw text.
-  const warning = noColor || capability === 'ascii' ? '!' : '\x1b[33m!\x1b[0m';
-  const failed = noColor || capability === 'ascii' ? 'x' : '\x1b[31m✕\x1b[0m';
-
-  if (capability === 'ascii') {
-    return {
-      active: '*',
-      idle: 'o',
-      // glyph as `idle` (`o`) but stays static (no slow-blink — the user
-      // is reading a *previous* session's residue, not a live idle state).
-      // The neutral copy `(previous session · N days ago)` is the
-      // decisive signal; the glyph is auxiliary.
-      idleStale: 'o',
-      warning,
-      inlineSeparator: ' . ',
-      trailSeparator: ' -> ',
-      idleLabel: 'empty',
-      invalidMessage: 'presence unreadable',
-      compact: {
-        queued: '[',
-        preparing: '+',
-        compacting: '+',
-        armed: '~',
-        verifying: '+',
-        completed: '*',
-        failed
-      },
-      barFilled: '#',
-      barEmpty: '-',
-      ratioArrow: '->'
-    };
-  }
+function buildUnicodePalette(
+  brand: BrandPaint,
+  brandGlyph: BrandPaint,
+  dimBrand: BrandPaint,
+  blinkBrand: BrandPaint,
+  warning: string,
+  failed: string
+): StatusPalette {
   return {
     active: brandGlyph('●'),
     idle: blinkBrand('○'),
@@ -211,6 +176,37 @@ function buildPalette(capability: StatusLineCapability, noColor: boolean): Statu
     barEmpty: dimBrand('░'),
     ratioArrow: dimBrand('→')
   };
+}
+
+/**
+ * Build the per-capability palette. `noColor=true` strips every brand
+ * ANSI SGR (warning / failed remain because they are SEMANTIC alarms,
+ * not brand colour). The unicode glyphs are kept as-is — NO_COLOR
+ * (https://no-color.org) addresses ANSI sequences, not UTF-8 chars.
+ */
+function buildPalette(capability: StatusLineCapability, noColor: boolean): StatusPalette {
+  // Brand SGR helpers, noColor-aware.
+  const brand: BrandPaint = (text) =>
+    noColor || capability === 'ascii' ? text : `${BRAND_SGR_OPEN}${text}${BRAND_SGR_CLOSE}`;
+  const brandGlyph: BrandPaint = (glyph) =>
+    noColor || capability === 'ascii' ? glyph : `${BRAND_SGR_OPEN}${glyph}${BRAND_SGR_CLOSE}`;
+  const dimBrand: BrandPaint = (text) => {
+    if (noColor || capability === 'ascii') return text;
+    return `\x1b[2;${BRAND_RGB}m${text}\x1b[0m`;
+  };
+  const blinkBrand: BrandPaint = (glyph) => {
+    if (noColor || capability === 'ascii') return glyph;
+    return `\x1b[5;1;${BRAND_RGB}m${glyph}\x1b[0m`;
+  };
+  // Warning + failed stay semantic — they are alarms, not brand colour.
+  // noColor still suppresses them because a tiny log consumer that
+  // sets NO_COLOR expects raw text.
+  const warning = noColor || capability === 'ascii' ? '!' : '\x1b[33m!\x1b[0m';
+  const failed = noColor || capability === 'ascii' ? 'x' : '\x1b[31m✕\x1b[0m';
+  if (capability === 'ascii') {
+    return buildAsciiPalette(warning, failed);
+  }
+  return buildUnicodePalette(brand, brandGlyph, dimBrand, blinkBrand, warning, failed);
 }
 
 const BREATHING_GLYPHS_UNICODE = ['●', '◐', '◑', '◒', '◓'] as const;

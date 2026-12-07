@@ -140,25 +140,96 @@ export function detectForkProject(projectRoot: string): boolean {
   return false;
 }
 
-export function checkPrdBlocks(projectRoot: string, requestId: string): PrdBlocksReport {
-  const artifactPath = findPrdArtifact(projectRoot, requestId);
-  if (artifactPath === null) {
+type BlockHeading = (typeof BLOCK_HEADINGS)[number];
+
+function missingArtifactReport(projectRoot: string): PrdBlocksReport {
+  return {
+    projectRoot,
+    artifactPath: '(not found)',
+    code: 'PRD_ARTIFACT_NOT_FOUND',
+    isFork: false,
+    findings: BLOCK_HEADINGS.map((h) => ({
+      block: h.block,
+      name: h.name,
+      required: h.requiredByDefault,
+      present: false,
+      content: null,
+      issues: h.requiredByDefault ? ['PRD artifact not found — write the prd body first.'] : []
+    })),
+    ok: false
+  };
+}
+
+function unreadableArtifactReport(projectRoot: string, artifactPath: string): PrdBlocksReport {
+  return {
+    projectRoot,
+    artifactPath,
+    code: 'PRD_ARTIFACT_UNREADABLE',
+    isFork: detectForkProject(projectRoot),
+    findings: BLOCK_HEADINGS.map((h) => ({
+      block: h.block,
+      name: h.name,
+      required: h.requiredByDefault,
+      present: false,
+      content: null,
+      issues: [`PRD artifact could not be read: ${artifactPath}`]
+    })),
+    ok: false
+  };
+}
+
+function buildBlockFinding(h: BlockHeading, body: string, isFork: boolean): PrdBlockFinding {
+  const required = h.requiredByDefault || (h.block === 4 && isFork);
+  const match = body.match(h.pattern);
+  if (match === null) {
     return {
-      projectRoot,
-      artifactPath: '(not found)',
-      code: 'PRD_ARTIFACT_NOT_FOUND',
-      isFork: false,
-      findings: BLOCK_HEADINGS.map((h) => ({
-        block: h.block,
-        name: h.name,
-        required: h.requiredByDefault,
-        present: false,
-        content: null,
-        issues: h.requiredByDefault ? ['PRD artifact not found — write the prd body first.'] : []
-      })),
-      ok: false
+      block: h.block,
+      name: h.name,
+      required,
+      present: false,
+      content: null,
+      issues: required
+        ? [
+            `Missing required block: ${h.name}. Add a heading like "## ${h.name}" with at least ${MIN_CONTENT_LENGTH} chars of content.`
+          ]
+        : []
     };
   }
+  // Extract content: from the matched heading to the next same-or-higher-level heading.
+  const headingStart = match.index ?? 0;
+  const headingLineEnd = body.indexOf('\n', headingStart);
+  const start = headingLineEnd === -1 ? body.length : headingLineEnd + 1;
+  const headingLevel = (match[0]?.match(/^#+/) ?? [''])[0]?.length ?? 2;
+  const restBody = body.slice(start);
+  const nextHeading = new RegExp(`^#{1,${headingLevel}}\\s+`, 'm').exec(restBody);
+  const end = nextHeading ? nextHeading.index : restBody.length;
+  const content = restBody.slice(0, end).trim();
+  const issues: string[] = [];
+  if (content.length < MIN_CONTENT_LENGTH) {
+    issues.push(
+      `Block "${h.name}" is too short (${content.length} chars; minimum ${MIN_CONTENT_LENGTH}). Add more concrete details.`
+    );
+  }
+  // Block 1: must include 业务禁区 (no-go areas) — anti-pattern guard.
+  if (h.block === 1 && !/业务禁区|non-goal|non goal|不\s*做\s*什么/i.test(content)) {
+    issues.push(
+      'Block "业务场景" missing "业务禁区" sub-section (the 12 Gaps positioning memory requires this).'
+    );
+  }
+  return {
+    block: h.block,
+    name: h.name,
+    required,
+    present: true,
+    content,
+    issues
+  };
+}
+
+export function checkPrdBlocks(projectRoot: string, requestId: string): PrdBlocksReport {
+  const artifactPath = findPrdArtifact(projectRoot, requestId);
+  if (artifactPath === null) return missingArtifactReport(projectRoot);
+
   let body: string;
   try {
     body = readPrdArtifact(artifactPath);
@@ -166,70 +237,11 @@ export function checkPrdBlocks(projectRoot: string, requestId: string): PrdBlock
     // An artifact that exists but cannot be read is NOT a pass and NOT an
     // absent file: the reader gets its own stable code so the two repair
     // paths stay distinguishable.
-    return {
-      projectRoot,
-      artifactPath,
-      code: 'PRD_ARTIFACT_UNREADABLE',
-      isFork: detectForkProject(projectRoot),
-      findings: BLOCK_HEADINGS.map((h) => ({
-        block: h.block,
-        name: h.name,
-        required: h.requiredByDefault,
-        present: false,
-        content: null,
-        issues: [`PRD artifact could not be read: ${artifactPath}`]
-      })),
-      ok: false
-    };
+    return unreadableArtifactReport(projectRoot, artifactPath);
   }
+
   const isFork = detectForkProject(projectRoot);
-  const findings: PrdBlockFinding[] = BLOCK_HEADINGS.map((h) => {
-    const required = h.requiredByDefault || (h.block === 4 && isFork);
-    const match = body.match(h.pattern);
-    if (match === null) {
-      return {
-        block: h.block,
-        name: h.name,
-        required,
-        present: false,
-        content: null,
-        issues: required
-          ? [
-              `Missing required block: ${h.name}. Add a heading like "## ${h.name}" with at least ${MIN_CONTENT_LENGTH} chars of content.`
-            ]
-          : []
-      };
-    }
-    // Extract content: from the matched heading to the next same-or-higher-level heading.
-    const headingStart = match.index ?? 0;
-    const headingLineEnd = body.indexOf('\n', headingStart);
-    const start = headingLineEnd === -1 ? body.length : headingLineEnd + 1;
-    const headingLevel = (match[0]?.match(/^#+/) ?? [''])[0]?.length ?? 2;
-    const restBody = body.slice(start);
-    const nextHeading = new RegExp(`^#{1,${headingLevel}}\\s+`, 'm').exec(restBody);
-    const end = nextHeading ? nextHeading.index : restBody.length;
-    const content = restBody.slice(0, end).trim();
-    const issues: string[] = [];
-    if (content.length < MIN_CONTENT_LENGTH) {
-      issues.push(
-        `Block "${h.name}" is too short (${content.length} chars; minimum ${MIN_CONTENT_LENGTH}). Add more concrete details.`
-      );
-    }
-    // Block 1: must include 业务禁区 (no-go areas) — anti-pattern guard.
-    if (h.block === 1 && !/业务禁区|non-goal|non goal|不\s*做\s*什么/i.test(content)) {
-      issues.push(
-        'Block "业务场景" missing "业务禁区" sub-section (the 12 Gaps positioning memory requires this).'
-      );
-    }
-    return {
-      block: h.block,
-      name: h.name,
-      required,
-      present: true,
-      content,
-      issues
-    };
-  });
+  const findings = BLOCK_HEADINGS.map((h) => buildBlockFinding(h, body, isFork));
   const ok = findings.every((f) => f.issues.length === 0);
   return {
     projectRoot,

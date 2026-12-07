@@ -7,6 +7,12 @@ import { pathExists } from 'peaks-loop-shared/fs';
 
 import { execCommand } from '../../shared/process.js';
 import {
+  syncBoundaryRejectedResult,
+  syncInvalidRemoteResult,
+  syncLocalOnlyResult,
+  syncWorkspaceMissingResult
+} from './workspace-service-results.js';
+import {
   canonicalChildPath,
   canonicalPath,
   getArtifactRemoteRepo,
@@ -26,6 +32,8 @@ export function isArtifactWorkspaceOutsideTarget(
   _workspace: WorkspaceConfig,
   _artifactWorkspacePath?: string
 ): boolean {
+  void _workspace;
+  void _artifactWorkspacePath;
   return true;
 }
 
@@ -48,65 +56,13 @@ export function hasValidArtifactWorkspace(
   return true;
 }
 
-export async function executeArtifactSync(workspaceId?: string): Promise<SyncResult> {
-  const workspace = workspaceId
-    ? getWorkspaceConfig(workspaceId)
-    : getWorkspaceConfigForCurrentPath();
-
-  if (!workspace) {
-    return {
-      workspaceId: workspaceId ?? 'unknown',
-      success: false,
-      localPath: '.peaks-artifacts',
-      remoteUrl: null,
-      commands: [],
-      output: [],
-      error: 'Workspace not found'
-    };
-  }
-
-  const localPath = getLocalArtifactPath(workspace);
-  if (!isArtifactWorkspaceOutsideTarget(workspace, localPath)) {
-    return {
-      workspaceId: workspace.workspaceId,
-      success: false,
-      localPath,
-      remoteUrl: null,
-      commands: [],
-      output: [],
-      error: 'Artifact workspace must be outside the target repository'
-    };
-  }
-
-  const artifactRepo = getArtifactRemoteRepo(workspace);
-  if (!artifactRepo) {
-    return {
-      workspaceId: workspace.workspaceId,
-      success: true,
-      localPath,
-      remoteUrl: null,
-      commands: [],
-      output: ['Local artifact storage is configured']
-    };
-  }
-
-  const remoteUrl = getPublicRemoteUrl(artifactRepo);
-  const gitAuthEnv = getGitAuthEnv(artifactRepo);
-  if (!remoteUrl) {
-    return {
-      workspaceId: workspace.workspaceId,
-      success: false,
-      localPath,
-      remoteUrl: null,
-      commands: [],
-      output: [],
-      error: 'Invalid artifact repository configuration'
-    };
-  }
-
-  const commands: string[] = [];
-  const output: string[] = [];
-
+async function syncArtifactRepo(
+  localPath: string,
+  remoteUrl: string,
+  gitAuthEnv: NodeJS.ProcessEnv | undefined,
+  commands: string[],
+  output: string[]
+): Promise<string | null> {
   const hasLocalDir = await pathExists(localPath);
 
   if (!hasLocalDir) {
@@ -115,15 +71,7 @@ export async function executeArtifactSync(workspaceId?: string): Promise<SyncRes
       await execCommand('git', ['clone', remoteUrl, localPath], { env: gitAuthEnv });
       output.push(`Cloned artifact repository to ${localPath}`);
     } catch (err) {
-      return {
-        workspaceId: workspace.workspaceId,
-        success: false,
-        localPath,
-        remoteUrl,
-        commands,
-        output,
-        error: `Clone failed: ${redactSecrets(err instanceof Error ? err.message : String(err))}`
-      };
+      return `Clone failed: ${redactSecrets(err instanceof Error ? err.message : String(err))}`;
     }
   } else {
     commands.push(`cd "${localPath}" && git fetch origin`);
@@ -136,16 +84,45 @@ export async function executeArtifactSync(workspaceId?: string): Promise<SyncRes
       await execCommand('git', ['pull', 'origin', 'main'], { cwd: localPath, env: gitAuthEnv });
       output.push('Pulled latest changes');
     } catch (err) {
-      return {
-        workspaceId: workspace.workspaceId,
-        success: false,
-        localPath,
-        remoteUrl,
-        commands,
-        output,
-        error: `Sync failed: ${redactSecrets(err instanceof Error ? err.message : String(err))}`
-      };
+      return `Sync failed: ${redactSecrets(err instanceof Error ? err.message : String(err))}`;
     }
+  }
+
+  return null;
+}
+
+export async function executeArtifactSync(workspaceId?: string): Promise<SyncResult> {
+  const workspace = workspaceId
+    ? getWorkspaceConfig(workspaceId)
+    : getWorkspaceConfigForCurrentPath();
+
+  if (!workspace) return syncWorkspaceMissingResult(workspaceId);
+
+  const localPath = getLocalArtifactPath(workspace);
+  if (!isArtifactWorkspaceOutsideTarget(workspace, localPath)) {
+    return syncBoundaryRejectedResult(workspace, localPath);
+  }
+
+  const artifactRepo = getArtifactRemoteRepo(workspace);
+  if (!artifactRepo) return syncLocalOnlyResult(workspace, localPath);
+
+  const remoteUrl = getPublicRemoteUrl(artifactRepo);
+  const gitAuthEnv = getGitAuthEnv(artifactRepo);
+  if (!remoteUrl) return syncInvalidRemoteResult(workspace, localPath);
+
+  const commands: string[] = [];
+  const output: string[] = [];
+  const error = await syncArtifactRepo(localPath, remoteUrl, gitAuthEnv, commands, output);
+  if (error !== null) {
+    return {
+      workspaceId: workspace.workspaceId,
+      success: false,
+      localPath,
+      remoteUrl,
+      commands,
+      output,
+      error
+    };
   }
 
   return {
@@ -201,16 +178,45 @@ export function getArtifactWorkspaceStatus(workspaceId?: string): ArtifactWorksp
   };
 }
 
-export function planArtifactSync(
-  workspaceId?: string,
-  dryRun = true
-): {
+function planSyncCommands(
+  workspaceId: string,
+  localPath: string,
+  remoteUrl: string | null,
+  hasRemoteRepo: boolean,
+  dryRun: boolean
+): string[] {
+  if (!hasRemoteRepo) {
+    return [
+      `# Local artifact storage for workspace ${workspaceId}`,
+      `# Local: ${localPath}`,
+      '# No remote repository is configured or required'
+    ];
+  }
+  if (dryRun) {
+    return [
+      `# Sync plan for workspace ${workspaceId}`,
+      `# Local: ${localPath}`,
+      `# Remote: ${remoteUrl}`,
+      '# peaks artifacts sync --workspace ' + workspaceId,
+      '# (dry-run only — no changes made)'
+    ];
+  }
+  return [
+    `# Sync execution for workspace ${workspaceId}`,
+    `# Confirm: will sync ${localPath} with ${remoteUrl}`,
+    '# Exit 1 if not confirmed'
+  ];
+}
+
+type ArtifactSyncPlan = {
   workspaceId: string;
   dryRun: boolean;
   localPath: string;
   remoteUrl: string | null;
   plannedCommands: string[];
-} {
+};
+
+export function planArtifactSync(workspaceId?: string, dryRun = true): ArtifactSyncPlan {
   const workspace = workspaceId
     ? getWorkspaceConfig(workspaceId)
     : getWorkspaceConfigForCurrentPath();
@@ -240,26 +246,13 @@ export function planArtifactSync(
 
   const artifactRepo = getArtifactRemoteRepo(workspace);
   const remoteUrl = getPublicRemoteUrl(artifactRepo);
-
-  const plannedCommands = artifactRepo
-    ? dryRun
-      ? [
-          `# Sync plan for workspace ${workspace.workspaceId}`,
-          `# Local: ${localPath}`,
-          `# Remote: ${remoteUrl}`,
-          '# peaks artifacts sync --workspace ' + workspace.workspaceId,
-          '# (dry-run only — no changes made)'
-        ]
-      : [
-          `# Sync execution for workspace ${workspace.workspaceId}`,
-          `# Confirm: will sync ${localPath} with ${remoteUrl}`,
-          '# Exit 1 if not confirmed'
-        ]
-    : [
-        `# Local artifact storage for workspace ${workspace.workspaceId}`,
-        `# Local: ${localPath}`,
-        '# No remote repository is configured or required'
-      ];
+  const plannedCommands = planSyncCommands(
+    workspace.workspaceId,
+    localPath,
+    remoteUrl,
+    Boolean(artifactRepo),
+    dryRun
+  );
 
   return {
     workspaceId: workspace.workspaceId,

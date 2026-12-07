@@ -40,15 +40,6 @@ import {
   splitFrontmatter
 } from './format-md-compact-internals.js';
 
-const FENCE_TRIPLE_BACKTICK = '```';
-const FENCE_TRIPLE_TILDE = '~~~';
-
-interface FrontmatterShape {
-  raw: string;
-  description: string | null;
-  body: string;
-}
-
 export function formatMdCompact(input: string, options: FormatMdCompactOptions = {}): string {
   if (input.length === 0) return input;
 
@@ -89,22 +80,25 @@ export function formatMdCompact(input: string, options: FormatMdCompactOptions =
   return fm.raw + '\n' + finalBody;
 }
 
-function normalizeBody(body: string, opts: Required<FormatMdCompactOptions>): string {
-  // Walk line-by-line, tracking the protected-zone flags and emitting a
-  // transformed line stream. We keep three flag bits:
-  //   insideFence:   toggled on ``` / ~~~ lines
-  //   insideFrontmatterYAML: handled by splitFrontmatter; body has none.
-  //   insideTable:   detected by leading-pipe; carried until first non-pipe
-  //                  line.
-  const lines = body.split('\n');
+type Protection = 'fence' | 'setext' | 'table' | 'plain';
 
-  // 1. Pre-pass: compute the `setextUnderlined` markers so the decorative
-  //    `---` strip can know when a line is a setext H2 underline (semantic)
-  //    vs a decoration.
+const HR_REMOVED_SENTINEL = '__PEAKS_HR_REMOVED__';
+
+/**
+ * Pre-pass: classify every line into a protected zone (fence / setext
+ * underline / table) or `plain`, so the decorative-`---` strip and the
+ * trailing-whitespace strip can skip semantic content. We keep three flag
+ * bits:
+ *   insideFence:   toggled on ``` / ~~~ lines
+ *   insideFrontmatterYAML: handled by splitFrontmatter; body has none.
+ *   insideTable:   detected by leading-pipe; carried until first non-pipe
+ *                  line.
+ */
+function computeProtection(lines: string[], opts: Required<FormatMdCompactOptions>): Protection[] {
+  // Compute the `setextUnderlined` markers so the decorative `---` strip can
+  // know when a line is a setext H2 underline (semantic) vs a decoration.
   const setextUnderlined = computeSetextUnderlines(lines);
 
-  // 2. Protected zones — emit a per-line `protection` flag.
-  type Protection = 'fence' | 'setext' | 'table' | 'plain';
   const protection: Protection[] = [];
   let insideFence = false;
   let insideTable = false;
@@ -139,9 +133,18 @@ function normalizeBody(body: string, opts: Required<FormatMdCompactOptions>): st
     }
     protection.push('plain');
   }
+  return protection;
+}
 
-  // 3. Per-line transforms: strip trailing whitespace outside protected
-  //    zones; strip decorative `---` outside setext / table / fence zones.
+/**
+ * Per-line transforms: strip trailing whitespace outside protected zones;
+ * mark decorative `---` outside setext / table / fence zones for removal.
+ */
+function transformLines(
+  lines: string[],
+  protection: Protection[],
+  opts: Required<FormatMdCompactOptions>
+): string[] {
   const out: string[] = [];
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
@@ -160,16 +163,29 @@ function normalizeBody(body: string, opts: Required<FormatMdCompactOptions>): st
       if (isDecorativeHorizontalRule(transformed)) {
         // Mark for removal: push a sentinel. The blank-line collapse step
         // will merge surrounding blanks.
-        transformed = '__PEAKS_HR_REMOVED__';
+        transformed = HR_REMOVED_SENTINEL;
       }
     }
     out.push(transformed);
   }
+  return out;
+}
 
-  // 4. Drop the sentinel lines (decorative `---` after classification).
-  let collapsed = out.filter((line) => line !== '__PEAKS_HR_REMOVED__');
+function normalizeBody(body: string, opts: Required<FormatMdCompactOptions>): string {
+  // Walk line-by-line, tracking the protected-zone flags and emitting a
+  // transformed line stream.
+  const lines = body.split('\n');
 
-  // 5. Collapse 3+ consecutive blank lines into 1. Two blank lines
+  // 1. Pre-pass: classify each line's protected zone.
+  const protection = computeProtection(lines, opts);
+
+  // 2. Per-line transforms (trailing whitespace, decorative `---` marking).
+  const out = transformLines(lines, protection, opts);
+
+  // 3. Drop the sentinel lines (decorative `---` after classification).
+  let collapsed = out.filter((line) => line !== HR_REMOVED_SENTINEL);
+
+  // 4. Collapse 3+ consecutive blank lines into 1. Two blank lines
   //    between two non-blank lines are also collapsed to 1 (matches PRD
   //    R2's "decorative `---` is redundant" rule — the original visual
   //    gap that surrounded the `---` collapses with it).

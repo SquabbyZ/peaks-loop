@@ -66,35 +66,10 @@ export type {
   CompactTrigger,
   PostCompactMeasurement
 } from './compact-event-settle-types.js';
-
-/**
- * Read `trigger` out of an already-parsed `PostCompact` payload.
- *
- * Anything that is not exactly `'manual'` or `'auto'` yields `undefined` — a
- * missing field, a `null`, a number, another string, a payload that is not an
- * object at all. This function never throws and never guesses (see this file's
- * header, refusal 1).
- */
-export function readTriggerFromHookPayload(payload: unknown): CompactTrigger | undefined {
-  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return undefined;
-  const raw = (payload as { trigger?: unknown }).trigger;
-  return raw === 'manual' || raw === 'auto' ? raw : undefined;
-}
-
-/**
- * Read the harness session id out of an already-parsed `PostCompact` payload.
- *
- * Same contract as `readTriggerFromHookPayload`: a missing field, an empty
- * string, a number, a non-object payload — every one of those is `undefined`,
- * and "absent" is an expected input rather than an error (see this file's
- * header, refusal 4, for what the caller does with it and what it does with
- * `undefined`).
- */
-export function readSessionIdFromHookPayload(payload: unknown): string | undefined {
-  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return undefined;
-  const raw = (payload as { session_id?: unknown }).session_id;
-  return typeof raw === 'string' && raw.length > 0 ? raw : undefined;
-}
+export {
+  readSessionIdFromHookPayload,
+  readTriggerFromHookPayload
+} from './compact-event-settle-payload.js';
 
 /**
  * The post-compact ruler: the same probe the orchestrator uses, so this row
@@ -142,7 +117,7 @@ export function measurePostCompact(input: {
  * not an error — and when the payload names another harness session. The two
  * say different things in `reason`, because they are different facts.
  */
-export function settleCompactFromHarnessEvent(input: {
+interface SettleCompactInput {
   readonly projectRoot: string;
   readonly sessionId: string;
   readonly trigger?: CompactTrigger | undefined;
@@ -158,26 +133,26 @@ export function settleCompactFromHarnessEvent(input: {
   readonly measure?: (() => PostCompactMeasurement | null) | undefined;
   /** Failure injection for the lifecycle write — the seam `CompactLifecyclePublisher` already takes. */
   readonly failLifecycleWrite?: boolean | undefined;
-}): CompactSettleResult {
-  const env = input.env ?? process.env;
-  const measure =
-    input.measure ??
-    (() => measurePostCompact({ projectRoot: input.projectRoot, sessionId: input.sessionId, env }));
+}
 
-  // Attribution first, and before the probe: an event that is not about this
-  // session must not spend a measurement, and must not touch this run at all.
-  // The comparison is harness-id to harness-id — the payload's `session_id` and
-  // this project's own outer session id as `resolveOuterSessionId` resolves it
-  // (env signal, then the binding's recorded id). It is never compared against
-  // the peaks-loop session id, which is a different namespace and would differ
-  // on every legitimate event.
-  if (input.hookSessionId !== undefined) {
-    const ownOuterSessionId = resolveOuterSessionId(input.projectRoot, input.sessionId, env);
-    if (ownOuterSessionId !== undefined && ownOuterSessionId !== input.hookSessionId) {
-      return { settled: false, reason: 'different-session' };
-    }
-  }
+type SettledRun = NonNullable<ReturnType<typeof settleOpenLifecycleRunOnCompactEvent>>;
 
+/**
+ * True when the payload names a harness session that is NOT this project's.
+ * The comparison is harness-id to harness-id — never against the peaks-loop
+ * session id, which is a different namespace and would differ on every
+ * legitimate event.
+ */
+function isDifferentHarnessSession(input: SettleCompactInput, env: NodeJS.ProcessEnv): boolean {
+  if (input.hookSessionId === undefined) return false;
+  const ownOuterSessionId = resolveOuterSessionId(input.projectRoot, input.sessionId, env);
+  return ownOuterSessionId !== undefined && ownOuterSessionId !== input.hookSessionId;
+}
+
+/** Run the injected ruler; a ruler that broke is not a refusal to settle. */
+function measureSafely(
+  measure: () => PostCompactMeasurement | null
+): PostCompactMeasurement | null {
   let measurement: PostCompactMeasurement | null = null;
   try {
     measurement = measure();
@@ -185,47 +160,23 @@ export function settleCompactFromHarnessEvent(input: {
     // A ruler that broke is not a reason to refuse the harness's statement.
     measurement = null;
   }
+  return measurement;
+}
 
-  const settled = settleOpenLifecycleRunOnCompactEvent({
-    projectRoot: input.projectRoot,
-    sessionId: input.sessionId,
-    measuredRatio: measurement?.ratio ?? null,
-    failLifecycleWrite: input.failLifecycleWrite
-  });
-  if (settled === null) {
-    return { settled: false, reason: 'nothing-to-settle' };
-  }
-
-  if (!settled.lifecycleWritten) {
-    // Repair R9 (AC2): a settle whose lifecycle write FAILED has not settled the
-    // run. The record is still resting at `armed` / `compacting`, so the next
-    // arrival — another `PostCompact`, or a probe — finds the SAME run open and
-    // settles it again. Appending the row anyway writes one per arrival for a
-    // compaction the lifecycle store never recorded, each one carrying an
-    // `afterRatio` that reads as a settled measurement; and when the store does
-    // recover, the retry appends a SECOND row for the same compaction, which
-    // `computeWindowCalibration` is free to attach to a later dispatch pair.
-    // Nothing is lost by deferring: `probe.ratio` is re-measured at the retry,
-    // and the retry is the settlement this row is about.
-    return {
-      settled: true,
-      runId: settled.runId,
-      beforeRatio: settled.triggerRatio,
-      afterRatio: settled.afterRatio,
-      historyWritten: false,
-      lifecycleWritten: false,
-      ...(input.trigger !== undefined ? { trigger: input.trigger } : {})
-    };
-  }
-
-  const event: CompactHistoryEvent = {
+/** The `observed` row appended after a lifecycle settle. */
+function buildObservedEvent(
+  input: SettleCompactInput,
+  settled: SettledRun,
+  measurement: PostCompactMeasurement | null
+): CompactHistoryEvent {
+  return {
     schemaVersion: 1,
     kind: 'observed',
     ts: new Date().toISOString(),
-    // The guard above refused every payload that named another session, so
-    // reaching here means the event named this one or named none. The row is
-    // therefore attributable to the main session, which is the only session
-    // this command settles.
+    // The guard in the entry point refused every payload that named another
+    // session, so reaching here means the event named this one or named none.
+    // The row is therefore attributable to the main session, which is the only
+    // session this command settles.
     target: 'main',
     mode: resolveAutoCompactProfile(input.projectRoot),
     ide: measurement?.ide ?? 'claude-code',
@@ -249,37 +200,81 @@ export function settleCompactFromHarnessEvent(input: {
         }
       : {})
   };
+}
 
-  try {
-    appendCompactHistoryEvent({
-      projectRoot: input.projectRoot,
-      sessionId: input.sessionId,
-      event
-    });
-  } catch {
-    // The lifecycle run is already settled; losing the history row is the
-    // smaller loss, and a throwing hook is the larger one. Reported rather
-    // than silenced: "the run settled but the row is missing" and "the row is
-    // on disk" are different facts, and a caller that cannot tell them apart
-    // cannot diagnose a hook that has stopped recording anything.
-    return {
-      settled: true,
-      runId: settled.runId,
-      beforeRatio: settled.triggerRatio,
-      afterRatio: settled.afterRatio,
-      historyWritten: false,
-      lifecycleWritten: settled.lifecycleWritten,
-      ...(input.trigger !== undefined ? { trigger: input.trigger } : {})
-    };
-  }
-
+/** Shape the settled result for a given history-row outcome. */
+function toSettleResult(
+  input: SettleCompactInput,
+  settled: SettledRun,
+  historyWritten: boolean
+): CompactSettleResult {
   return {
     settled: true,
     runId: settled.runId,
     beforeRatio: settled.triggerRatio,
     afterRatio: settled.afterRatio,
-    historyWritten: true,
+    historyWritten,
     lifecycleWritten: settled.lifecycleWritten,
     ...(input.trigger !== undefined ? { trigger: input.trigger } : {})
   };
+}
+
+/**
+ * Append the observed row. The lifecycle run is already settled; losing the
+ * history row is the smaller loss, and a throwing hook is the larger one.
+ * Reported rather than silenced: "the run settled but the row is missing" and
+ * "the row is on disk" are different facts.
+ */
+function appendObservedEvent(
+  input: SettleCompactInput,
+  settled: SettledRun,
+  measurement: PostCompactMeasurement | null
+): CompactSettleResult {
+  try {
+    appendCompactHistoryEvent({
+      projectRoot: input.projectRoot,
+      sessionId: input.sessionId,
+      event: buildObservedEvent(input, settled, measurement)
+    });
+  } catch {
+    return toSettleResult(input, settled, false);
+  }
+  return toSettleResult(input, settled, true);
+}
+
+export function settleCompactFromHarnessEvent(input: SettleCompactInput): CompactSettleResult {
+  const env = input.env ?? process.env;
+  const measure =
+    input.measure ??
+    (() => measurePostCompact({ projectRoot: input.projectRoot, sessionId: input.sessionId, env }));
+
+  // Attribution first, and before the probe: an event that is not about this
+  // session must not spend a measurement, and must not touch this run at all.
+  if (isDifferentHarnessSession(input, env)) {
+    return { settled: false, reason: 'different-session' };
+  }
+
+  const measurement = measureSafely(measure);
+
+  const settled = settleOpenLifecycleRunOnCompactEvent({
+    projectRoot: input.projectRoot,
+    sessionId: input.sessionId,
+    measuredRatio: measurement?.ratio ?? null,
+    failLifecycleWrite: input.failLifecycleWrite
+  });
+  if (settled === null) {
+    return { settled: false, reason: 'nothing-to-settle' };
+  }
+
+  if (!settled.lifecycleWritten) {
+    // Repair R9 (AC2): a failed lifecycle write did NOT settle the run. The
+    // record still rests at `armed` / `compacting`, so the next arrival finds
+    // the SAME run open and retries. Appending now would write one row per
+    // arrival for a compaction the store never recorded, and the retry would
+    // append a SECOND row once the store recovers. Deferring loses nothing:
+    // `probe.ratio` is re-measured at the retry.
+    return toSettleResult(input, settled, false);
+  }
+
+  return appendObservedEvent(input, settled, measurement);
 }

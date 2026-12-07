@@ -145,6 +145,51 @@ export interface CheckpointWriteResult {
   totalRetained: number;
 }
 
+/** Build the snapshot from the caller options, filling defaults. */
+function buildCheckpointSnapshot(
+  options: CheckpointOptions,
+  lastActivity: string,
+  createdAt: string
+): CheckpointSnapshot {
+  return {
+    sessionId: options.sessionId,
+    lastActivity,
+    currentPlan: options.currentPlan ?? '',
+    openQuestions: options.openQuestions ?? [],
+    recentDecisions: options.recentDecisions ?? [],
+    recentArtifactPaths: options.recentArtifactPaths ?? [],
+    gitStatus: options.gitStatus ?? '',
+    skillsActive: options.skillsActive ?? [],
+    todoState: options.todoState ?? [],
+    reason: options.reason,
+    createdAt
+  };
+}
+
+/** Slice C of v2.11.1 — observability hook #3/7. Fire-and-forget; never throws. */
+function emitCheckpointEvent(
+  snapshot: CheckpointSnapshot,
+  path: string,
+  projectRoot: string
+): void {
+  emitObservabilityEvent(
+    {
+      schemaVersion: 1,
+      ts: snapshot.createdAt,
+      sessionId: snapshot.sessionId,
+      category: 'checkpoint',
+      detail: {
+        reason: snapshot.reason,
+        checkpointPath: toPosix(path),
+        currentPlanLength: snapshot.currentPlan.length,
+        openQuestionsCount: snapshot.openQuestions.length,
+        recentDecisionsCount: snapshot.recentDecisions.length
+      }
+    },
+    { projectRoot }
+  );
+}
+
 export function writeCheckpoint(
   projectRoot: string,
   options: CheckpointOptions
@@ -168,42 +213,13 @@ export function writeCheckpoint(
   }
   mkdirSync(dir, { recursive: true });
 
-  const snapshot: CheckpointSnapshot = {
-    sessionId: options.sessionId,
-    lastActivity,
-    currentPlan: options.currentPlan ?? '',
-    openQuestions: options.openQuestions ?? [],
-    recentDecisions: options.recentDecisions ?? [],
-    recentArtifactPaths: options.recentArtifactPaths ?? [],
-    gitStatus: options.gitStatus ?? '',
-    skillsActive: options.skillsActive ?? [],
-    todoState: options.todoState ?? [],
-    reason: options.reason,
-    createdAt
-  };
+  const snapshot = buildCheckpointSnapshot(options, lastActivity, createdAt);
 
   const filename = `${isoTimestamp(now)}${CHECKPOINT_FILENAME_EXT}`;
   const path = join(dir, filename);
   writeFileSync(path, JSON.stringify(snapshot, null, 2) + '\n', 'utf8');
 
-  // Slice C of v2.11.1 — observability hook #3/7. Fire-and-forget
-  // per PRD Q4. The synchronous emit never throws.
-  emitObservabilityEvent(
-    {
-      schemaVersion: 1,
-      ts: snapshot.createdAt,
-      sessionId: snapshot.sessionId,
-      category: 'checkpoint',
-      detail: {
-        reason: snapshot.reason,
-        checkpointPath: toPosix(path),
-        currentPlanLength: snapshot.currentPlan.length,
-        openQuestionsCount: snapshot.openQuestions.length,
-        recentDecisionsCount: snapshot.recentDecisions.length
-      }
-    },
-    { projectRoot }
-  );
+  emitCheckpointEvent(snapshot, path, projectRoot);
 
   const pruned = pruneOldest(dir);
   const totalRetained = listCheckpoints(dir).length;

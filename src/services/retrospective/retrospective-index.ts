@@ -60,43 +60,33 @@ export function loadRetrospectiveIndex(projectRoot: string): RetrospectiveIndexR
   const resolvedRoot = resolve(projectRoot);
   const indexPath = join(resolvedRoot, '.peaks', 'retrospective', 'index.json');
   if (!existsSync(indexPath)) {
-    return {
-      projectRoot: resolvedRoot,
+    return emptyIndexResult(
+      resolvedRoot,
       indexPath,
-      entries: [],
-      totalCount: 0,
-      source: null,
-      warning:
-        'no retrospective index; run `peaks retrospective migrate --apply` to build one from legacy MDs'
-    };
+      'no retrospective index; run `peaks retrospective migrate --apply` to build one from legacy MDs'
+    );
   }
 
   let raw: string;
   try {
     raw = readFileSync(indexPath, 'utf8');
   } catch {
-    return {
-      projectRoot: resolvedRoot,
+    return emptyIndexResult(
+      resolvedRoot,
       indexPath,
-      entries: [],
-      totalCount: 0,
-      source: null,
-      warning: `failed to read retrospective index at ${indexPath}`
-    };
+      `failed to read retrospective index at ${indexPath}`
+    );
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return {
-      projectRoot: resolvedRoot,
+    return emptyIndexResult(
+      resolvedRoot,
       indexPath,
-      entries: [],
-      totalCount: 0,
-      source: null,
-      warning: `retrospective index at ${indexPath} is not valid JSON`
-    };
+      `retrospective index at ${indexPath} is not valid JSON`
+    );
   }
 
   const entries = extractEntries(parsed);
@@ -109,6 +99,21 @@ export function loadRetrospectiveIndex(projectRoot: string): RetrospectiveIndexR
     totalCount: sorted.length,
     source: 'index.json',
     warning: null
+  };
+}
+
+function emptyIndexResult(
+  projectRoot: string,
+  indexPath: string,
+  warning: string
+): RetrospectiveIndexResult {
+  return {
+    projectRoot,
+    indexPath,
+    entries: [],
+    totalCount: 0,
+    source: null,
+    warning
   };
 }
 

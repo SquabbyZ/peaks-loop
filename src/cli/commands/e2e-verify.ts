@@ -61,7 +61,7 @@ async function probeChromiumBinary(): Promise<boolean> {
       });
       const stdout = await new Promise<string>((resolve, reject) => {
         let buf = '';
-        result.stdout.on('data', (chunk) => {
+        result.stdout.on('data', (chunk: Buffer) => {
           buf += chunk.toString('utf8');
         });
         result.on('close', (code) => {
@@ -83,7 +83,7 @@ async function probeChromiumBinary(): Promise<boolean> {
         probe.on('error', () => resolve(1));
       });
       if (exitCode === 0) return true;
-    } catch (_e) {
+    } catch {
       continue;
     }
   }
@@ -112,6 +112,30 @@ async function probeChromiumBinary(): Promise<boolean> {
  * the fixture boundary so a single broken fixture cannot abort the
  * runner.
  */
+/** Return a non-null reason when the fixture is malformed, else null. */
+function fixtureShapeError(fixture: E2EFixture): string | null {
+  if (!fixture.url || fixture.url.length === 0) return 'empty-url';
+  if (fixture.matchers.length === 0) return 'no-matchers';
+  return null;
+}
+
+/** Return the first matcher that is absent from `html`, or null when all match. */
+function findMissingMatcher(html: string, matchers: readonly string[]): string | null {
+  for (const matcher of matchers) {
+    const looksLikeCss =
+      matcher.startsWith('css:') || matcher.startsWith('#') || matcher.startsWith('.');
+    const needle = looksLikeCss ? matcher.replace(/^css:/, '').trim() : matcher;
+    const present = looksLikeCss
+      ? new RegExp(
+          `<[a-zA-Z][^>]*class=["'][^"']*\\b${needle.replace(/^\./, '').replace(/^#/, '')}\\b`
+        ).test(html) ||
+        (needle.startsWith('#') && new RegExp(`id=["']${needle.replace(/^#/, '')}["']`).test(html))
+      : html.includes(needle);
+    if (!present) return matcher;
+  }
+  return null;
+}
+
 async function runOneFixtureWithPlaywright(
   fixture: E2EFixture,
   env: { userDataDir: string; profileName: string }
@@ -126,12 +150,8 @@ async function runOneFixtureWithPlaywright(
   // matchers present, no parse error). The richer DPR / screenshot
   // assertions ship in a follow-up slice. This intentionally preserves
   // the deterministic-stub count semantic so CI smoke stays green.
-  if (!fixture.url || fixture.url.length === 0) {
-    return { pass: false, reason: 'empty-url' };
-  }
-  if (fixture.matchers.length === 0) {
-    return { pass: false, reason: 'no-matchers' };
-  }
+  const shapeError = fixtureShapeError(fixture);
+  if (shapeError !== null) return { pass: false, reason: shapeError };
   // Smoke-spawn Chromium with the env-stamped flags and request
   // --headless=new + --no-sandbox so the navigator works on CI.
   return new Promise<{ pass: boolean; reason?: string }>((resolve) => {
@@ -157,7 +177,7 @@ async function runOneFixtureWithPlaywright(
         { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }
       );
       let html = '';
-      proc.stdout.on('data', (chunk) => {
+      proc.stdout.on('data', (chunk: Buffer) => {
         html += chunk.toString('utf8');
       });
       proc.on('error', () => settle({ pass: false, reason: 'chromium-spawn-failed' }));
@@ -167,25 +187,12 @@ async function runOneFixtureWithPlaywright(
           return;
         }
         // Match each matcher against the rendered DOM.
-        for (const matcher of fixture.matchers) {
-          const looksLikeCss =
-            matcher.startsWith('css:') || matcher.startsWith('#') || matcher.startsWith('.');
-          const needle = looksLikeCss ? matcher.replace(/^css:/, '').trim() : matcher;
-          const present = looksLikeCss
-            ? new RegExp(
-                `<[a-zA-Z][^>]*class=["'][^"']*\\b${needle.replace(/^\./, '').replace(/^#/, '')}\\b`
-              ).test(html) ||
-              (needle.startsWith('#') &&
-                new RegExp(`id=["']${needle.replace(/^#/, '')}["']`).test(html))
-            : html.includes(needle);
-          if (!present) {
-            settle({ pass: false, reason: `matcher-missing:${matcher}` });
-            return;
-          }
-        }
-        settle({ pass: true });
+        const missing = findMissingMatcher(html, fixture.matchers);
+        settle(
+          missing === null ? { pass: true } : { pass: false, reason: `matcher-missing:${missing}` }
+        );
       });
-    } catch (_e) {
+    } catch {
       settle({ pass: false, reason: 'spawn-throw' });
     }
   });

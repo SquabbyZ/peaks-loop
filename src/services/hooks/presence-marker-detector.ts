@@ -93,7 +93,7 @@ function readCanonicalLease(projectRoot: string): { skill: string; gate?: string
  * field shape stays the same); returns null unless the canonical
  * graph lookup is wired in a future slice.
  */
-function tryDetectBrokenGraph(_projectRoot: string): string | null {
+function tryDetectBrokenGraph(): string | null {
   return null;
 }
 
@@ -123,7 +123,7 @@ export function detectPresenceMarker(input: DetectPresenceMarkerInput): DetectPr
   }
   const gateField = presence.gate !== undefined ? { gate: presence.gate } : {};
 
-  const brokenGraph = tryDetectBrokenGraph(project);
+  const brokenGraph = tryDetectBrokenGraph();
   const markerFound = messageHasMarker(message);
   if (markerFound) {
     if (brokenGraph !== null) {

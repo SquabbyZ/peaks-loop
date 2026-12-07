@@ -26,6 +26,98 @@ const KEY_PATTERN = /^([A-Za-z0-9_.-]+):\s*(.*)$/;
  * Skills only use this shape for the `metadata:` block (v2.12.0
  * skill-versioning contract); deeper nesting is not currently emitted.
  */
+interface FrontmatterChild {
+  key: string;
+  listItems: string[];
+  grandChildren: string[];
+}
+
+/**
+ * Consume one 2nd-level parent block (its `- item` lines) starting at
+ * `startIndex` (the index of the sub-parent line itself).
+ */
+function readSubParentBlock(
+  lines: string[],
+  startIndex: number,
+  subParent: string
+): { child: FrontmatterChild; consumed: number } {
+  const subList: string[] = [];
+  let k = startIndex + 1;
+  let subConsumed = 0;
+  while (k < lines.length) {
+    const gcLine = lines[k];
+    if (gcLine === undefined || gcLine.trim().length === 0) break;
+    const li = /^\s+-\s+(.+)$/.exec(gcLine);
+    if (li && li[1] !== undefined) {
+      subList.push(li[1].trim());
+      subConsumed += 1;
+      k += 1;
+      continue;
+    }
+    break;
+  }
+  if (subList.length > 0) {
+    return {
+      child: { key: subParent, listItems: subList, grandChildren: [] },
+      consumed: subConsumed + 1
+    };
+  }
+  // Empty sub-parent; preserve as bare key (no value).
+  return {
+    child: { key: subParent, listItems: [], grandChildren: [] },
+    consumed: subConsumed + 1
+  };
+}
+
+/**
+ * Collect the children of one top-level parent key, starting at `startIndex`.
+ */
+function collectParentChildren(
+  lines: string[],
+  startIndex: number,
+  parent: string
+): { children: FrontmatterChild[]; listItemsAtParent: string[]; consumed: number } {
+  const children: FrontmatterChild[] = [];
+  const listItemsAtParent: string[] = [];
+  let grandTotalConsumed = 0;
+  let j = startIndex;
+  while (j < lines.length) {
+    const childLine = lines[j];
+    if (childLine === undefined || childLine.trim().length === 0) break;
+    // 2nd-level parent key (e.g. "  sources:") — recurse one level.
+    const subParentMatch = /^\s{2,}([A-Za-z0-9_-]+):\s*$/.exec(childLine);
+    if (subParentMatch && subParentMatch[1] !== undefined) {
+      const { child, consumed } = readSubParentBlock(lines, j, subParentMatch[1]);
+      children.push(child);
+      grandTotalConsumed += consumed;
+      j += consumed;
+      continue;
+    }
+    // Direct list item under parent (no nested key).
+    const directList = /^\s+-\s+(.+)$/.exec(childLine);
+    if (directList && directList[1] !== undefined) {
+      listItemsAtParent.push(directList[1].trim());
+      grandTotalConsumed += 1;
+      j += 1;
+      continue;
+    }
+    // 2nd-level scalar key.
+    const scalarMatch = /^\s{2,}([A-Za-z0-9_-]+):\s*(.*)$/.exec(childLine);
+    if (scalarMatch && scalarMatch[1] !== undefined) {
+      children.push({
+        key: scalarMatch[1],
+        listItems: [],
+        grandChildren: [`${parent}.${scalarMatch[1]}: ${scalarMatch[2] ?? ''}`.trimEnd()]
+      });
+      grandTotalConsumed += 1;
+      j += 1;
+      continue;
+    }
+    break;
+  }
+  return { children, listItemsAtParent, consumed: grandTotalConsumed };
+}
+
 function flattenNestedFrontmatter(frontmatterLines: string[]): string[] {
   const flat: string[] = [];
   let i = 0;
@@ -48,64 +140,11 @@ function flattenNestedFrontmatter(frontmatterLines: string[]): string[] {
     }
     const parent = parentMatch[1];
     // Collect children (2nd-level keys OR list items OR a 2nd-level parent key).
-    const children: Array<{ key: string; listItems: string[]; grandChildren: string[] }> = [];
-    let listItemsAtParent: string[] = [];
-    let grandTotalConsumed = 0;
-    let j = i + 1;
-    while (j < frontmatterLines.length) {
-      const childLine = frontmatterLines[j];
-      if (childLine === undefined || childLine.trim().length === 0) break;
-      // 2nd-level parent key (e.g. "  sources:") — recurse one level.
-      const subParentMatch = /^\s{2,}([A-Za-z0-9_-]+):\s*$/.exec(childLine);
-      if (subParentMatch && subParentMatch[1] !== undefined) {
-        const subParent = subParentMatch[1];
-        const subList: string[] = [];
-        let k = j + 1;
-        let subConsumed = 0;
-        while (k < frontmatterLines.length) {
-          const gcLine = frontmatterLines[k];
-          if (gcLine === undefined || gcLine.trim().length === 0) break;
-          const li = /^\s+-\s+(.+)$/.exec(gcLine);
-          if (li && li[1] !== undefined) {
-            subList.push(li[1].trim());
-            subConsumed += 1;
-            k += 1;
-            continue;
-          }
-          break;
-        }
-        if (subList.length > 0) {
-          children.push({ key: subParent, listItems: subList, grandChildren: [] });
-        } else {
-          // Empty sub-parent; preserve as bare key (no value).
-          children.push({ key: subParent, listItems: [], grandChildren: [] });
-        }
-        grandTotalConsumed += subConsumed + 1;
-        j = k;
-        continue;
-      }
-      // Direct list item under parent (no nested key).
-      const directList = /^\s+-\s+(.+)$/.exec(childLine);
-      if (directList && directList[1] !== undefined) {
-        listItemsAtParent.push(directList[1].trim());
-        grandTotalConsumed += 1;
-        j += 1;
-        continue;
-      }
-      // 2nd-level scalar key.
-      const scalarMatch = /^\s{2,}([A-Za-z0-9_-]+):\s*(.*)$/.exec(childLine);
-      if (scalarMatch && scalarMatch[1] !== undefined) {
-        children.push({
-          key: scalarMatch[1],
-          listItems: [],
-          grandChildren: [`${parent}.${scalarMatch[1]}: ${scalarMatch[2] ?? ''}`.trimEnd()]
-        });
-        grandTotalConsumed += 1;
-        j += 1;
-        continue;
-      }
-      break;
-    }
+    const { children, listItemsAtParent, consumed } = collectParentChildren(
+      frontmatterLines,
+      i + 1,
+      parent
+    );
     if (listItemsAtParent.length > 0) {
       flat.push(`${parent}: ${listItemsAtParent.join(', ')}`);
     } else if (children.length > 0) {
@@ -121,7 +160,7 @@ function flattenNestedFrontmatter(frontmatterLines: string[]): string[] {
     } else {
       flat.push(line);
     }
-    i += grandTotalConsumed + 1;
+    i += consumed + 1;
   }
   return flat;
 }

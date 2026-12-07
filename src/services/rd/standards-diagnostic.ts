@@ -137,7 +137,7 @@ export function detectMissingProjectStandards(
  * into a Bash command verbatim.
  */
 export function renderRdStandardsDiagnostic(input: RenderRdStandardsDiagnosticInput): string {
-  const { projectRoot: _projectRoot, detection } = input;
+  const { detection } = input;
   const missingList =
     detection.missingSubdirs.length > 0 ? ` (missing: ${detection.missingSubdirs.join(', ')})` : '';
   return [

@@ -186,12 +186,9 @@ export function isHandoffState(s: State): boolean {
  * the PRESENCE MODE, not the 24h state machine. Returns `'partial'`
  * when the mode is `24h`, otherwise `'standard'`. This is the CLI-side
  * default; the explicit `--mode` flag in `peaks code auto-compact`
- * overrides it.
- *
- * `sessionId` is retained in the signature for callers that still pass
- * it; the resolution itself is project-scoped (the presence lease is
+ * overrides it. The resolution is project-scoped (the presence lease is
  * per project + caller).
  */
-export function getAutoCompactMode(projectRoot: string, _sessionId?: string): AutoCompactMode {
+export function getAutoCompactMode(projectRoot: string): AutoCompactMode {
   return resolveAutoCompactProfile(projectRoot);
 }

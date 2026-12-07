@@ -69,30 +69,19 @@ export function resolveActiveSkillForCaller(
   projectRoot: string,
   opts?: { legacyPresence?: boolean; callerId?: string | null }
 ): ActiveSkillResolution {
-  const envOverride = process.env.PEAKS_ACTIVE_SKILL;
-  if (typeof envOverride === 'string' && envOverride.length > 0) {
-    return { skill: envOverride, callerId: null, sessionId: null, mode: null, source: 'env' };
-  }
+  const envOverride = resolveEnvOverride();
+  if (envOverride !== null) return envOverride;
 
   let sessionId: string | null = null;
   try {
     sessionId = getSessionIdCanonical(projectRoot);
   } catch {
-    return { skill: null, callerId: null, sessionId: null, mode: null, source: 'none' };
+    return noneResolution(null);
   }
   if (sessionId === null) {
-    return { skill: null, callerId: null, sessionId: null, mode: null, source: 'none' };
+    return noneResolution(null);
   }
 
-  // 4.0.8 preferred: read the canonical lease projection. The lease
-  // service writes leases to `<sessionDir>/leases/presence-<caller>-<workflow>.json`
-  // (RD §4). We enumerate that directory via `listPresenceLeases`,
-  // which is the lease-service's own helper and knows the canonical
-  // layout. The first in-flight (status === 'preparing' | 'running')
-  // lease wins; this preserves the prior behaviour of returning a
-  // single skill per resolution. When the lease dir is empty (e.g.
-  // ad-hoc / pre-migration projects) we fall through to the legacy
-  // walk below.
   // `getSessionDir` refuses an unsafe session id by throwing (slice
   // resolution order's "graceful degradation — never throws", so an unsafe
   // id degrades to the same `source: 'none'` shape an absent session dir
@@ -103,11 +92,58 @@ export function resolveActiveSkillForCaller(
   try {
     sessionDir = getSessionDir(projectRoot, sessionId);
   } catch {
-    return { skill: null, callerId: null, sessionId: null, mode: null, source: 'none' };
+    return noneResolution(null);
   }
   if (!existsSync(sessionDir)) {
-    return { skill: null, callerId: null, sessionId, mode: null, source: 'none' };
+    return noneResolution(sessionId);
   }
+
+  const canonical = resolveCanonicalLease(projectRoot, sessionId, opts);
+  if (canonical !== null) return canonical;
+
+  // Legacy fall-back (one minor release). Gated on `legacyPresence:
+  // true` so production hooks prefer the canonical projection. Reads
+  // the session dir root for the per-caller `active-skill-*.json`
+  // marker files written by the 4.0.7 `setSkillPresenceForCaller`.
+  if (opts?.legacyPresence === true) {
+    const legacy = resolveLegacyLease(sessionDir, sessionId);
+    if (legacy !== null) return legacy;
+  }
+
+  // Suppress unused-import warnings for symbols reserved for the
+  // migration window. `getCurrentSessionId` is kept so the legacy
+  // walk can still resolve a session id if the canonical resolver
+  // returns null (e.g. ad-hoc projects without a `.peaks/_runtime/session.json`).
+  void getCurrentSessionId;
+  return noneResolution(sessionId);
+}
+
+function noneResolution(sessionId: string | null): ActiveSkillResolution {
+  return { skill: null, callerId: null, sessionId, mode: null, source: 'none' };
+}
+
+function resolveEnvOverride(): ActiveSkillResolution | null {
+  const envOverride = process.env.PEAKS_ACTIVE_SKILL;
+  if (typeof envOverride === 'string' && envOverride.length > 0) {
+    return { skill: envOverride, callerId: null, sessionId: null, mode: null, source: 'env' };
+  }
+  return null;
+}
+
+// 4.0.8 preferred: read the canonical lease projection. The lease
+// service writes leases to `<sessionDir>/leases/presence-<caller>-<workflow>.json`
+// (RD §4). We enumerate that directory via `listPresenceLeases`,
+// which is the lease-service's own helper and knows the canonical
+// layout. The first in-flight (status === 'preparing' | 'running')
+// lease wins; this preserves the prior behaviour of returning a
+// single skill per resolution. When the lease dir is empty (e.g.
+// ad-hoc / pre-migration projects) we fall through to the legacy
+// walk below.
+function resolveCanonicalLease(
+  projectRoot: string,
+  sessionId: string,
+  opts?: { legacyPresence?: boolean; callerId?: string | null }
+): ActiveSkillResolution | null {
   let canonicalLeases: ReturnType<typeof listPresenceLeases> = [];
   try {
     canonicalLeases = listPresenceLeases(projectRoot, sessionId);
@@ -132,72 +168,72 @@ export function resolveActiveSkillForCaller(
       lease.callerId !== opts.callerId
     )
       continue;
-    try {
-      const projection = readPresenceLease({
-        projectRoot,
-        sessionId,
+    const resolved = readLeaseSkill(projectRoot, sessionId, lease);
+    if (resolved !== null) return resolved;
+  }
+  return null;
+}
+
+function readLeaseSkill(
+  projectRoot: string,
+  sessionId: string,
+  lease: ReturnType<typeof listPresenceLeases>[number]
+): ActiveSkillResolution | null {
+  try {
+    const projection = readPresenceLease({
+      projectRoot,
+      sessionId,
+      callerId: lease.callerId,
+      workflowId: lease.workflowId,
+      graphRef: lease.graphRef
+    });
+    if (
+      projection.lease !== null &&
+      typeof projection.lease.skill === 'string' &&
+      projection.lease.skill.length > 0
+    ) {
+      return {
+        skill: projection.lease.skill,
         callerId: lease.callerId,
-        workflowId: lease.workflowId,
-        graphRef: lease.graphRef
-      });
-      if (
-        projection.lease !== null &&
-        typeof projection.lease.skill === 'string' &&
-        projection.lease.skill.length > 0
-      ) {
-        return {
-          skill: projection.lease.skill,
-          callerId: lease.callerId,
-          sessionId,
-          mode:
-            normalizeSkillPresenceMode(
-              typeof projection.mode === 'string' ? projection.mode : null
-            ) ?? null,
-          source: 'canonical'
-        };
-      }
-    } catch {
-      /* fall through to next lease */
+        sessionId,
+        mode:
+          normalizeSkillPresenceMode(
+            typeof projection.mode === 'string' ? projection.mode : null
+          ) ?? null,
+        source: 'canonical'
+      };
     }
+  } catch {
+    /* fall through to next lease */
   }
+  return null;
+}
 
-  // Legacy fall-back (one minor release). Gated on `legacyPresence:
-  // true` so production hooks prefer the canonical projection. Reads
-  // the session dir root for the per-caller `active-skill-*.json`
-  // marker files written by the 4.0.7 `setSkillPresenceForCaller`.
-  if (opts?.legacyPresence === true) {
-    let legacyEntries: string[] = [];
+function resolveLegacyLease(sessionDir: string, sessionId: string): ActiveSkillResolution | null {
+  let legacyEntries: string[] = [];
+  try {
+    legacyEntries = readdirSync(sessionDir);
+  } catch {
+    legacyEntries = [];
+  }
+  for (const entry of legacyEntries) {
+    if (!entry.startsWith(ACTIVE_SKILL_PREFIX) || !entry.endsWith('.json')) continue;
+    const callerId = entry.slice(ACTIVE_SKILL_PREFIX.length, -'.json'.length);
+    const filePath = join(sessionDir, entry);
     try {
-      legacyEntries = readdirSync(sessionDir);
-    } catch {
-      legacyEntries = [];
-    }
-    for (const entry of legacyEntries) {
-      if (!entry.startsWith(ACTIVE_SKILL_PREFIX) || !entry.endsWith('.json')) continue;
-      const callerId = entry.slice(ACTIVE_SKILL_PREFIX.length, -'.json'.length);
-      const filePath = join(sessionDir, entry);
-      try {
-        const raw = readFileSync(filePath, 'utf8');
-        const parsed = JSON.parse(raw) as { skill?: unknown; mode?: unknown };
-        if (typeof parsed.skill === 'string' && parsed.skill.length > 0) {
-          const legacyMode =
-            normalizeSkillPresenceMode(typeof parsed.mode === 'string' ? parsed.mode : null) ??
-            null;
-          return { skill: parsed.skill, callerId, sessionId, mode: legacyMode, source: 'file' };
-        }
-      } catch {
-        // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-        // skip malformed file
+      const raw = readFileSync(filePath, 'utf8');
+      const parsed = JSON.parse(raw) as { skill?: unknown; mode?: unknown };
+      if (typeof parsed.skill === 'string' && parsed.skill.length > 0) {
+        const legacyMode =
+          normalizeSkillPresenceMode(typeof parsed.mode === 'string' ? parsed.mode : null) ?? null;
+        return { skill: parsed.skill, callerId, sessionId, mode: legacyMode, source: 'file' };
       }
+    } catch {
+      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+      // skip malformed file
     }
   }
-
-  // Suppress unused-import warnings for symbols reserved for the
-  // migration window. `getCurrentSessionId` is kept so the legacy
-  // walk can still resolve a session id if the canonical resolver
-  // returns null (e.g. ad-hoc projects without a `.peaks/_runtime/session.json`).
-  void getCurrentSessionId;
-  return { skill: null, callerId: null, sessionId, mode: null, source: 'none' };
+  return null;
 }
 
 /**
