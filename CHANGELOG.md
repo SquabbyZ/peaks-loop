@@ -5,6 +5,7 @@
 **版本级别**：**patch**（扩展 peaks-design 的设计能力边界：方向与原型还原不再被拒绝）。
 
 - **"设计 UI / 还原原型"现在是 peaks-design 的正式能力**，不再触发"超出范围"的拒绝：新增 `references/prototype-to-code.md`，覆盖 HTML/截图/设计稿原型（含大 HTML 文件）→ React 实现的分段工作流——按视口切分、抽取 token/区域/组件/交互/状态、映射到项目组件与 token、经 `peaks-ui`/`peaks-rd` 实现，再用 `design fidelity`（几何）、`design diff`（像素）、`design critique --design`（八维）逐段测量并回馈热点。
+- **peaks-ui 被两条设计 lane 正式使用**：peaks-design 通过 `peaks sub-agent dispatch ui` 产出视觉产物（方向原型、页面状态、组件规格），peaks-race-design 在窗口内直接套用同一套规则。`skills/bee/peaks-ui/references/` 新增单一来源：`design-language-system.md`（色彩/字体/圆角/阴影四体系 + raw→semantic→component 三层 token 与数量约束）与 `anti-slop-hard-rules.md`（首屏文案上限、禁 eyebrow/装饰编号、禁用配色组合、AI 词汇、胶囊标签/卡片套卡片、桌面+移动截图自检），三个技能只引用、不复制。
 - **诚实的还原目标**：结构 + token + 状态/交互一致，加上可记录的像素预算；不再承诺"100% 像素一致"（不同渲染栈无法做到），并把引擎差异显式记录为不追项。`peaks-race-design` 同样支持单页原型还原，多路由/共享组件仍交给 peaks-design；peaks-solo 的分诊表与摘要同步更新。
 - 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.120、peaks-loop-mut 0.1.134、peaks-loop-shared 0.0.169、peaks-loop-shared-channel 0.0.137、peaks-loop-workspace-runtime 0.0.54。
 

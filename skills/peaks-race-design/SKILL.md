@@ -282,6 +282,10 @@ A prototype (HTML/screenshot/design draft) for a single page is in scope here: t
 shared method in `../peaks-design/references/prototype-to-code.md` — inventory the section
 (tokens, regions, components, states, interactions), map it to the project's components and
 tokens, implement, then measure with `design fidelity` (geometry) and `design diff` (pixels).
+This lane cannot dispatch a sub-agent, so it applies `peaks-ui`'s rules in-window:
+`../bee/peaks-ui/references/design-language-system.md` (the token numbers) and
+`../bee/peaks-ui/references/anti-slop-hard-rules.md` (the default bans and the desktop +
+mobile screenshot self-check).
 The honest target is structure + token + state/interaction parity with a recorded pixel
 budget, never "100% identical"; the reference names which differences are engine-caused and
 not to chase. A prototype spanning several routes or introducing shared components is not a

@@ -115,7 +115,9 @@ sibling lane, never a subclass or variant of `peaks-code`.
   direction choice in `references/directions.md`), **prototype-to-code fidelity** (turning an
   HTML/screenshot/design-draft prototype into an implementation and measuring the match —
   `references/prototype-to-code.md`), systematic UI remediation planning, and exemplar
-  registration.
+  registration. The visual artifact itself is produced by `peaks-ui`, dispatched with `peaks
+  sub-agent dispatch ui` (direction prototypes, page states, component specs); this skill never
+  improvises it in the orchestrator window.
 - **Out of scope:** hand-authoring `src/**` in this window (implementation is dispatched to
   `peaks-rd`, with `peaks-ui` for the visual work), Figma sync, non-frontend projects,
   absolute "beauty" scores, and brand, print or slide design. A "design a UI" or "restore this
@@ -259,9 +261,12 @@ direction / prototype workflow, never a boundary refusal.
   inventory → implementation → fidelity loop follows.
 - **Restore a prototype:** an HTML page (including a large one), a screenshot set or a design
   export is first inventoried (tokens, regions, components, states, interactions), mapped to
-  the project's components and tokens, implemented through `peaks-ui`/`peaks-rd`, and measured
+  the project's components and tokens, implemented through `peaks-ui` (dispatched with `peaks
+  sub-agent dispatch ui` for the visual artifact) and `peaks-rd` (source), and measured
   section by section with `peaks design fidelity` (geometry), `peaks design diff` (pixels) and
-  `peaks design critique --design` (the eight dimensions).
+  `peaks design critique --design` (the eight dimensions). The token numbers and the default
+  bans are `../bee/peaks-ui/references/design-language-system.md` and
+  `../bee/peaks-ui/references/anti-slop-hard-rules.md` — read them before the inventory.
 - **The honest target:** structure + token + state/interaction parity with a recorded pixel
   budget — not "100% identical". Rendering stacks differ; the method says which differences
   are engine-caused and not to chase. Read `references/prototype-to-code.md` for the full
@@ -313,6 +318,10 @@ references (read them; do not install or execute them without the user's approva
 `github.com/felipebasurto/unslop-ui` (a rule catalog for tells) and `github.com/heydamir/unslop`
 (an audit-first procedure). The catalog below is the subset the design gate can check.
 
+- **The shared hard bans and the mandatory self-verification** live in
+  `../bee/peaks-ui/references/anti-slop-hard-rules.md` (hero copy cap, no eyebrow, no decorative
+  numbering, banned palette pairs, AI vocabulary, pill clusters, card-in-card; desktop + mobile
+  screenshots before "done"). Apply them here as defaults; an exception is explicit and recorded.
 - **Audit first, name the tell, then propose a direction.** List each problem with where it
   lives; derive the direction from the product (its character, the one or two moments that carry
   the colour, a signature detail), never from a generic "premium" aesthetic. Do not redesign a

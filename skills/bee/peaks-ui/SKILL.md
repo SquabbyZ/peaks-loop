@@ -98,6 +98,23 @@ the work moves to another skill, hand the state over; never reset it.
 
 Peaks-Loop UI handles experience, interaction, visual direction, and UI-specific refactor artifacts.
 
+## The shared design rules (both design lanes use this skill)
+
+`peaks-design` (the governance/direction lane) dispatches this role through `peaks sub-agent
+dispatch ui` for direction prototypes, page states and the visual artifact; `peaks-race-design`
+(the single-page fast lane) cannot dispatch a sub-agent, so it applies this skill's rules
+in-window. Either way the two references below are the single source and a lane that proposes a
+direction or restores a prototype without them is improvising:
+
+- `references/design-language-system.md` — colour / type / radius / elevation and the three token
+  layers (raw → semantic → component), with the numbers a page is audited against.
+- `references/anti-slop-hard-rules.md` — the default bans (hero copy cap, eyebrows, decorative
+  numbering, banned palettes, AI vocabulary, pill clusters, card-in-card) and the mandatory
+  desktop + mobile self-verification before "done".
+
+`peaks-design`'s `../../peaks-design/references/prototype-to-code.md` is the workflow that runs
+these rules end to end.
+
 ## Hard contracts for browser inspection (BLOCKING)
 
 Inherits `peaks-qa`'s two browser contracts.
