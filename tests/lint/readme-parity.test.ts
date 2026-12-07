@@ -67,19 +67,21 @@ function h2Headings(markdown: string): string[] {
 }
 
 /**
- * README.md H2 -> README-en.md H2, in order — the eight sections the two usage
+ * README.md H2 -> README-en.md H2, in order — the ten sections the two usage
  * documents ship. Matched by equality: no heading carries a per-release token
  * any more, so a suffix that this table does not name is a drift, not noise.
  */
 const H2_PAIRS: ReadonlyArray<readonly [zh: string, en: string]> = [
+  ['## 用起来是什么样（示意）', '## What it looks like (illustrative)'],
   ['## 它是什么', '## What it is'],
-  ['## 30 秒上手', '## Up and running in 30 seconds'],
-  ['## 装上以后，文件放在哪', '## Where files land after install'],
-  ['## 它能为你做什么', '## What it does for you'],
-  ['## 为什么大家会选它', '## Why people pick it'],
-  ['## 强烈推荐 · 三个项目组合起来用', '## Strongly recommended · compose these three'],
-  ['## FAQ', '## FAQ'],
-  ['## 链接', '## Links']
+  ['## 30 秒上手', '## Quickstart'],
+  ['## 一条需求怎么走', '## How a request moves'],
+  ['## 三条理念', '## Three ideas'],
+  ['## 技能家族', '## Skill family'],
+  ['## 24h 模式', '## 24h mode'],
+  ['## 支持的运行时', '## Supported runtimes'],
+  ['## 边界', '## Boundaries'],
+  ['## 文档', '## Docs']
 ];
 
 /** `null` when the two documents are structurally parallel; otherwise the first divergence. */
@@ -142,8 +144,8 @@ describe('(render) — both READMEs expose the same ordered H2 sections', () => 
     expect(parityMismatch(ZH_README, EN_README)).toBeNull();
   });
 
-  it('should measure all 8 sections in both files (a green from measuring nothing is not a green)', () => {
-    expect(H2_PAIRS).toHaveLength(8);
+  it('should measure all 10 sections in both files (a green from measuring nothing is not a green)', () => {
+    expect(H2_PAIRS).toHaveLength(10);
     expect(h2Headings(ZH_README)).toHaveLength(H2_PAIRS.length);
     expect(h2Headings(EN_README)).toHaveLength(H2_PAIRS.length);
   });
@@ -153,7 +155,7 @@ describe('(render) — both READMEs expose the same ordered H2 sections', () => 
 
 describe('(behavior) — the parity check reports the first divergence', () => {
   it('should report a mismatch when a section is removed from the English document', () => {
-    const withoutOneSection = EN_README.replace(/^## Where files land after install[ \t]*\n/m, '');
+    const withoutOneSection = EN_README.replace(/^## Boundaries[ \t]*\n/m, '');
     expect(withoutOneSection).not.toBe(EN_README);
     expect(parityMismatch(ZH_README, withoutOneSection)).not.toBeNull();
   });
@@ -210,6 +212,6 @@ describe('(a11y) — a divergence names the file and the section it expected', (
     const renamed = EN_README.replace(firstHeading, '## Not a section of this document');
     const message = parityMismatch(ZH_README, renamed);
     expect(message).toContain('README-en.md');
-    expect(message).toContain('## What it is');
+    expect(message).toContain('## What it looks like (illustrative)');
   });
 });
