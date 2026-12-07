@@ -32,22 +32,28 @@
 //
 // Run with: pnpm vitest run tests/unit/services/codegraph/codegraph-exclude-reconciler.test.ts
 
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
 
 import {
   matchesCodegraphGlob,
-  readCodegraphConfigFrom,
   readCodegraphExcludeConfig,
-  readTrackedFiles,
-  reconcileCodegraphExclude,
-  reconcileCodegraphExcludeFromProject
+  reconcileCodegraphExclude
 } from '../../../../src/services/codegraph/codegraph-exclude-reconciler.js';
 import { declareDimensions } from '../../_setup/4dim-template.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../../_setup/subprocess-timeouts.js';
+import {
+  ARTIFACTS_RULE,
+  BIN_RULE,
+  HARMLESS_EXCLUDES,
+  INCLUDE,
+  PUBLISH_RULE,
+  REAL_RULES,
+  RELEASE_RULE,
+  createGitProject,
+  reconcile
+} from './_codegraph-exclude-reconciler-helpers.js';
 
 declareDimensions('tests/unit/services/codegraph/codegraph-exclude-reconciler.test.ts', [
   'render',
@@ -55,106 +61,6 @@ declareDimensions('tests/unit/services/codegraph/codegraph-exclude-reconciler.te
   'integration',
   'a11y'
 ]);
-
-// The include list upstream ships, trimmed to the extensions this repo
-// actually uses. The reconciler must not care about the rest.
-const INCLUDE = ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'];
-
-const ARTIFACTS_RULE = `${'**'}/artifacts/${'**'}`;
-const RELEASE_RULE = `${'**'}/release/${'**'}`;
-const VENDOR_RULE = `${'**'}/vendor/${'**'}`;
-const BIN_RULE = `${'**'}/bin/${'**'}`;
-const PUBLISH_RULE = `${'**'}/publish/${'**'}`;
-
-// Harmless defaults that must never be proposed for removal.
-const HARMLESS_EXCLUDES = [
-  `${'**'}/node_modules/${'**'}`,
-  `${'**'}/dist/${'**'}`,
-  `${'**'}/coverage/${'**'}`
-];
-
-const REAL_RULES: ReadonlyArray<{ rule: string; blockedFile: string }> = [
-  { rule: ARTIFACTS_RULE, blockedFile: 'src/services/artifacts/artifact-service.ts' },
-  { rule: RELEASE_RULE, blockedFile: 'src/services/release/release-state.ts' },
-  {
-    rule: VENDOR_RULE,
-    blockedFile: 'packages/peaks-loop-internal-runtime/src/vendor/claude-adapter.ts'
-  },
-  { rule: BIN_RULE, blockedFile: 'bin/peaks.js' },
-  { rule: PUBLISH_RULE, blockedFile: 'tests/unit/publish/lockstep-three-packages.test.ts' }
-];
-
-const tempProjects: string[] = [];
-
-afterEach(() => {
-  while (tempProjects.length > 0) {
-    const project = tempProjects.pop();
-    if (project) {
-      rmSync(project, { recursive: true, force: true });
-    }
-  }
-});
-
-// ── fixtures ────────────────────────────────────────────────────────
-
-function runGit(project: string, args: string[]): void {
-  execFileSync('git', ['-C', project, ...args], {
-    encoding: 'utf8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-    windowsHide: true
-  });
-}
-
-// Create a throwaway git work tree containing `files`, all committed.
-function createGitProject(files: readonly string[]): string {
-  const project = mkdtempSync(join(tmpdir(), 'peaks-cg-reconciler-'));
-  tempProjects.push(project);
-
-  for (const file of files) {
-    const absolutePath = join(project, file);
-    mkdirSync(dirname(absolutePath), { recursive: true });
-    writeFileSync(absolutePath, 'export const fixture = 1;\n', 'utf8');
-  }
-
-  runGit(project, ['init']);
-  runGit(project, ['add', '-A']);
-  runGit(project, [
-    '-c',
-    'user.email=rd@example.test',
-    '-c',
-    'user.name=rd-fixture',
-    'commit',
-    '-m',
-    'fixture',
-    '--no-verify'
-  ]);
-
-  return project;
-}
-
-// Write `codegraph.json` AFTER the commit so it stays untracked
-// (it never appears in `git ls-files`, exactly as in a real checkout).
-function writeCodegraphConfig(
-  project: string,
-  include: readonly string[],
-  exclude: readonly string[]
-): void {
-  mkdirSync(join(project, '.codegraph'), { recursive: true });
-  writeFileSync(
-    join(project, 'codegraph.json'),
-    `${JSON.stringify({ version: 1, include, exclude }, null, 2)}\n`,
-    'utf8'
-  );
-}
-
-function reconcile(trackedFiles: readonly string[], exclude: readonly string[]) {
-  return reconcileCodegraphExclude({
-    trackedFiles,
-    include: INCLUDE,
-    exclude,
-    admissionModel: 'include-whitelist'
-  });
-}
 
 // ── render ──────────────────────────────────────────────────────────
 
@@ -456,127 +362,6 @@ describe('Scenario: behavior — idempotency', () => {
     // The harmless defaults survive the repair untouched.
     expect(repaired).toEqual(HARMLESS_EXCLUDES);
   });
-});
-
-// ── integration ─────────────────────────────────────────────────────
-
-describe('Scenario: integration — read-only adapters against a real git work tree', () => {
-  it(
-    'reads tracked files from git and ignores untracked ones',
-    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
-    () => {
-      const project = createGitProject([
-        'src/services/artifacts/artifact-service.ts',
-        'bin/peaks.js'
-      ]);
-      writeFileSync(join(project, 'untracked.ts'), 'export const x = 1;\n', 'utf8');
-
-      expect([...readTrackedFiles(project)].sort()).toEqual([
-        'bin/peaks.js',
-        'src/services/artifacts/artifact-service.ts'
-      ]);
-    }
-  );
-
-  it(
-    'reconciles a real project from disk and is idempotent end to end',
-    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
-    () => {
-      const project = createGitProject([
-        'src/services/artifacts/artifact-service.ts',
-        'src/services/release/release-state.ts',
-        'bin/peaks.js',
-        'src/index.ts'
-      ]);
-      const exclude = [ARTIFACTS_RULE, RELEASE_RULE, BIN_RULE, ...HARMLESS_EXCLUDES];
-      writeCodegraphConfig(project, INCLUDE, exclude);
-
-      const readBack = readCodegraphExcludeConfig(project);
-      expect(readBack.include).toEqual(INCLUDE);
-      expect(readBack.exclude).toEqual(exclude);
-
-      const first = reconcileCodegraphExcludeFromProject(project);
-      expect(first.trackedSourceCount).toBe(4);
-      expect(first.excludedTrackedCount).toBe(3);
-      expect(first.rulesToRemove).toEqual([ARTIFACTS_RULE, RELEASE_RULE, BIN_RULE]);
-
-      writeCodegraphConfig(
-        project,
-        INCLUDE,
-        exclude.filter((rule) => !first.rulesToRemove.includes(rule))
-      );
-      const second = reconcileCodegraphExcludeFromProject(project);
-      expect(second.rulesToRemove).toEqual([]);
-      expect(second.excludedTrackedCount).toBe(0);
-    }
-  );
-
-  it(
-    'reports the real upstream default template as the source of the defect',
-    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
-    () => {
-      // A fresh clone gets the full 99-entry default template back because
-      // `.codegraph/` is gitignored — this is the scenario the reconciler
-      // exists to catch. The five offending rules are represented here by
-      // their real strings.
-      const project = createGitProject(['src/services/artifacts/artifact-service.ts']);
-      writeCodegraphConfig(project, INCLUDE, [
-        ...HARMLESS_EXCLUDES,
-        ARTIFACTS_RULE,
-        RELEASE_RULE,
-        VENDOR_RULE,
-        BIN_RULE,
-        PUBLISH_RULE
-      ]);
-
-      const result = reconcileCodegraphExcludeFromProject(project);
-
-      expect(result.violations.map((violation) => violation.matchedRule)).toEqual([ARTIFACTS_RULE]);
-      expect(result.rulesToRemove).toEqual([ARTIFACTS_RULE]);
-    }
-  );
-
-  it(
-    'throws (never silently returns []) when the project is not a git work tree',
-    () => {
-      const project = mkdtempSync(join(tmpdir(), 'peaks-cg-nogit-'));
-      tempProjects.push(project);
-
-      expect(() => readTrackedFiles(project)).toThrow();
-    },
-    SUBPROCESS_TEST_TIMEOUT_MS
-  );
-
-  it(
-    'reads an absent force-include config as upstream does — the zero-config default',
-    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
-    () => {
-      // 1.6.x ships the shape this models: a missing `codegraph.json` is the
-      // documented default, not a failure. Throwing here is what made every
-      // freshly initialised project report `not-evaluated` and exit 76.
-      const project = createGitProject(['src/index.ts']);
-
-      const config = readCodegraphConfigFrom(project, 'force-include');
-
-      expect(config.present).toBe(false);
-      expect(config.include).toEqual([]);
-      expect(config.exclude).toEqual([]);
-      expect(config.configPath).toBe(join(project, 'codegraph.json'));
-    }
-  );
-
-  it(
-    'throws when a whitelist-model config is absent, because the withholding list is unknown',
-    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
-    () => {
-      // The paired control for the case above: the other model's absence is
-      // still fatal, so the non-throwing read cannot pass by the reader having
-      // stopped checking presence at all.
-      const project = createGitProject(['src/index.ts']);
-
-      expect(() => readCodegraphConfigFrom(project, 'include-whitelist')).toThrow();
-    }
-  );
 });
 
 // ── a11y ────────────────────────────────────────────────────────────

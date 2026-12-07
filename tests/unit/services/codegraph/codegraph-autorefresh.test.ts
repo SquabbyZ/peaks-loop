@@ -43,11 +43,16 @@ import {
   isCodegraphPresent
 } from '../../../../src/services/codegraph/codegraph-autorefresh.js';
 import {
-  CODEGRAPH_DB_NAME,
-  CODEGRAPH_MARKER_NAME,
   type CodegraphExecutionResult,
   type CodegraphInvocation
 } from '../../../../src/services/codegraph/codegraph-service.js';
+import {
+  danglingCodegraph,
+  failingRunner,
+  freshProject,
+  initializedCodegraph,
+  okRunner
+} from './_codegraph-autorefresh-helpers.js';
 import { declareDimensions } from '../../_setup/4dim-template.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../../_setup/subprocess-timeouts.js';
 import {
@@ -69,38 +74,6 @@ declareDimensions(
     }
   ]
 );
-
-function freshProject(prefix: string): string {
-  return mkdtempSync(join(tmpdir(), prefix));
-}
-
-function okRunner() {
-  return vi.fn(async (_invocation: CodegraphInvocation): Promise<CodegraphExecutionResult> => ({
-    exitCode: 0,
-    stdout: 'indexed\n',
-    stderr: ''
-  }));
-}
-
-function failingRunner(exitCode: number, stderr = '') {
-  return vi.fn(async (_invocation: CodegraphInvocation): Promise<CodegraphExecutionResult> => ({
-    exitCode,
-    stdout: '',
-    stderr
-  }));
-}
-
-/** Create `.codegraph/` WITH a `codegraph.db` (an initialized schema). */
-function initializedCodegraph(project: string): void {
-  mkdirSync(join(project, '.codegraph'), { recursive: true });
-  writeFileSync(join(project, '.codegraph', CODEGRAPH_DB_NAME), 'schema\n', 'utf8');
-}
-
-/** Create `.codegraph/` carrying ONLY the peaks-loop marker (dangling). */
-function danglingCodegraph(project: string): void {
-  mkdirSync(join(project, '.codegraph'), { recursive: true });
-  writeFileSync(join(project, '.codegraph', CODEGRAPH_MARKER_NAME), 'peaks-loop-managed\n', 'utf8');
-}
 
 describe('Scenario: behavior — refreshCodegraphAfterSlice result shape', () => {
   it('when .codegraph/ is absent, should skip with refreshed:false reason no-codegraph-dir and never call the runner', async () => {

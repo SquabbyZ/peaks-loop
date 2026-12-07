@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-23T12:51:24.095Z",
+  "generatedAt": "2026-12-07T00:26:51.294Z",
   "note": "Shrink-only ratchet for the BDD test-style contract (contracts/test-style-contract.md). Measured 2026-10-23 over the tracked `tests/**/*.test.ts` population: 691 tracked test files at that date, of which 92 conformed and 599 violated the contract. Those three numbers are a DATED measurement and are not read by the gate — the live numbers are in `totals` and `files`. The backlog's §21.9 figure of 11 was measured over the files ONE session happened to touch, not over the tree; this baseline records the repo-wide population. The gate fails on a NEW violating file, a CHANGED violating-call count and a STALE entry. The counts may only go DOWN: fix a file, then shrink or remove its entry here.",
   "scope": {
     "dirs": [
@@ -9,8 +9,8 @@
     "pattern": "*.test.ts"
   },
   "totals": {
-    "violatingFiles": 605,
-    "violations": 4933
+    "violatingFiles": 615,
+    "violations": 4800
   },
   "files": [
     {
@@ -245,7 +245,7 @@
       "path": "tests/integration/cross-cutting-e2e.test.ts",
       "violations": 11,
       "reason": "description-no-should-when",
-      "line": 51
+      "line": 31
     },
     {
       "path": "tests/integration/dispatch-isolation-lifecycle.test.ts",
@@ -345,9 +345,15 @@
     },
     {
       "path": "tests/integration/misc-commands-e2e.test.ts",
-      "violations": 30,
+      "violations": 8,
       "reason": "description-no-should-when",
-      "line": 93
+      "line": 26
+    },
+    {
+      "path": "tests/integration/misc-runtime-commands-e2e.test.ts",
+      "violations": 22,
+      "reason": "description-no-should-when",
+      "line": 26
     },
     {
       "path": "tests/integration/modify-commands-e2e.test.ts",
@@ -369,9 +375,21 @@
     },
     {
       "path": "tests/integration/orchestration-commands-e2e.test.ts",
-      "violations": 31,
+      "violations": 8,
       "reason": "description-no-should-when",
-      "line": 130
+      "line": 29
+    },
+    {
+      "path": "tests/integration/orchestration-job-commands-e2e.test.ts",
+      "violations": 11,
+      "reason": "description-no-should-when",
+      "line": 32
+    },
+    {
+      "path": "tests/integration/orchestration-memory-request-commands-e2e.test.ts",
+      "violations": 12,
+      "reason": "description-no-should-when",
+      "line": 32
     },
     {
       "path": "tests/integration/orchestrator-memory-preflight-e2e.test.ts",
@@ -407,7 +425,7 @@
       "path": "tests/integration/readonly-surface/readonly-proof.test.ts",
       "violations": 4,
       "reason": "missing-given-when-then",
-      "line": 188
+      "line": 224
     },
     {
       "path": "tests/integration/release-precheck.test.ts",
@@ -437,7 +455,7 @@
       "path": "tests/integration/scan-commands-e2e.test.ts",
       "violations": 7,
       "reason": "description-no-should-when",
-      "line": 202
+      "line": 207
     },
     {
       "path": "tests/integration/services/mcp/mcp-stdio-e2e.test.ts",
@@ -525,9 +543,15 @@
     },
     {
       "path": "tests/integration/workflow-eval-commands-e2e.test.ts",
-      "violations": 21,
+      "violations": 5,
       "reason": "description-no-should-when",
-      "line": 82
+      "line": 32
+    },
+    {
+      "path": "tests/integration/workflow-eval-verdict-qa-commands-e2e.test.ts",
+      "violations": 16,
+      "reason": "description-no-should-when",
+      "line": 36
     },
     {
       "path": "tests/integration/workflow-node-ack-protocol.test.ts",
@@ -705,15 +729,15 @@
     },
     {
       "path": "tests/unit/cli/codegraph-status-index-integrity.test.ts",
-      "violations": 26,
+      "violations": 16,
       "reason": "missing-given-when-then",
-      "line": 148
+      "line": 113
     },
     {
       "path": "tests/unit/cli/codegraph-status-integrity.test.ts",
-      "violations": 22,
+      "violations": 12,
       "reason": "missing-given-when-then",
-      "line": 204
+      "line": 80
     },
     {
       "path": "tests/unit/cli/command-option-invariants.test.ts",
@@ -797,7 +821,7 @@
       "path": "tests/unit/cli/commands/code-context-now-mode-reconciliation.test.ts",
       "violations": 7,
       "reason": "missing-given-when-then",
-      "line": 140
+      "line": 160
     },
     {
       "path": "tests/unit/cli/commands/code-context-now-witness.test.ts",
@@ -968,16 +992,10 @@
       "line": 130
     },
     {
-      "path": "tests/unit/cli/commands/web-commands.test.ts",
-      "violations": 11,
-      "reason": "missing-given-when-then",
-      "line": 552
-    },
-    {
       "path": "tests/unit/cli/commands/web-lifecycle-commands.test.ts",
-      "violations": 16,
+      "violations": 7,
       "reason": "missing-given-when-then",
-      "line": 259
+      "line": 187
     },
     {
       "path": "tests/unit/cli/doctor/invoke-from-code.test.ts",
@@ -1017,9 +1035,9 @@
     },
     {
       "path": "tests/unit/cli/job-exit-code.test.ts",
-      "violations": 12,
+      "violations": 8,
       "reason": "description-no-should-when",
-      "line": 271
+      "line": 215
     },
     {
       "path": "tests/unit/cli/job-json-flag-call-sites.test.ts",
@@ -1109,7 +1127,7 @@
       "path": "tests/unit/cli/skill-presence-generated-config-drift.test.ts",
       "violations": 6,
       "reason": "description-no-should-when",
-      "line": 67
+      "line": 151
     },
     {
       "path": "tests/unit/cli/skill-presence-loop-hygiene.test.ts",
@@ -1127,7 +1145,7 @@
       "path": "tests/unit/cli/statusline-witness-capture.test.ts",
       "violations": 7,
       "reason": "missing-given-when-then",
-      "line": 132
+      "line": 133
     },
     {
       "path": "tests/unit/cli/sub-agent-detached.test.ts",
@@ -1166,16 +1184,10 @@
       "line": 122
     },
     {
-      "path": "tests/unit/code/auto-compact-orchestrator.test.ts",
-      "violations": 16,
-      "reason": "missing-given-when-then",
-      "line": 82
-    },
-    {
       "path": "tests/unit/code/compact-swallow-invariant.test.ts",
       "violations": 13,
       "reason": "missing-given-when-then",
-      "line": 126
+      "line": 127
     },
     {
       "path": "tests/unit/code/emit-handoff.test.ts",
@@ -1197,7 +1209,7 @@
     },
     {
       "path": "tests/unit/code/orchestrator-can-do.test.ts",
-      "violations": 30,
+      "violations": 22,
       "reason": "missing-given-when-then",
       "line": 77
     },
@@ -1223,7 +1235,7 @@
       "path": "tests/unit/comments/citation-parity.test.ts",
       "violations": 8,
       "reason": "description-no-should-when",
-      "line": 153
+      "line": 155
     },
     {
       "path": "tests/unit/comments/comment-audit.test.ts",
@@ -1394,10 +1406,22 @@
       "line": 48
     },
     {
-      "path": "tests/unit/final-review/pre-post-diff.test.ts",
-      "violations": 19,
+      "path": "tests/unit/final-review/pre-post-diff-structural-drift.test.ts",
+      "violations": 8,
       "reason": "description-no-should-when",
-      "line": 134
+      "line": 59
+    },
+    {
+      "path": "tests/unit/final-review/pre-post-diff-surface-and-bases.test.ts",
+      "violations": 5,
+      "reason": "description-no-should-when",
+      "line": 57
+    },
+    {
+      "path": "tests/unit/final-review/pre-post-diff.test.ts",
+      "violations": 6,
+      "reason": "description-no-should-when",
+      "line": 38
     },
     {
       "path": "tests/unit/hooks/auto-compact-hook-migration.test.ts",
@@ -1541,7 +1565,7 @@
       "path": "tests/unit/hooks/presence-marker-detector.test.ts",
       "violations": 4,
       "reason": "missing-given-when-then",
-      "line": 121
+      "line": 125
     },
     {
       "path": "tests/unit/ide/adapter-declared-shape.test.ts",
@@ -1559,25 +1583,25 @@
       "path": "tests/unit/ide/canonical-store.test.ts",
       "violations": 1,
       "reason": "missing-given-when-then",
-      "line": 108
+      "line": 127
     },
     {
       "path": "tests/unit/ide/claude-code-adapter-harness-window.test.ts",
       "violations": 7,
       "reason": "missing-given-when-then",
-      "line": 148
+      "line": 147
     },
     {
       "path": "tests/unit/ide/claude-code-adapter-override.test.ts",
       "violations": 5,
       "reason": "missing-given-when-then",
-      "line": 230
+      "line": 229
     },
     {
       "path": "tests/unit/ide/claude-code-adapter-self-lock.test.ts",
       "violations": 11,
       "reason": "description-no-should-when",
-      "line": 182
+      "line": 181
     },
     {
       "path": "tests/unit/ide/claude-code-adapter-statusline.test.ts",
@@ -1589,7 +1613,7 @@
       "path": "tests/unit/ide/claude-code-adapter-transcript.test.ts",
       "violations": 10,
       "reason": "missing-given-when-then",
-      "line": 148
+      "line": 147
     },
     {
       "path": "tests/unit/ide/install-skills-postinstall-convergence.test.ts",
@@ -1709,7 +1733,7 @@
       "path": "tests/unit/lint/eslint-rules-config-coverage.test.ts",
       "violations": 11,
       "reason": "description-no-should-when",
-      "line": 220
+      "line": 234
     },
     {
       "path": "tests/unit/lint/file-size-excess-gate-leg.test.ts",
@@ -1871,19 +1895,19 @@
       "path": "tests/unit/mode/confirm-gate-noninteractive.test.ts",
       "violations": 14,
       "reason": "missing-given-when-then",
-      "line": 151
+      "line": 154
     },
     {
       "path": "tests/unit/mode/h3-24h-threshold-wiring.test.ts",
       "violations": 12,
       "reason": "missing-given-when-then",
-      "line": 117
+      "line": 141
     },
     {
       "path": "tests/unit/mode/mode-consolidation.test.ts",
       "violations": 16,
       "reason": "missing-given-when-then",
-      "line": 105
+      "line": 113
     },
     {
       "path": "tests/unit/prd/auto-trigger-best-practice.test.ts",
@@ -1895,7 +1919,7 @@
       "path": "tests/unit/prd/gate-evidence-derivation.test.ts",
       "violations": 21,
       "reason": "description-no-should-when",
-      "line": 171
+      "line": 71
     },
     {
       "path": "tests/unit/prd/handoff-frontmatter-doc-contract.test.ts",
@@ -1931,7 +1955,7 @@
       "path": "tests/unit/publish/files-entries-resolve.test.ts",
       "violations": 9,
       "reason": "missing-given-when-then",
-      "line": 156
+      "line": 160
     },
     {
       "path": "tests/unit/publish/lockstep-three-packages.test.ts",
@@ -2111,7 +2135,7 @@
       "path": "tests/unit/runtime/vendor-neutral-identity-guard.test.ts",
       "violations": 8,
       "reason": "description-no-should-when",
-      "line": 275
+      "line": 294
     },
     {
       "path": "tests/unit/runtime/vendor/claude-adapter.test.ts",
@@ -2156,12 +2180,6 @@
       "line": 141
     },
     {
-      "path": "tests/unit/scripts/packages-build-prerequisite.test.ts",
-      "violations": 34,
-      "reason": "description-no-should-when",
-      "line": 126
-    },
-    {
       "path": "tests/unit/scripts/packages-build-stamp-write.test.ts",
       "violations": 6,
       "reason": "missing-given-when-then",
@@ -2195,7 +2213,7 @@
       "path": "tests/unit/services/artifacts/artifact-lint-metadata.test.ts",
       "violations": 9,
       "reason": "missing-given-when-then",
-      "line": 61
+      "line": 87
     },
     {
       "path": "tests/unit/services/artifacts/audit-artifact-rid-scoping.test.ts",
@@ -2207,7 +2225,7 @@
       "path": "tests/unit/services/artifacts/backcompat-acceptance-seed.test.ts",
       "violations": 8,
       "reason": "missing-given-when-then",
-      "line": 79
+      "line": 87
     },
     {
       "path": "tests/unit/services/artifacts/backcompat-expiry-commit-gate.test.ts",
@@ -2249,7 +2267,7 @@
       "path": "tests/unit/services/artifacts/prereq-unmet-kind.test.ts",
       "violations": 11,
       "reason": "missing-given-when-then",
-      "line": 126
+      "line": 130
     },
     {
       "path": "tests/unit/services/artifacts/qa-initiated-marker.test.ts",
@@ -2303,13 +2321,13 @@
       "path": "tests/unit/services/artifacts/type-corroboration-gate.test.ts",
       "violations": 11,
       "reason": "missing-given-when-then",
-      "line": 127
+      "line": 136
     },
     {
       "path": "tests/unit/services/artifacts/unit-tests-marker-idiom.test.ts",
       "violations": 7,
       "reason": "description-no-should-when",
-      "line": 199
+      "line": 202
     },
     {
       "path": "tests/unit/services/audit-independent/handoff-missing-refusal.test.ts",
@@ -2450,16 +2468,10 @@
       "line": 36
     },
     {
-      "path": "tests/unit/services/code/compact-event-settle.test.ts",
-      "violations": 26,
-      "reason": "missing-given-when-then",
-      "line": 109
-    },
-    {
       "path": "tests/unit/services/codegraph/codegraph-autorefresh.test.ts",
       "violations": 17,
       "reason": "missing-given-when-then",
-      "line": 107
+      "line": 80
     },
     {
       "path": "tests/unit/services/codegraph/codegraph-config-repair.test.ts",
@@ -2480,10 +2492,16 @@
       "line": 67
     },
     {
-      "path": "tests/unit/services/codegraph/codegraph-exclude-reconciler.test.ts",
-      "violations": 34,
+      "path": "tests/unit/services/codegraph/codegraph-exclude-reconciler-integration.test.ts",
+      "violations": 6,
       "reason": "description-no-should-when",
-      "line": 162
+      "line": 57
+    },
+    {
+      "path": "tests/unit/services/codegraph/codegraph-exclude-reconciler.test.ts",
+      "violations": 28,
+      "reason": "description-no-should-when",
+      "line": 68
     },
     {
       "path": "tests/unit/services/codegraph/codegraph-exclude-repair-atomic-write.test.ts",
@@ -2498,10 +2516,16 @@
       "line": 103
     },
     {
-      "path": "tests/unit/services/codegraph/codegraph-exclude-repair.test.ts",
-      "violations": 20,
+      "path": "tests/unit/services/codegraph/codegraph-exclude-repair-rollback.test.ts",
+      "violations": 6,
       "reason": "missing-given-when-then",
-      "line": 189
+      "line": 112
+    },
+    {
+      "path": "tests/unit/services/codegraph/codegraph-exclude-repair.test.ts",
+      "violations": 14,
+      "reason": "missing-given-when-then",
+      "line": 71
     },
     {
       "path": "tests/unit/services/codegraph/codegraph-index-integrity.test.ts",
@@ -2624,6 +2648,12 @@
       "line": 83
     },
     {
+      "path": "tests/unit/services/context/harness-context-witness-capture.test.ts",
+      "violations": 17,
+      "reason": "missing-given-when-then",
+      "line": 72
+    },
+    {
       "path": "tests/unit/services/context/harness-context-witness-file-state.test.ts",
       "violations": 4,
       "reason": "missing-given-when-then",
@@ -2637,9 +2667,9 @@
     },
     {
       "path": "tests/unit/services/context/harness-context-witness.test.ts",
-      "violations": 36,
+      "violations": 19,
       "reason": "missing-given-when-then",
-      "line": 226
+      "line": 52
     },
     {
       "path": "tests/unit/services/context/memory-preflight-retrieval.test.ts",
@@ -2738,10 +2768,22 @@
       "line": 41
     },
     {
-      "path": "tests/unit/services/feedback/feedback-promotion-artifact.test.ts",
-      "violations": 28,
+      "path": "tests/unit/services/feedback/feedback-promotion-artifact-declaration.test.ts",
+      "violations": 13,
       "reason": "description-no-should-when",
-      "line": 126
+      "line": 47
+    },
+    {
+      "path": "tests/unit/services/feedback/feedback-promotion-artifact-enforcement.test.ts",
+      "violations": 5,
+      "reason": "description-no-should-when",
+      "line": 72
+    },
+    {
+      "path": "tests/unit/services/feedback/feedback-promotion-artifact.test.ts",
+      "violations": 10,
+      "reason": "description-no-should-when",
+      "line": 44
     },
     {
       "path": "tests/unit/services/feedback/feedback-promotion-layer-b-locations.test.ts",
@@ -2843,7 +2885,7 @@
       "path": "tests/unit/services/lint/no-magic-numbers-config.test.ts",
       "violations": 7,
       "reason": "description-no-should-when",
-      "line": 33
+      "line": 42
     },
     {
       "path": "tests/unit/services/lint/ocr-18-acquire-shell.test.ts",
@@ -2939,13 +2981,13 @@
       "path": "tests/unit/services/mcp/mcp-vendor-neutrality.test.ts",
       "violations": 3,
       "reason": "missing-given-when-then",
-      "line": 126
+      "line": 127
     },
     {
       "path": "tests/unit/services/memory/memory-block-drop-diagnostics.test.ts",
       "violations": 19,
       "reason": "description-no-should-when",
-      "line": 110
+      "line": 48
     },
     {
       "path": "tests/unit/services/memory/memory-ingest.test.ts",
@@ -3003,9 +3045,9 @@
     },
     {
       "path": "tests/unit/services/memory/memory-title-sensitive-scan.test.ts",
-      "violations": 6,
+      "violations": 1,
       "reason": "missing-given-when-then",
-      "line": 352
+      "line": 354
     },
     {
       "path": "tests/unit/services/memory/memory-write-skip-reporting.test.ts",
@@ -3131,13 +3173,13 @@
       "path": "tests/unit/services/session/get-session-dir.test.ts",
       "violations": 5,
       "reason": "missing-given-when-then",
-      "line": 54
+      "line": 58
     },
     {
       "path": "tests/unit/services/session/session-dir-canonical.test.ts",
       "violations": 7,
       "reason": "missing-given-when-then",
-      "line": 256
+      "line": 137
     },
     {
       "path": "tests/unit/services/skills/resume-detector-evidence-paths.test.ts",
@@ -3164,10 +3206,16 @@
       "line": 40
     },
     {
-      "path": "tests/unit/services/skills/skill-statusline-renderer.test.ts",
-      "violations": 4,
+      "path": "tests/unit/services/skills/skill-statusline-renderer-compact.test.ts",
+      "violations": 1,
       "reason": "missing-given-when-then",
-      "line": 352
+      "line": 116
+    },
+    {
+      "path": "tests/unit/services/skills/skill-statusline-renderer.test.ts",
+      "violations": 3,
+      "reason": "missing-given-when-then",
+      "line": 246
     },
     {
       "path": "tests/unit/services/skills/workflow-id-caller-derivation.test.ts",
@@ -3248,6 +3296,12 @@
       "line": 253
     },
     {
+      "path": "tests/unit/services/web/web-login-profile-behavior.test.ts",
+      "violations": 20,
+      "reason": "missing-given-when-then",
+      "line": 74
+    },
+    {
       "path": "tests/unit/services/web/web-login-profile-guard.test.ts",
       "violations": 5,
       "reason": "missing-given-when-then",
@@ -3255,9 +3309,9 @@
     },
     {
       "path": "tests/unit/services/web/web-login-profile.test.ts",
-      "violations": 38,
+      "violations": 18,
       "reason": "missing-given-when-then",
-      "line": 70
+      "line": 60
     },
     {
       "path": "tests/unit/services/web/web-login-publish.test.ts",
@@ -3287,13 +3341,13 @@
       "path": "tests/unit/services/workflow/pipeline-verify-contract-drift.test.ts",
       "violations": 17,
       "reason": "missing-given-when-then",
-      "line": 184
+      "line": 73
     },
     {
       "path": "tests/unit/services/workflow/pipeline-verify-rd-gates.test.ts",
       "violations": 9,
       "reason": "missing-given-when-then",
-      "line": 81
+      "line": 102
     },
     {
       "path": "tests/unit/services/workflow/provision-dispatch-node.test.ts",
@@ -3323,7 +3377,7 @@
       "path": "tests/unit/services/workspace/generated-artifacts-stamp.test.ts",
       "violations": 8,
       "reason": "description-no-should-when",
-      "line": 73
+      "line": 74
     },
     {
       "path": "tests/unit/services/workspace/gitignore-snippet-convergence.test.ts",
@@ -3401,7 +3455,7 @@
       "path": "tests/unit/skills/clearStalePresenceRotation.test.ts",
       "violations": 6,
       "reason": "missing-given-when-then",
-      "line": 111
+      "line": 115
     },
     {
       "path": "tests/unit/skills/g11-5-title-lock.test.ts",
@@ -3452,10 +3506,16 @@
       "line": 142
     },
     {
+      "path": "tests/unit/skills/skill-statusline-sid-only-marker-24h-overlay.test.ts",
+      "violations": 12,
+      "reason": "missing-given-when-then",
+      "line": 45
+    },
+    {
       "path": "tests/unit/skills/skill-statusline-sid-only-marker.test.ts",
-      "violations": 20,
+      "violations": 8,
       "reason": "description-no-should-when",
-      "line": 150
+      "line": 40
     },
     {
       "path": "tests/unit/skills/superpowers-deny-list.test.ts",
@@ -3479,7 +3539,7 @@
       "path": "tests/unit/spawn-windows-hide-guard.test.ts",
       "violations": 20,
       "reason": "description-no-should-when",
-      "line": 784
+      "line": 152
     },
     {
       "path": "tests/unit/standards/capability-glossary.test.ts",
@@ -3539,7 +3599,7 @@
       "path": "tests/unit/standards/no-ai-co-author-trailer.test.ts",
       "violations": 7,
       "reason": "description-no-should-when",
-      "line": 170
+      "line": 173
     },
     {
       "path": "tests/unit/standards/no-esm-require-mixing.test.ts",
@@ -3575,7 +3635,7 @@
       "path": "tests/unit/standards/repo-citation-integrity.test.ts",
       "violations": 3,
       "reason": "missing-given-when-then",
-      "line": 811
+      "line": 191
     },
     {
       "path": "tests/unit/standards/scope-shadow-coverage.test.ts",
@@ -3587,7 +3647,7 @@
       "path": "tests/unit/standards/vitest-worker-cap.test.ts",
       "violations": 13,
       "reason": "description-no-should-when",
-      "line": 79
+      "line": 112
     },
     {
       "path": "tests/unit/vendor/windows-patnext-detect.test.ts",

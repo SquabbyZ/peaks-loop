@@ -1,31 +1,14 @@
 #!/usr/bin/env node
 /**
  * scripts/test-changed-classify.mjs — the pure classifier behind `test-changed.mjs`.
- *
- * WHY A SEPARATE MODULE, the same reason `scripts/git-hook-env.mjs` exists: the runner
- * executes its whole flow at import time, so no test can read a rule out of it without
- * starting a suite. Everything here is pure in / pure out — no `fs`, no `spawn`, no
- * `process`, no env. One fs/git fact is an explicit OPTION (`baselineContentMoved`), so the
- * rule stays an arm and only the fact is plumbing. Existence filtering of the returned paths
- * stays in the runner: whether a path is on disk is an fs fact, not a classification fact.
- *
- * INPUT SHAPE. `git diff --name-status -z` stdout — NUL-separated, never C-quoted — parsed by
- * `parseNameStatus`, which lives here for the same reason: a rename naming two paths is a rule.
- *
- * The guard tier is an ADDITION to a mapping, never a substitute for the unmapped→full backstop —
- * and UNCONDITIONAL: `subset()` puts it into EVERY subset verdict, so a content-only diff reaches it.
+ * Pure in / pure out (no fs/spawn/process/env) so a rule is an arm; one fs/git fact is the
+ * OPTION `baselineContentMoved`. The guard tier is an ADDITION to a mapping, never a substitute
+ * for the unmapped→full backstop. THE MODULE STAYS DEPENDENCY-FREE: seven test arms plant a COPY
+ * of this file in a temp dir and import it, so a relative import would break every one of them.
  */
 /**
- * Full-suite triggers: a path no `src/<area>` rule can reach — root configs, `scripts/`, dot-dirs.
- *
- * The `/^\.peaks\//` trigger STAYS broad on purpose. Real repo-root `.peaks/` files ARE
- * read off the working tree by tests, so a blanket `.peaks/` exemption would skip tests
- * that should run:
- *   - tests/unit/standards/loop-engineering-guidelines.test.ts:50 reads
- *     `.peaks/standards/loop-engineering-guidelines.md`
- *   - tests/unit/standards/repo-citation-integrity.test.ts:243,247 reads
- *     `.peaks/PROJECT.md` + every `*.md` under `.peaks/standards/`
- *   - tests/unit/standards/capability-glossary.test.ts:16 `git grep`s `.peaks/standards`
+ * Full-suite triggers: a path no `src/<area>` rule can reach. `/^\.peaks\//` stays broad because
+ * real `.peaks/` files ARE read off the working tree by tests, so a blanket exemption would skip them.
  */
 export const FULL_FALLBACK_TRIGGERS = Object.freeze([
   /^package\.json$/,
@@ -43,21 +26,12 @@ export const FULL_FALLBACK_TRIGGERS = Object.freeze([
 /** The published ceiling artifact — the one path the broad `.peaks/` trigger must not catch. */
 export const BASELINE_REL = '.peaks/lint/gate-baseline.json';
 
-/**
- * The file that DEFINES which files the census counts — `FILE_SIZE_SCOPE_DIRS` and
- * `FILE_SIZE_SCOPE_EXTENSIONS` there, consumed by `scripts/lint/file-size-census.ts`. Named
- * here as a single path on purpose: it is the population's DEFINITION, not its contents, and
- * a pin asserts it exists on disk so a move is a red arm rather than silent drift.
- */
+/** The file that DEFINES the censused population; R3 pins this path so a MOVE is a red arm. */
 export const CENSUS_POLICY_REL = 'src/services/scan/file-size-policy.ts';
 
 /**
- * Paths the broad triggers above would catch but that do NOT by themselves mean "run the
- * whole suite". Exact match only — a single-file exemption, not a prefix rule.
- *
- * NO LONGER A 0-TEST EXEMPTION (see R1): the artifact's contents select its guard suites, and
- * a diff that leaves it untouched-in-content lands on `baseline-inert` instead of silently
- * costing a suite. The old justification — "no test reads it" — was false.
+ * Paths the broad triggers catch but that do NOT mean "run the whole suite" — exact match only.
+ * Not a 0-test exemption: R1 reads the artifact's contents and falls to `baseline-inert`.
  */
 export const FULL_FALLBACK_EXEMPT = Object.freeze([BASELINE_REL]);
 
@@ -80,33 +54,20 @@ export const LINT_GUARD_PATH = 'tests/unit/lint/';
 export const DOC_SKILLS_AREA = /^(?:skills\/|docs\/|README(?:-en)?\.md$|CHANGELOG\.md$)/;
 
 /**
- * THE WHOLE-TREE GUARD TIER — the two DIRECTORIES in this list, unioned with `ROOT_TIER_SELECTOR`
- * below into every subset verdict. Their subject is the repository TREE: the area rule above maps
- * `src/<area>` to `tests/unit/<area>`, so neither is reachable through an area of its own. A
- * tree-subject guard suite living anywhere else belongs HERE, or it silently stops running.
+ * THE WHOLE-TREE GUARD TIER — the two DIRECTORIES here, unioned with `ROOT_TIER_SELECTOR` below
+ * into every subset verdict. A tree-subject guard suite living anywhere else belongs HERE.
  */
 export const GATE_GUARD_SUITES = Object.freeze([STANDARDS_GUARD_PATH, LINT_GUARD_PATH]);
 
-/** The ROOT of `tests/unit/`, as a SELECTOR: no area reaches it, and `scripts/test-changed-root-tier.mjs`
- *  expands it into the root's own `*.test.ts` files — the union member below, on every subset verdict. */
+/** The ROOT of `tests/unit/` as a SELECTOR; `scripts/test-changed-root-tier.mjs` expands it by rule. */
 export const ROOT_TIER_SELECTOR = 'tests/unit/*.test.ts';
 const TIER = [...GATE_GUARD_SUITES, ROOT_TIER_SELECTOR];
 
 /**
- * git statuses that change the file POPULATION, as opposed to one file's contents.
- *
- * `T` (typechange), `U` (unmerged), `X` (unknown) and `B` (broken pairing) are deliberately NOT
- * here, and that omission is safe only because of a DEPENDENCY worth naming: the census this set
- * exists to guard is a STRING-ONLY path/extension predicate — `isPolicyMeasuredFile` over
- * `git ls-files`, consumed by `scripts/lint/file-size-census.ts` — with no `lstat` anywhere, so
- * none of those four letters can add a path to or remove one from the counted population. A `T`
- * is one existing path changing mode, which `M` already covers for the population's purposes.
- *
- * WHAT WOULD INVALIDATE IT: a census that starts consulting `lstat` (a `T` would then change what
- * is measured, e.g. a file replaced by a symlink), or any status letter that starts adding or
- * removing paths from the listing rather than describing one path that is already there. Either
- * one turns a miss into a green push that counted the wrong population — add the letter here, or
- * move the guard off the status letter, but do not leave it out.
+ * git statuses that change the file POPULATION, not one file's contents. `T`/`U`/`X`/`B` are
+ * deliberately NOT here: the census is a STRING-ONLY path/extension predicate with no `lstat`, so
+ * those letters cannot add or remove a path. A census that starts consulting `lstat`, or a letter
+ * that adds/removes paths, invalidates this set.
  */
 export const FILE_SET_STATUSES = Object.freeze(['A', 'D', 'R', 'C']);
 
@@ -119,26 +80,18 @@ function subset(paths, code, reasons) {
 }
 
 /**
- * Does this status change the file POPULATION (which paths exist and are counted), rather
- * than one file's contents?
- *
- * An UNREADABLE status fails CLOSED and counts as a population change: a gate whose unknown
- * case reads as "nothing to check" is the false-green class this module exists to close, and
- * the old permissive fallback also suppressed R2 outright. `T` (typechange) is deliberately
- * NOT in the set — it changes one path's mode, not the set of paths, so `M` is the right
- * reading of it.
+ * Does this status change the file POPULATION, rather than one file's contents?
+ * An UNREADABLE status fails CLOSED as a population change: "nothing to check" is the false-green
+ * class this module exists to close. `T` is NOT in the set — it changes one path's mode, not the set.
  */
 export function isPopulationChange(status) {
   return status === '' || FILE_SET_STATUSES.includes(status);
 }
 
 /**
- * One entry per path, statuses UNIONED — not first-wins.
- *
- * The runner feeds `[...staged, ...unstaged]`, so one path arrives twice: `M` in the index and
- * `D` on disk. First-wins would keep the `M` and skip R2, and flipping the order would flip the
- * verdict. A path is a file-set change if ANY of its occurrences carries a file-set status. The
- * letter recorded is upper-cased; `''` when the entry carries no readable letter.
+ * One entry per path, statuses UNIONED — not first-wins. The runner feeds staged and unstaged
+ * entries, so one path can arrive as `M` in the index and `D` on disk; a path is a file-set change
+ * if ANY occurrence carries a file-set status. The letter is upper-cased; `''` when unreadable.
  */
 export function mergeEntries(diffEntries) {
   const byPath = new Map();
@@ -154,19 +107,11 @@ export function mergeEntries(diffEntries) {
 }
 
 /**
- * `git diff --name-status -z` stdout → `{ status, path }` entries.
- *
- * THE `-z` IS PART OF THE CONTRACT, not a flag: without it git C-quotes a path holding
- * non-ASCII or control bytes (`core.quotePath` defaults on), the quoted string matches no
- * anchored trigger, no area regex and no `BASELINE_REL`, and the suite that path belongs to is
- * silently dropped from the selection. Under `-z` records are NUL-separated and NOTHING is
- * quoted, so a space, a newline and any byte above ASCII arrive byte-for-byte.
- *
- * A record is `STATUS\0path\0`, or `STATUS\0old\0new\0` for `R<score>`/`C<score>`: a rename
- * names TWO paths, both emitted under the same status letter. Fields are consumed by the count
- * the letter implies, never in fixed-size groups. Text carrying no NUL at all — a caller that
- * dropped `-z` — yields no entry rather than a quoted one, so the diff reads unmapped and the
- * whole suite runs: the failure direction is the safe one.
+ * `git diff --name-status -z` stdout → `{ status, path }` entries. THE `-z` IS PART OF THE
+ * CONTRACT: without it git C-quotes non-ASCII/control bytes, the quoted string matches no anchored
+ * trigger, and the suite is silently dropped. A record is `STATUS\0path\0`, or `STATUS\0old\0new\0`
+ * for `R`/`C`; fields are consumed by the count the letter implies. Text carrying no NUL yields no
+ * entry, so the diff reads unmapped and the whole suite runs — the safe failure direction.
  */
 export function parseNameStatus(stdout) {
   const fields = String(stdout ?? '').split('\0');
@@ -181,10 +126,7 @@ export function parseNameStatus(stdout) {
   return entries;
 }
 
-/**
- * The artifact minus the one line a no-op regeneration rewrites — `generatedAt`, measured
- * 2026-10-10. CRLF is normalized because `core.autocrlf` can differ by `\r` alone, not content.
- */
+/** The artifact minus the `generatedAt` line; CRLF is normalized because autocrlf can differ by `\r` alone. */
 export function withoutGeneratedAt(text) {
   return String(text ?? '')
     .split(/\r?\n/)
@@ -196,14 +138,11 @@ export function withoutGeneratedAt(text) {
  * Classify a diff into what the suite should run.
  *
  * @param {ReadonlyArray<{ status?: string, path?: string }>} diffEntries
- * @param {{ baselineContentMoved?: boolean }} [options]
- *   `baselineContentMoved` is the ONE fs/git fact the classifier cannot compute: whether
- *   `BASELINE_REL` changed in anything but `generatedAt`. Omitted FAILS CLOSED as "moved", because
- *   the alternative is a content change that silently costs zero tests.
+ * @param {{ baselineContentMoved?: boolean }} [options] the ONE fs/git fact the classifier cannot
+ *   compute; omitted FAILS CLOSED as "moved", because a content change must not cost 0 tests.
  * @returns {{ mode: 'full' | 'none' | 'subset', paths: string[], code: string, reasons: string[] }}
- *   `code` is the machine-readable verdict: 'empty-diff' / 'trigger' / 'unmapped' /
- *   'baseline-inert' / 'r1-readers' / 'subset'. `mode` alone conflates the trigger fallback
- *   with the unmapped one, so an arm proving either by asserting only `mode` is vacuous.
+ *   `code` is the machine-readable verdict; `mode` alone conflates the two fulls, so an arm proving
+ *   either by asserting only `mode` is vacuous.
  */
 export function classifyChanged(diffEntries = [], options = {}) {
   const baselineContentMoved = options.baselineContentMoved !== false;
@@ -256,11 +195,9 @@ function fullFallbackHits(entries) {
 
 /**
  * A changed test file is its own selection: run the file the diff touched.
- *
- * `D` is SKIPPED: a deleted path can never be a runnable test, and this function is pure (no
- * `fs`), so this is the only place that fact can be encoded. The runner's downstream
- * `existsSync` filter is too late — a `D tests/**` still counted as `mapped` would keep
- * `mapped.size > 0` and silence the unmapped→full-suite backstop for the whole diff.
+ * `D` is SKIPPED: a deleted path can never be a runnable test, and this function is pure, so this
+ * is the only place that fact can be encoded. A `D tests/**` still counted as `mapped` would keep
+ * the unmapped→full-suite backstop silent for the whole diff.
  */
 function pickTestFiles(entries, picked, reasons) {
   for (const entry of entries) {
@@ -284,9 +221,8 @@ export const UNREACHABLE_UNIT_DIRS = Object.freeze([
 
 /**
  * `src/<dir>/…` → `tests/unit/<dir>` for EVERY directory segment: the top-level rule UNIONED with
- * each deeper segment. Existence is the runner's fs fact — it keeps the paths on disk. A `Set`
- * carries membership and an array carries ORDER: HEAD deduped areas through a `Set`, and an
- * `areas.includes(...)` scan here would make the walk quadratic in the number of entries.
+ * each deeper segment. Existence is the runner's fs fact. A `Set` carries membership and an array
+ * carries ORDER; an `includes` scan here would make the walk quadratic in the number of entries.
  */
 function pickSrcAreas(entries, picked, reasons) {
   const seen = new Set();
@@ -348,10 +284,8 @@ function populationGuards(entries, baselineContentMoved, reasons) {
 /**
  * The diff's only content is the artifact's `generatedAt` stamp, which no guard can observe.
  * 0 tests is the correct answer and is SAID OUT LOUD by the runner — a silent green is
- * indistinguishable from a suite that ran and found nothing.
- *
- * The one path to `mode: 'none'`, and arm-covered: every case the runner cannot read (missing
- * blob, missing worktree file, git failure) reads as content moved instead.
+ * indistinguishable from a suite that ran. The one path to `mode: 'none'`; every case the runner
+ * cannot read (missing blob/worktree, git failure) reads as content moved instead.
  */
 function baselineInert(entries) {
   return {

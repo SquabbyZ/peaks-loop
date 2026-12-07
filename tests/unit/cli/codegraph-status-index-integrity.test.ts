@@ -38,26 +38,36 @@
 //   - a11y:        the exit code (read from `process.exitCode`, not the text)
 //   - integration: real git + real SQLite + the registered commander command
 //
+// Split (5.0.8 file-size campaign): the upstream-failure precedence cases,
+// the `--peaks-json` render cases and the integration cases moved to
+// `codegraph-status-index-integrity-render.test.ts`. Every case is preserved
+// verbatim; the shared prologue lives in
+// `_codegraph-status-index-integrity-helpers.ts`.
+//
 // Run with: pnpm vitest run tests/unit/cli/codegraph-status-index-integrity.test.ts
 
-import { Command } from 'commander';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
-import { makeCapturedIo } from '../_setup/io.js';
+import { HEAVY_SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
 import {
-  cleanupTmpWorkspace,
-  useTmpWorkspace,
-  type TmpWorkspace
-} from '../_setup/tmp-workspace.js';
+  parseJson,
+  seedProject,
+  withStrictMode,
+  type Fixture
+} from './_codegraph-status-index-fixture.js';
+import {
+  registerStatusIndexLifecycle,
+  runCodegraph,
+  stripAnsi,
+  ws
+} from './_codegraph-status-index-integrity-helpers.js';
 import { CODEGRAPH_INTEGRITY_EXIT_CODE } from '../../../src/services/codegraph/codegraph-exclude-integrity.js';
 import {
   CODEGRAPH_INDEX_INTEGRITY_EXIT_CODE,
-  CODEGRAPH_INDEX_STRICT_ENV_VAR,
   CODEGRAPH_INDEX_UNEVALUABLE_EXIT_CODE,
   CODEGRAPH_REPAIR_INDEX_COMMAND
 } from '../../../src/services/codegraph/codegraph-index-integrity.js';
@@ -80,52 +90,7 @@ vi.mock('../../../src/services/codegraph/codegraph-service.js', async () => {
   return { ...actual, executeCodegraphInvocation: __m.executeCodegraphInvocation };
 });
 
-import { registerCodegraphCommands } from '../../../src/cli/commands/codegraph-commands.js';
-
-import {
-  parseJson,
-  seedProject,
-  withStrictMode,
-  type CapturedIo,
-  type Fixture
-} from './_codegraph-status-index-fixture.js';
-import { HEAVY_SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
-
-// Byte-for-byte the shape the real upstream binary prints on a clean run.
-const UPSTREAM_CLEAN_STDOUT =
-  '\x1b[1mIndex Statistics:\x1b[0m\n  Files:     2\n\n\x1b[32m[OK]\x1b[0m Index is up to date\n';
-
-const stripAnsi = (text: string): string => text.replace(/\x1b\[[0-9;]*m/g, '');
-
-async function runCodegraph(argv: readonly string[]): Promise<CapturedIo> {
-  const { io, captured } = makeCapturedIo();
-  const program = new Command();
-  registerCodegraphCommands(program, io);
-  await program.parseAsync(['codegraph', ...argv], { from: 'user' });
-  return captured;
-}
-
-let ws: TmpWorkspace;
-let savedExitCode: string | number | null | undefined;
-
-beforeEach(() => {
-  ws = useTmpWorkspace('peaks-cg-index-status-');
-  savedExitCode = process.exitCode;
-  process.exitCode = 0;
-  delete process.env[CODEGRAPH_INDEX_STRICT_ENV_VAR];
-  __m.executeCodegraphInvocation.mockReset();
-  __m.executeCodegraphInvocation.mockResolvedValue({
-    exitCode: 0,
-    stdout: UPSTREAM_CLEAN_STDOUT,
-    stderr: ''
-  });
-});
-
-afterEach(() => {
-  process.exitCode = savedExitCode;
-  delete process.env[CODEGRAPH_INDEX_STRICT_ENV_VAR];
-  cleanupTmpWorkspace();
-});
+registerStatusIndexLifecycle(__m.executeCodegraphInvocation);
 
 // ── behavior: INJECTION control, the ONLY axis the gate still has ────
 //
@@ -491,268 +456,5 @@ describe('peaks codegraph status (both gates)', () => {
     expect(envelope.data.integrity?.gap).toBe(true);
     expect(envelope.data.indexIntegrity?.gap).toBe(true);
     expect(process.exitCode).toBe(CODEGRAPH_INTEGRITY_EXIT_CODE);
-  });
-});
-
-// ── behavior: upstream failure outranks both gates (R8) ──────────────
-
-describe('peaks codegraph status (upstream failure precedence)', () => {
-  it('when upstream fails and the index has a gap, should report the command failure', async () => {
-    // The precedence decision, pinned: an upstream failure is the more
-    // fundamental precondition, and under the advisory default a
-    // gate-first order would exit 0 here — the gate MASKING a real
-    // command failure. The gap verdict is still carried in `data`.
-    const project = seedProject(ws, {
-      include: ['**/*.ts'],
-      exclude: [],
-      // A dead row, so the index axis really has a gap to rank below the
-      // upstream failure.
-      indexedPaths: ['src/ok.ts', 'src/deleted.ts']
-    });
-    __m.executeCodegraphInvocation.mockResolvedValue({
-      exitCode: 5,
-      stdout: '',
-      stderr: 'upstream exploded\n'
-    });
-
-    const envelope = parseJson(
-      await runCodegraph(['status', '--project', project, '--peaks-json'])
-    );
-
-    expect(envelope.code).toBe('CODEGRAPH_COMMAND_FAILED');
-    expect(envelope.data.indexIntegrity?.gap).toBe(true);
-    expect(process.exitCode).toBe(5);
-  });
-
-  it('when upstream fails and the exclude gate has a gap, should report the command failure', async () => {
-    // Same precedence on the OTHER axis — the decision is symmetric, not
-    // a change to one branch only.
-    const project = seedProject(ws, {
-      include: ['**/*.ts'],
-      exclude: ['**/ok.ts'],
-      indexedPaths: ['src/ok.ts']
-    });
-    __m.executeCodegraphInvocation.mockResolvedValue({
-      exitCode: 5,
-      stdout: '',
-      stderr: 'upstream exploded\n'
-    });
-
-    const envelope = parseJson(
-      await runCodegraph(['status', '--project', project, '--peaks-json'])
-    );
-
-    expect(envelope.code).toBe('CODEGRAPH_COMMAND_FAILED');
-    expect(envelope.data.integrity?.gap).toBe(true);
-    expect(process.exitCode).toBe(5);
-  });
-
-  it('should apply the same precedence on the human path, in strict mode too', async () => {
-    // Strict mode is what makes this assertion load-bearing: in advisory
-    // mode the index tail contributes no exit code, so a broken
-    // precedence is invisible (the run exits 5 either way). Under the
-    // opt-in, an unusurped tail would overwrite 5 with 75 — which is
-    // precisely the misattribution R8 named.
-    const project = seedProject(ws, {
-      include: ['**/*.ts'],
-      exclude: [],
-      // A dead row, so the index axis really has a gap to rank below the
-      // upstream failure.
-      indexedPaths: ['src/ok.ts', 'src/deleted.ts']
-    });
-    __m.executeCodegraphInvocation.mockResolvedValue({
-      exitCode: 5,
-      stdout: '',
-      stderr: 'upstream exploded\n'
-    });
-
-    await withStrictMode(() => runCodegraph(['status', '--project', project]));
-
-    expect(process.exitCode).toBe(5);
-    expect(process.exitCode).not.toBe(CODEGRAPH_INDEX_INTEGRITY_EXIT_CODE);
-  });
-
-  it('should let upstream failure outrank the exclude gate on the human path', async () => {
-    const project = seedProject(ws, {
-      include: ['**/*.ts'],
-      exclude: ['**/ok.ts'],
-      indexedPaths: ['src/ok.ts']
-    });
-    __m.executeCodegraphInvocation.mockResolvedValue({
-      exitCode: 5,
-      stdout: '',
-      stderr: 'upstream exploded\n'
-    });
-
-    await runCodegraph(['status', '--project', project]);
-
-    expect(process.exitCode).toBe(5);
-    expect(process.exitCode).not.toBe(CODEGRAPH_INTEGRITY_EXIT_CODE);
-  });
-});
-
-// ── render: the machine envelope ─────────────────────────────────────
-
-describe('peaks codegraph status --peaks-json (index integrity)', () => {
-  it('should carry the index verdict as machine-readable data', async () => {
-    const project = seedProject(ws, {
-      include: ['**/*.ts'],
-      exclude: [],
-      indexedPaths: ['src/ok.ts', 'src/deleted.ts']
-    });
-
-    const captured = await runCodegraph(['status', '--project', project, '--peaks-json']);
-    const envelope = parseJson(captured);
-
-    expect(envelope.ok).toBe(false);
-    expect(envelope.code).toBe('CODEGRAPH_INDEX_GAP');
-    expect(envelope.data.indexIntegrity?.gap).toBe(true);
-    // The gap is the STALENESS axis. The include axis reports an empty gap on
-    // purpose and NAMES the model it was evaluated under, so an empty list
-    // cannot be read as "measured, nothing withheld" when the truth is "this
-    // upstream's include list cannot withhold anything" — see
-    // `codegraph-project-config.ts` and `includeAxisGap`.
-    expect(envelope.data.indexIntegrity?.admissionModel).toBe('force-include');
-    expect(envelope.data.indexIntegrity?.includeGap).toEqual([]);
-    expect(envelope.data.indexIntegrity?.deadRows).toEqual(['src/deleted.ts']);
-    expect(envelope.data.indexIntegrity?.trackedSourceCount).toBe(2);
-    expect(envelope.data.indexIntegrity?.admittedTrackedCount).toBe(2);
-    expect(envelope.data.indexIntegrity?.indexedFileCount).toBe(2);
-    // The exclude axis is still reported independently and is clean here.
-    expect(envelope.data.integrity?.gap).toBe(false);
-    // Advisory: the finding IS reported, the exit code is not escalated.
-    expect(envelope.data.indexIntegrityVerdict).toBe('gap');
-    expect(envelope.data.indexIntegritySeverity).toBe('warning');
-    expect(process.exitCode).toBe(0);
-  });
-
-  it('should escalate the machine envelope in strict mode', async () => {
-    const project = seedProject(ws, {
-      include: ['**/*.ts'],
-      exclude: [],
-      indexedPaths: ['src/ok.ts', 'src/deleted.ts']
-    });
-
-    const envelope = parseJson(
-      await withStrictMode(() => runCodegraph(['status', '--project', project, '--peaks-json']))
-    );
-
-    expect(envelope.code).toBe('CODEGRAPH_INDEX_GAP');
-    expect(envelope.data.indexIntegritySeverity).toBe('error');
-    expect(process.exitCode).toBe(CODEGRAPH_INDEX_INTEGRITY_EXIT_CODE);
-  });
-
-  it('should report a clean verdict on a healthy project, distinguishable from not-applicable', async () => {
-    const project = seedProject(ws, {
-      include: ['**/*.ts', '**/*.mjs'],
-      exclude: [],
-      indexedPaths: ['src/ok.ts']
-    });
-
-    const envelope = parseJson(
-      await runCodegraph(['status', '--project', project, '--peaks-json'])
-    );
-
-    expect(envelope.ok).toBe(true);
-    expect(envelope.data.indexIntegrityVerdict).toBe('clean');
-    expect(envelope.data.indexIntegritySeverity).toBeNull();
-    expect(process.exitCode).toBe(0);
-  });
-
-  it(
-    'should report a not-applicable verdict when there is no index to inspect',
-    { timeout: HEAVY_SUBPROCESS_TEST_TIMEOUT_MS },
-    async () => {
-      execFileSync('git', ['-C', ws.path, 'init', '-q'], { stdio: 'ignore', windowsHide: true });
-
-      const captured = await runCodegraph(['status', '--project', ws.path, '--peaks-json']);
-      const envelope = parseJson(captured);
-
-      expect(envelope.ok).toBe(true);
-      expect(envelope.data.indexIntegrity).toBeNull();
-      // "There is nothing to inspect" — NOT "I could not inspect it".
-      expect(envelope.data.indexIntegrityVerdict).toBe('not-applicable');
-      // No finding, so no severity — `'warning'` here would read as
-      // "something was wrong but advisory".
-      expect(envelope.data.indexIntegritySeverity).toBeNull();
-      expect(process.exitCode).toBe(0);
-    }
-  );
-});
-
-// ── integration: detection only — nothing is repaired ────────────────
-
-describe('peaks codegraph status (read-only contract)', () => {
-  // Everything the fixture creates, plus the two SQLite sidecars a
-  // read-only open of a WAL database is allowed to create/update. A file
-  // outside this set means the gate wrote something it should not have.
-  const ALLOWED_CODEGRAPH_ENTRIES = new Set([
-    'codegraph.db',
-    'codegraph.db-shm',
-    'codegraph.db-wal'
-  ]);
-
-  it('should not modify the config or the index, and add no unexpected file', async () => {
-    const project = seedProject(ws, {
-      include: ['**/*.ts'],
-      exclude: [],
-      indexedPaths: ['src/ok.ts', 'src/deleted.ts']
-    });
-    // The config the gate must leave alone lives at the project root, which is
-    // where the installed upstream reads it from — not inside `.codegraph/`.
-    const configPath = 'codegraph.json';
-    const dbPath = join('.codegraph', 'codegraph.db');
-    const configBefore = readFileSync(join(project, configPath), 'utf8');
-    const dbBefore = readFileSync(join(project, dbPath));
-
-    await runCodegraph(['status', '--project', project]);
-
-    expect(readFileSync(join(project, configPath), 'utf8')).toBe(configBefore);
-    expect(readFileSync(join(project, dbPath)).equals(dbBefore)).toBe(true);
-
-    // Same claim one level up: the DIRECTORY listing, not just the db
-    // bytes. A WAL-fixture db is the production condition, so the
-    // `-shm`/`-wal` sidecars are expected; anything else is not.
-    const extra = readdirSync(join(project, '.codegraph')).filter(
-      (entry) => !ALLOWED_CODEGRAPH_ENTRIES.has(entry)
-    );
-    expect(extra).toEqual([]);
-  });
-});
-
-// ── integration: the shared read (perf audit F1 / R4) ────────────────
-
-describe('peaks codegraph status (shared read)', () => {
-  it('should spawn git ls-files once per command, not once per axis', async () => {
-    // Both axes need the same tracked-file list. Before the deps seam
-    // existed each inspector read it for itself, so `GIT_TRACE` showed two
-    // `git ls-files` spawns per command (verified: 2 before, 1 after).
-    const project = seedProject(ws, {
-      include: ['**/*.ts', '**/*.mjs'],
-      exclude: [],
-      indexedPaths: ['src/ok.ts']
-    });
-
-    const tracePath = join(
-      tmpdir(),
-      `peaks-cg-trace-${String(Date.now())}-${String(process.pid)}.log`
-    );
-    const previousTrace = process.env.GIT_TRACE;
-    process.env.GIT_TRACE = tracePath;
-    try {
-      await runCodegraph(['status', '--project', project]);
-    } finally {
-      if (previousTrace === undefined) {
-        delete process.env.GIT_TRACE;
-      } else {
-        process.env.GIT_TRACE = previousTrace;
-      }
-    }
-
-    const trace = readFileSync(tracePath, 'utf8');
-    rmSync(tracePath, { force: true });
-    const spawns = trace.split('\n').filter((line) => line.includes('git ls-files')).length;
-
-    expect(spawns).toBe(1);
   });
 });

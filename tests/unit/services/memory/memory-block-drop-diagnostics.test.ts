@@ -26,85 +26,23 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   describeMemoryBlockDrops,
-  END_MARKER,
   executeProjectMemoryExtract,
   extractSessionMemories,
   extractStableProjectMemories,
   extractStableProjectMemoriesWithDiagnostics,
   parseBlock,
   parseBlockResult,
-  PROJECT_MEMORY_KINDS,
-  START_MARKER
+  PROJECT_MEMORY_KINDS
 } from '~/src/services/memory/project-memory-service/index';
-
-const START = '<!-- peaks-memory:start -->';
-const END = '<!-- peaks-memory:end -->';
-
-function block(inner: string): string {
-  return `${START}\n${inner}\n${END}`;
-}
-
-/**
- * One entry per precondition `parseBlockResult` can fail on, plus the two
- * shapes that are accepted. `accepted` is the pre-change behaviour of
- * `parseBlock` — the whole point is that it did not move.
- */
-const BLOCKS: ReadonlyArray<{ name: string; raw: string; accepted: boolean; reason?: string }> = [
-  { name: 'valid', raw: 'title: A\nkind: lesson\n---\nBody.', accepted: true },
-  { name: 'valid-crlf', raw: 'title: A\r\nkind: lesson\r\n---\r\nBody.', accepted: true },
-  {
-    name: 'missing-separator',
-    raw: 'title: A\nkind: lesson\nBody.',
-    accepted: false,
-    reason: 'missing-separator'
-  },
-  {
-    name: 'missing-title',
-    raw: 'kind: lesson\n---\nBody.',
-    accepted: false,
-    reason: 'missing-title'
-  },
-  {
-    name: 'empty-title-value',
-    raw: 'title:\nkind: lesson\n---\nBody.',
-    accepted: false,
-    reason: 'missing-title'
-  },
-  { name: 'missing-kind', raw: 'title: A\n---\nBody.', accepted: false, reason: 'missing-kind' },
-  {
-    name: 'empty-kind-value',
-    raw: 'title: A\nkind:\n---\nBody.',
-    accepted: false,
-    reason: 'missing-kind'
-  },
-  {
-    name: 'unknown-kind',
-    raw: 'title: A\nkind: note\n---\nBody.',
-    accepted: false,
-    reason: 'unknown-kind'
-  },
-  {
-    name: 'wrong-case-kind',
-    raw: 'title: A\nkind: Lesson\n---\nBody.',
-    accepted: false,
-    reason: 'unknown-kind'
-  },
-  {
-    name: 'empty-body',
-    raw: 'title: A\nkind: lesson\n---\n   ',
-    accepted: false,
-    reason: 'empty-body'
-  },
-  // The standard STORED convention (`name:`/`description:`/`metadata.type`) is
-  // still rejected on the extract path. NOT relaxed here — that is the user's
-  // product call.
-  {
-    name: 'name-description-convention',
-    raw: 'name: a\ndescription: A\nmetadata:\n  type: lesson\n---\nBody.',
-    accepted: false,
-    reason: 'missing-title'
-  }
-];
+import {
+  block,
+  BLOCKS,
+  DOCS,
+  END,
+  NEAR_MISSES,
+  SESSION_HANDOFF,
+  START
+} from './_memory-block-drop-diagnostics-helpers.js';
 
 describe('parseBlockResult names the failing precondition', () => {
   it('accepts exactly what parseBlock accepts, and returns the same memory', () => {
@@ -148,39 +86,6 @@ describe('parseBlockResult names the failing precondition', () => {
 });
 
 describe('extractStableProjectMemories reports the blocks it drops', () => {
-  const DOCS: ReadonlyArray<{
-    name: string;
-    content: string;
-    extractedCount: number;
-    droppedCount: number;
-  }> = [
-    {
-      name: 'one-valid',
-      content: `${block('title: A\nkind: lesson\n---\nBody A.')}\n`,
-      extractedCount: 1,
-      droppedCount: 0
-    },
-    {
-      name: 'valid-plus-bare-marker',
-      content: `${block('title: A\nkind: lesson\n---\nBody A.')}\n${START}\n${END}\n`,
-      extractedCount: 1,
-      droppedCount: 1
-    },
-    {
-      name: 'three-blocks-orchestrator-repro',
-      content: `${block('title: A\nkind: lesson\n---\nBody A.')}\n${block('name: b\ndescription: B\nmetadata:\n  type: lesson\n---\nBody B.')}\n${START}\n${END}\n`,
-      extractedCount: 1,
-      droppedCount: 2
-    },
-    { name: 'no-blocks', content: 'prose only, no markers\n', extractedCount: 0, droppedCount: 0 },
-    {
-      name: 'unterminated-start',
-      content: `${START}\ntitle: A\nkind: lesson\n---\nBody A.\n`,
-      extractedCount: 0,
-      droppedCount: 0
-    }
-  ];
-
   it('keeps the pre-change extraction counts (behaviour is unchanged)', () => {
     for (const { name, content, extractedCount } of DOCS) {
       const withDiagnostics = extractStableProjectMemoriesWithDiagnostics(
@@ -292,17 +197,6 @@ describe('peaks memory extract surfaces the drops through the plan', () => {
 // behavioural pins below are the counts measured on the PRE-CHANGE code, kept
 // as literals. If any of them moves, the change stopped being non-semantic.
 // ---------------------------------------------------------------------------
-
-/** The session artifact used by the B2 cases: two malformed blocks, one valid. */
-const SESSION_HANDOFF = [
-  block('title: Probe valid memory\nkind: lesson\n---\nA stable fact.'),
-  '<!-- peaks-memory:start -->\nno title, no separator\n<!-- peaks-memory:end -->',
-  block('kind: lesson\n---\nno title field'),
-  // Attribute-shaped marker: not a marker at all to the literal scan, so it is
-  // invisible — no memory, and (see the B1 guard) no warning either.
-  '<!-- peaks-memory:start kind=lesson -->\n\ninvisible\n\n<!-- peaks-memory:end -->',
-  ''
-].join('\n');
 
 describe('extractSessionMemories reports the blocks it drops', () => {
   let root: string;
@@ -422,41 +316,6 @@ describe('extractSessionMemories reports the blocks it drops', () => {
 // ---------------------------------------------------------------------------
 
 describe('extractStableProjectMemories names marker-shaped comments it cannot use', () => {
-  // `extracted` is the PRE-N1 count for each document — a near-miss contributes
-  // no memory, so these numbers are the promise that nothing new is extracted.
-  // `wants` is the literal the warning must quote back at the reader.
-  const NEAR_MISSES: ReadonlyArray<{
-    name: string;
-    content: string;
-    extracted: number;
-    wants: string;
-  }> = [
-    {
-      name: 'attribute-in-start',
-      content: `${block('title: A\nkind: lesson\n---\nBody A.')}\n<!-- peaks-memory:start kind=lesson -->\nBody.\n${END}\n`,
-      extracted: 1,
-      wants: START_MARKER
-    },
-    {
-      name: 'attribute-in-end',
-      content: `${START}\ntitle: A\nkind: lesson\n---\nBody A.\n<!-- peaks-memory:end kind=lesson -->\n`,
-      extracted: 0,
-      wants: END_MARKER
-    },
-    {
-      name: 'no-spaces',
-      content: `<!--peaks-memory:start-->\ntitle: A\nkind: lesson\n---\nBody A.\n${END}\n`,
-      extracted: 0,
-      wants: START_MARKER
-    },
-    {
-      name: 'extra-space',
-      content: `<!--  peaks-memory:start -->\ntitle: A\nkind: lesson\n---\nBody A.\n${END}\n`,
-      extracted: 0,
-      wants: START_MARKER
-    }
-  ];
-
   it('reports every near-miss, naming the text found and the literal wanted', () => {
     for (const { name, content, extracted, wants } of NEAR_MISSES) {
       const { memories, dropped } = extractStableProjectMemoriesWithDiagnostics(
