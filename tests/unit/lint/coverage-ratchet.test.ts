@@ -30,7 +30,6 @@
 //   - a11y:        the operator-facing sentences and the process exit code
 
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import picomatch from 'picomatch';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -255,14 +254,20 @@ describe('Scenario: behavior — the report reader is fail-closed', () => {
   });
 
   it('L: a row outside the population is refused, the row is NAMED, and the count is a NUMBER', () => {
-    const distKey = `${REPO_ROOT}/dist/cli/index.js`;
-    const result = report.readSummary(fixtureReport(99, [...srcKeys, distKey]), options);
-    expect(result.problem, 'a dist row must not be measurable').toContain('OUTSIDE');
-    expect(result.foreign).toEqual([distKey]);
-    // This was an ARRAY here and a number elsewhere, so the population line printed
-    // "src/a.ts file(s)" on exactly the refusal an operator reads.
-    expect(typeof result.files).toBe('number');
-    expect(result.files).toBe(3);
+    // A `packages/<pkg>/src` row is the one the relative include can no longer admit, but rows
+    // enter by more than the glob — the reader is what refuses it, whatever produced it.
+    for (const foreignKey of [
+      `${REPO_ROOT}/dist/cli/index.js`,
+      `${REPO_ROOT}/packages/peaks-loop-internal-runtime/src/dispatch.ts`
+    ]) {
+      const result = report.readSummary(fixtureReport(99, [...srcKeys, foreignKey]), options);
+      expect(result.problem, `${foreignKey} must not be measurable`).toContain('OUTSIDE');
+      expect(result.foreign).toEqual([foreignKey]);
+      // This was an ARRAY here and a number elsewhere, so the population line printed
+      // "src/a.ts file(s)" on exactly the refusal an operator reads.
+      expect(typeof result.files).toBe('number');
+      expect(result.files).toBe(3);
+    }
   });
 
   it('M: a clean report yields the total and the file count as data', () => {
@@ -305,157 +310,64 @@ describe('Scenario: behavior — the report reader is fail-closed', () => {
 
 describe('Scenario: render — the measuring command and the artifact agree on one population', () => {
   /**
-   * The measuring expression, and the predicate vitest itself applies to it.
-   *
-   * `picomatch(pattern, { contains: true })` is exactly how vitest matches `coverage.include`
-   * (`vitest/dist/chunks/coverage.DM_a_rWm.js:662-681`), so an arm built on it is an arm on the
-   * real matcher rather than on a regex that resembles one. The predicate is a local so the
-   * negative control below drives the SAME one over the pre-fix value.
+   * Vitest 5's own matcher: `picomatch(include, { dot: true })` — ANCHORED, with no `contains`,
+   * exactly how `@vitest/coverage-v8` compiles `coverage.include`. The candidate it is handed is
+   * `path.relative(root, filename)` (`isIncluded`), so the arms below match root-relative paths.
+   * The predicate is a local so the negative control drives the SAME one over the pre-fix value.
    */
   const matches = (pattern: string, target: string): boolean =>
-    picomatch(pattern, { contains: true })(target);
+    picomatch(pattern, { dot: true })(target);
   const root = REPO_ROOT.split('\\').join('/');
-  /** The `--coverage.include=` argument `measureArgs` composes for a root. */
-  const includeOf = (r: string): string =>
+  /** The `--coverage.include=` argument `measureArgs` composes. */
+  const includeOf = (): string =>
     report
-      .measureArgs(r)
+      .measureArgs()
       .find((arg) => arg.startsWith('--coverage.include='))
       ?.slice('--coverage.include='.length) ?? '';
 
-  it('O: the measuring expression is ROOT-ANCHORED, so it cannot match a path outside <root>/src/', () => {
-    // THIS ARM REPLACED ONE THAT ASSERTED THE DEFECT. Its predecessor pinned
-    // `--coverage.include=${POPULATION_GLOB}` — the BARE `src/**` — as a contract. That string is
-    // what let a full unit-suite report carry 19 `packages/*/src/**` rows beside the 1243 under
-    // `src/`, so the first real CI measurement refused on its own reading of the world. The
+  it('O: the include is ROOT-RELATIVE and matches a root-relative src/ candidate only', () => {
+    // THIS ARM REPLACED ONE THAT PINNED THE DEFECT. Its predecessor required an ABSOLUTE
+    // `<root>/src/**`. Vitest 5 matches `coverage.include` against `relative(root, filename)`, so an
+    // absolute expression matches NOTHING — the zero-row report that made the gate unpassable. The
     // assertion changed because the thing it named was wrong, not because it was inconvenient.
-    const include = report
-      .measureArgs(REPO_ROOT)
-      .filter((arg) => arg.startsWith('--coverage.include='));
-    expect(include).toHaveLength(1);
-    const expression = include[0]?.slice('--coverage.include='.length) ?? '';
-
-    // (i) anchored at the repository root, POSIX-normalised — and NOT the bare glob.
-    expect(expression).toBe(`${root}/${report.POPULATION_GLOB}`);
-    expect(expression).not.toBe(report.POPULATION_GLOB);
+    const include = includeOf();
+    expect(include).toBe(`./${report.POPULATION_GLOB}`);
+    expect(include.startsWith('./src/')).toBe(true);
+    // A relative expression, not an absolute path vitest is never handed.
+    expect(include).not.toMatch(/^(?:[A-Za-z]:|\/)/);
     // The separator is load-bearing: vitest normalises the CANDIDATE with `slash()` and does not
-    // normalise the PATTERN, so a native-backslash root matches NOTHING — including a real `src/`
-    // file. Measured on both roots; the population would empty rather than widen.
-    expect(expression, 'a backslash would make the pattern match nothing').not.toContain('\\');
-    expect(
-      matches(`${REPO_ROOT}\\${report.POPULATION_GLOB.split('/').join('\\')}`, `${root}/src/a.ts`)
-    ).toBe(false);
+    // normalise the pattern, so a native-backslash include would match nothing.
+    expect(include, 'a backslash would make the pattern match nothing').not.toContain('\\');
 
-    // (ii) it DOES match the population…
-    expect(matches(expression, `${root}/src/cli/cli-envelope.ts`)).toBe(true);
-    // (iii) …and does NOT match the row that reddened CI.
-    expect(
-      matches(expression, `${root}/packages/peaks-loop-internal-runtime/src/dispatch.ts`)
-    ).toBe(false);
+    // (i) it DOES match the population, as vitest feeds it a root-relative candidate…
+    expect(matches(include, 'src/cli/cli-envelope.ts')).toBe(true);
+    // (ii) …and does NOT match the row once carried beside the population.
+    expect(matches(include, 'packages/peaks-loop-internal-runtime/src/dispatch.ts')).toBe(false);
+    expect(report.discriminates(include)).toBe(true);
 
     // THE NEGATIVE CONTROL, WHICH IS WHY THIS ARM IS AN ARM. The same predicate on the PRE-FIX
-    // value must report the match that made the report wider than its population: a test asserting
-    // only the fixed behaviour cannot tell "the anchoring works" from "the matcher always says no",
-    // and the matcher always saying no is the empty-population failure this slice also guards.
-    expect(
-      matches(
-        report.POPULATION_GLOB,
-        `${root}/packages/peaks-loop-internal-runtime/src/dispatch.ts`
-      )
-    ).toBe(true);
+    // value must report NO match: an absolute pattern against a root-relative candidate is the
+    // empty population this fix exists to prevent.
+    const preFix = `${root}/${report.POPULATION_GLOB}`;
+    expect(matches(preFix, 'src/cli/cli-envelope.ts'), 'the defect').toBe(false);
+    expect(report.discriminates(preFix)).toBe(false);
 
-    // The predecessor's second claim, kept because it carries a different property: vitest 4 removed
-    // `coverage.all`, and what it gave — an untested file under `src/` is inside the DENOMINATOR — is
-    // now provided by `coverage.include` being set at all (@vitest/coverage-v8 provider.js: "Include
-    // untested files when all tests were run", guarded by `options.include != null`). Asserting
-    // `coverage.all` would assert an option this runner ignores.
-    expect(report.measureArgs(REPO_ROOT).some((arg) => arg.includes('coverage.all'))).toBe(false);
+    // vitest 4 removed `coverage.all`, and what it gave — an untested file under `src/` is inside
+    // the DENOMINATOR — is now provided by `coverage.include` being set at all (@vitest/coverage-v8
+    // provider.js: "Include untested files when all tests were run"). Asserting `coverage.all`
+    // would assert an option this runner ignores.
+    expect(report.measureArgs().some((arg) => arg.includes('coverage.all'))).toBe(false);
   });
 
-  it('O2: the root is a LITERAL — a relative or oddly-spelled root cannot widen or empty the population', () => {
-    // Arm O only ever passes `REPO_ROOT`, so it pins the one root the call site happens to use and
-    // nothing about the FUNCTION. Each row below fails in one of the two directions this slice is about.
-    for (const bad of ['.', '', 'src', '../..']) {
-      expect(() => report.measureArgs(bad), `root ${JSON.stringify(bad)} must be refused`).toThrow(
-        /absolute root/
-      );
+  it('O2: the anchored expression admits src/ and nothing wider', () => {
+    // The old root-spelling arms (`.`, `..`, a trailing separator, a metacharacter) had nothing left
+    // to compose once the expression became a constant. Their property — the expression is no wider
+    // than root-relative `src/` — is asserted directly on the candidates vitest can produce.
+    const include = includeOf();
+    for (const target of ['packages/peaks-loop-mut/src/a.ts', `/src/a.ts`, `${root}/src/a.ts`]) {
+      expect(matches(include, target), `${target} must not match`).toBe(false);
     }
-
-    // A RELATIVE ROOT WIDENS THE PATTERN BACK: `.` compiles to a regex whose `.` matches any
-    // character, so a `packages/<pkg>/src` row matches `./src/**`.
-    const pkgRow = `${root}/packages/peaks-loop-mut/src/a.ts`;
-    expect(matches('./src/**', pkgRow), "a '.' root must be shown to leak").toBe(true);
-    // The EMPTY root's pattern is the same string POSIX root `/` collapses to. It is shown only as the
-    // reason those roots are REFUSED (arm O3) — never as behaviour a reader should read as intended.
-    expect(
-      report.discriminates(`/${report.POPULATION_GLOB}`, ''),
-      'the empty prefix must fail'
-    ).toBe(false);
-
-    // A TRAILING SEPARATOR EMPTIES IT, and the strip is observed THROUGH `measureArgs`: asserted as a
-    // raw pattern it would stay green with the strip deleted, i.e. documented but unpinned.
-    expect(matches(`${root}//src/**`, `${root}/src/a.ts`)).toBe(false);
-    expect(includeOf(`${root}/`), 'a trailing separator must be normalised away').toBe(
-      includeOf(root)
-    );
-
-    // AN ABSOLUTE-BUT-UNNORMALISED ROOT — the spelling every guard above misses, because a reject-list
-    // of RELATIVE roots cannot see an absolute root that is merely not folded.
-    for (const unnormalised of [`${root}/.`, `${root}/src/..`, `${root}//`]) {
-      expect(includeOf(unnormalised), `${unnormalised} must fold`).toBe(includeOf(root));
-      expect(matches(includeOf(unnormalised), `${root}/src/cli/cli-envelope.ts`)).toBe(true);
-    }
-    expect(matches(`${root}/./src/**`, `${root}/src/cli/cli-envelope.ts`), 'the defect').toBe(
-      false
-    );
-
-    // A CASE-DIFFERING ROOT IS DELIBERATELY NOT ASSERTED, so that closing it later is a change to the
-    // function rather than a test failure; the reasons it is named rather than fixed are in its docstring.
-
-    // A METACHARACTER IN THE ROOT EMPTIES IT TOO, and the escape is what fixes it. The candidate is
-    // built from the same resolution the function uses, because `resolve` rewrites a leading `/` on
-    // Windows — this row is about the ESCAPE, not about `resolve`.
-    const oddRoot = resolve('/opt/peaks (x86)/repo').split('\\').join('/');
-    expect(matches(`${oddRoot}/src/**`, `${oddRoot}/src/a.ts`), 'unescaped (x86)').toBe(false);
-    expect(matches(includeOf(oddRoot), `${oddRoot}/src/a.ts`), 'the escaped root is literal').toBe(
-      true
-    );
-    expect(matches(includeOf(oddRoot), pkgRow), 'and it still anchors').toBe(false);
-  });
-
-  it('O3: the composed include must DISCRIMINATE — the invariant that replaces a list of spellings', () => {
-    // The property, through the same predicate `measureArgs` calls: an include is usable iff it matches
-    // `<root>/src/<file>` and does NOT match `<root>/packages/<pkg>/src/<file>`.
-    const include = includeOf(root);
-    expect(report.discriminates(include, root), 'the real include must discriminate').toBe(true);
-    expect(matches(include, `${root}/packages/peaks-loop-mut/src/a.ts`)).toBe(false);
-
-    // The two expressions that FAIL it: the pre-fix bare glob (the defect), and an empty prefix.
-    expect(
-      report.discriminates(report.POPULATION_GLOB, root),
-      'the bare glob must be rejected'
-    ).toBe(false);
-    expect(report.discriminates(`/${report.POPULATION_GLOB}`, ''), 'an empty prefix').toBe(false);
-
-    // ARM O4 CARRIES ROOT `/` ITSELF, which collapses to that empty prefix on POSIX.
-  });
-
-  it('O4: root `/` is either refused by the backstop, or its include admits no foreign row', () => {
-    // THE ONLY ARM THAT PASSES `/` TO `measureArgs`, and it is here because WITHOUT one the backstop's
-    // CALL SITE IS UNOBSERVED ON EVERY PLATFORM: deleting it left 41 root spellings green on win32, and
-    // no arm passed `/` at all, so it was unobserved on POSIX too. On POSIX the second branch is the one
-    // that fails if the call site is removed — `/` would return the bare `/src/**`, which admits the
-    // leak row. Root `/`'s verdict is platform-dependent; both verdicts are safe.
-    let include: string;
-    try {
-      include = includeOf('/');
-    } catch (err) {
-      expect(String(err), 'a refusal must name the backstop').toMatch(/does not discriminate/);
-      return;
-    }
-    expect(
-      matches(include, `${root}/packages/peaks-loop-mut/src/a.ts`),
-      'an accepted root must still not admit the leak'
-    ).toBe(false);
+    expect(matches(include, 'src/a.ts')).toBe(true);
   });
 
   it('P: the tracked artifact names the SAME population the command measures', () => {

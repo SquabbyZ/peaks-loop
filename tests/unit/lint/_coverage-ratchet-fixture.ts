@@ -49,9 +49,9 @@ export type FloorModule = {
 
 export type ReportModule = {
   POPULATION_GLOB: string;
-  measureArgs(root: string): readonly string[];
-  /** The discrimination invariant: matches `<prefix>/src/<f>`, not `<prefix>/packages/<p>/src/<f>`. */
-  discriminates(pattern: string, prefix: string): boolean;
+  measureArgs(): readonly string[];
+  /** The discrimination invariant: matches `src/<f>`, not `packages/<p>/src/<f>` (root-relative). */
+  discriminates(pattern: string): boolean;
   readSummary(
     text: string,
     options: { root: string }

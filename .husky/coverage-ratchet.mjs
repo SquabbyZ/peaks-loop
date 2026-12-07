@@ -177,7 +177,9 @@ function measure() {
   console.log(
     `coverage-ratchet: measuring ${POPULATION_GLOB} — the unit suite under coverage, which takes minutes.`
   );
-  const run = spawnSync(process.execPath, [VITEST_BIN, ...measureArgs(ROOT)], {
+  // The include is CWD-RELATIVE, so `cwd: ROOT` is part of the measurement: vitest resolves
+  // `./src/**` against it (`report.mjs` `measureArgs`).
+  const run = spawnSync(process.execPath, [VITEST_BIN, ...measureArgs()], {
     cwd: ROOT,
     stdio: 'inherit',
     windowsHide: true

@@ -10,7 +10,7 @@
   },
   "totals": {
     "violatingFiles": 615,
-    "violations": 4800
+    "violations": 4798
   },
   "files": [
     {
@@ -1719,9 +1719,9 @@
     },
     {
       "path": "tests/unit/lint/coverage-ratchet.test.ts",
-      "violations": 29,
+      "violations": 27,
       "reason": "description-no-should-when",
-      "line": 91
+      "line": 90
     },
     {
       "path": "tests/unit/lint/eslint-ceiling-derivation.test.ts",

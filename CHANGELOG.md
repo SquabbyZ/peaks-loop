@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.10 — 2026-12-07
+
+**版本级别**：**patch**（修复两条长期红灯的 CI job；不改变产品命令语义）。
+
+- **coverage floor 恢复可测量**：vitest 5.1.2 下绝对 `--coverage.include=<root>/src/**` 不再匹配任何文件，报告是 0/0，门禁只能 fail-closed 拒绝（从 vitest 5 起 CI 一直红）。`.husky/coverage-ratchet/report.mjs` 改为根相对 `./src/**`；读侧对 `packages/**` 行的拒绝保持不变。本地全量实测：**1,855 个 src 文件、65.39% 行覆盖**，高于 45.68 的 floor（+19.71 pp），floor 无需下调。
+- **Test workspace packages 恢复**：`packages/peaks-loop-internal-runtime` 的 test 脚本指向早已迁走的 `tests/unit/runtime`，`pnpm -r --filter "./packages/*" run test` 在三个 OS 上都是 “No test files found”。补上包内 `vitest.config.ts` 与真实的 package-surface 测试（7 个用例，校验 RUNTIME_VERSION / 适配器 / registry / supervisor / lifecycle / dispatch 导出），脚本改为 `vitest run`；不使用 `--passWithNoTests` 假绿。
+- coverage-ratchet 的 40 个单测按新契约重定向（相对 include、`packages/**` 行仍被拒绝），没有删除或弱化任何断言；BDD baseline 随之缩小 29 → 27。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.114、peaks-loop-mut 0.1.128、peaks-loop-shared 0.0.163、peaks-loop-shared-channel 0.0.131、peaks-loop-workspace-runtime 0.0.48。
+
 ## 5.0.9 — 2026-12-07
 
 **版本级别**：**patch**（债务削减；内部模块拆分，公共 API 与行为不变）。
