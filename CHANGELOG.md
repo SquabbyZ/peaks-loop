@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.0.8 — 2026-12-07
+
+**版本级别**：**patch**（债务削减；只改测试与脚本，不改产品源码）。
+
+- **清空 shadow 区的超帽文件**：27 个测试文件 + `scripts/test-changed-classify.mjs` 全部降到 500/300 原始行上限以内。28 个原文件拆成 62 个文件，每个 `it`/`describe` 与断言逐字保留（AST 多重集核对）；两个原文件在用例全部迁出后删除，其余保留为入口并 re-export helper。
+- `scripts/test-changed-classify.mjs` 保持无依赖（7 个 fixture 会把它复制到临时目录再导入），只压缩注释到 300 行。
+- **census**：shadow 超帽 28 → 0、多余行 6,606 → 0；全树 104 / 27,597 → **76 / 20,991**（只剩 `src/**`）。gate baseline 的 shadow findings 1,096 → 1,077、errors 452 → 430，没有任何强制 ceiling 上移；BDD baseline 用真实 checker 重测，违规调用 4,933 → 4,800（文件数 605 → 615，拆分所致）。
+- 剩余 76 个 `src/**` 超帽文件（20,991 行）留给 5.0.9–5.0.11。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.112、peaks-loop-mut 0.1.126、peaks-loop-shared 0.0.161、peaks-loop-shared-channel 0.0.129、peaks-loop-workspace-runtime 0.0.46。
+
 ## 5.0.7 — 2026-12-07
 
 **版本级别**：**patch**（债务削减；只改测试文件，不改产品源码）。
