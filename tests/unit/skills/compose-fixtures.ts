@@ -6,21 +6,45 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { digestLanePool, parseLanePool } from '../../../skills/peaks-compose/lib/lane-pool.mjs';
+import type { LaneRow } from '../../../skills/peaks-compose/lib/lane-pool.mjs';
+import {
+  annotationSetForLane,
+  digestMethodCards,
+  parseMethodCards
+} from '../../../skills/peaks-compose/lib/method-cards.mjs';
+import type { MethodCardRow } from '../../../skills/peaks-compose/lib/method-cards.mjs';
 
 export const REPO_ROOT = resolve(__dirname, '..', '..', '..');
 export const COMPOSE_DIR = join(REPO_ROOT, 'skills', 'peaks-compose');
 export const LANE_POOL_PATH = join(COMPOSE_DIR, 'references', 'lane-pool.md');
+export const METHOD_CARDS_PATH = join(
+  REPO_ROOT,
+  'skills',
+  'peaks-methodology',
+  'references',
+  'method-cards.md'
+);
 
-export type LaneRow = Record<string, string>;
+export type { LaneRow, MethodCardRow };
 
 /** The real lane rows, parsed the same way the planner parses them. */
 export function laneRows(): LaneRow[] {
-  return parseLanePool(readFileSync(LANE_POOL_PATH, 'utf8')) as LaneRow[];
+  return parseLanePool(readFileSync(LANE_POOL_PATH, 'utf8'));
 }
 
 /** The digest of the real table. */
 export function laneDigest(rows: LaneRow[] = laneRows()): string {
-  return digestLanePool(rows) as string;
+  return digestLanePool(rows);
+}
+
+/** The real method-card rows. */
+export function methodCardRows(): MethodCardRow[] {
+  return parseMethodCards(readFileSync(METHOD_CARDS_PATH, 'utf8'));
+}
+
+/** The digest of the real method-card table. */
+export function methodDigest(rows: MethodCardRow[] = methodCardRows()): string {
+  return digestMethodCards(rows);
 }
 
 /** A row for the lane's own gate and confirmation, copied — never invented. */
@@ -81,6 +105,7 @@ export function planNode(
     acceptanceGate: lane.acceptanceGate,
     humanConfirmation: lane.humanConfirmation,
     dependsOn,
+    methodologyCardIds: annotationSetForLane(methodCardRows(), laneId),
     ...overrides
   };
 }
@@ -96,6 +121,7 @@ export function draftPlan(
     sessionId: 'session-1',
     profileVersion: 1,
     lanePoolDigest: laneDigest(rows),
+    methodCardsDigest: methodDigest(),
     status: 'draft',
     nodes: [
       planNode(rows, 'n1', 'peaks-design', []),

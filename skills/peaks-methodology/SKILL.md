@@ -209,3 +209,4 @@ The person reads a self-contained HTML report, not a Markdown wall:
 - `references/evaluation-loop.md` — control loop, judgment cost, 90-point scorecard.
 - `references/builder-loop.md` — seven stages, gates, B2B hard gates.
 - `references/first-pass-quality.md` — feedforward contract for LLM code.
+- `references/method-cards.md` — the method card each lane carries: role methods, the control loop, the evaluation loop and the evolution loop, plus the signal mapping.

@@ -125,3 +125,63 @@ export function validateLabels() {
   }
   return { ok: errors.length === 0, errors };
 }
+
+/** The prefix of the one plain method line each node shows the person. */
+export const METHOD_LINE_PREFIX = '这一步的做法：';
+
+/** The two keep-or-revert outcomes, in plain language. */
+export const KEEP_CHOICE_LABEL = '保留这个改法';
+export const REVERT_CHOICE_LABEL = '退回原来的做法';
+
+/**
+ * One plain line per node naming what the step's method helps with.
+ *
+ * The card ids stay metadata: the line is built from each card's own plain
+ * sentence, never from its id or kind.
+ */
+export function renderNodeMethodLine(node, cardRows) {
+  const ids = Array.isArray(node?.methodologyCardIds) ? node.methodologyCardIds : [];
+  const byId = new Map((Array.isArray(cardRows) ? cardRows : []).map((row) => [row.cardId, row]));
+  const lines = ids
+    .map((id) => byId.get(id)?.oneLine)
+    .filter((line) => typeof line === 'string' && line.trim().length > 0);
+  return lines.length === 0 ? '' : `${METHOD_LINE_PREFIX}${lines.join('；')}`;
+}
+
+/** Refuse a method line that leaks a card id, a kind name or a CLI verb. */
+export function validateMethodLine(line, cardRows) {
+  const errors = [];
+  const text = typeof line === 'string' ? line : '';
+  if (text.trim().length === 0) {
+    errors.push({ code: 'EMPTY_LINE', message: 'the method line is empty' });
+  }
+  for (const row of Array.isArray(cardRows) ? cardRows : []) {
+    if (text.includes(row.cardId)) {
+      errors.push({ code: 'CARD_ID_IN_LINE', message: `the method line names card ${row.cardId}` });
+    }
+    if (text.includes(row.kind)) {
+      errors.push({ code: 'KIND_IN_LINE', message: `the method line names kind ${row.kind}` });
+    }
+  }
+  if (/(?:^|\s)peaks\s+[a-z]/i.test(text)) {
+    errors.push({ code: 'CLI_VERB_IN_LINE', message: 'the method line names a CLI verb' });
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+/** The keep-or-revert picker: one plain choice, the person decides. */
+export function buildKeepRevertPicker() {
+  return { multiSelect: false, options: [KEEP_CHOICE_LABEL, REVERT_CHOICE_LABEL] };
+}
+
+/** Both keep-or-revert labels are plain and carry no internal term. */
+export function validateKeepRevertLabels() {
+  const errors = [];
+  for (const label of [KEEP_CHOICE_LABEL, REVERT_CHOICE_LABEL]) {
+    const problem = optionLabelProblem(label);
+    if (problem !== null) {
+      errors.push({ code: 'IMPURE_LABEL', message: `keep/revert label "${label}" carries ${problem}` });
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}

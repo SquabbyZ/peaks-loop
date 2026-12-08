@@ -11,8 +11,11 @@
  * lane, behind the lane's own gate; a plan that carries one is refused, because
  * a route selection must never be readable as a gate approval.
  *
- * Dependency-free by design: this file imports nothing and performs no I/O.
+ * Dependency-free by design: this file imports one sibling method-card module
+ * and performs no I/O.
  */
+
+import { validateAnnotations } from './method-cards.mjs';
 
 /** The six dimensions, in the fixed order every candidate set uses. */
 export const DIMENSIONS = Object.freeze([
@@ -47,7 +50,8 @@ export const NODE_FIELDS = Object.freeze([
   'output',
   'acceptanceGate',
   'humanConfirmation',
-  'dependsOn'
+  'dependsOn',
+  'methodologyCardIds'
 ]);
 
 /** Fields a plan or node may never carry: they would be a lane verdict. */
@@ -88,9 +92,10 @@ function forbiddenFieldOf(value) {
  *
  * `acceptanceGate` and `humanConfirmation` must EQUAL that row's values —
  * copied, never invented — so a node cannot promise a check its lane does not
- * run.
+ * run. When `cardRows` is supplied, every id in `methodologyCardIds` must exist
+ * in the method-card table and the set must cover all four card kinds.
  */
-export function validatePlanNode(node, laneById) {
+export function validatePlanNode(node, laneById, cardRows = null) {
   const errors = [];
   const fail = (code, message) => errors.push({ code, message });
   const forbidden = forbiddenFieldOf(node);
@@ -119,6 +124,12 @@ export function validatePlanNode(node, laneById) {
       'CONFIRMATION_MISMATCH',
       `node ${String(node?.id)} must copy lane ${lane.laneId}'s own humanConfirmation: ${lane.humanConfirmation}`
     );
+  }
+  if (cardRows !== null) {
+    const annotations = validateAnnotations(node?.methodologyCardIds, cardRows);
+    for (const error of annotations.errors) {
+      fail(error.code, `node ${String(node?.id)}: ${error.message}`);
+    }
   }
   return { ok: errors.length === 0, errors };
 }
@@ -189,7 +200,7 @@ export function validateGraph(nodes, edges = []) {
 }
 
 /** Validate a whole draft plan against the lane table and its node graph. */
-export function validateLanePlan(plan, laneRows) {
+export function validateLanePlan(plan, laneRows, cardRows = null) {
   const errors = [];
   const fail = (code, message) => errors.push({ code, message });
   const forbidden = forbiddenFieldOf(plan);
@@ -202,7 +213,7 @@ export function validateLanePlan(plan, laneRows) {
   const laneById = new Map(laneRows.map((row) => [row.laneId, row]));
   const nodes = Array.isArray(plan?.nodes) ? plan.nodes : [];
   for (const node of nodes) {
-    errors.push(...validatePlanNode(node, laneById).errors);
+    errors.push(...validatePlanNode(node, laneById, cardRows).errors);
   }
   errors.push(...validateGraph(nodes, Array.isArray(plan?.edges) ? plan.edges : []).errors);
   return { ok: errors.length === 0, errors };
@@ -213,9 +224,31 @@ export function validateLanePlan(plan, laneRows) {
  *
  * A plan built from an older table cannot be confirmed: the table changed, so
  * the plan is stale and must be re-projected. The check is the digest, and it
- * runs before anything else.
+ * runs before anything else. The method-card table gets the same rule when its
+ * digest is supplied.
  */
-export function confirmPlan(plan, currentLanePoolDigest, laneRows) {
+export function confirmPlan(
+  plan,
+  currentLanePoolDigest,
+  laneRows,
+  currentMethodCardsDigest = undefined,
+  cardRows = null
+) {
+  if (
+    currentMethodCardsDigest !== undefined &&
+    plan?.methodCardsDigest !== currentMethodCardsDigest
+  ) {
+    return {
+      ok: false,
+      errors: [
+        {
+          code: 'METHOD_DIGEST_MISMATCH',
+          message:
+            'the method-card table changed after this plan was written; it cannot be confirmed until it is rebuilt'
+        }
+      ]
+    };
+  }
   if (plan?.lanePoolDigest !== currentLanePoolDigest) {
     return {
       ok: false,
@@ -227,7 +260,7 @@ export function confirmPlan(plan, currentLanePoolDigest, laneRows) {
       ]
     };
   }
-  return validateLanePlan(plan, laneRows);
+  return validateLanePlan(plan, laneRows, cardRows);
 }
 
 /** May a lane run from this plan? Never from `draft`, `cancelled` or a stopped plan. */

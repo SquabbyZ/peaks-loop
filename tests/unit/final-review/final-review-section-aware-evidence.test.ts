@@ -113,9 +113,12 @@ function fourPasses(): string {
 
 describe('final-review — section-aware evidence selection', () => {
   it(
-    'delivers the required sections of a 14,842-byte PRD handoff',
+    'when the PRD handoff is over the cap, should deliver its required sections',
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     async () => {
+      // given: a 14,842-byte handoff carrying the producer's three headings
+      // when: the evidence is collected and the review prompt is assembled
+      // then: every required section is found and functional-completeness is not gated
       const root = makeProject();
       writeAuditGoal(root, ['AC1: the widget renders']);
       writeUnderProject(root, ['prd', `handoff-${RID}.md`], fullHandoff());
@@ -151,9 +154,12 @@ describe('final-review — section-aware evidence selection', () => {
   );
 
   it(
-    'delivers the AC→test mapping from a 42,335-byte QA test-cases file',
+    'when the QA test-cases file is 42,335 bytes, should deliver the AC test mapping',
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     async () => {
+      // given: a 42,335-byte test-cases file whose mapping is a table under `## Test cases`
+      // when: the evidence is collected and the review prompt is assembled
+      // then: the mapping is extracted and problem-resolution is not evidence-gated
       const root = makeProject();
       writeAuditGoal(root, ['AC1: the widget renders']);
       writeUnderProject(root, ['qa', 'test-cases', `${RID}.md`], fullTestCases());
@@ -181,9 +187,12 @@ describe('final-review — section-aware evidence selection', () => {
   );
 
   it(
-    "delivers the producer's REAL handoff and test-cases artifacts (no invented headings)",
+    "when the producer's real artifacts are collected, should deliver both without invented headings",
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     async () => {
+      // given: the real plain-language handoff and test-cases, copied byte for byte
+      // when: they are collected as evidence and the review prompt is assembled
+      // then: the required sections are found and both dimensions keep their pass
       const root = makeProject();
       writeAuditGoal(root, ['AC1: the widget renders']);
       writeUnderProject(
@@ -236,7 +245,10 @@ describe('final-review — section-aware evidence selection', () => {
     }
   );
 
-  it('keeps the whole-file behavior for a source with no section rule', () => {
+  it('when a source has no section rule, should keep the whole-file behavior', () => {
+    // given: a source whose delivery rule is `whole`
+    // when: its evidence is collected
+    // then: it is inlined whole, with no section selection attached
     const root = makeProject();
     const body = '# Tech doc\n\ntech-doc-body\n';
     writeUnderProject(root, ['rd', 'tech-doc.md'], body);
@@ -251,9 +263,12 @@ describe('final-review — section-aware evidence selection', () => {
   });
 
   it(
-    'reports MISSING SECTION and refuses to back a pass on it',
+    'when a required section is absent, should report MISSING SECTION and refuse the pass',
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     async () => {
+      // given: an over-cap handoff that is missing `## Non-goals`
+      // when: the evidence is collected and the review prompt is assembled
+      // then: the gap is reported and functional-completeness cannot pass
       const root = makeProject();
       writeAuditGoal(root, ['AC1: the widget renders']);
       writeUnderProject(root, ['prd', `handoff-${RID}.md`], handoffMissingNonGoals());
@@ -281,9 +296,12 @@ describe('final-review — section-aware evidence selection', () => {
   );
 
   it(
-    'truncates only the last section when the extraction exceeds the per-file cap',
+    'when the extraction exceeds the per-file cap, should truncate only the last section',
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     async () => {
+      // given: a handoff whose acceptance-criteria body is twice the per-file cap
+      // when: the sections are extracted
+      // then: the excerpt is capped and the prompt states the truncation
       const root = makeProject();
       writeAuditGoal(root, ['AC1: the widget renders']);
       const huge = padTo(
@@ -318,7 +336,10 @@ describe('final-review — section-aware evidence selection', () => {
     }
   );
 
-  it('keeps the total and per-file caps and the floor reservation', () => {
+  it('when the caps are checked, should keep the total, per-file cap and floor reservation', () => {
+    // given: the published budget constants
+    // when: the floor promise and an extracted evidence set are measured
+    // then: both caps hold and the reservation is affordable
     expect(MAX_EVIDENCE_BYTES_TOTAL).toBe(40960);
     expect(MAX_EVIDENCE_BYTES_PER_FILE).toBe(10240);
     expect(() => assertFloorReservationAffordable()).not.toThrow();
@@ -363,17 +384,26 @@ describe('final-review — an extracted-but-omitted source is not structurally u
     reason: 'the total evidence budget is exhausted'
   });
 
-  it('does not report a resolved extraction that merely lost the budget', () => {
+  it('when a resolved extraction loses the budget, should not report it as undeliverable', () => {
+    // given: an over-cap sections source whose extraction resolved but was omitted
+    // when: the undeliverable-dimension report is computed
+    // then: it is not named as structurally undeliverable
     expect(undeliverableDimensions([omittedSections(true)])).toEqual([]);
   });
 
-  it('still reports the whole-file fallback, which carries the structural ceiling', () => {
+  it('when the whole-file fallback is over cap, should still report the structural ceiling', () => {
+    // given: the same source with no resolved extraction (whole-file fallback)
+    // when: the undeliverable-dimension report is computed
+    // then: the structural ceiling is still reported
     expect(undeliverableDimensions([omittedSections(false)])).toHaveLength(1);
   });
 });
 
 describe('final-review — the section extractor', () => {
-  it('normalises CRLF and finds every required section', () => {
+  it('when the markdown uses CRLF, should normalise it and find every required section', () => {
+    // given: a handoff whose lines end in CRLF
+    // when: its required sections are extracted
+    // then: every section is found and the output carries no carriage return
     const crlf = [
       '# PRD',
       '## Goals',
@@ -390,7 +420,10 @@ describe('final-review — the section extractor', () => {
     expect(extraction.text).toContain('acceptance body');
   });
 
-  it('keeps a nested sub-heading inside its parent section', () => {
+  it('when a sub-heading is nested, should keep it inside its parent section', () => {
+    // given: a `### Detail` sub-heading under `## Goals`
+    // when: the goals section is extracted
+    // then: the sub-heading stays inside it and the next same-level heading ends it
     const nested = '## Goals\nintro\n### Detail\nnested-goals\n## Non-goals\nng\n';
     const extraction = extractSections(nested, [{ id: 'goals', headingPrefixes: ['Goals'] }], 4096);
     expect(extraction.text).toContain('### Detail');
@@ -398,7 +431,10 @@ describe('final-review — the section extractor', () => {
     expect(extraction.text).not.toContain('## Non-goals');
   });
 
-  it('does not treat a bold line as a heading, but does match a bold heading', () => {
+  it('when a bold line appears, should not treat it as a heading but should match a bold heading', () => {
+    // given: a bare `**Goals**` line and a `## **Goals**` heading
+    // when: the goals section is extracted from each
+    // then: only the heading form is found
     const boldLine = '**Goals**\nnot a heading\n';
     expect(
       extractSections(boldLine, [{ id: 'goals', headingPrefixes: ['Goals'] }], 4096).missing
@@ -410,7 +446,10 @@ describe('final-review — the section extractor', () => {
     ).toEqual(['goals']);
   });
 
-  it('counts a section below minBytes as missing', () => {
+  it('when a section is below minBytes, should count it as missing', () => {
+    // given: a section whose body is shorter than its minBytes threshold
+    // when: the spec is extracted
+    // then: the section is reported missing
     const short = '## Findings\nx\n';
     const extraction = extractSections(
       short,
@@ -421,14 +460,20 @@ describe('final-review — the section extractor', () => {
     expect(extraction.missing).toEqual(['findings']);
   });
 
-  it('bounds the extraction at the byte cap and reports the truncation', () => {
+  it('when the extraction exceeds the byte cap, should bound it and report the truncation', () => {
+    // given: a section longer than the requested byte cap
+    // when: the extraction is bounded at 40 bytes
+    // then: the result is at most 40 bytes and is marked truncated
     const long = `## Goals\n${'x'.repeat(500)}\n`;
     const bounded = extractSections(long, [{ id: 'goals', headingPrefixes: ['Goals'] }], 40);
     expect(bounded.truncated).toBe(true);
     expect(Buffer.byteLength(bounded.text, 'utf8')).toBeLessThanOrEqual(40);
   });
 
-  it('is deterministic: the same input yields the same extraction', () => {
+  it('when the same input is extracted twice, should yield the same result', () => {
+    // given: one markdown document with every required heading
+    // when: it is extracted twice
+    // then: the two results are deep-equal (the extractor is deterministic)
     const input = '## Goals\ng\n## Non-goals\nn\n## Acceptance criteria\na\n';
     expect(extractSections(input, PRD_HANDOFF_SECTIONS, 4096)).toEqual(
       extractSections(input, PRD_HANDOFF_SECTIONS, 4096)

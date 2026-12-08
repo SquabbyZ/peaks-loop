@@ -219,8 +219,17 @@ AskUserQuestion({
 ## Step 5 — 交回各条跑道，失败就停下
 
 计划文件：`.peaks/_runtime/<sessionId>/sc/plan-<rid>.json`，同时在对话里给一份纯文字
-排期。每个节点必填八项：编号、跑道、给人看的短名、输入、输出、验收检查点、人工确认点、
-依赖。验收检查点和人工确认点必须**照抄**该跑道的做法表行，不能自创。
+排期。每个节点必填九项：编号、跑道、给人看的短名、输入、输出、验收检查点、人工确认点、
+依赖、方法卡。验收检查点和人工确认点必须**照抄**该跑道的做法表行，不能自创。
+
+方法卡（`methodologyCardIds`）是给这一步配的做法清单：这条跑道自己的角色方法，加上反馈
+回路、评测、自进化三张公共卡，四类齐全才算通过。卡片来自
+`../peaks-methodology/references/method-cards.md`，计划同时记录卡片表的 digest；卡片表
+在计划写出后变过，计划同样不能确认。给界面上的每个节点额外写一句大白话，说明这一步的
+做法帮什么忙，**不出现卡片编号**。
+
+计划里出现卡片表外的编号时：用大白话说明这张做法不存在，并且不写计划；计划器从不发明
+做法卡。
 
 执行只发生在一个节点被接受之后，且由那条跑道自己执行；计划器只负责第一棒交接和记录。
 
@@ -288,8 +297,10 @@ Fallback：无法判断该走哪条跑道时，回退为“只问一个问题 + 
 
 - `.peaks/standards/loop-engineering-guidelines.md` — RL-1 与 RL-8 的唯一定义处。
 - `.peaks/standards/common/plain-language.md` — 判断题与选项标签的大白话规则。
-- `references/lane-pool.md` — 五条跑道的做法表，计划器唯一的跑道来源。
+- `references/lane-pool.md` — 五条跑道的做法表，计划器唯一的跑道来源；每行带一个 `methodCard` 指向该跑道的方法卡。
+- `../peaks-methodology/references/method-cards.md` — 四类方法卡、评测信号映射与自进化回路的唯一来源。
 - `lib/intent-profile.mjs` — 意图档案的形状校验、状态推导、追加版本。
 - `lib/lane-pool.mjs` — 做法表的解析、digest、表外跑道的大白话拒绝。
+- `lib/method-cards.mjs` — 方法卡的解析、digest、跑道到卡片的映射、节点注记的校验。
 - `lib/plan.mjs` — 计划、节点、边与六个候选的校验，确认前的 digest 复核。
-- `lib/presentation.mjs` — 六个大白话标签、五段式卡片、最多四个选项的选择器。
+- `lib/presentation.mjs` — 六个大白话标签、五段式卡片、最多四个选项的选择器、每个节点的方法一句话、保留/退回的选项。

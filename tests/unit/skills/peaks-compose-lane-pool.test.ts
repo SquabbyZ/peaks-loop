@@ -46,7 +46,8 @@ function row(laneId: string, tier = 'orchestrator'): Record<string, string> {
     output: 'output',
     acceptanceGate: 'gate',
     humanConfirmation: 'confirm',
-    source: 'skills/peaks-idea/SKILL.md — Scope'
+    source: 'skills/peaks-idea/SKILL.md — Scope',
+    methodCard: `role-method:${laneId}`
   };
 }
 

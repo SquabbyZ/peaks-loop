@@ -33,7 +33,8 @@ export const LANE_COLUMNS = Object.freeze([
   'output',
   'acceptanceGate',
   'humanConfirmation',
-  'source'
+  'source',
+  'methodCard'
 ]);
 
 /** Every row must be an orchestrator; bees and fast lanes have no rows. */

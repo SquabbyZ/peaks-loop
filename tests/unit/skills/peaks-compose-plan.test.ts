@@ -23,7 +23,14 @@ import {
   validateCandidateSet,
   validateLanePlan
 } from '../../../skills/peaks-compose/lib/plan.mjs';
-import { candidateOf, draftPlan, laneDigest, laneRows, planNode } from './compose-fixtures.js';
+import {
+  candidateOf,
+  draftPlan,
+  laneDigest,
+  laneRows,
+  methodCardRows,
+  planNode
+} from './compose-fixtures.js';
 
 declareDimensions('tests/unit/skills/peaks-compose-plan.test.ts', [
   'behavior',
@@ -127,6 +134,28 @@ describe('(behavior) node and graph validation', () => {
     const plan = draftPlan(ROWS, { gateState: 'passed' });
     expect(codes(validateLanePlan(plan, ROWS))).toContain('FORBIDDEN_FIELD');
   });
+
+  it('when a node names an unknown method card, should refuse it', () => {
+    // given: a valid plan whose node annotates an id the table does not hold
+    // when: the plan is validated against the method-card table
+    // then: the unknown card id is named and no plan passes
+    const plan = draftPlan(ROWS, {
+      nodes: [
+        planNode(ROWS, 'n1', 'peaks-design', [], {
+          methodologyCardIds: [
+            'role-method:peaks-design',
+            'control-loop',
+            'eval',
+            'evolution',
+            'made-up-card'
+          ]
+        }),
+        planNode(ROWS, 'n2', 'peaks-content', ['n1'])
+      ]
+    });
+    const result = validateLanePlan(plan, ROWS, methodCardRows());
+    expect(codes(result)).toContain('UNKNOWN_CARD_ID');
+  });
 });
 
 describe('(behavior) confirmation and the run gate', () => {
@@ -205,7 +234,7 @@ describe('(render) the candidate set', () => {
     // when: the set is validated
     // then: the order defect is named
     const candidates = DIMENSIONS.map((dimension) => candidateOf(ROWS, dimension));
-    [candidates[0], candidates[1]] = [candidates[1], candidates[0]];
+    [candidates[0], candidates[1]] = [candidates[1]!, candidates[0]!];
     const set = {
       profileVersion: 1,
       lanePoolDigest: laneDigest(ROWS),
@@ -220,7 +249,7 @@ describe('(render) the candidate set', () => {
     // when: the set is validated
     // then: the forbidden field is named on the candidate
     const candidates = DIMENSIONS.map((dimension) => candidateOf(ROWS, dimension));
-    candidates[0] = candidateOf(ROWS, DIMENSIONS[0], { gateState: 'passed' });
+    candidates[0] = candidateOf(ROWS, DIMENSIONS[0]!, { gateState: 'passed' });
     const set = {
       profileVersion: 1,
       lanePoolDigest: laneDigest(ROWS),
