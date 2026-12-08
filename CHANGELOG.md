@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.0 — 2026-12-09
+
+**版本级别**：**minor**（新增 `peaks-compose` 跨域组合能力、白盒方法卡层、默认前门与本地常用 lane 排序；`final-review` 改为按段投递证据）。
+
+- **`peaks-compose`（第 35 个 skill）**：意图画像（collecting / ambiguous / settled / stale / revoked）、六份 peaks-eli5 风格候选 DAG、一次普通选择；只读，不执行、不绕过 lane gate、不新增 CLI verb；选择只表示路线，不等于批准任何 lane 的 gate。
+- **白盒方法卡层**：`skills/peaks-methodology/references/method-cards.md` 的 8 张卡（5 张角色方法论 + 钱学森控制闭环 / 评测 / skill 自进化）；随 skill 分发给下游；Langfuse 只借 traces/datasets/scores/graders 的方法论，不接 API、不存凭据；使用信号喂现有 `peaks evolution` 的 propose → evaluate → keep/revert。
+- **默认前门**：未点名 skill 的请求先进 `peaks-compose`；单 lane 原样转 leaf；多 lane 给六份候选；歧义/零 lane 只问一个问题、不出计划；点名 skill 仍直接进 leaf；`peaks make` 的未匹配默认也对齐到 `peaks-compose`。
+- **本地常用 lane 排序**：`.peaks/_runtime/usage.jsonl` 的本地 usage 记录（显式 1 / 计划确认 0.5、14 天半衰期、180 天窗口）；只用于独立节点排序与一条「你常用的做法」提示；不覆盖点名请求、不隐藏需要的 lane、不上传。
+- **`final-review` 按段投递证据**：超限产物按真实生产者的标题抽取所需段落，缺段是 `MISSING SECTION`，不再用 10,240 字节的头截断把维度判死；真实 handoff 与 test-cases 的副本进入回归测试。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.122、peaks-loop-mut 0.1.136、peaks-loop-shared 0.0.171、peaks-loop-shared-channel 0.0.139、peaks-loop-workspace-runtime 0.0.56。
+
 ## 5.0.17 — 2026-12-08
 
 **版本级别**：**patch**（新增「判断点禁用专业术语」规则、第四道 readiness 检查与 `peaks-eli5` skill）。
