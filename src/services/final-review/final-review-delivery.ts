@@ -59,8 +59,17 @@ export interface UndeliverableDimensionEvidence {
  * and an over-claiming check is the failure mode this file keeps closing.)
  */
 function isStructurallyUndeliverable(item: CollectedEvidence): boolean {
-  if (item.source.delivery.kind !== 'whole') return false;
-  return item.totalBytes > MAX_EVIDENCE_BYTES_PER_FILE;
+  const kind = item.source.delivery.kind;
+  if (kind === 'whole') return item.totalBytes > MAX_EVIDENCE_BYTES_PER_FILE;
+  if (kind === 'sections') {
+    // A resolved extraction is deliverable whatever the file's size: the
+    // excerpt, not the file, is the source's unit. Only the WHOLE-FILE FALLBACK
+    // (a required heading was absent) carries the structural ceiling. Reporting
+    // an extracted-but-budget-omitted source here said "no source can ever
+    // deliver this" about an excerpt the allocator could deliver next run.
+    return item.sections?.extracted !== true && item.totalBytes > MAX_EVIDENCE_BYTES_PER_FILE;
+  }
+  return false;
 }
 
 /**

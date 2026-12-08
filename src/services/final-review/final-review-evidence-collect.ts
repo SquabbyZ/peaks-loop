@@ -24,11 +24,13 @@ import {
   readFailureEvidence
 } from './final-review-evidence-records.js';
 import {
+  MAX_EVIDENCE_BYTES_PER_FILE,
   MAX_EVIDENCE_BYTES_TOTAL,
   REQUIRED_DIMENSIONS,
   assertFloorReservationAffordable,
   sourceUnit
 } from './final-review-evidence-budget.js';
+import { extractSections, type EvidenceSections } from './final-review-section-extractor.js';
 import { evidenceSourcesFor } from './final-review-service.js';
 import type { DimensionKind } from './final-review-types.js';
 import { getSessionDir } from '../session/getSessionDir.js';
@@ -160,6 +162,42 @@ function reservedForPending(pending: Set<number>, units: number[], index: number
     .reduce((sum, holder) => sum + (units[holder] ?? 0), 0);
 }
 
+interface SourcePlan {
+  /** The all-or-nothing unit this source would spend. */
+  readonly unit: number;
+  readonly sections?: EvidenceSections;
+}
+
+/**
+ * Decide one source's allocator unit BEFORE any byte is spent.
+ *
+ * A `sections` source whose required headings are all present is delivered as
+ * the extracted excerpt — its own byte count, never more than the per-file cap.
+ * When a required section is absent the source falls back to the whole-file
+ * rule: its unit is `min(bytes, cap)` and the gap is recorded in
+ * `sections.missing` for the prompt to report.
+ */
+function planSource(candidate: EvidenceCandidate): SourcePlan {
+  if (candidate.raw === null || candidate.blank) return { unit: 0 };
+  const rule = candidate.source.delivery;
+  if (rule.kind !== 'sections') return { unit: sourceUnit(candidate) };
+  const extraction = extractSections(
+    candidate.raw.toString('utf8'),
+    rule.required,
+    MAX_EVIDENCE_BYTES_PER_FILE
+  );
+  if (extraction.missing.length === 0 && extraction.text.length > 0) {
+    return {
+      unit: Buffer.byteLength(extraction.text, 'utf8'),
+      sections: { ...extraction, extracted: true }
+    };
+  }
+  return {
+    unit: sourceUnit(candidate),
+    sections: { ...extraction, extracted: false }
+  };
+}
+
 export function collectEvidence(
   projectRoot: string,
   sessionId: string,
@@ -169,8 +207,9 @@ export function collectEvidence(
   assertFloorReservationAffordable();
   const candidates = readEvidence(projectRoot, sessionId, rid, prePostDiffAvailable);
   const holders = floorHolders(candidates);
-  /** Every source's all-or-nothing unit, computed before any byte is spent. */
-  const units = candidates.map((candidate) => sourceUnit(candidate));
+  /** Each source's plan, and the all-or-nothing unit, computed before any byte is spent. */
+  const plans = candidates.map(planSource);
+  const units = plans.map((plan) => plan.unit);
   /** Holders that have not been served yet — the floors still owed. */
   const pending = new Set<number>(holders.keys());
   const collected: CollectedEvidence[] = [];
@@ -190,7 +229,7 @@ export function collectEvidence(
       continue;
     }
 
-    const unit = units[index] ?? 0;
+    const { unit, sections } = plans[index] as SourcePlan;
     // The floors still owed to dimensions whose holder has not been served are
     // spent only on those holders: a source that needs no help cannot eat the
     // last dimension's only chance at being reviewed. Reserved at the holder's
@@ -203,24 +242,19 @@ export function collectEvidence(
     // slice would re-create the continuum F-BLOCK-1BYTE was found in.
     if (allowance < unit) {
       collected.push(
-        omittedEvidence(base, raw, {
-          allowance,
-          budgetLeft,
-          candidates,
-          holders,
-          pending,
-          reservedElsewhere,
-          unit,
-          index
-        })
+        omittedEvidence(
+          base,
+          raw,
+          { allowance, budgetLeft, candidates, holders, pending, reservedElsewhere, unit, index },
+          sections
+        )
       );
       continue;
     }
 
-    const content = raw.subarray(0, unit).toString('utf8');
     budgetLeft -= unit;
     pending.delete(index);
-    collected.push(foundEvidence(base, raw, unit, content));
+    collected.push(foundEvidence(base, raw, unit, sections));
   }
 
   return collected;

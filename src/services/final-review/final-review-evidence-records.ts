@@ -14,6 +14,7 @@ import type {
   EvidenceStatus
 } from './final-review-evidence-sources.js';
 import { MAX_EVIDENCE_BYTES_TOTAL } from './final-review-evidence-budget.js';
+import type { EvidenceSections } from './final-review-section-extractor.js';
 import type { DimensionKind } from './final-review-types.js';
 
 export interface EvidenceBase {
@@ -70,7 +71,8 @@ export interface OmissionContext {
 export function omittedEvidence(
   base: EvidenceBase,
   raw: Buffer,
-  ctx: OmissionContext
+  ctx: OmissionContext,
+  sections?: EvidenceSections
 ): CollectedEvidence {
   const { allowance, budgetLeft, candidates, holders, pending, reservedElsewhere, unit, index } =
     ctx;
@@ -84,6 +86,7 @@ export function omittedEvidence(
     includedBytes: 0,
     excerpt: false,
     content: '',
+    ...(sections === undefined ? {} : { sections }),
     reason:
       reservedElsewhere > 0
         ? `${reservedElsewhere} bytes of the budget are reserved for dimension(s) ${waiting.join(', ')} — their only remaining evidence comes later in the source order; this source is inlined WHOLE or not at all and needs ${unit} bytes, while ${budgetLeft} were left (${allowance} after the reservation)`
@@ -95,17 +98,21 @@ export function foundEvidence(
   base: EvidenceBase,
   raw: Buffer,
   unit: number,
-  content: string
+  sections?: EvidenceSections
 ): CollectedEvidence {
+  const content =
+    sections?.extracted === true ? sections.text : raw.subarray(0, unit).toString('utf8');
   return {
     ...base,
     status: 'found',
     totalBytes: raw.byteLength,
     includedBytes: unit,
-    // `unit` is `sourceUnit(candidate)` = `min(file bytes, cap)`, so this is
-    // exactly "the FILE is bigger than the cap" — never a budget-cut fragment.
-    excerpt: unit < raw.byteLength,
+    // `unit` is `sourceUnit(candidate)` = `min(file bytes, cap)` for a whole or
+    // fallback source, and the extracted excerpt's own byte count for a
+    // `sections` source — never a budget-cut fragment.
+    excerpt: sections?.extracted === true ? false : unit < raw.byteLength,
     content,
+    ...(sections === undefined ? {} : { sections }),
     reason: ''
   };
 }

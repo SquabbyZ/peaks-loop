@@ -11,13 +11,31 @@ import { MAX_EVIDENCE_BYTES_PER_FILE } from './final-review-evidence-budget.js';
 import type { PrePostDiffResult } from './pre-post-diff.js';
 import type { UndeliverableDimensionEvidence } from './final-review-delivery.js';
 import type { CollectedEvidence } from './final-review-evidence-sources.js';
+import type { EvidenceSections } from './final-review-section-extractor.js';
+
+/** The status line for a source delivered as its extracted required sections. */
+function sectionsStatus(item: CollectedEvidence, sections: EvidenceSections): string {
+  const withheld = Math.max(0, item.totalBytes - item.includedBytes);
+  const truncated = sections.truncated
+    ? ' The last required section was truncated at the per-file cap.'
+    : '';
+  return `FOUND at ${item.absolutePath} — SECTIONS: ${sections.found.join(', ')} (${item.includedBytes} of ${item.totalBytes} bytes, ${withheld} withheld).${truncated}`;
+}
 
 export function renderEvidenceSection(collected: readonly CollectedEvidence[]): string {
   return collected
     .map((item, index) => {
       const heading = `### [${index + 1}] ${item.source.key} — ${item.source.label}`;
       const supports = `SUPPORTS: ${item.source.supports.join(', ')}`;
+      const missing = (item.sections?.missing ?? [])
+        .map((id) => `\nMISSING SECTION: ${id}`)
+        .join('');
       if (item.status === 'found') {
+        if (item.sections?.extracted === true) {
+          // The reviewer received the named sections, not the file's head, so
+          // the block names them, the withheld bytes and the absolute path.
+          return `${heading}\n${supports}\nSTATUS: ${sectionsStatus(item, item.sections)}\n<<<EVIDENCE\n${item.content}\n>>>EVIDENCE${missing}`;
+        }
         // An over-cap source IS delivered — as a bounded excerpt. The block says
         // so in as many words, with the byte count and the withheld fraction, so
         // a reviewer cannot read a head of a file as the whole file and a human
@@ -26,16 +44,16 @@ export function renderEvidenceSection(collected: readonly CollectedEvidence[]): 
         const status = item.excerpt
           ? `FOUND at ${item.relativePath} — TRUNCATED EXCERPT (a HEAD, not the whole file): showing the first ${item.includedBytes} of ${item.totalBytes} bytes, ${withheld} bytes (${((withheld / item.totalBytes) * 100).toFixed(1)}%) withheld.`
           : `FOUND at ${item.relativePath} — ${item.totalBytes} bytes`;
-        return `${heading}\n${supports}\nSTATUS: ${status}\n<<<EVIDENCE\n${item.content}\n>>>EVIDENCE`;
+        return `${heading}\n${supports}\nSTATUS: ${status}${missing}\n<<<EVIDENCE\n${item.content}\n>>>EVIDENCE`;
       }
       if (item.status === 'unreadable') {
         // F4 — NOT "missing". The reviewer is told the file is there and the
         // read failed, which is a different instruction to a human than "this
         // run had no PRD phase": one is a fact about the run, the other is a
         // fact about the machine, and only the second is fixable.
-        return `${heading}\n${supports}\nSTATUS: UNREADABLE — no evidence available from ${item.relativePath}: ${item.reason}`;
+        return `${heading}\n${supports}\nSTATUS: UNREADABLE — no evidence available from ${item.relativePath}: ${item.reason}${missing}`;
       }
-      return `${heading}\n${supports}\nSTATUS: MISSING (${item.status}) — no evidence available from ${item.relativePath}: ${item.reason}`;
+      return `${heading}\n${supports}\nSTATUS: MISSING (${item.status}) — no evidence available from ${item.relativePath}: ${item.reason}${missing}`;
     })
     .join('\n\n');
 }
@@ -96,7 +114,7 @@ export const EVIDENCE_RULES = `## Binding rules for the four verdicts
 5. "allPass" may be true only when all four verdicts are "pass", and every non-"pass" dimension must be listed in "needsAttention".
 6. "existing-functionality-intact" may be "pass" ONLY when the pre/post baseline diff block above shows STATUS: FOUND. A design-intent document (RD tech doc, PRD handoff) states what was INTENDED; it is not a before/after comparison of the test surface or the public API surface, and a "pass" resting on one is downgraded to "inconclusive" by the service before any human sees it.
 7. An "inconclusive" verdict cannot be confident: report it with confidence "low" (or "medium" when the reviewer is sure the evidence is merely incomplete). "high" on "inconclusive" is a contradiction and the service clamps it.
-8. "functional-completeness" may be "pass" ONLY when the approved-scope contract block (prd-handoff, the source carrying the approved scope and non-goals) is present above with its WHOLE byte count — a STATUS line reading "FOUND at ... — N bytes", not a truncated or an omitted one. A passing test report shows that something was built; only the contract shows that what was built IS the approved scope. The service re-checks this: it downgrades a "pass" on this dimension whenever that contract exists for the run but was not delivered in full.`;
+8. "functional-completeness" may be "pass" ONLY when the approved-scope contract block (prd-handoff, the source carrying the approved scope and non-goals) is present above as a DELIVERED block — either a STATUS line reading "FOUND at ... — N bytes" with N equal to the file's full byte count, or a STATUS line carrying "SECTIONS:" that lists every required section — and never when its block is truncated, excerpted, omitted, or marked MISSING SECTION. A passing test report shows that something was built; only the contract shows that what was built IS the approved scope. The service re-checks this: it downgrades a "pass" on this dimension whenever that contract exists for the run but was not delivered in full.`;
 
 /**
  * H2 — tell the reviewer, in the prompt, that a dimension has no deliverable

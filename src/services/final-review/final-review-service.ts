@@ -143,7 +143,7 @@ export function dimensionsWithEvidence(
  * now one: this function, reading one declaration per source
  * (`EvidenceSource.delivery`).
  *
- * The two rules are the two ways a conclusion can be said to have arrived:
+ * The rules are the ways a conclusion can be said to have arrived:
  *  - `whole` — the whole document arrived. A truncated document is not a
  *    weaker version of itself; the conclusion may be in the part that was cut.
  *    This is the rule everywhere the producer is another role's skill and
@@ -151,6 +151,9 @@ export function dimensionsWithEvidence(
  *    document's conclusion lives.
  *  - `conclusion(marker)` — the literal that IS the conclusion is among the
  *    bytes received.
+ *  - `sections(required)` — every named section was extracted into the bytes
+ *    received. A source whose headings could not all be found falls back to
+ *    the `whole` test, which is the same behaviour it had before the rule.
  *
  * F-BLOCK-1BYTE — `found` was read as "delivered", and `found` was defined by a
  * byte COUNT, so 1 byte of a 4,226-byte artifact passed for a delivered
@@ -171,6 +174,12 @@ export function isDelivered(item: CollectedEvidence, dimension: DimensionKind): 
       return item.totalBytes > 0 && item.includedBytes === item.totalBytes;
     case 'conclusion':
       return item.content.includes(rule.marker);
+    case 'sections':
+      // The extracted excerpt carries every required section, so the reviewer
+      // received the part of the document this source exists for. When the rule
+      // could not resolve, the source fell back to the whole-file rule above —
+      // which is what `includedBytes === totalBytes` measures here.
+      return item.sections?.extracted === true || item.includedBytes === item.totalBytes;
   }
 }
 

@@ -18,6 +18,7 @@
 // leaf at convergence.
 
 import type { DimensionKind } from './final-review-types.js';
+import * as sectionRules from './final-review-section-extractor.js';
 
 /**
  * What DELIVERED means for one source — the module's ONE delivery definition,
@@ -36,9 +37,15 @@ import type { DimensionKind } from './final-review-types.js';
  * publishes no conclusion literal: the module may not GUESS where a document's
  * conclusion lives. The two are the same judgement — "did the reviewer receive
  * the conclusion" — checked at the only place the module can check it.
+ *
+ *   sections    the reviewer must have received the named sections of a long
+ *               artifact; a missing required section is reported and falls
+ *               back to the whole-file rule above.
  */
-type DeliveryRule =
-  { readonly kind: 'whole' } | { readonly kind: 'conclusion'; readonly marker: string };
+export type DeliveryRule =
+  | { readonly kind: 'whole' }
+  | { readonly kind: 'conclusion'; readonly marker: string }
+  | { readonly kind: 'sections'; readonly required: readonly sectionRules.SectionSpec[] };
 
 export interface EvidenceSource {
   /** Stable id quoted by the model in its citations. */
@@ -152,6 +159,7 @@ export interface CollectedEvidence {
    */
   readonly excerpt: boolean;
   readonly content: string;
+  readonly sections?: sectionRules.EvidenceSections;
   /** Why this source carries no evidence (non-`found` statuses only). */
   readonly reason: string;
 }
@@ -194,14 +202,14 @@ function baseEvidenceSourcesA(rid: string): EvidenceSource[] {
       label: 'QA execution report (per-command pass/fail counts)',
       segments: ['qa', 'test-reports', `${rid}.md`],
       supports: ['functional-completeness', 'problem-resolution', 'no-new-bugs'],
-      delivery: { kind: 'whole' }
+      delivery: { kind: 'sections', required: sectionRules.SECTION_RULES.qaTestReport }
     },
     {
       key: 'qa-test-cases',
       label: 'QA test cases (acceptance-criterion to test mapping)',
       segments: ['qa', 'test-cases', `${rid}.md`],
       supports: ['functional-completeness', 'problem-resolution'],
-      delivery: { kind: 'whole' }
+      delivery: { kind: 'sections', required: sectionRules.SECTION_RULES.qaTestCases }
     },
     {
       key: 'qa-security-findings',
@@ -227,7 +235,7 @@ function baseEvidenceSourcesA(rid: string): EvidenceSource[] {
       segments: ['rd', `code-review-${rid}.md`],
       legacySegments: ['rd', 'code-review.md'],
       supports: ['no-new-bugs'],
-      delivery: { kind: 'whole' }
+      delivery: { kind: 'sections', required: sectionRules.SECTION_RULES.rdCodeReview }
     }
   ];
 }
@@ -252,7 +260,7 @@ function baseEvidenceSourcesB(rid: string): EvidenceSource[] {
       legacySegments: ['rd', `security-review-${rid}.md`],
       olderSegments: [['rd', 'security-review.md']],
       supports: ['no-new-bugs'],
-      delivery: { kind: 'whole' }
+      delivery: { kind: 'sections', required: sectionRules.SECTION_RULES.rdSecurityReview }
     },
     {
       key: 'rd-tech-doc',
@@ -281,7 +289,7 @@ function baseEvidenceSourcesB(rid: string): EvidenceSource[] {
       segments: ['prd', `handoff-${rid}.md`],
       legacySegments: ['prd', 'handoff.md'],
       supports: ['functional-completeness', 'existing-functionality-intact'],
-      delivery: { kind: 'whole' }
+      delivery: { kind: 'sections', required: sectionRules.SECTION_RULES.prdHandoff }
     }
   ];
 }

@@ -310,8 +310,9 @@ describe('guard C teeth — the out-of-band review four attacks (R-B)', () => {
     // `final-review-evidence-collect.ts` — a deliberate module, and the guard
     // scans it like any other, which is what this arm is for. Grew 17 -> 22 on
     // 2026-12-07 when `pre-post-diff.ts` was split into five modules, then 22 -> 24
-    // in the 5.0.14 split campaign when two more modules were created; the exact
+    // in the 5.0.14 split campaign when two more modules were created; 24 -> 25 with
+    // `final-review-section-extractor.ts` (section-aware evidence selection). The
     // count is incidental, the rule is that the untouched copy reports nothing.
-    expect(everyFileBelow(GUARDED_DIR)).toHaveLength(24);
+    expect(everyFileBelow(GUARDED_DIR)).toHaveLength(25);
   });
 });
