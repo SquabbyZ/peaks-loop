@@ -152,6 +152,16 @@ function withoutInvocationId(envelope: Record<string, unknown>): Record<string, 
   return rest;
 }
 
+/** The window end is the call-time instant, not a result; blank it before a deep-equal. */
+function withoutVolatileWindowEnd(envelope: unknown): unknown {
+  const copy = structuredClone(envelope) as {
+    data?: { evolution?: { afterWindow?: { window?: { to?: unknown } } } };
+  };
+  const window = copy.data?.evolution?.afterWindow?.window;
+  if (window !== undefined) window.to = 'normalized-window-end';
+  return copy;
+}
+
 describe('Scenario: integration - over the real pipe, the surface is the whitelist', () => {
   it('when the server is asked, should list exactly the whitelisted tools', async () => {
     // given: the shipped launcher started as a process
@@ -180,7 +190,10 @@ describe('Scenario: integration - over the real pipe, the surface is the whiteli
     // then:  each key is deep-equal to a SEPARATE direct run of the same argv -
     //        the composite added and removed nothing, which is AC-3 measured
     //        rather than asserted from a stub
-    expect(payload['skill-presence']).toEqual(await directRun(['skill', 'presence', '--json']));
+    // `data.evolution.afterWindow.window.to` is the call-time window end, not a result.
+    expect(withoutVolatileWindowEnd(payload['skill-presence'])).toEqual(
+      withoutVolatileWindowEnd(await directRun(['skill', 'presence', '--json']))
+    );
     expect(payload['session-list']).toEqual(await directRun(['session', 'list', '--json']));
     const directRequest = (await directRun([
       'request',
