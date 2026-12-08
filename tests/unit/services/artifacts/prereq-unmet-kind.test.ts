@@ -92,6 +92,23 @@ function seedSlice(root: string, testCasesBody: string | null): void {
   // rd:qa-handoff artifacts; seed them so only the test-cases case varies.
   writeArtifact(root, `api/contract-${RID}.md`, 'N/A — no api surface\n');
   writeArtifact(root, `db/schema-${RID}.md`, 'N/A — no db surface\n');
+  // QUALITY_CONTRACT is hard from v5.1.0; seed it so only test-cases varies.
+  writeArtifact(
+    root,
+    `rd/quality-contract-${RID}.md`,
+    [
+      '## Quality contract',
+      '',
+      '- scope: fixture',
+      '- inputs: fixture',
+      '- outputs: fixture',
+      '- size budget: fixture',
+      '- states: fixture',
+      '- tests first: fixture',
+      '- non-goals: fixture',
+      ''
+    ].join('\n')
+  );
   if (testCasesBody !== null) writeArtifact(root, TEST_CASES_PATH, testCasesBody);
 }
 

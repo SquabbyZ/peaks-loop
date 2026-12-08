@@ -45,6 +45,7 @@ import {
   judgedDeclarationSection,
   writeJudgedFixtureSource
 } from './_judged-declaration-fixture.js';
+import { qualityContractBody } from './_audit-artifact-rid-fixtures.js';
 import { registerRequestCommands } from '../../../../src/cli/commands/request-commands.js';
 
 declareDimensions(
@@ -123,6 +124,8 @@ function seedEverythingButTheDeclaration(): string {
   write(root, `qa/test-cases/${RID}.md`, "## Test cases\n\nit('x', () => {});\n");
   write(root, 'qa/.initiated', '');
   write(root, `audit/perf-${RID}.md`, `# Performance audit — ${RID}\n\n## Baseline\n\nnone\n`);
+  // QUALITY_CONTRACT is hard from v5.1.0; a complete bugfix set carries it.
+  write(root, `rd/quality-contract-${RID}.md`, qualityContractBody());
   // The substitution: markers satisfied, declaration absent.
   write(root, SECURITY_PATH, `# Security audit — \`${RID}\`\n\n## Verdict\n\nwarn\n`);
   return root;

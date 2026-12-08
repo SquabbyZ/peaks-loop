@@ -311,12 +311,12 @@ describe('Scenario: integration — a real artifact, read, retagged, re-read', (
     });
     const before = await check('feature');
     expect(before.ok).toBe(false);
-    // Thirteen entries are demanded at this row and four of them are inside a
-    // back-compat window, so they warn rather than fail: 9 hard, 4 soft. The
-    // v4.7.0 API/DB windows expired at 5.0.0, so those two are hard now; the
-    // quality contract's window closes at v5.1.0, so it is still soft.
+    // Thirteen entries are demanded at this row and three of them are inside a
+    // back-compat window, so they warn rather than fail: 10 hard, 3 soft. The
+    // v4.7.0 API/DB windows expired at 5.0.0, and the quality contract's window
+    // closed at v5.1.0, so those three are hard now.
     expect(before.missing.length + before.warnings.length).toBe(13);
-    expect(before.warnings).toHaveLength(4);
+    expect(before.warnings).toHaveLength(3);
 
     const retagged = await retagRequestArtifact({
       projectRoot: ws().path,

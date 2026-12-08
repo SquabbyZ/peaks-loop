@@ -49,6 +49,7 @@ import {
   missingPath,
   perfBody,
   posix,
+  qualityContractBody,
   RID_A,
   RID_B,
   securityBody,
@@ -116,6 +117,7 @@ function seedBugfixSlice(projectRoot: string, rid: string): void {
   writeArtifact(projectRoot, `rd/karpathy-review-${rid}.md`, karpathyBody(rid));
   writeArtifact(projectRoot, `qa/test-cases/${rid}.md`, `## Test cases\n\ntest('x', () => {});\n`);
   writeArtifact(projectRoot, 'qa/.initiated', '');
+  writeArtifact(projectRoot, `rd/quality-contract-${rid}.md`, qualityContractBody());
 }
 
 async function bugfixGate(

@@ -91,8 +91,6 @@ const DOCUMENTED_MUT_CODE = 'mut-report-missing-deprecated-in-v2.14.0';
 const THIRD_PARTY_REVIEW_CODE = 'third-party-review-<rid>-missing-deprecated-in-v2.15.0';
 const DESIGN_CONFORMANCE_WARNING_PATH = `design/check-${RID_A}.md`;
 const DESIGN_CONFORMANCE_CODE = 'check-<rid>-missing-deprecated-in-v4.4.0';
-const QUALITY_CONTRACT_WARNING_PATH = `rd/quality-contract-${RID_A}.md`;
-const QUALITY_CONTRACT_CODE = 'quality-contract-<rid>-missing-deprecated-in-v5.1.0';
 
 /** The `rd:qa-handoff` FEATURE row, read from the shipped table rather than
  *  reconstructed — a copy would keep passing after the real table changed. */
@@ -173,17 +171,17 @@ describe('Scenario: behavior — soft is reported, hard still fails, and empty s
       requestId: RID_A
     });
     expect(result.ok).toBe(true);
+    // QUALITY_CONTRACT's window closed at v5.1.0, so it is hard now: seeded by
+    // `seedCompleteSlice`, never a warning.
     expect(result.warnings.map((warning) => warning.path)).toEqual([
       THIRD_PARTY_REVIEW_WARNING_PATH,
       MUT_REPORT_BARE,
-      DESIGN_CONFORMANCE_WARNING_PATH,
-      QUALITY_CONTRACT_WARNING_PATH
+      DESIGN_CONFORMANCE_WARNING_PATH
     ]);
     expect(result.warnings.map((warning) => warning.code)).toEqual([
       THIRD_PARTY_REVIEW_CODE,
       DOCUMENTED_MUT_CODE,
-      DESIGN_CONFORMANCE_CODE,
-      QUALITY_CONTRACT_CODE
+      DESIGN_CONFORMANCE_CODE
     ]);
   });
 
@@ -211,8 +209,7 @@ describe('Scenario: behavior — soft is reported, hard still fails, and empty s
     expect(result.warnings.map((warning) => warning.path)).toEqual([
       THIRD_PARTY_REVIEW_WARNING_PATH,
       MUT_REPORT_BARE,
-      DESIGN_CONFORMANCE_WARNING_PATH,
-      QUALITY_CONTRACT_WARNING_PATH
+      DESIGN_CONFORMANCE_WARNING_PATH
     ]);
   });
 
@@ -364,14 +361,12 @@ describe('Scenario: integration — a successful transition reports its soft pas
     expect(result?.prerequisiteWarnings?.map((warning) => warning.path)).toEqual([
       THIRD_PARTY_REVIEW_WARNING_PATH,
       MUT_REPORT_BARE,
-      DESIGN_CONFORMANCE_WARNING_PATH,
-      QUALITY_CONTRACT_WARNING_PATH
+      DESIGN_CONFORMANCE_WARNING_PATH
     ]);
     expect(result?.prerequisiteWarnings?.map((warning) => warning.code)).toEqual([
       THIRD_PARTY_REVIEW_CODE,
       DOCUMENTED_MUT_CODE,
-      DESIGN_CONFORMANCE_CODE,
-      QUALITY_CONTRACT_CODE
+      DESIGN_CONFORMANCE_CODE
     ]);
   });
 });

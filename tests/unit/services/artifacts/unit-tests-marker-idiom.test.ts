@@ -175,6 +175,23 @@ function seedSlice(projectRoot: string, testCasesBody: string): void {
   // The v4.7.0 API/DB grace windows expired at 5.0.0; these are hard now.
   writeArtifact(projectRoot, `api/contract-${RID}.md`, 'N/A — no api surface\n');
   writeArtifact(projectRoot, `db/schema-${RID}.md`, 'N/A — no db surface\n');
+  // QUALITY_CONTRACT is hard from v5.1.0; seed it so only the test-cases body varies.
+  writeArtifact(
+    projectRoot,
+    `rd/quality-contract-${RID}.md`,
+    [
+      '## Quality contract',
+      '',
+      '- scope: fixture',
+      '- inputs: fixture',
+      '- outputs: fixture',
+      '- size budget: fixture',
+      '- states: fixture',
+      '- tests first: fixture',
+      '- non-goals: fixture',
+      ''
+    ].join('\n')
+  );
 }
 
 /** `checkPrerequisites` reports `missing[].path` with `<rid>` SUBSTITUTED and

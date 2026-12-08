@@ -117,7 +117,7 @@ describe('Scenario: behavior — one row, two verdicts chosen by the installed r
     // when: the gate runs at a 5.0.x build
     // then: the file is a named grace warning, not a hard entry, and ok stays true
     const projectRoot = makeProjectRoot();
-    seedCompleteSlice(projectRoot, RID_A);
+    seedCompleteSlice(projectRoot, RID_A, { qualityContract: false });
 
     const result = await gateAt(projectRoot, BEFORE_WINDOW);
 
@@ -133,7 +133,7 @@ describe('Scenario: behavior — one row, two verdicts chosen by the installed r
     // when: the gate runs AT the closing release
     // then: the file is a hard absent entry and it is no longer a warning
     const projectRoot = makeProjectRoot();
-    seedCompleteSlice(projectRoot, RID_A);
+    seedCompleteSlice(projectRoot, RID_A, { qualityContract: false });
 
     const result = await gateAt(projectRoot, AT_WINDOW);
 
@@ -149,7 +149,7 @@ describe('Scenario: behavior — one row, two verdicts chosen by the installed r
     // when: the gate runs at the closing release
     // then: it is a body refusal, so the file's existence alone is never a pass
     const projectRoot = makeProjectRoot();
-    seedCompleteSlice(projectRoot, RID_A);
+    seedCompleteSlice(projectRoot, RID_A, { qualityContract: false });
     writeArtifact(projectRoot, CONTRACT_PATH, '');
 
     const result = await gateAt(projectRoot, AT_WINDOW);
@@ -164,7 +164,7 @@ describe('Scenario: behavior — one row, two verdicts chosen by the installed r
     // when: the gate runs at the closing release
     // then: the path is neither missing nor warned about
     const projectRoot = makeProjectRoot();
-    seedCompleteSlice(projectRoot, RID_A);
+    seedCompleteSlice(projectRoot, RID_A, { qualityContract: false });
     writeArtifact(projectRoot, CONTRACT_PATH, COMPLETE_CONTRACT);
 
     const result = await gateAt(projectRoot, AT_WINDOW);
@@ -180,8 +180,8 @@ describe('Scenario: behavior — one row, two verdicts chosen by the installed r
     // then: both stay open and the ONLY quality-contract entry is the grace warning
     const projectRoot = makeProjectRoot();
     const secondRid = '2026-12-06-governance-batch-4';
-    seedCompleteSlice(projectRoot, RID_A);
-    seedCompleteSlice(projectRoot, secondRid);
+    seedCompleteSlice(projectRoot, RID_A, { qualityContract: false });
+    seedCompleteSlice(projectRoot, secondRid, { qualityContract: false });
 
     for (const rid of [RID_A, secondRid]) {
       const result = await gateAt(projectRoot, BEFORE_WINDOW, 'feature', rid);
@@ -301,7 +301,7 @@ describe('Scenario: a11y — the warning names the artifact and the window', () 
     // given: a complete slice with no quality contract
     // when: the grace warning is produced
     // then: the message carries the path, the marker and the release a reader acts on
-    seedCompleteSlice(ws().path, RID_A);
+    seedCompleteSlice(ws().path, RID_A, { qualityContract: false });
     const result = await gateAt(ws().path, BEFORE_WINDOW);
     const warning = result.warnings.find((entry) => entry.path === CONTRACT_PATH);
 

@@ -15,7 +15,10 @@ import { dirname, join } from 'node:path';
 import { createRequestArtifact } from '../../../../src/services/artifacts/request-artifact-service.js';
 import { updateStatusBlock } from '../../../../src/services/artifacts/request-artifact-state-helpers.js';
 import type { TmpWorkspace } from '../../_setup/tmp-workspace.js';
-import { backcompatAcceptanceBody } from '../artifacts/_audit-artifact-rid-fixtures.js';
+import {
+  backcompatAcceptanceBody,
+  qualityContractBody
+} from '../artifacts/_audit-artifact-rid-fixtures.js';
 import {
   judgedDeclarationSection,
   writeJudgedFixtureSource
@@ -140,4 +143,6 @@ export async function seedSlice(
   mkdirSync(dirname(acceptance), { recursive: true });
   writeFileSync(acceptance, ACCEPTANCE_BODY, 'utf8');
   for (const [relative, body] of evidence) write(ws.path, relative, body);
+  // QUALITY_CONTRACT is hard from v5.1.0; a compliant tree carries it.
+  write(ws.path, `rd/quality-contract-${RID}.md`, qualityContractBody());
 }

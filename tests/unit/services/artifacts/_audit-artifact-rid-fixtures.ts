@@ -246,6 +246,22 @@ export function posix(path: string): string {
   return path.replace(/\\/g, '/');
 }
 
+/** Body satisfying QUALITY_CONTRACT's markers; hard from v5.1.0. */
+export function qualityContractBody(): string {
+  return [
+    '## Quality contract',
+    '',
+    '- scope: fixture',
+    '- inputs: fixture',
+    '- outputs: fixture',
+    '- size budget: fixture',
+    '- states: fixture',
+    '- tests first: fixture',
+    '- non-goals: fixture',
+    ''
+  ].join('\n');
+}
+
 /** Seed every artifact the rd:qa-handoff FEATURE gate needs, into the RID
  *  SCOPED locations only. Returns the paths written.
  *
@@ -254,7 +270,11 @@ export function posix(path: string): string {
  *  the resolver never emits is vacuously true: a version that ignores `<rid>`
  *  entirely also never emits it, and would still pass. `ok` cannot be faked
  *  that way. */
-export function seedCompleteSlice(projectRoot: string, rid: string): void {
+export function seedCompleteSlice(
+  projectRoot: string,
+  rid: string,
+  options: { qualityContract?: boolean } = {}
+): void {
   // The security artifact's declaration names this file, so it has to be on
   // disk in whatever root is being seeded — not only in `makeProjectRoot()`.
   writeJudgedFixtureSource(projectRoot);
@@ -280,6 +300,12 @@ export function seedCompleteSlice(projectRoot: string, rid: string): void {
   // this fixture has no API or DB surface and the gate accepts the stub.
   writeArtifact(projectRoot, `api/contract-${rid}.md`, '## Endpoints\n\nN/A — no api surface\n');
   writeArtifact(projectRoot, `db/schema-${rid}.md`, '## Tables\n\nN/A — no db surface\n');
+  // QUALITY_CONTRACT: hard from v5.1.0, so the complete set now includes it.
+  // A caller whose fixture is ABOUT the contract (grace window, empty body)
+  // opts out and writes its own.
+  if (options.qualityContract !== false) {
+    writeArtifact(projectRoot, `rd/quality-contract-${rid}.md`, qualityContractBody());
+  }
 }
 
 export async function missingPaths(
