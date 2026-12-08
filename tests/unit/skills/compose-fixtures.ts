@@ -27,6 +27,40 @@ export const METHOD_CARDS_PATH = join(
 
 export type { LaneRow, MethodCardRow };
 
+/**
+ * The forbidden upstream and absolute spellings a distributed file may not
+ * carry.
+ *
+ * `.peaks/memory/`, `docs/superpowers/` and a repository-absolute path are all
+ * refused. The ONE exemption is a `FORBIDDEN_PREFIXES`-style constant (and a
+ * comment that names the path as a rule): a prohibition must be allowed to name
+ * what it forbids. The exemption is a narrow span around that constant, never a
+ * filename, so it cannot silently widen to cover a real dependency. A
+ * `.peaks/memory/` read path anywhere else is caught.
+ */
+export function findUpstreamDependency(text: string): string[] {
+  const findings: string[] = [];
+  let inForbiddenConstant = false;
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    if (
+      !inForbiddenConstant &&
+      /FORBIDDEN[A-Z_]*PREFIXES\s*=\s*(?:Object\.freeze\()?\s*\[/.test(line)
+    ) {
+      inForbiddenConstant = true;
+    }
+    const isComment = /^\s*(?:\*|\/\/|\/\*)/.test(line);
+    const namesRule = /forbidden|never|must not|不读|禁止|不可/i.test(line);
+    if (!inForbiddenConstant && !(isComment && namesRule)) {
+      if (line.includes('docs/superpowers/')) findings.push('docs/superpowers/');
+      if (line.includes('.peaks/memory/')) findings.push('.peaks/memory/');
+      if (/[A-Za-z]:[\\/]/.test(line)) findings.push('windows-absolute');
+      if (/(^|\s)\/(?:home|Users|mnt|opt|var|tmp)\//.test(line)) findings.push('posix-absolute');
+    }
+    if (inForbiddenConstant && /^\s*\]\s*\)?\s*;?\s*$/.test(line)) inForbiddenConstant = false;
+  }
+  return findings;
+}
+
 /** The real lane rows, parsed the same way the planner parses them. */
 export function laneRows(): LaneRow[] {
   return parseLanePool(readFileSync(LANE_POOL_PATH, 'utf8'));

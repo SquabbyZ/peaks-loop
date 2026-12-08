@@ -12,7 +12,7 @@
 //   - render:      the digest shape and its stability
 //   - a11y:        the method line and the keep/revert labels a person reads
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -43,6 +43,7 @@ import {
   METHOD_CARDS_PATH,
   REPO_ROOT,
   draftPlan,
+  findUpstreamDependency,
   laneDigest,
   laneRows,
   methodCardRows
@@ -85,16 +86,21 @@ function sourceExists(source: string): boolean {
   return existsSync(join(SKILLS_ROOT, source));
 }
 
-/** The forbidden upstream and absolute spellings a shipped file may not carry. */
-function upstreamFindings(text: string): string[] {
-  const findings: string[] = [];
-  for (const marker of ['docs/superpowers/', '.peaks/memory/']) {
-    if (text.includes(marker)) findings.push(marker);
-  }
-  if (/[A-Za-z]:[\\/]/.test(text)) findings.push('windows-absolute');
-  if (/(^|\s)\/(?:home|Users|mnt|opt|var|tmp)\//m.test(text)) findings.push('posix-absolute');
-  return findings;
+/** Every planner module — the full distributed set, not only the change surface. */
+function plannerModules(): string[] {
+  return readdirSync(join(COMPOSE_DIR, 'lib'))
+    .filter((name) => name.endsWith('.mjs'))
+    .sort()
+    .map((name) => join(COMPOSE_DIR, 'lib', name));
 }
+
+/** One literal forbidden-prefix constant, as the exemption expects it. */
+const FORBIDDEN_PREFIX_CONSTANT = [
+  'export const FORBIDDEN_POINTER_PREFIXES = Object.freeze([',
+  "  '.peaks/memory/',",
+  "  '.peaks/standards/',",
+  ']);'
+].join('\n');
 
 describe('(behavior) the parser and the schema', () => {
   it('when the shipped table is parsed, should hold eight unique cards', () => {
@@ -258,24 +264,45 @@ describe('(render) the digest', () => {
 });
 
 describe('(behavior) the static content scan', () => {
-  // The change surface. `intent-profile.mjs` is unchanged and lists
-  // `.peaks/memory/` as a FORBIDDEN source prefix — a prohibition, not a
-  // dependency, so the scan covers the files this layer touches.
-  const SCANNED_MODULES = ['lane-pool.mjs', 'method-cards.mjs', 'plan.mjs', 'presentation.mjs'];
-
-  it('when the card file, lane table and planner modules are scanned, should carry no upstream path', () => {
-    // given: the distributed card file, the lane table and the method-layer modules
-    // when: each is scanned for an upstream or repository-absolute path
-    // then: none is found
+  it('when the card file, lane table and every planner module are scanned, should carry no upstream dependency', () => {
+    // given: the distributed card file, the lane table and every planner module
+    // when: each is scanned for an upstream dependency or an absolute path
+    // then: none is found; the only exemption is the forbidden-prefix constant
     const files = [
       METHOD_CARDS_PATH,
       join(COMPOSE_DIR, 'references', 'lane-pool.md'),
-      ...SCANNED_MODULES.map((name) => join(COMPOSE_DIR, 'lib', name))
+      ...plannerModules()
     ];
     const offenders = files.flatMap((file) =>
-      upstreamFindings(readFileSync(file, 'utf8')).map((finding) => `${file}: ${finding}`)
+      findUpstreamDependency(readFileSync(file, 'utf8')).map((finding) => `${file}: ${finding}`)
     );
     expect(offenders).toEqual([]);
+  });
+
+  it('when the forbidden-prefix constant is scanned, should not be a false positive', () => {
+    // given: the real module naming `.peaks/memory/` and a synthetic constant of the same shape
+    // when: both are scanned
+    // then: neither is a finding — the prohibition is allowed to name the path
+    const intentProfile = readFileSync(join(COMPOSE_DIR, 'lib', 'intent-profile.mjs'), 'utf8');
+    expect(intentProfile).toContain("'.peaks/memory/'");
+    expect(findUpstreamDependency(intentProfile)).toEqual([]);
+    expect(findUpstreamDependency(FORBIDDEN_PREFIX_CONSTANT)).toEqual([]);
+  });
+
+  it('when an injected docs/superpowers path is scanned, should be caught', () => {
+    // given: the card text with one upstream reference appended
+    // when: the scan runs
+    // then: the injected path is named, so the check cannot pass by not looking
+    const injected = `${readFileSync(METHOD_CARDS_PATH, 'utf8')}\nsee docs/superpowers/specs/x.md\n`;
+    expect(findUpstreamDependency(injected)).toContain('docs/superpowers/');
+  });
+
+  it('when an injected .peaks/memory read path is scanned, should be caught', () => {
+    // given: a planner module's text with a `.peaks/memory/` read path added
+    // when: the scan runs
+    // then: the read path is named — only the forbidden-prefix constant is exempt
+    const injected = `${readFileSync(join(COMPOSE_DIR, 'lib', 'method-cards.mjs'), 'utf8')}\nreadFileSync('.peaks/memory/notes.md')\n`;
+    expect(findUpstreamDependency(injected)).toContain('.peaks/memory/');
   });
 
   it('when the card file is scanned, should carry no endpoint or credential token', () => {

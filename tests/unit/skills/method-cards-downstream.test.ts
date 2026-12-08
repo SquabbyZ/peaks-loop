@@ -18,6 +18,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -28,7 +29,7 @@ import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
-import { REPO_ROOT } from './compose-fixtures.js';
+import { REPO_ROOT, findUpstreamDependency } from './compose-fixtures.js';
 
 declareDimensions('tests/unit/skills/method-cards-downstream.test.ts', [
   'behavior',
@@ -88,17 +89,6 @@ const SECTION_ROOT = join(REPO_ROOT, 'skills');
 /** A filename only: the temp tree's shape must not leak into an assertion message. */
 function nameOnly(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
-}
-
-/** The forbidden upstream and absolute spellings a distributed file may not carry. */
-function upstreamFindings(text: string): string[] {
-  const findings: string[] = [];
-  for (const marker of ['docs/superpowers/', '.peaks/memory/']) {
-    if (text.includes(marker)) findings.push(marker);
-  }
-  if (/[A-Za-z]:[\\/]/.test(text)) findings.push('windows-absolute');
-  if (/(^|\s)\/(?:home|Users|mnt|opt|var|tmp)\//m.test(text)) findings.push('posix-absolute');
-  return findings;
 }
 
 /** Build a temp project holding ONLY the two skills and a synthetic metrics file. */
@@ -286,28 +276,57 @@ describe('(integration) the synthetic metrics file and the source paths', () => 
     expect(offenders).toEqual([]);
   });
 
-  it('when the distributed files are scanned, should carry no upstream path', () => {
-    // given: the copied card file, lane table and the method-layer modules
+  it('when the distributed files are scanned, should carry no upstream dependency', () => {
+    // given: the copied card file, lane table and EVERY planner module
     // when: each is scanned
-    // then: none names docs/superpowers/, .peaks/memory/ or an absolute path
-    const modules = ['lane-pool.mjs', 'method-cards.mjs', 'plan.mjs', 'presentation.mjs'];
+    // then: no upstream dependency and no absolute path; the prefix constant is exempt
     const files = [
       tree.cardPath,
       tree.lanePath,
-      ...modules.map((name) => join(tree.skillsRoot, 'peaks-compose', 'lib', name))
+      ...readdirSync(join(tree.skillsRoot, 'peaks-compose', 'lib'))
+        .filter((name) => name.endsWith('.mjs'))
+        .map((name) => join(tree.skillsRoot, 'peaks-compose', 'lib', name))
     ];
+    expect(files.length).toBeGreaterThan(5);
     const offenders = files.flatMap((file) =>
-      upstreamFindings(readFileSync(file, 'utf8')).map((finding) => `${nameOnly(file)}: ${finding}`)
+      findUpstreamDependency(readFileSync(file, 'utf8')).map(
+        (finding) => `${nameOnly(file)}: ${finding}`
+      )
     );
     expect(offenders).toEqual([]);
   });
 
-  it('when an upstream path is injected, should be caught', () => {
+  it('when an injected upstream path is scanned, should be caught', () => {
     // given: the copied card text with one upstream path appended
     // when: the same scan runs
     // then: the injected path is named, so the check cannot pass by not looking
     const text = `${readFileSync(tree.cardPath, 'utf8')}\nsee docs/superpowers/specs/x.md\n`;
-    expect(upstreamFindings(text)).toContain('docs/superpowers/');
+    expect(findUpstreamDependency(text)).toContain('docs/superpowers/');
+  });
+
+  it('when an injected .peaks/memory read path is scanned, should be caught', () => {
+    // given: a copied planner module's text with a `.peaks/memory/` read added
+    // when: the same scan runs
+    // then: the read path is named — only the forbidden-prefix constant is exempt
+    const moduleText = readFileSync(
+      join(tree.skillsRoot, 'peaks-compose', 'lib', 'method-cards.mjs'),
+      'utf8'
+    );
+    expect(findUpstreamDependency(`${moduleText}\nreadFileSync('.peaks/memory/x.md')\n`)).toContain(
+      '.peaks/memory/'
+    );
+  });
+
+  it('when the forbidden-prefix constant is scanned, should not be a false positive', () => {
+    // given: the copied intent-profile module, which names `.peaks/memory/` as a forbidden prefix
+    // when: the scan runs
+    // then: it is not a finding — the prohibition is allowed to name the path
+    const text = readFileSync(
+      join(tree.skillsRoot, 'peaks-compose', 'lib', 'intent-profile.mjs'),
+      'utf8'
+    );
+    expect(text).toContain("'.peaks/memory/'");
+    expect(findUpstreamDependency(text)).toEqual([]);
   });
 });
 
