@@ -80,9 +80,9 @@ export const SCAN_COVERAGE = Object.freeze([
   },
   {
     at: 'skills',
-    files: 20,
+    files: 22,
     uncovered:
-      'two shipped, test-only populations: the peaks-maker scorer (score.mjs plus its seven lib/*.mjs modules) and the peaks-compose planner (six lib/*.mjs modules plus their six hand-written lib/*.d.mts declarations, including the new routing.mjs / routing.d.mts pair). Their unit tests under tests/unit/skills/ exercise them, but all twenty files sit outside the lint scope (`/skills/` is ignored), the format globs and MEASURED_DIRS, so nothing statically scans or counts them — this row ratchets their population'
+      'two shipped, test-only populations: the peaks-maker scorer (score.mjs plus its seven lib/*.mjs modules) and the peaks-compose planner (seven lib/*.mjs modules plus their seven hand-written lib/*.d.mts declarations, including the routing.mjs / routing.d.mts and usage.mjs / usage.d.mts pairs). Their unit tests under tests/unit/skills/ exercise them, but all twenty-two files sit outside the lint scope (`/skills/` is ignored), the format globs and MEASURED_DIRS, so nothing statically scans or counts them — this row ratchets their population'
   },
   {
     at: 'benchmarks',

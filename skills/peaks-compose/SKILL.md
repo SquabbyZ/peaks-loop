@@ -131,11 +131,12 @@ another session's runtime or a lane's artifacts. The full red lines live in
 
 计划器永不实现、永不替跑道做决定、永不在选择之前执行任何一条跑道。
 
-## 允许读取的来源（只有三种）
+## 允许读取的来源（只有四种）
 
 1. **当前对话** — 人自己说的话。
 2. **人指定的材料** — 纯文本，或人点名的一个本地文本文件；只读一次，最多 100 KB。
 3. **这次请求自己的产物** — `idea/`、`prd/`、`rd/`、`qa/` 四个目录下属于本 rid 的文件。
+4. **本机的用法记录** — 只有 `.peaks/_runtime/usage.jsonl` 这一个文件；只读，用来排顺序，从不写它，里面没有请求原文。
 
 以下一律不读，也不写：别的 session 的运行目录、`.peaks/memory/`、`.peaks/standards/`、
 `src/`、`tests/`、任何网址、任何二进制文件、任何目录遍历。计划器不发网络请求、不上传
@@ -172,7 +173,7 @@ another session's runtime or a lane's artifacts. The full red lines live in
 
 ## 交接时的 presence 与 24h
 
-计划器自己是活动路由时，照 loop-hygiene 块锚定并渲染自己的 header。每次交接——row 2 的单跑道，或 row 3 被确认的第一个节点——先把 presence 设成接收方 leaf（`peaks skill presence:set <leaf>`），再把 session 的 24h 状态原样交过去（`peaks session 24h-mode claim --skill <leaf> --take-over`）。计划器从不重置 24h 状态，不开平行模式，也不改写别的 skill 的 driver；状态里的 `state` 不变、`driverSince` 移到 leaf、已经给过的许可不再重复问。
+计划器自己是活动路由时，照 loop-hygiene 块锚定并渲染自己的 header。每次交接——row 2 的单跑道，或 row 3 被确认的第一个节点——先把 presence 设成接收方 leaf（`peaks skill presence:set <leaf>`），再把 session 的 24h 状态原样交过去（`peaks session 24h-mode claim --skill <leaf> --take-over`）。row 3 被确认的那次交接把计划文件路径一并交给 presence 写（`--via-plan <path>`），写入方只记录已确认计划里的跑道；row 2 的单跑道交接带 `--via-handoff`，写入方不记任何用法。计划器从不重置 24h 状态，不开平行模式，也不改写别的 skill 的 driver；状态里的 `state` 不变、`driverSince` 移到 leaf、已经给过的许可不再重复问。
 
 ## Step 1 — 读懂意图，写出意图档案
 
@@ -232,6 +233,20 @@ AskUserQuestion({
 每张卡按同一顺序写五件事：结果（标签本身）、它做什么、要花多少力气、可能出什么问题、
 什么情况下别选它。每份候选还带一行取舍说明、一个“它会死在哪”的假设，以及最多一条
 审计维度的注记（不逐份调用审计）。选择永远不是自动的：没有人挑，就不往下走。
+
+## 按常用做法排序（只排序，不隐藏）
+
+档案 `settled` 之后，计划器最多读一次 `.peaks/_runtime/usage.jsonl`，用 `lib/usage.mjs` 的
+`rankLanes` 打分（`now` 由调用方给，模块不读时钟）。分数只用在两件事上：
+
+1. **同一批相互独立的节点**在纯文字排期里按分数从高到低排；有依赖的节点永远排在它的
+   前置之后，分数再高也不提前。
+2. 最近 14 天有正分的步骤，排期里可以多一句大白话“你常用的做法”。
+
+排序只改变这些独立节点的先后，不增加、删除或隐藏任何节点；六个候选的节点集合、维度
+顺序、选项和那一次确认，都和没有这份记录时完全一样。点名了 skill 的请求走 `explicit`，
+根本不进入计划器，也不读这份记录。记录缺失、为空、损坏或是更新的版本时，一律当作没有
+分数，不报错、不阻塞任何一步。
 
 ## Step 4 — 一次确认，选一条路
 
@@ -335,3 +350,4 @@ Fallback：无法判断该走哪条跑道时，回退为“只问一个问题 + 
 - `lib/method-cards.mjs` — 方法卡的解析、digest、跑道到卡片的映射、节点注记的校验。
 - `lib/plan.mjs` — 计划、节点、边与六个候选的校验，确认前的 digest 复核。
 - `lib/presentation.mjs` — 六个大白话标签、五段式卡片、最多四个选项的选择器、每个节点的方法一句话、保留/退回的选项。
+- `lib/usage.mjs` — 本机用法记录的读取（`parseUsageLines`）与打分排序（`rankLanes`，`now` 由调用方给）。

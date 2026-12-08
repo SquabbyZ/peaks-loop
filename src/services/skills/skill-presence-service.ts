@@ -50,6 +50,10 @@ export type { StaleReason, StalenessCheck } from './skill-presence-staleness.js'
 export interface SetSkillPresenceOptions {
   readonly projectRootOverride?: string | undefined;
   readonly callerIdOverride?: string | undefined;
+  /** The confirmed plan a planner handoff passes, when the write is that handoff. */
+  readonly viaPlanPath?: string | undefined;
+  /** A planner handoff with no confirmed plan: it records no usage event. */
+  readonly viaHandoff?: boolean | undefined;
 }
 
 /**
@@ -197,7 +201,9 @@ export async function setSkillPresence(
       now,
       ...(callerIdOverride !== undefined ? { callerId: callerIdOverride } : {}),
       ...(validatedMode !== undefined ? { mode: validatedMode } : {}),
-      ...(validatedGate !== undefined ? { gate: validatedGate } : {})
+      ...(validatedGate !== undefined ? { gate: validatedGate } : {}),
+      viaPlanPath: options?.viaPlanPath,
+      viaHandoff: options?.viaHandoff
     });
   }
 

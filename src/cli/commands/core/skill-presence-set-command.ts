@@ -26,7 +26,6 @@ import { ensureProjectStatusLine } from './skill-presence-statusline.js';
 
 const PRESENCE_SET_DESCRIPTION =
   'Set the currently active Peaks skill for session-wide visibility. Slice 4.0.8: requires a bound session and a resolved caller id (fail-closed); raw unlink is rejected.';
-const PRESENCE_SET_MODE_HELP = 'execution mode';
 const PRESENCE_SET_GATE_HELP = 'current gate';
 const PRESENCE_SET_PROJECT_HELP = 'project root path (auto-detected from cwd when omitted)';
 const PRESENCE_SET_CALLER_ID_HELP =
@@ -52,6 +51,8 @@ export type PresenceSetOptions = {
   gate?: string;
   project?: string;
   callerId?: string;
+  viaPlan?: string;
+  viaHandoff?: boolean;
   json?: boolean;
 };
 
@@ -251,7 +252,9 @@ export async function runSkillPresenceSet(
   try {
     presence = await setSkillPresence(name, options.mode, options.gate, {
       projectRootOverride: projectOption,
-      callerIdOverride: callerId
+      callerIdOverride: callerId,
+      viaPlanPath: options.viaPlan,
+      viaHandoff: options.viaHandoff
     });
   } catch (error: unknown) {
     printWriteFailure(io, options, { name, projectRoot }, error);
@@ -286,9 +289,11 @@ export function registerSkillPresenceSetCommand(skill: Command, io: ProgramIO): 
     skill
       .command('presence:set <name>')
       .description(PRESENCE_SET_DESCRIPTION)
-      .option('--mode <mode>', PRESENCE_SET_MODE_HELP)
+      .option('--mode <mode>', 'execution mode')
       .option('--gate <gate>', PRESENCE_SET_GATE_HELP)
       .option('--caller-id <id>', PRESENCE_SET_CALLER_ID_HELP)
+      .option('--via-plan <path>', 'the confirmed plan this handoff came from')
+      .option('--via-handoff', 'a planner handoff with no confirmed plan; records no usage')
       .option('--project <path>', PRESENCE_SET_PROJECT_HELP)
   ).action((name: string, options: PresenceSetOptions) => runSkillPresenceSet(name, options, io));
 }

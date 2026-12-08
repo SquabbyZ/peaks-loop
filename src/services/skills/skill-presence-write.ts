@@ -23,6 +23,8 @@
 
 import { getErrorMessage } from 'peaks-loop-shared/result';
 import { presenceError } from './presence-lease-store.js';
+import { readSkillPresenceFromLease } from './skill-presence-read.js';
+import { recordPresenceUsageBestEffort } from './usage-log.js';
 
 /**
  * The caller-id prefix cap. `wf-` + <callerId prefix> + `-compat` has to
@@ -51,6 +53,17 @@ export interface CanonicalPresenceWriteInput {
   readonly mode?: string | undefined;
   /** The gate, already normalized by the caller. */
   readonly gate?: string | undefined;
+  /**
+   * The plan a planner handoff confirmed. When it is absent the write is an
+   * explicit pick; when it is present the plan's node lanes are recorded as
+   * `plan-confirmed`, and a plan that is not confirmed records nothing.
+   */
+  readonly viaPlanPath?: string | undefined;
+  /**
+   * A planner handoff that confirms no plan (a single-lane handoff): it records
+   * no usage event. It is ignored when a plan path is also supplied.
+   */
+  readonly viaHandoff?: boolean | undefined;
 }
 
 /** What the canonical write produced. */
@@ -94,6 +107,7 @@ export async function writeCanonicalPresenceLease(
       );
     }
   }
+  const previousSkill = readSkillPresenceFromLease(input.projectRoot)?.skill ?? null;
   const workflowId = `wf-${callerId.slice(0, CALLER_ID_PREFIX_CAP)}-compat`;
   const graphRef = `graphs/${workflowId}.json`;
   leaseMod.setPresenceLease({
@@ -106,6 +120,14 @@ export async function writeCanonicalPresenceLease(
     now: input.now,
     ...(input.mode !== undefined ? { mode: input.mode } : {}),
     ...(input.gate !== undefined ? { gate: input.gate } : {})
+  });
+  recordPresenceUsageBestEffort({
+    projectRoot: input.projectRoot,
+    skill: input.skill,
+    previousSkill,
+    now: input.now,
+    viaPlanPath: input.viaPlanPath,
+    viaHandoff: input.viaHandoff
   });
   return { workflowId, graphRef };
 }

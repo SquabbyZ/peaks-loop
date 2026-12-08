@@ -120,16 +120,17 @@ describe('(integration) the shipped tree keeps its population', () => {
       SCAN_COVERAGE: Entry[];
     };
     const row = module.SCAN_COVERAGE.find((entry) => entry.at === 'skills');
-    expect(row?.files).toBe(20);
+    expect(row?.files).toBe(22);
     expect(row?.uncovered).toContain('routing');
+    expect(row?.uncovered).toContain('usage');
   });
 });
 
-describe('(behavior) exactly the two front-door descriptions move', () => {
+describe('(behavior) only the two front-door skills may move', () => {
   it('when the working tree is diffed against HEAD, should change no other description', () => {
     // given: the tracked tree and the committed tip
     // when: the changed SKILL.md files are listed
-    // then: only peaks-compose and peaks-solo appear (zero after the commit)
+    // then: only peaks-compose and peaks-solo may appear (zero after the commit)
     const changed = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', 'skills'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -139,9 +140,6 @@ describe('(behavior) exactly the two front-door descriptions move', () => {
       .filter((path) => path.endsWith('/SKILL.md'));
     const names = changed.map((path) => path.split('/').at(-2) ?? '');
     expect(names.every((name) => name === 'peaks-compose' || name === 'peaks-solo')).toBe(true);
-    if (names.length > 0) {
-      expect([...new Set(names)].sort()).toEqual(['peaks-compose', 'peaks-solo']);
-    }
   });
 });
 

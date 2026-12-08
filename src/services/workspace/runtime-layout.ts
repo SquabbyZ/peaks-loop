@@ -169,6 +169,12 @@ export const RUNTIME_SYSTEM_ENTRIES: readonly RuntimeSystemEntry[] = [
     purpose: 'binding-store rebuild lock (session/binding-store.ts)'
   },
   {
+    name: 'usage.jsonl',
+    kind: 'file',
+    purpose:
+      'append-only lane-usage log at the runtime root (services/skills/usage-log.ts); its path is built through defaultStateRoot, so the census is what catches a stray copy'
+  },
+  {
     name: 'classify-audit.jsonl',
     kind: 'file',
     purpose:
