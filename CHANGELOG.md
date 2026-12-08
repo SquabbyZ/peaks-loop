@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.0.17 — 2026-12-08
+
+**版本级别**：**patch**（新增「判断点禁用专业术语」规则、第四道 readiness 检查与 `peaks-eli5` skill）。
+
+- **判断点禁用专业术语成为项目级规则**：`AGENTS.md` 新增 Plain language at every judgment point；`.peaks/standards/common/plain-language.md` 提供 38 行术语表、匹配规则、ELI5 受众校准（MIT，注明来源）与例外流程。
+- **第四道 Loop Engineering readiness 检查**：`src/services/standards/plain-language-judgment-check.ts` 只检查判断问题与选项标签；在共享 lint 中为提示（exit 0），由全树 ratchet 测试作为硬门；基线按「文件|术语|场景|摘要哈希」记录，只减不增。
+- **两处最高风险的判断文案改为日常语言**：`peaks-maker` 的保留选项不再显示 `create_new_loop` 等枚举值；`peaks-final-review` 的验收门不再要求人理解 `allPass` / `needsAttention`，选项数与语义不变。
+- **新增 `peaks-eli5` skill**：从 MIT 许可的 ELI5 适配，保留出处，默认受众为 0 基础成年人；hygiene/并发块、presence 分层、质量基线与插件清单同步到 34 个 skill。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.121、peaks-loop-mut 0.1.135、peaks-loop-shared 0.0.170、peaks-loop-shared-channel 0.0.138、peaks-loop-workspace-runtime 0.0.55。
+
 ## 5.0.16 — 2026-12-07
 
 **版本级别**：**patch**（扩展 peaks-design 的设计能力边界：方向与原型还原不再被拒绝）。
