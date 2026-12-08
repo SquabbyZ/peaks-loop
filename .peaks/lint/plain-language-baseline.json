@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08T05:05:59.884Z",
+  "generatedAt": "2026-12-08T08:12:42.443Z",
   "scope": "judgment questions and option labels in every tracked skills/**/SKILL.md",
   "keyFormat": "file|term|moment|sha256(normalised excerpt)",
-  "scannedFiles": 34,
+  "scannedFiles": 35,
   "findings": [
     {
       "key": "skills/bee/peaks-prd/SKILL.md|PRD|question|f01e7b8f315c329edaf19b948b1344c53398f3b3d46774b850e8d5305768ebdc",

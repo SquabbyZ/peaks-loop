@@ -4,7 +4,7 @@ description: |
   Sediment and SkillHub author. Quality scoring is deterministic and runs at the sediment gate. Use when the user describes — in natural language — intent to (a) capture a workflow as a reusable skill, (b) refine or clone an existing bee, (c) export / import a skill bundle, (d) retain a release for the local SkillHub, (e) dispose a previous release, or (f) score a skill's quality / ask why it underperforms (评估 skill / skill 打分 / 这个 skill 怎么改). Intent-based, never keyword-based: "调一下", "改改", "下次复用" all map to the same concrete `peaks skill sediment …` verb. User never types CLI; peaks-maker runs it on the user's behalf.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 35. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

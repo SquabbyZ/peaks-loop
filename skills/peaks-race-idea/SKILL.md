@@ -3,7 +3,7 @@ name: peaks-race-idea
 description: Fast-lane triage for a single product requirement. Use when the person asks "这个需求要不要做 / 值不值得做 / 怎么做" about one request and the answer is a quick judgement, not a full discovery run. Produces a compact confirmation table, a true/false verdict, a one-line value case and a route (full peaks-idea / direct peaks-prd / not now). The person only speaks or picks.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 35. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

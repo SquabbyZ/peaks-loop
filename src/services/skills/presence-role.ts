@@ -65,7 +65,10 @@ export const ORCHESTRATOR_ROLE_SKILLS: readonly string[] = [
   'peaks-sell',
   // The explanation surface: the person reaches it by asking what something
   // means, and nothing dispatches it.
-  'peaks-eli5'
+  'peaks-eli5',
+  // The cross-lane planner: a user-facing orchestrator that composes the other
+  // lanes into a plan; nothing dispatches it, and it never runs a lane itself.
+  'peaks-compose'
 ];
 
 /** The 1-level sub-roles an orchestrator dispatches. */

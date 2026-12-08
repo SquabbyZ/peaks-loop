@@ -3,7 +3,7 @@ name: peaks-audit
 description: Gate autonomous LLM work on a 6-dimension audit + user-accepted goal. Use when a need is first expressed, or when an earlier audit was rejected or has drifted — run IMMEDIATELY, BEFORE any PRD/RD/QA work starts.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 35. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

@@ -3,7 +3,7 @@ name: peaks-sell
 description: Learn/Sell orchestrator for the Peaks-Loop skill family. Use when the person asks whether the product has PMF, how to price it, how to sell it, how to pick a channel or ICP, how to read unit economics, or what customers do after they try it (PMF / 定价 / 售卖 / GTM / ICP / 客户 / 渠道 / 单位经济 / 商业模型 / 留存). Defines the ICP and job, positioning, the pricing test, the channel plan, unit economics and the retention evidence, then hands the result back to peaks-idea or peaks-prd. The person only speaks or picks; the LLM runs every command.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 35. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

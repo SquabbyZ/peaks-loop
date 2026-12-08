@@ -3,7 +3,7 @@ name: peaks-ops
 description: Operate-domain orchestrator for the Peaks-Loop skill family. Use when the person asks to go live, run SRE work, add observability or alerting, roll back a bad rollout, handle an incident, set an SLO, review cost, or keep production stable (部署 / 上线 / SRE / 可观测 / 告警 / 回滚 / 事故 / SLO / 成本 / 生产稳定性). Defines SLI/SLO and error budgets, the observability plan, the rollout and rollback plan, the incident runbook and the cost review, then hands implementation to peaks-rd and verification to peaks-qa. The person only speaks or picks; the LLM runs every command.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 35. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

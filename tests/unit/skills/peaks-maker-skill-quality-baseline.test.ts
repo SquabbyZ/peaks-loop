@@ -45,7 +45,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '
 const SCRIPT = join(REPO_ROOT, 'skills', 'peaks-maker', 'scripts', 'score.mjs');
 const BASELINE = join(REPO_ROOT, '.peaks', 'lint', 'skill-quality-baseline.json');
 const EXPECTED_RUBRIC_VERSION = '2026-12-03';
-const EXPECTED_SKILL_COUNT = 34;
+const EXPECTED_SKILL_COUNT = 35;
 
 interface CheckOutcome {
   status: number;
