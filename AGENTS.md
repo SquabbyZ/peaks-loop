@@ -17,6 +17,7 @@ This repository uses project-local Peaks standards. Existing repository conventi
 - Read `.peaks/standards/common/database-design.md` before adding or changing schema or migrations.
 - Read `.peaks/standards/common/backend-security.md` before touching network boundaries, auth, or untrusted input.
 - Read `.peaks/standards/typescript/coding-style.md` for language-specific standards when applicable.
+- Read `.peaks/standards/common/plain-language.md` before writing a judgment question or an option label.
 
 ## Peaks workflow automation
 
@@ -35,6 +36,9 @@ Active Peaks-Loop skill presence: at the start of every response, run `peaks ski
 
 **Project-level rule (effective 2026-07-04, no exceptions):**
 - **Human-NL-Choice-Only.** User participation is allowed in only two prototypes: (a) a natural-language multi-choice pick (`AskUserQuestion` etc.), or (b) a free-form natural-language description. No user-facing message, gate, error, AskUserQuestion, SKILL.md, CLI text, or comment may require the user to **type a CLI verb, hand-author JSON / SKILL.md / manifest, hand-fill a form field outside the multi-choice picker, or provide input that the LLM can read from natural language directly**. The user does **not** type `peaks <anything>` — the LLM runs CLI commands on the user's behalf. This rule is binding on every slice (current and future) of peaks-loop. See `.peaks/memory/human-nl-choice-only-tenet.md`. Changes require explicit user re-confirmation; no silent edits.
+
+**Project-level rule (effective 2026-12-08, no exceptions):**
+- **Plain language at every judgment point.** At every human-judgment moment (`AskUserQuestion`, a confirmation gate, a keep/revert choice) the question and every option label use everyday language. An internal term may appear only after a one-line plain explanation in the same prompt; the person never has to learn a term to answer. One new term per choice at most. The canonical term map, the matching rules, the ELI5-derived audience calibration and the exception workflow live at `.peaks/standards/common/plain-language.md`. Enforced by the fourth loop-engineering readiness check in `src/services/standards/plain-language-judgment-check.ts` and the shrink-only ratchet at `.peaks/lint/plain-language-baseline.json`. This extends Human-NL-Choice-Only; it does not replace it.
 
 **Project-level rule (effective 2026-07-04, no exceptions):**
 - **Two-Forms-Only, with desktop as UI accelerator.** The user has no client today; their **every** interaction with peaks-loop collapses to one of two forms: (a) a `AskUserQuestion` pick, or (b) free-form natural-language description. This includes — without exception — downloading a stored skill, importing a bundle, refining a bee, cloning, exporting, retaining/disposing, promoting, retraining, etc. All such actions are LLM-coordinated on the user's behalf; the LLM runs the underlying CLI; the user only ever speaks or picks. When a future desktop client exists, it is a **UI accelerator** that may expose the same actions via buttons, drag-and-drop, file pickers, etc., but the underlying rule does not change: the user never types a CLI verb or hand-authors data, even on the desktop. The desktop's shortcuts are conveniences, not a new verb surface. See `.peaks/memory/two-forms-only-rule.md`. Changes require explicit user re-confirmation; no silent edits.

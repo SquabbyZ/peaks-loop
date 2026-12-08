@@ -1,54 +1,42 @@
 /**
- * Loop Engineering Readiness linter (M6 — peak-spec §7.5 + §8.4).
+ * Loop Engineering readiness linter (M6 — peak-spec §7.5 + §8.4).
  *
- * Pure function: takes the raw markdown text of a peaks-* SKILL.md
- * file and returns either
- *   { ok: true, findings: [] }
- * or
- *   { ok: false, findings: string[] }.
- *
- * The lint asserts three structural properties the spec binds every
- * Loop-Engineering-participating peaks-* skill to. All three see the skill's
- * OWN text: the shared loop-hygiene insert is blanked first.
+ * Pure function over the raw markdown of a peaks-* SKILL.md: it returns
+ * `{ ok, findings }`. It asserts four structural properties every
+ * Loop-Engineering-participating peaks-* skill is bound to. All four read the
+ * skill's OWN text: the shared loop-hygiene insert is blanked first.
  *
  *   1. The skill references the shared guideline file
- *      `.peaks/standards/loop-engineering-guidelines.md` (or its
- *      alias `.peaks/standards/loop-engineering-guidelines.md`).
- *      Reference may appear anywhere in the body — code fence,
- *      plain prose, or list item — as long as the literal token is
- *      present.
- *
+ *      `.peaks/standards/loop-engineering-guidelines.md` (spec §7.5 / §8.4).
  *   2. The skill does NOT introduce a CLI verb that bypasses the
- *      LLM-coordinated model. We flag lines that look like
- *      "Run `peaks <verb>` to …" where `<verb>` is not in the
- *      allowlist of LLM-owned sediment / asset / evolution verbs.
- *      The user types NL; the LLM runs the CLI on the user's behalf
- *      (RL-1 / Human-NL-Choice-Only).
+ *      LLM-coordinated model: a "Run `peaks <verb>` to …" line whose verb sits
+ *      outside the sediment / asset / evolution allowlist (RL-1).
+ *   3. The skill does NOT introduce a JSON / manifest hand-authoring surface
+ *      ("Edit the manifest", "write the JSON", …) addressed to the user (RL-1).
+ *   4. A judgment question or one of its option labels does not carry a bare
+ *      internal term from the canonical term map. That check lives in
+ *      `plain-language-judgment-check.ts`; `.peaks/standards/common/plain-language.md`
+ *      is the rule it implements.
  *
- *   3. The skill does NOT introduce a JSON / manifest
- *      hand-authoring surface. We flag lines containing phrases
- *      like "Edit the manifest", "write the JSON", "fill the JSON
- *      file", etc., when they are not part of an explicit allowlist
- *      (allowlist only references; never an instructional phrase).
+ * ADVISORY RULE 4. Rules 1-3 are hard: any finding makes `ok` false. Rule 4 is
+ * advisory in THIS lint — `ok` stays true when plain-language findings are the
+ * only findings, so existing skill debt never turns `peaks skill lint` red. The
+ * findings are still returned, and the whole-tree ratchet in
+ * `tests/unit/standards/plain-language-judgment.test.ts` is their hard gate.
  *
- * Each finding is a single line of the form:
- *   "<rule>: <offending excerpt>"
- * so a downstream CLI can render it directly without further
- * parsing.
- *
- * The lint intentionally does NOT touch any application-level
- * code; it only parses a SKILL.md text. The peaks CLI command
- * `peaks skill lint --category loop-engineering-readiness
- *   --path <skill-dir>`
- * (registered in src/cli/commands/skill-loop-engineering-readiness.ts)
- * reads the SKILL.md from disk and calls this function.
- *
- * Per RL-1 / Human-NL-Choice-Only and
- * `.peaks/memory/two-forms-only-rule.md`, the user only ever picks
- * via AskUserQuestion or describes in NL; the LLM runs the CLI.
- * This lint is what stops a future peaks-* skill from regressing
- * that rule at the textual layer.
+ * Each finding is one human-readable line, "<rule>: <offending excerpt>", so a
+ * CLI can render it without further parsing. The lint never touches application
+ * code: `peaks skill lint --category loop-engineering-readiness --path <skill-dir>`
+ * (registered in src/cli/commands/skill-loop-engineering-readiness-commands.ts)
+ * reads the SKILL.md and calls this function. Per RL-1 / Human-NL-Choice-Only
+ * and `.peaks/memory/two-forms-only-rule.md`, the user only picks or describes;
+ * the LLM runs the CLI, and this lint stops a skill regressing that in text.
  */
+
+import {
+  checkPlainLanguageAtJudgment,
+  PLAIN_LANGUAGE_FINDING_PREFIX
+} from './plain-language-judgment-check.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -60,8 +48,7 @@ export type LintFinding = string;
 export const HYGIENE_BLOCK_OPEN_MARKER = '<!-- peaks:loop-hygiene';
 export const HYGIENE_BLOCK_CLOSE_MARKER = '<!-- /peaks:loop-hygiene -->';
 
-export type ReadinessLintResult =
-  { ok: true; findings: [] } | { ok: false; findings: LintFinding[] };
+export type ReadinessLintResult = { ok: boolean; findings: LintFinding[] };
 
 /**
  * The shared guideline file that every Loop-Engineering-participating
@@ -224,11 +211,13 @@ export function lintSkillLoopEngineeringReadiness(skillMdText: string): Readines
   checkGuidelineReference(checkedText, findings);
   checkCliVerbBypass(checkedText, findings);
   checkJsonHandAuthoring(checkedText, findings);
+  checkPlainLanguageAtJudgment(checkedText, findings);
 
-  if (findings.length > 0) {
+  const blocking = findings.filter((finding) => !finding.startsWith(PLAIN_LANGUAGE_FINDING_PREFIX));
+  if (blocking.length > 0) {
     return { ok: false, findings };
   }
-  return { ok: true, findings: [] };
+  return { ok: true, findings };
 }
 
 // ---------------------------------------------------------------------------

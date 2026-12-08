@@ -62,7 +62,10 @@ export const ORCHESTRATOR_ROLE_SKILLS: readonly string[] = [
   'peaks-ops',
   // The Learn/Sell domain of the builder loop: user-facing, and it hands the
   // result back to peaks-idea / peaks-prd.
-  'peaks-sell'
+  'peaks-sell',
+  // The explanation surface: the person reaches it by asking what something
+  // means, and nothing dispatches it.
+  'peaks-eli5'
 ];
 
 /** The 1-level sub-roles an orchestrator dispatches. */

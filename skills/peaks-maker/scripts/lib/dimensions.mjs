@@ -23,7 +23,7 @@ import {
   splitFrontmatter,
   stripHygieneBlock
 } from './markdown.mjs';
-import { lintReadiness } from './readiness.mjs';
+import { lintReadiness, PLAIN_LANGUAGE_FINDING_PREFIX } from './readiness.mjs';
 import { deadResourceReferences, missingPeaksNames } from './resources.mjs';
 
 export const RUBRIC_VERSION = '2026-12-03';
@@ -459,6 +459,13 @@ export function scoreSkill({ skillDir, skillsRoot, text }) {
   const deadReferences = deadResourceReferences(scoredText, skillDir);
   const missing = missingPeaksNames(scoredText, skillsRoot);
   const readinessFindings = lintReadiness(text);
+  // Plain-language findings are advisory: they stay visible in
+  // `readinessFindings`, but they may not move a score or a hard finding. The
+  // shared gate would otherwise punish every existing skill for debt this
+  // migration already recorded in `.peaks/lint/plain-language-baseline.json`.
+  const gatingReadiness = readinessFindings.filter(
+    (finding) => !finding.startsWith(PLAIN_LANGUAGE_FINDING_PREFIX)
+  );
   const ctx = {
     text: scoredText,
     lineCount: countLines(removeHygieneBlock(text)),
@@ -474,10 +481,10 @@ export function scoreSkill({ skillDir, skillsRoot, text }) {
     dimensions[key] = result.score;
     findings.push(...result.findings);
   }
-  findings.push(...readinessFindings);
+  findings.push(...gatingReadiness);
   const hardFindings = unique([
     ...deadReferences,
-    ...readinessFindings.filter((finding) => finding.startsWith('cli-verb-bypass:'))
+    ...gatingReadiness.filter((finding) => finding.startsWith('cli-verb-bypass:'))
   ]);
   return {
     dir: skillDir,

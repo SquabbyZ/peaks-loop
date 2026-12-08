@@ -4,7 +4,7 @@ description: |
   Sediment and SkillHub author. Quality scoring is deterministic and runs at the sediment gate. Use when the user describes — in natural language — intent to (a) capture a workflow as a reusable skill, (b) refine or clone an existing bee, (c) export / import a skill bundle, (d) retain a release for the local SkillHub, (e) dispose a previous release, or (f) score a skill's quality / ask why it underperforms (评估 skill / skill 打分 / 这个 skill 怎么改). Intent-based, never keyword-based: "调一下", "改改", "下次复用" all map to the same concrete `peaks skill sediment …` verb. User never types CLI; peaks-maker runs it on the user's behalf.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 33. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -206,10 +206,13 @@ roles, replacing the older "bee sediment gatekeeper" framing
 (spec §7.5 / §10 RL-8):
 
 1. **Loop crystallizer.** Reads a completed run's evidence (brief,
-   trace pointers, evaluator verdicts) and drives the user through a
-   single `AskUserQuestion` choice among
-   `create_new_loop | update_existing_loop | trace_only`. The LLM
-   then invokes `peaks asset crystallize` on the user's behalf. The
+   trace pointers, evaluator verdicts) and asks the person, in one
+   plain choice, what should happen to what this run taught them:
+   "save it as a reusable workflow" (internal value `create_new_loop`),
+   "add it to a workflow you already have" (internal value
+   `update_existing_loop`), or "keep only the record, no workflow"
+   (internal value `trace_only`). The LLM then invokes
+   `peaks asset crystallize` on the user's behalf. The
    crystallization prompt is gated to completed-task evidence only
    (RL-2 — Post-run crystallization).
 2. **Bee creator.** Writes the executable body that runs the loop

@@ -12,7 +12,7 @@
  * Dimensions:
  *   - render: omitted - neither implementation renders anything; the findings
  *     array is the entire output and is asserted in behavior/integration
- *   - behavior: synthetic texts that exercise each of the three rules
+ *   - behavior: synthetic texts that exercise each of the four rules
  *   - integration: every SKILL.md under `skills/`, through the real child process
  *   - a11y: omitted - the finding text is asserted byte-for-byte against the
  *     canonical lint, so human-facing wording has no separate surface
@@ -79,6 +79,18 @@ function runDetector(dirs: string[], texts: string[]): DetectorOutput {
   return JSON.parse(stdout) as DetectorOutput;
 }
 
+/**
+ * The findings that decide `ok`.
+ *
+ * Rule 4 is advisory in the canonical lint: `ok` stays true when plain-language
+ * findings are the only ones, while the findings array still carries them. The
+ * bundled mirror returns the same array, so the verdict comparison below has to
+ * mirror the same exception rather than count every finding.
+ */
+function gatingFindings(findings: string[]): string[] {
+  return findings.filter((finding) => !finding.startsWith('plain-language-at-judgment:'));
+}
+
 /** Every directory under `skills/` that carries a SKILL.md. */
 function skillDirectories(): string[] {
   const found: string[] = [];
@@ -108,6 +120,14 @@ describe('behavior - the two lints read one text the same way', () => {
       'The manifest is written by the CLI; see manifest schema.\n',
       '',
       'See .peaks/standards/loop-engineering-guidelines.md.\n',
+      'Question: which slice should we ship?\n',
+      'Question: which slice (这一小步) should we ship?\n',
+      [
+        '| Option | What it does |',
+        '|---|---|',
+        '| Continue from the current gate | keep it |',
+        ''
+      ].join('\n'),
       [
         'See .peaks/standards/loop-engineering-guidelines.md.',
         '<!-- peaks:loop-hygiene -->',
@@ -121,7 +141,9 @@ describe('behavior - the two lints read one text the same way', () => {
     cases.forEach((text, index) => {
       const canonical = lintSkillLoopEngineeringReadiness(text);
       expect(detected[index], `case ${index}`).toEqual(canonical.findings);
-      expect((detected[index] ?? []).length === 0, `case ${index}`).toBe(canonical.ok);
+      expect(gatingFindings(detected[index] ?? []).length === 0, `case ${index}`).toBe(
+        canonical.ok
+      );
     });
   });
 });
@@ -139,7 +161,7 @@ describe('integration - the repository corpus', () => {
       const text = readFileSync(join(dir, 'SKILL.md'), 'utf8');
       const canonical = lintSkillLoopEngineeringReadiness(text);
       expect(detected[dir], dir).toEqual(canonical.findings);
-      expect((detected[dir] ?? []).length === 0, dir).toBe(canonical.ok);
+      expect(gatingFindings(detected[dir] ?? []).length === 0, dir).toBe(canonical.ok);
     }
   });
 

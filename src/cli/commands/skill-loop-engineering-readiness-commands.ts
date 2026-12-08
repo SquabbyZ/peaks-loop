@@ -17,14 +17,21 @@
  *      gate can short-circuit a future peaks-* skill that fails the
  *      lint.
  *
- * The lint asserts three structural properties:
+ * The lint asserts four properties:
  *   1. the SKILL.md references
  *      `.peaks/standards/loop-engineering-guidelines.md`;
  *   2. the SKILL.md does not introduce a CLI verb the user is meant
  *      to type (only LLM-coordinated verbs from the sediment /
  *      asset / evolution surface are allowed; RL-1);
  *   3. the SKILL.md does not introduce a JSON / manifest
- *      hand-authoring surface (RL-1).
+ *      hand-authoring surface (RL-1);
+ *   4. a judgment question or option label does not carry a bare internal term
+ *      from `.peaks/standards/common/plain-language.md`.
+ *
+ * Rules 1-3 fail the lint. Rule 4 is advisory here: its findings are reported
+ * in `data.findings` and exit code stays 0, because existing skill debt must
+ * not turn this shared command red. The hard gate is the whole-tree ratchet in
+ * `tests/unit/standards/plain-language-judgment.test.ts`.
  *
  * The user never types `peaks skill lint …` — the LLM runs it on
  * the user's behalf. This command is also reachable as
@@ -76,61 +83,73 @@ export function resolveSkillMdPath(rawPath: string): string | null {
   return null;
 }
 
-/**
- * Pure helper: run the readiness lint against the SKILL.md text and
- * return a CLI-shaped envelope. Kept separate from the Commander
- * action so unit + integration tests can drive it without spawning
- * a child process.
- */
-export function runReadinessLint(rawPath: string): {
+/** The CLI envelope every readiness-lint path returns. */
+type ReadinessEnvelope = {
   ok: boolean;
   code: string;
   message: string;
   data: { path: string; category: string; findings: string[] };
   nextActions: string[];
-} {
-  const skillMdPath = resolveSkillMdPath(rawPath);
-  if (!skillMdPath) {
-    return {
-      ok: false,
-      code: 'SKILL_FILE_NOT_FOUND',
-      message: `could not resolve SKILL.md from --path ${rawPath}`,
-      data: { path: rawPath, category: LOOP_ENGINEERING_READINESS_CATEGORY, findings: [] },
-      nextActions: ['Pass a directory containing SKILL.md or a direct path to a SKILL.md file.']
-    };
-  }
-  const text = readFileSync(skillMdPath, 'utf-8');
-  const result: ReadinessLintResult = lintSkillLoopEngineeringReadiness(text);
-  if (result.ok) {
-    return {
-      ok: true,
-      code: 'SKILL_READINESS_OK',
-      message: 'SKILL.md passes the Loop Engineering readiness lint',
-      data: {
-        path: skillMdPath,
-        category: LOOP_ENGINEERING_READINESS_CATEGORY,
-        findings: []
-      },
-      nextActions: [
-        'The skill is allowed to participate in Loop Engineering (crystallization / evolution).'
-      ]
-    };
-  }
+};
+
+/** The `--path` could not be resolved to a SKILL.md. */
+function readinessMissingEnvelope(rawPath: string): ReadinessEnvelope {
+  return {
+    ok: false,
+    code: 'SKILL_FILE_NOT_FOUND',
+    message: `could not resolve SKILL.md from --path ${rawPath}`,
+    data: { path: rawPath, category: LOOP_ENGINEERING_READINESS_CATEGORY, findings: [] },
+    nextActions: ['Pass a directory containing SKILL.md or a direct path to a SKILL.md file.']
+  };
+}
+
+/** Rules 1-3 passed. Advisory rule-4 findings are reported, never blocking. */
+function readinessOkEnvelope(skillMdPath: string, findings: string[]): ReadinessEnvelope {
+  const message =
+    findings.length === 0
+      ? 'SKILL.md passes the Loop Engineering readiness lint'
+      : `SKILL.md passes the Loop Engineering readiness lint (${findings.length} advisory plain-language finding(s) reported, no blocking finding)`;
+  return {
+    ok: true,
+    code: 'SKILL_READINESS_OK',
+    message,
+    data: { path: skillMdPath, category: LOOP_ENGINEERING_READINESS_CATEGORY, findings },
+    nextActions: [
+      'The skill is allowed to participate in Loop Engineering (crystallization / evolution).',
+      'Advisory findings start with "plain-language-at-judgment:"; see .peaks/standards/common/plain-language.md.'
+    ]
+  };
+}
+
+/** A hard rule (1-3) failed, so the skill may not participate. */
+function readinessFailedEnvelope(skillMdPath: string, findings: string[]): ReadinessEnvelope {
   return {
     ok: false,
     code: 'SKILL_READINESS_FAILED',
-    message: `SKILL.md failed the Loop Engineering readiness lint (${result.findings.length} finding(s))`,
-    data: {
-      path: skillMdPath,
-      category: LOOP_ENGINEERING_READINESS_CATEGORY,
-      findings: result.findings
-    },
+    message: `SKILL.md failed the Loop Engineering readiness lint (${findings.length} finding(s))`,
+    data: { path: skillMdPath, category: LOOP_ENGINEERING_READINESS_CATEGORY, findings },
     nextActions: [
       'Address every finding listed in data.findings, then re-run the lint.',
       'See src/services/standards/loop-engineering-readiness-lint.ts for the rule definitions.',
       'See .peaks/standards/loop-engineering-guidelines.md for the red lines the lint enforces.'
     ]
   };
+}
+
+/**
+ * Pure helper: run the readiness lint against the SKILL.md text and
+ * return a CLI-shaped envelope. Kept separate from the Commander
+ * action so unit + integration tests can drive it without spawning
+ * a child process.
+ */
+export function runReadinessLint(rawPath: string): ReadinessEnvelope {
+  const skillMdPath = resolveSkillMdPath(rawPath);
+  if (!skillMdPath) return readinessMissingEnvelope(rawPath);
+  const text = readFileSync(skillMdPath, 'utf-8');
+  const result: ReadinessLintResult = lintSkillLoopEngineeringReadiness(text);
+  return result.ok
+    ? readinessOkEnvelope(skillMdPath, result.findings)
+    : readinessFailedEnvelope(skillMdPath, result.findings);
 }
 
 function printUnknownLintCategory(io: ProgramIO, options: LintOptions): void {
@@ -216,7 +235,7 @@ export function registerSkillLoopEngineeringReadinessCommands(
     skill
       .command('lint')
       .description(
-        `M6: lint a peaks-* SKILL.md against a category. Currently supports --category ${LOOP_ENGINEERING_READINESS_CATEGORY} (spec §7.5 / §8.4 / RL-8).`
+        `M6: lint a peaks-* SKILL.md against a category. Currently supports --category ${LOOP_ENGINEERING_READINESS_CATEGORY} (spec §7.5 / §8.4 / RL-8). Rules 1-3 fail the lint; rule 4 (plain language at judgment points) is advisory and only reported.`
       )
       .option(
         '--category <name>',
@@ -238,7 +257,7 @@ export function registerSkillLoopEngineeringReadinessCommands(
   skill
     .command('ready')
     .description(
-      `M6 alias for \`peaks skill lint --category ${LOOP_ENGINEERING_READINESS_CATEGORY}\`; same flags, same exit codes.`
+      `M6 alias for \`peaks skill lint --category ${LOOP_ENGINEERING_READINESS_CATEGORY}\`; same flags, same exit codes. Rules 1-3 fail; rule 4 (plain language at judgment points) is advisory and only reported.`
     )
     .option(
       '--category <name>',

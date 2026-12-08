@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-03T18:37:32.235Z",
+  "updatedAt": "2026-12-08T06:03:06.385Z",
   "hot": {
     "rule": [
       {
@@ -2412,6 +2412,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-08-07-perf-slice3-revert.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "plain-language-at-judgment-points-the-map-is-the-glossary-the-lint-is-advisory-the-ratchet-is-the-gate",
+        "kind": "lesson",
+        "description": "**A jargon rule needs two things, not one:** a canonical term map (internal term -> plain phrase -> one-sentence expl...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\plain-language-at-judgment-points-the-map-is-the-glossary-the-lint-is-advisory-the-ratchet-is-the-gate.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-08-session-ec008e/txt/handoff.md",
+        "updatedAt": "2026-12-08"
       },
       {
         "name": "pnpm-version-varies-by-directory-so-a-probe-outside-the-repo-measures-a-different-pnpm",

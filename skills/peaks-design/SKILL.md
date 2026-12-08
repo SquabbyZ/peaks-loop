@@ -3,7 +3,7 @@ name: peaks-design
 description: Design orchestrator for the Peaks-Loop skill family. Use when the user asks to establish a design system, audit page consistency, bring a page back to the business style, choose a visual direction for new UI, or turn a prototype (HTML / screenshot / design draft) into an implementation in a code repository (设计治理 / UI 治理 / 设计系统 / 页面风格不一致 / 设计 UI / 还原原型). Coordinates peaks-ui, peaks-rd and peaks-qa on top of the design/ contract while preserving user confirmation gates; never dispatched by peaks-code. Triggers on `/peaks-design`, "设计治理", "UI 治理", "设计系统", "页面风格不一致", "设计评审", "页面很丑", "帮我美化", "设计打分", "设计 UI", "还原原型", "原型转代码", "按设计稿实现".
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 33. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

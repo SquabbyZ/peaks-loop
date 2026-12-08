@@ -45,7 +45,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '
 const SCRIPT = join(REPO_ROOT, 'skills', 'peaks-maker', 'scripts', 'score.mjs');
 const BASELINE = join(REPO_ROOT, '.peaks', 'lint', 'skill-quality-baseline.json');
 const EXPECTED_RUBRIC_VERSION = '2026-12-03';
-const EXPECTED_SKILL_COUNT = 33;
+const EXPECTED_SKILL_COUNT = 34;
 
 interface CheckOutcome {
   status: number;
@@ -73,7 +73,7 @@ function runCheck(): CheckOutcome {
 }
 
 describe('render - the committed baseline shape', () => {
-  it('when the baseline is read, should describe 33 skills under rubric 2026-12-03', () => {
+  it('when the baseline is read, should describe every shipped skill under rubric 2026-12-03', () => {
     // given: the committed skill-quality baseline
     // when: its document is parsed
     // then: its schema version, rubric version, and skill count are the recorded ones

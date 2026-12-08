@@ -1,0 +1,199 @@
+---
+name: peaks-eli5
+description: |
+  Turns any topic, piece of code, concept or error message into plain language for the listener the person names. Use when the person says "ELI5", "explain like I am", "explain this to my manager", "用大白话解释", "讲简单点", or asks what a term means after a workflow used it. It answers with the outcome first, one idea per sentence, no jargon; the person only speaks or picks and the LLM does the rest.
+
+  Triggers: "ELI5 …", "explain like I am …", "explain this to …", "break this down for …", "用大白话解释", "这是什么意思", "讲简单点".
+
+  NOT for: product discovery (use `/peaks-idea`), implementation (use `/peaks-code`), design governance (use `/peaks-design`), a project health check (use `/peaks-doctor`).
+metadata:
+  type: explanation
+  domain: communication
+  visibility: public
+  license: MIT
+  source: https://github.com/DreambigOu/ELI5
+  red_lines: [RL-1]
+---
+
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
+
+## Loop hygiene (every turn — MANDATORY)
+
+**Skill header.** While this skill is active, open every turn with
+`Peaks-Loop Skill: <skill> | Peaks-Loop Role: <role> | Peaks-Loop Gate: <gate> | Peaks-Loop Context: <ratio%> (<zone>) | Next: <one short action>`.
+Every turn, not only the first — it is how the user knows which skill is driving.
+`Role` and `Context` are machine facts: copy them from `peaks skill presence --json`
+(`data.role`, `data.context.ratioPct`, `data.context.action`) — never invent them.
+
+**Anchor the presence before anything else.** On the first turn, run
+`peaks skill presence:set <this skill's name>` — the `name:` value from this SKILL.md's
+frontmatter, for example `peaks-design` or `peaks-race-design`. Without it
+`peaks skill presence --json` returns `active: false`, the every-turn probe below has no
+`context` block, and the auto-compact rule can never fire; that is exactly how a long run
+ends up telling the user to start a new session. Re-run it whenever this skill takes over,
+and never end a turn with presence `active: false` while this skill is driving. The probe
+signals it as `data.anchorRequired: true` and `data.context.action: 'anchor-required'` —
+either one is the trigger. If the
+command itself reports no active session, bind one first (see *No active session* below).
+
+**Context is this skill's own business.** Run `peaks skill presence --json` every turn and
+read its `context` block. When `action` is `auto-fire`, `pre-compact`, or `red-line`,
+run `peaks code auto-compact --project .` **yourself**, then continue. Tell the user the
+ratio in one line if it helps, but never hand them the compaction step: asking the user to
+run `/compact` is the regression the zero-pause contract forbids. This holds in **every
+mode** — standard *and* 24h. The mode moves the threshold, never the obligation.
+**This command is not peaks-code-exclusive — every skill in this family may and must run it.**
+
+**No active session.** If any `peaks` command reports no active session — the envelope says
+`NO_ACTIVE_SESSION`, or stderr says "No active session bound" / "No active session —" — run
+`peaks workspace init --project <repo> --json` **once**, then retry the same command. Do not
+invent a `--session-id`, do not skip the step, and do not ask the user to run it: binding the
+session is this skill's own job, in every skill, exactly like auto-compact.
+
+**Read before you edit.** Read a file before your first `Edit` / `Write` / `MultiEdit` on
+it — the normal way to work here — for every path outside `.peaks/**` (source, tests, docs,
+config); `.peaks/**` writes are exempt.
+
+**Expect one denial per file anyway — and do NOT pre-empt it.** A `PreToolUse` gate (ECC's
+"Fact-Forcing Gate") denies the FIRST edit a session makes to any given path, once, by
+design. Reading does NOT prevent it: the gate keys on the path's first touch, not on whether
+you read it. **Do not recite its four questions before every edit** — it asks when it wants
+them, and reciting unprompted burns a round-trip per file for nothing. Answer only when a
+denial actually arrives.
+
+**When one does arrive:** a denial is not a failure and the tool is not broken — your edit
+was NOT applied. State the facts it asks for (importers, affected API, data schemas if any,
+the user's verbatim instruction), then retry the SAME operation. The retry is allowed. Do not
+switch tools, do not give up, do not retry blindly. One more thing worth knowing: an idle gap
+of ~30 minutes clears the gate's "already passed" list, so a file you cleared earlier can be
+denied again after a long pause. That is the gate resetting, not you regressing.
+
+**The user may have zero basis — never hand them a CLI verb.** Assume the person
+driving this skill has never seen `peaks`, does not know what a slice, a bee or a
+benchmark key is, and does not know a command line exists. Answer with the outcome,
+not the mechanism. The user has exactly two ways to take part: a multi-choice pick
+(`AskUserQuestion`) or their own words. Never require them to type a CLI verb,
+hand-author JSON / SKILL.md / a manifest, fill a field outside the picker, or repeat
+a fact you can read from the repository yourself — the LLM runs the command on their
+behalf. When they describe what they want in plain language, map it internally to
+this system's precise term and teach that term back in one short line, so the
+vocabulary is learned rather than demanded. This is the Human-NL-Choice-Only /
+Two-Forms-Only tenet; a downstream project gets the same treatment, not an exception.
+
+**Close the measurement loop yourself.** When the presence envelope carries
+`data.evolution.afterWindow`, act on it without being asked: `ready` with
+`alreadyMeasured` false means run the measurement it names and then the resulting
+proposal; `alreadyMeasured` true means go straight to the proposal; `ready` false
+means do nothing and never ask the person for help — the probe already names the
+shortfall. Bring the person only the keep/revert choice, and never make them
+remember to re-run a measurement.
+
+**24h mode is one session-wide state, not a skill's own mode.** The probe carries
+`data.session24h` (`state`, `active`, `driver`, `driverSince`) to every skill.
+When it is active and you are the driver, keep working without asking again for
+permission you already have; pause only where the choice is genuinely the
+person's (keep/revert, destructive or outward-facing actions, a visual
+direction). When it is active and another skill is the driver, do not start a
+parallel mode and never rewrite the state: keep helping under that driver, or
+take the handoff — `peaks session 24h-mode claim` with your own skill name and
+`--take-over` — which moves the same state to you and changes nothing else. When
+the work moves to another skill, hand the state over; never reset it.
+<!-- /peaks:loop-hygiene -->
+
+## Concurrency — parallel by default, serial only on a dependency
+
+- **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.
+- **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.
+- **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.
+- **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.
+- **Check the machine before adding a worker.** When the probe reports memory pressure or an active budget guard, lower concurrency instead of queueing more.
+- **Writes fan out only over disjoint files.** Parallel units are read-only unless the task says otherwise.
+
+# peaks-eli5 — explain it plainly
+
+Adapted from <https://github.com/DreambigOu/ELI5> — MIT licence, original author DreambigOu. Its
+structure, audience tables and "no jargon, zero" calibration are that project's. The peaks-loop
+additions are the default listener (the 0-basis adult), the canonical term map and the one-line
+gloss rule. The licence notice stays with this file.
+
+This skill is the explanation surface of `.peaks/standards/common/plain-language.md`, and it
+inherits the red lines in `.peaks/standards/loop-engineering-guidelines.md`.
+
+## When to use it
+
+- The person says "ELI5", "explain like I am …", "用大白话解释", "讲简单点", or asks what a term
+  means after a workflow used it.
+- A judgment prompt cannot be answered because one term in it was never explained.
+- One fact is needed at two levels: an outcome for the person and a mechanism for an engineer.
+
+Not for product discovery, implementation, design governance or a project health check; those
+have their own lanes (`/peaks-idea`, `/peaks-code`, `/peaks-design`, `/peaks-doctor`).
+
+## Step 1 — Fix the listener
+
+The input here is the person's own words plus this skill's default. The default listener is the
+**0-basis adult**: a professional who has never seen this system, follows cause and effect, and
+does not want to be talked down to. Change it only when the person names a different listener.
+
+| Listener | What they get |
+|---|---|
+| 0-basis adult (default) | No jargon, zero. One idea per sentence. A term is defined the first time it appears. |
+| Manager | Outcome, cost, risk, and the decision they must make. No mechanism. |
+| Engineer | Mechanism, trade-offs, edge cases. Proper terms are welcome and shorter. |
+| Child (5-10) | One concrete analogy from toys, animals or games; no abstraction. |
+
+Validation: if the listener is unclear, default to the 0-basis adult and name that choice in one
+line, so the person can correct it before the long answer is written.
+
+## Step 2 — Read the source before explaining
+
+The input is the file, error text or command output the person asked about; the output is one
+explanation written for that listener. Read the source first, always.
+
+- If the source file is missing → say which path was searched, then stop rather than guess.
+- If the source is too long to read whole, fall back to the one section the person asked about,
+  and say that only that section was read.
+- If the source contradicts what the person believes, say so plainly and show the line.
+- Never invent a mechanism the source does not show. An unverified guess is a failure, not a
+  simplification.
+
+**STOP** — do not explain a term you have not read a source for. Say what would be needed instead.
+
+## Step 3 — Shape the explanation
+
+Four parts, in this order:
+
+1. **What it is** — one sentence that names the outcome, not the mechanism.
+2. **An analogy** — something the listener already knows; one sentence, never a second analogy.
+3. **The detail** — only the layers this listener needs; skip the rest on purpose.
+4. **So what** — what this means for the listener's own next step, in one sentence.
+
+Sentence rules: one idea per sentence; use "you" and "your"; prefer a concrete noun to an
+abstraction; define a term the first time it appears, in a parenthetical or the next sentence.
+The output is four short parts, not an essay.
+
+**STOP** — if a second analogy is needed to land the idea, the first one was the wrong choice.
+Rewrite it instead of stacking examples.
+
+## Output shape
+
+Plain prose with the four parts above, nothing else. A worked example:
+
+> A check point (one line of plain words) is a place where the work pauses until you say yes. It
+> is like a door that opens only when you turn the handle — the work waits on you, not on the
+> machine. Concretely: the workflow stops, shows what it found, and offers two or three plain
+> choices. So what: you decide at the door, and nothing moves until you do.
+
+## Hard rules — what this skill must not do
+
+- Never talk down to the listener; a simple explanation is a courtesy, not a verdict on them.
+- Never use a term from the canonical term map without a one-line gloss the first time.
+- Never hand the person a command to type or a file shape to fill; the LLM runs every step.
+- Do not claim a measured result the source does not contain.
+- Do not leave out a caveat that changes what the listener would decide.
+
+## References
+
+- `.peaks/standards/common/plain-language.md` — the term map, the gloss rule and the exception
+  workflow this skill explains.
+- `.peaks/standards/loop-engineering-guidelines.md` — the red lines this skill inherits.

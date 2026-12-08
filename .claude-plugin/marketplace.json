@@ -92,6 +92,11 @@
           "userInvocable": false
         },
         {
+          "name": "peaks-eli5",
+          "path": "./skills/peaks-eli5",
+          "description": "Turns any topic, piece of code, concept or error message into plain language for the listener the person names. Use when the person says \"ELI5\", \"explain like I am\", \"explain this to my manager\", \"用大白话解释\", \"讲简单点\", or asks what a term means after a workflow used it. It answers with the outcome first, one idea per sentence, no jargon; the person only speaks or picks and the LLM does the rest.\n\nTriggers: \"ELI5 …\", \"explain like I am …\", \"explain this to …\", \"break this down for …\", \"用大白话解释\", \"这是什么意思\", \"讲简单点\".\n\nNOT for: product discovery (use `/peaks-idea`), implementation (use `/peaks-code`), design governance (use `/peaks-design`), a project health check (use `/peaks-doctor`)."
+        },
+        {
           "name": "peaks-feishu",
           "path": "./skills/peaks-feishu",
           "description": "Feishu/Lark integration for the Peaks-Loop skill family. Use when the person pastes a Feishu doc, wiki or task link, or asks to read a requirement document or task list from Feishu. Reads through the official lark-cli (optional, read-only in this slice); the person only pastes a link or approves an authorization link — never types a command."

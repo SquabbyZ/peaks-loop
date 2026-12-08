@@ -3,7 +3,7 @@ name: peaks-final-review
 description: Final-review skill for Peaks. Use when a workflow needs to assemble 4-dimension business-review evidence (functional-completeness, problem-resolution, no-new-bugs, existing-functionality-intact) for human acceptance at the end of an autonomous slice. Triggers on "/peaks-final-review", "prepare final review", "4-dim review", or peaks-code end-of-workflow handoff.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 33. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -281,11 +281,11 @@ Full evidence contract per dimension: `references/4-dimensions.md`.
 
 ## Human's role
 
-The human reviews evidence, **judges business outcomes (NOT code)**. The LLM produces structured evidence; the human's job is to:
+The human reviews evidence, **judges business outcomes (NOT code)**. The LLM produces structured evidence. Two internal names appear below, each explained once: `allPass` is the overall answer (true when every check passed, false when at least one did not), and `needsAttention` is the list of items that need a person's decision. The human's job is to:
 
-- confirm that `allPass === true` corresponds to the business outcome they actually want (not just "tests are green", and — for dimension 4 — not just "a diff file exists somewhere on disk");
-- decide what to do with `needsAttention` items — accept the LLM's verdict, override a `pass` to `fail` when the evidence is weak, or send the slice back to RD with a re-prompt;
-- gate the release / archive action based on `allPass` + their own business review, not just on the LLM signal.
+- check that "everything passed" really matches the outcome you want — not just "the tests are green", and not just "a report file exists somewhere";
+- for each item on the attention list, accept it as it stands, change a "passed" to "failed" when the evidence is thin, or send this small piece of work back to be redone with a clearer instruction;
+- decide whether this can be released or archived — using "everything passed" plus your own read of the result, not the machine's line alone.
 
 The LLM does NOT decide whether the work is shipped. The LLM only assembles evidence. The human is the final reviewer of business outcomes; the service is the gate that gives them structured evidence to review.
 

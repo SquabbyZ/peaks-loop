@@ -3,7 +3,7 @@ name: peaks-idea
 description: Product-discovery orchestrator for the Peaks-Loop skill family. Use when the person describes a product need, pastes a requirement document or link, or asks whether a requirement is worth building and how to frame it (产品想法 / 需求分析 / 需求梳理 / PRD 之前想清楚). Detects the product mode (toC / toB / toG), walks the confirmation table and the entity model, and hands an idea brief to peaks-prd. The person only speaks or picks; the LLM runs everything.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 33. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 

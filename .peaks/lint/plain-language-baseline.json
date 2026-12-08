@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08T05:05:59.884Z",
+  "scope": "judgment questions and option labels in every tracked skills/**/SKILL.md",
+  "keyFormat": "file|term|moment|sha256(normalised excerpt)",
+  "scannedFiles": 34,
+  "findings": [
+    {
+      "key": "skills/bee/peaks-prd/SKILL.md|PRD|question|f01e7b8f315c329edaf19b948b1344c53398f3b3d46774b850e8d5305768ebdc",
+      "file": "skills/bee/peaks-prd/SKILL.md",
+      "term": "PRD",
+      "moment": "question",
+      "line": 123,
+      "excerpt": "question: \"PRD source <URL> hit a login wall. How should PRD proceed?\","
+    },
+    {
+      "key": "skills/peaks-resume/SKILL.md|gate|option-label|77fa4414bf3589d844ce24f377d379f4c63299befea809551d63b9ed733aa483",
+      "file": "skills/peaks-resume/SKILL.md",
+      "term": "gate",
+      "moment": "option-label",
+      "line": 163,
+      "excerpt": "| Resume from `<gate>` (Recommended) | Hand off to `peaks-code` with the gate already at the matchin"
+    },
+    {
+      "key": "skills/peaks-resume/SKILL.md|slice|option-label|0cb0f93e8e4ac4cd59ac80b462278b37c59376e94199b104d7eb56071645244d",
+      "file": "skills/peaks-resume/SKILL.md",
+      "term": "slice",
+      "moment": "option-label",
+      "line": 164,
+      "excerpt": "| Start a fresh slice | Treat the current request as a new slice (new `rid`). Existing artifacts are"
+    },
+    {
+      "key": "skills/peaks-resume/SKILL.md|slice|option-label|8b2dd507177409e6657d26f2fc2ac5140a4dabaae8be245aa6fba775c560eeba",
+      "file": "skills/peaks-resume/SKILL.md",
+      "term": "slice",
+      "moment": "option-label",
+      "line": 165,
+      "excerpt": "| Abandon the in-flight slice | Mark the in-flight slice as `deferred` (`peaks request transition <r"
+    },
+    {
+      "key": "skills/peaks-resume/SKILL.md|slice|question|e2ee157e2b70e68e4c469f2a72740cff043e070f5430b3ee905cb84d0d99dace",
+      "file": "skills/peaks-resume/SKILL.md",
+      "term": "slice",
+      "moment": "question",
+      "line": 169,
+      "excerpt": "> \"The slice is mid-implementation (state: `<state>`). The only valid option is to resume the in-fli"
+    },
+    {
+      "key": "skills/peaks-resume/SKILL.md|gate|question|e2ee157e2b70e68e4c469f2a72740cff043e070f5430b3ee905cb84d0d99dace",
+      "file": "skills/peaks-resume/SKILL.md",
+      "term": "gate",
+      "moment": "question",
+      "line": 169,
+      "excerpt": "> \"The slice is mid-implementation (state: `<state>`). The only valid option is to resume the in-fli"
+    },
+    {
+      "key": "skills/peaks-status/SKILL.md|gate|option-label|56564142d7b2814ccb5a98fb7710de02829aec6fafec42629e8e68ba9d06d075",
+      "file": "skills/peaks-status/SKILL.md",
+      "term": "gate",
+      "moment": "option-label",
+      "line": 213,
+      "excerpt": "| Continue from the current gate | Hand off to `peaks-code` with the gate already at the current sta"
+    },
+    {
+      "key": "skills/peaks-status/SKILL.md|slice|option-label|73f353c25c69123fbb898b1c9bdf628273bb66aa2bd8e4d6da6ed80fe090e2cb",
+      "file": "skills/peaks-status/SKILL.md",
+      "term": "slice",
+      "moment": "option-label",
+      "line": 214,
+      "excerpt": "| Open a new slice in this session | Keep the workspace, treat the current request as a new slice (n"
+    },
+    {
+      "key": "skills/peaks-test/SKILL.md|slice|option-label|415aafa147425226f28ae3bfa419d04db5c6eebbc2655e5c6b76145bec4d668e",
+      "file": "skills/peaks-test/SKILL.md",
+      "term": "slice",
+      "moment": "option-label",
+      "line": 160,
+      "excerpt": "| Open a slice to fix the failures | Hand off to `peaks-code` with the failing tests as the slice's "
+    }
+  ]
+}

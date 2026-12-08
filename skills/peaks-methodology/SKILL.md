@@ -3,7 +3,7 @@ name: peaks-methodology
 description: Builder methodology and evaluation orchestrator for the Peaks-Loop skill family. Use when the person asks which methodology or business model fits a stage, how to evaluate product/design/architecture/data/test/ops/business quality, how to define a 90-point bar, or how to stop the LLM from writing a low-quality first pass and refactoring later (方法论 / 业务模型 / 评测 / 90 分 / 设计打分 / Builder 怎么选 / LLM 先写坏再改好). Routes to a seven-discipline map, a method selector, a control-loop evaluation layer and a feedforward quality contract. The person only speaks or picks; the LLM runs the commands.
 ---
 
-<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 33. -->
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 34. -->
 
 ## Loop hygiene (every turn — MANDATORY)
 
@@ -124,11 +124,11 @@ skill (`peaks-code`, `peaks-prd`, `peaks-rd`, `peaks-qa`, `peaks-design`, …).
 
 Ask five questions via `AskUserQuestion` (or let the person describe):
 
-- **Stage:** 0→1, PMF, scale, mature.
+- **Stage:** 0→1（从无到有）, PMF（产品市场匹配）, 规模化, 成熟期.
 - **Market:** B2B, B2C, internal tool.
-- **Risk:** reversible or one-way door.
+- **Risk:** 能改回来，还是一步下去就难回头，也就是 one-way door.
 - **Constraint:** time, team, compliance.
-- **Artifact:** page, API, data model, ops, business model.
+- **Artifact（产物）:** page, API, data model, ops, business model.
 
 Then recommend a stack from `references/method-selector.md`, with the next three
 artifacts and the evidence each needs. Never dump the whole map; name the three
