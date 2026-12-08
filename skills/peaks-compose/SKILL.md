@@ -1,11 +1,11 @@
 ---
 name: peaks-compose
 description: |
-  Read-only, intent-driven cross-lane planner for the Peaks-Loop skill family. Use when a request spans two or more lanes and the person does not know which entry point to open — "把这个想法做成页面，并发一篇发布说明" — or says "帮我组合一下" / "这件事要几个 skill 一起做". It reads only the current conversation, a material the person names and this request's own runtime artifacts; asks at most one plain question while the goal is incomplete; then shows six candidate plans as plain cards and asks the person to pick one. It runs no lane before the pick, adds no CLI verb and never bypasses a lane's own gate.
+  Default front door for the Peaks-Loop skill family, ordered explicit > single-lane > multi-lane > ambiguous > zero-lane. Explicit first: a request that names a shipped skill (including a bee or a peaks-race-* lane) enters that leaf directly; the planner is never entered. Any request that names no skill enters this read-only, intent-driven cross-lane planner first: exactly one lane accepts the whole request — hand it to that leaf unchanged; two or more lanes — show six candidate plans as plain cards and one pick; ambiguous or zero-lane — ask one plain question and write no plan. It runs no lane before the pick, adds no CLI verb and never bypasses a lane's own gate.
 
   Triggers: "帮我组合一下", "这件事要几个 skill 一起做", "先做哪个", "这条路该怎么走", "把这个想法做成页面并发一篇说明".
 
-  NOT for: a request that fits one lane (hand that lane the request unchanged) / code implementation (peaks-code) / design governance (peaks-design) / product discovery (peaks-idea) / content writing (peaks-content) / production operations (peaks-ops).
+  NOT for: a request that names a skill — enter that leaf directly / code implementation (peaks-code) / design governance (peaks-design) / product discovery (peaks-idea) / content writing (peaks-content) / production operations (peaks-ops).
 metadata:
   type: orchestrator
   domain: composition
@@ -115,7 +115,7 @@ where to start. `peaks-compose` reads the request, keeps a small record of what 
 person actually wants, and offers a few complete routes as plain cards. The person
 picks one; each lane then runs under its own existing checks.
 
-It is a **planner**, not an executor. It writes only its own three files under
+It is a **planner**, not an executor. It writes only its own four files under
 `.peaks/_runtime/<sessionId>/sc/` and **never** edits `src/`, `tests/`, `.peaks/memory/`,
 another session's runtime or a lane's artifacts. The full red lines live in
 `.peaks/standards/loop-engineering-guidelines.md`; this skill participates under
@@ -125,7 +125,7 @@ another session's runtime or a lane's artifacts. The full red lines live in
 
 | 角色 | 做什么 | 写什么 |
 |---|---|---|
-| **计划器**（本 skill） | 读请求、记下意图、摆出候选路线、收一次选择 | 只写 `sc/` 下的三个文件 |
+| **计划器**（本 skill） | 读请求、记下意图、摆出候选路线、收一次选择 | 只写 `sc/` 下的四个文件 |
 | **各条跑道**（`/peaks-idea`、`/peaks-design`、`/peaks-code`、`/peaks-content`、`/peaks-ops`） | 各自执行，各自保留原来的检查点和人工确认 | 各自的产物，和今天完全一样 |
 | **人** | 说诉求、在一个多选题里挑一条路 | 从不敲命令、从不手写数据文件 |
 
@@ -139,10 +139,40 @@ another session's runtime or a lane's artifacts. The full red lines live in
 
 以下一律不读，也不写：别的 session 的运行目录、`.peaks/memory/`、`.peaks/standards/`、
 `src/`、`tests/`、任何网址、任何二进制文件、任何目录遍历。计划器不发网络请求、不上传
-任何东西；`lib/` 下的四个模块只做纯计算，测试静态断言它们不引用网络能力。
+任何东西；`lib/` 下的模块只做纯计算，测试静态断言它们不引用网络能力。
 
-意图档案只存来源指针和短引文，从不整份复制材料；三个产物都在 `sc/` 下，随 session
+意图档案只存来源指针和短引文，从不整份复制材料；四个产物都在 `sc/` 下，随 session
 运行目录一起消失，**不**写进 `.peaks/memory/`。
+
+## Step 0 — 先判断入口（默认门面）
+
+每一次请求先做入口判定，不是先读意图。优先级固定，按顺序检查，先命中先赢：
+
+**显式技能（explicit）> 单跑道（single-lane）> 多跑道（multi-lane）> 不明确（ambiguous）> 零跑道（zero-lane）。**
+
+- 请求点名了任何已发布的 skill（`/peaks-code`、`peaks-code`、一个蜜蜂、一个 `peaks-race-*` 快车道）→ `explicit`：直接进那个 leaf，计划器**不进入**、不写任何文件、不产计划。点名优先于一切，即使这件事其实跨了好几条跑道。
+- 直接入口始终包含这五条跑道：`peaks-idea`、`peaks-design`、`peaks-code`、`peaks-content`、`peaks-ops`，以及 `peaks-solo`；点名它们永远不需要经过计划器，没有任何跑道只能从计划器进入。
+- 请求没有点名 skill → 进入本计划器，按 `lib/routing.mjs` 的纯函数 `classifyRoute({ namedSkill, laneHints, readingsAgree })` 分类；`laneHints` 只从做法表的五行里取，计划器从不发明跑道。
+- 分类结果与写什么：
+
+| 分类 | 进入 | 计划器写什么 | 确认 |
+|---|---|---|---|
+| `explicit` | 那个 leaf，直接进 | 什么都不写（计划器没被进入） | leaf 自己的 |
+| `single-lane` | 本计划器 → 那条 leaf，原样交出去 | 只写一个 route 记录 | 计划器不问；leaf 自己的确认点照常 |
+| `multi-lane` | 本计划器 → MVU-1 六候选计划 | route 记录 + 候选集 + 计划 | 一次多选题（MVU-1） |
+| `ambiguous` | 本计划器只问一个问题 | 只写一个带问题的 route 记录 | 那个问题本身 |
+| `zero-lane` | 本计划器只问一个问题 | 只写一个带问题的 route 记录 | 那个问题本身 |
+
+- 任何不确定（一条提示可进可出、第二个交付物、点了一个不是已发布 skill 的名字）一律回退为 `ambiguous`：只问一个问题，不产候选、不产计划。计划器从不猜路线，也不替人挑跑道。
+- `zero-lane` 的问题里用大白话给出“只是查资料”的只读研究兜底，以及一个人能直接挑的跑道选项；问了问题就不跑任何 leaf。
+
+### Route 记录（只有 row 2-5 才写）
+
+`.peaks/_runtime/<sessionId>/sc/route-<rid>.json`，由 `lib/routing.mjs` 的 `validateRouteRecord` 校验。字段：`schemaVersion`、`rid`、`sessionId`、`decidedAt`、`outcome`（`single-lane` / `multi-lane` / `question`）、`laneHints[]`、`requestExcerpt`（人自己的话，最多 200 字）、`laneId`（只 row 2）、`planPath`（只 row 3）、`question` 与 `answer`（row 4/5，`answer` 在人回复前为空）。记录里没有执行字段，也没有结论字段；带任何一个都会被拒绝。这是 MVU-1“三个文件”规则的一次明示修订：计划器现在在 `sc/` 下最多写四个文件（`intent-`、`candidates-`、`plan-`、`route-`），单跑道请求不打开意图档案或计划。row 2 的 route 记录在交接之前写，所以交接失败也仍然可查。
+
+## 交接时的 presence 与 24h
+
+计划器自己是活动路由时，照 loop-hygiene 块锚定并渲染自己的 header。每次交接——row 2 的单跑道，或 row 3 被确认的第一个节点——先把 presence 设成接收方 leaf（`peaks skill presence:set <leaf>`），再把 session 的 24h 状态原样交过去（`peaks session 24h-mode claim --skill <leaf> --take-over`）。计划器从不重置 24h 状态，不开平行模式，也不改写别的 skill 的 driver；状态里的 `state` 不变、`driverSince` 移到 leaf、已经给过的许可不再重复问。
 
 ## Step 1 — 读懂意图，写出意图档案
 
@@ -233,20 +263,20 @@ AskUserQuestion({
 
 执行只发生在一个节点被接受之后，且由那条跑道自己执行；计划器只负责第一棒交接和记录。
 
-## 单条跑道的请求：原样交出去
+## 单条跑道的请求：原样交出去（row 2）
 
-请求只落在一条跑道时，计划器不做计划、不做计划确认，直接把请求交给那条跑道的现有入口，
-产物和检查点与今天完全一致。这一条防止计划器变成所有请求的门面。
+`classifyRoute` 返回 `single-lane` 时：先写一条 `route-<rid>.json`（`outcome: single-lane`、一个 `laneHints` 项、`laneId` 是那条跑道），再设 presence、交 24h，然后把请求和已经读到的上下文交给那条跑道的现有入口，停下——不跑它的步骤，不打开意图档案，不产候选，不产计划，也不复制它的产物。产物和检查点与今天完全一致。这一条防止计划器变成所有请求的门面。
 
-## 只写三个文件（sc/ 下）
+## 只写四个文件（sc/ 下）
 
 | 文件 | 内容 |
 |---|---|
+| `route-<rid>.json` | 路由决定：分类结果、跑道提示、人的原话、问题与回答 |
 | `intent-<rid>.json` | 意图档案：来源、字段行、状态、版本与历史 |
 | `candidates-<rid>.json` | 一份候选集：六个候选、固定顺序、做法表 digest、选择器信息 |
 | `plan-<rid>.json` | 被选中的计划：节点、依赖、状态、确认记录、停下的位置 |
 
-计划器不写第四个文件。想留下可复用的做法时，转交 `/peaks-maker`。
+计划器不写第五个文件。想留下可复用的做法时，转交 `/peaks-maker`。
 
 ## 做法表（references/lane-pool.md）
 
@@ -299,6 +329,7 @@ Fallback：无法判断该走哪条跑道时，回退为“只问一个问题 + 
 - `.peaks/standards/common/plain-language.md` — 判断题与选项标签的大白话规则。
 - `references/lane-pool.md` — 五条跑道的做法表，计划器唯一的跑道来源；每行带一个 `methodCard` 指向该跑道的方法卡。
 - `../peaks-methodology/references/method-cards.md` — 四类方法卡、评测信号映射与自进化回路的唯一来源。
+- `lib/routing.mjs` — 入口分类（`classifyRoute`，顺序 explicit > single-lane > multi-lane > ambiguous > zero-lane）与 route 记录的校验（`validateRouteRecord`）。
 - `lib/intent-profile.mjs` — 意图档案的形状校验、状态推导、追加版本。
 - `lib/lane-pool.mjs` — 做法表的解析、digest、表外跑道的大白话拒绝。
 - `lib/method-cards.mjs` — 方法卡的解析、digest、跑道到卡片的映射、节点注记的校验。

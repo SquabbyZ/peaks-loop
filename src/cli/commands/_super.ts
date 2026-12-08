@@ -10,6 +10,21 @@ export interface SuperRouteData {
 }
 
 type Route = { skill: string; words: string[] };
+
+/**
+ * The unmatched-goal fallback for a routed command.
+ *
+ * `peaks make` now defaults to the default front door, `peaks-compose`: an
+ * unnamed goal enters the planner first, which classifies it and either hands
+ * it to one lane unchanged or opens a plan. Every explicit keyword match in
+ * `ROUTES.make` still wins, so a goal that names code, content, design, a
+ * doctor check or an issue sweep routes exactly as before. `learn`, `check`,
+ * `run`, `share` and `ask` keep their existing behavior.
+ */
+const DEFAULT_SKILL: Readonly<Record<string, string>> = Object.freeze({
+  make: 'peaks-compose'
+});
+
 const ROUTES: Record<string, Route[]> = {
   make: [
     { skill: 'peaks-code', words: ['code', 'implement', 'refactor', 'cli', 'bug', 'feature'] },
@@ -45,7 +60,9 @@ function route(command: string, input: string): SuperRouteData {
   const selected = candidates.find((candidate) =>
     candidate.words.some((word) => normalized.includes(word))
   );
-  const chosen = selected ?? candidates[0];
+  const fallback = DEFAULT_SKILL[command];
+  const chosen =
+    selected ?? (fallback === undefined ? candidates[0] : { skill: fallback, words: [] });
   if (chosen === undefined) {
     return {
       routedSkill: 'peaks-solo',
@@ -61,7 +78,9 @@ function route(command: string, input: string): SuperRouteData {
   const confidence = selected === undefined ? 0.25 : 0.92;
   const rationale =
     selected === undefined
-      ? 'No route keyword matched; default candidate selected for LLM arbitration'
+      ? fallback === undefined
+        ? 'No route keyword matched; default candidate selected for LLM arbitration'
+        : `No route keyword matched; the default front door is ${fallback}, which classifies the goal before any lane runs`
       : `Natural-language ${command} intent matches the ${chosen.skill} route`;
   return {
     routedSkill: chosen.skill,

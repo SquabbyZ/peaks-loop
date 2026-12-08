@@ -76,15 +76,30 @@ describe('super-command routing (rid-009)', () => {
     expect(envelope.data.confidence).toBeGreaterThan(0.5);
   });
 
-  it('reports alternatives array for ambiguous goal with low confidence', async () => {
+  it('when the make goal matches no route, should use the peaks-compose front door', async () => {
+    // given: a goal that matches no explicit make route
+    // when: the super command routes it
+    // then: the default front door is peaks-compose, with the lanes as alternatives
     const result = await runCli(['make', 'xyz123 random gibberish text'], cwd);
     const envelope = parseCliEnvelopeWith(result.stdout, routingWithAlternativesPayload);
     expect(envelope.ok).toBe(true);
-    expect(envelope.data.routedSkill).toBe('peaks-code');
+    expect(envelope.data.routedSkill).toBe('peaks-compose');
     expect(envelope.data.confidence).toBeLessThan(0.7);
     expect(envelope.data.alternatives.length).toBeGreaterThanOrEqual(2);
+    expect(envelope.data.alternatives).toContain('peaks-code');
     expect(envelope.data.alternatives).toContain('peaks-content');
     expect(envelope.data.alternatives).toContain('peaks-doctor');
+  });
+
+  it('when the make goal names code, should keep peaks-code despite the front-door default', async () => {
+    // given: a goal with the explicit code keyword
+    // when: the super command routes it
+    // then: the explicit match wins over the peaks-compose default
+    const result = await runCli(['make', 'implement the parser change'], cwd);
+    const envelope = parseCliEnvelopeWith(result.stdout, routingPayload);
+    expect(envelope.ok).toBe(true);
+    expect(envelope.data.routedSkill).toBe('peaks-code');
+    expect(envelope.data.confidence).toBeGreaterThan(0.5);
   });
 
   it('prints every remaining catalog entry plus the dispatcher hint', async () => {

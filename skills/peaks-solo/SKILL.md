@@ -1,9 +1,9 @@
 ---
 name: peaks-solo
 description: |
-  Dispatcher (分诊员) for the Peaks-Loop skill family. Use when the person describes a task in plain words and has no clear peaks-* skill in mind. peaks-solo routes by the request's meaning and the lane table, cross-checks the live pool with `peaks skill search`, and falls back to self-planned read-only work when no lane fits, then offers to sediment the result. The person only speaks or picks; the LLM runs every command.
+  Dispatcher (分诊员) for the Peaks-Loop skill family, for the two paths the default front door does not own. A request that names a skill goes to that leaf directly; an unnamed request goes to peaks-compose first; peaks-solo is entered for a zero-lane read-only research request, or from the planner's zero-lane question, and offers to sediment a finished result. The person only speaks or picks; the LLM runs every command.
 
-  Triggers: 自然语言描述诉求且无明确 peaks-* skill 选择 / "帮我处理这个" / "我不知道该用哪个" / "随便都行" / "我想做点东西".
+  Triggers: 需要只读研究或查资料且没有专属 peaks-* 跑道 / "帮我查一下这个" / 手头工作跑完想留下经验 / "沉淀一下这次结果".
 
   NOT for: code work with a known lane (use /peaks-code or /peaks-race-code) / product discovery (use /peaks-idea or /peaks-race-idea) / design governance (use /peaks-design or /peaks-race-design) / content workflow (use /peaks-content) / project health check (use /peaks-doctor) / issue sweep (use /peaks-issue-fix-orchestrator) / skill capture or sediment (use /peaks-maker) / SOP authoring (use /peaks-sop).
 metadata:
@@ -147,7 +147,7 @@ LLM 自身启动循环(如 Claude Code 启动新会话、resume 检测、auto-de
 - "随便都行" / "你帮我决定"
 - "我有个事需要处理" / "我想做点东西"
 
-**反向:** 用户已明确指定 `/peaks-code` / `/peaks-content` / `/peaks-doctor` 等具体 skill → 不进 peaks-solo,直接 dispatch 到该 leaf(HC-10 旧入口照常可用)。
+**反向:** 用户点名了任何已安装的 skill → 直接进那个 leaf;用户没点名 skill 的工作请求 → 先经 `peaks-compose`;peaks-solo 只接零跑道研究请求,或从计划器的零跑道问题进来(HC-10 旧入口照常可用)。
 
 ### 2.3 LLM-judge 触发
 
@@ -155,13 +155,7 @@ LLM 自身启动循环(如 Claude Code 启动新会话、resume 检测、auto-de
 
 ### 2.4 入口边界(收窄)
 
-peaks-solo 只在三种情况接管:
-
-- 用户不知道用哪个 skill;
-- 请求跨域,或没有专属 leaf;
-- 用户想连续跑(24h),但没指定跑道。
-
-用户已点名 skill、或请求明显属于单一跑道 → 直接进 leaf,不进 peaks-solo。这条边界防止 dispatcher 变成所有请求的默认门面。
+peaks-solo 只在两种情况接管:零跑道的只读研究请求,以及从计划器零跑道问题进来的请求。用户点名了 skill → 直接进那个 leaf;用户没点名 skill → 先经 `peaks-compose`,由它判定单跑道、多跑道、不明确或零跑道。这条边界防止 dispatcher 变成所有请求的默认门面。
 
 ---
 

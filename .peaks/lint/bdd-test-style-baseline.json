@@ -10,7 +10,7 @@
   },
   "totals": {
     "violatingFiles": 615,
-    "violations": 4796
+    "violations": 4795
   },
   "files": [
     {
@@ -531,7 +531,7 @@
     },
     {
       "path": "tests/integration/super-command-routing.test.ts",
-      "violations": 7,
+      "violations": 6,
       "reason": "description-no-should-when",
       "line": 41
     },

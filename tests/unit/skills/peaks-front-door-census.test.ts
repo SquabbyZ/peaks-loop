@@ -1,0 +1,178 @@
+// tests/unit/skills/peaks-front-door-census.test.ts
+//
+// The census of the default-front-door change, held to the real tree: exactly
+// two skill descriptions move (peaks-compose and peaks-solo), no skill is added
+// or removed, the plugin manifest re-renders from those descriptions, both lint
+// baselines keep their 35-skill population, and the two new routing modules are
+// named by the scan-coverage declaration that ratchets the shipped skill tree.
+//
+// Dimensions:
+//   - integration: the shipped skills tree, the plugin manifest, both baselines
+//     and the scan-coverage declaration
+//   - behavior:    the changed-description set the diff holds to
+//   - render:      the manifest skill count and the recorded descriptions
+//   - a11y:        omitted — no human-facing message is asserted here
+
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { parse as parseYaml } from 'yaml';
+import { describe, expect, it } from 'vitest';
+
+import { declareDimensions } from '../_setup/4dim-template.js';
+
+declareDimensions(
+  'tests/unit/skills/peaks-front-door-census.test.ts',
+  ['integration', 'behavior', 'render'],
+  [{ dim: 'a11y', reason: 'no human-facing message is asserted here' }]
+);
+
+const REPO_ROOT = resolve(__dirname, '..', '..', '..');
+const SKILLS_ROOT = join(REPO_ROOT, 'skills');
+const MANIFEST = join(REPO_ROOT, '.claude-plugin', 'marketplace.json');
+const QUALITY_BASELINE = join(REPO_ROOT, '.peaks', 'lint', 'skill-quality-baseline.json');
+const PLAIN_BASELINE = join(REPO_ROOT, '.peaks', 'lint', 'plain-language-baseline.json');
+const SCAN_COVERAGE = join(REPO_ROOT, '.husky', 'scan-coverage.mjs');
+const ROUTING_MODULES = [
+  join(SKILLS_ROOT, 'peaks-compose', 'lib', 'routing.mjs'),
+  join(SKILLS_ROOT, 'peaks-compose', 'lib', 'routing.d.mts')
+];
+
+/** Every `SKILL.md` under the tree, by its own directory name. */
+function skillNamesOnDisk(): string[] {
+  const names: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === 'SKILL.md') names.push(full.split(/[\\/]/).at(-2) ?? '');
+    }
+  };
+  walk(SKILLS_ROOT);
+  return names.sort();
+}
+
+/** The description a SKILL.md declares. */
+function descriptionOf(file: string): string {
+  const text = readFileSync(file, 'utf8');
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  if (match?.[1] === undefined) throw new Error(`${file} has no frontmatter`);
+  const parsed = parseYaml(match[1]) as { description?: unknown } | null;
+  return String(parsed?.description ?? '');
+}
+
+describe('(integration) the shipped tree keeps its population', () => {
+  it('when the skills tree is walked, should still hold 35 skills', () => {
+    // given: the shipped skills tree
+    // when: every SKILL.md is counted
+    // then: the population is unchanged at 35
+    expect(skillNamesOnDisk()).toHaveLength(35);
+  });
+
+  it('when the two routing modules are looked for, should both ship', () => {
+    // given: the new routing module and its declaration
+    // when: each path is checked
+    // then: both exist under the composer's lib/
+    for (const path of ROUTING_MODULES) expect(existsSync(path)).toBe(true);
+  });
+
+  it('when the plugin manifest is read, should carry 35 skills with the shipped descriptions', () => {
+    // given: the rendered plugin manifest
+    // when: its skill entries and the two moved descriptions are read
+    // then: the count is 35 and each entry matches its SKILL.md
+    const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as {
+      plugins: Array<{ skills: Array<{ name: string; description: string }> }>;
+    };
+    const skills = manifest.plugins[0]?.skills ?? [];
+    expect(skills).toHaveLength(35);
+    for (const name of ['peaks-compose', 'peaks-solo']) {
+      const entry = skills.find((skill) => skill.name === name);
+      expect(entry?.description).toBe(descriptionOf(join(SKILLS_ROOT, name, 'SKILL.md')).trimEnd());
+    }
+  });
+
+  it('when both lint baselines are read, should keep the 35-skill population', () => {
+    // given: the skill-quality and plain-language baselines
+    // when: their populations are counted
+    // then: neither moved and neither gained a front-door finding
+    const quality = JSON.parse(readFileSync(QUALITY_BASELINE, 'utf8')) as {
+      skills: Record<string, unknown>;
+    };
+    const plain = JSON.parse(readFileSync(PLAIN_BASELINE, 'utf8')) as {
+      scannedFiles: number;
+      findings: Array<{ file: string }>;
+    };
+    expect(Object.keys(quality.skills)).toHaveLength(35);
+    expect(plain.scannedFiles).toBe(35);
+    expect(
+      plain.findings.filter((finding) => /peaks-(compose|solo)\/SKILL\.md$/.test(finding.file))
+    ).toEqual([]);
+  });
+
+  it('when the scan-coverage declaration is read, should name the two new modules', async () => {
+    // given: the declared scan-coverage population for skills/
+    // when: the skills row is read
+    // then: it ratchets 20 files and its reason names the routing pair
+    type Entry = { at: string; files?: number; uncovered?: string };
+    const module = (await import(pathToFileURL(SCAN_COVERAGE).href)) as {
+      SCAN_COVERAGE: Entry[];
+    };
+    const row = module.SCAN_COVERAGE.find((entry) => entry.at === 'skills');
+    expect(row?.files).toBe(20);
+    expect(row?.uncovered).toContain('routing');
+  });
+});
+
+describe('(behavior) exactly the two front-door descriptions move', () => {
+  it('when the working tree is diffed against HEAD, should change no other description', () => {
+    // given: the tracked tree and the committed tip
+    // when: the changed SKILL.md files are listed
+    // then: only peaks-compose and peaks-solo appear (zero after the commit)
+    const changed = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', 'skills'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      windowsHide: true
+    })
+      .split(/\r?\n/)
+      .filter((path) => path.endsWith('/SKILL.md'));
+    const names = changed.map((path) => path.split('/').at(-2) ?? '');
+    expect(names.every((name) => name === 'peaks-compose' || name === 'peaks-solo')).toBe(true);
+    if (names.length > 0) {
+      expect([...new Set(names)].sort()).toEqual(['peaks-compose', 'peaks-solo']);
+    }
+  });
+});
+
+describe('(render) the two moved descriptions carry the front-door claim', () => {
+  it('when the composer description is read, should open with the default-entry claim', () => {
+    // given: the peaks-compose description
+    // when: its first sentence is read
+    // then: it is the default front door and the named-skill exclusion
+    const description = descriptionOf(join(SKILLS_ROOT, 'peaks-compose', 'SKILL.md'));
+    expect(description.startsWith('Default front door')).toBe(true);
+    expect(description).toContain('request that names a skill');
+    expect(description).not.toContain('request that fits one lane');
+  });
+
+  it('when the dispatcher description is read, should claim only the no-lane and sediment paths', () => {
+    // given: the peaks-solo description
+    // when: its claim is read
+    // then: unnamed work belongs to peaks-compose and the five leaves stay named
+    const description = descriptionOf(join(SKILLS_ROOT, 'peaks-solo', 'SKILL.md'));
+    expect(description).toContain('Dispatcher');
+    expect(description).toContain('NOT for');
+    expect(description).toContain('peaks-compose');
+    expect(description).toContain('zero-lane');
+    for (const leaf of [
+      '/peaks-code',
+      '/peaks-content',
+      '/peaks-doctor',
+      '/peaks-issue-fix-orchestrator',
+      '/peaks-sop'
+    ]) {
+      expect(description).toContain(leaf);
+    }
+  });
+});
