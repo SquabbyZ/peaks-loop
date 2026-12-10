@@ -20,34 +20,31 @@ const HTML_SIZE_CAP_BYTES = 5 * 1024 * 1024;
 const HTML_EXTENSIONS: ReadonlySet<string> = new Set(['.html', '.htm']);
 const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
-/** `null` when the path is not a readable file; a negative size when it is not a file. */
-function fileSize(absolutePath: string): number | null {
+type FileSizeResult = { ok: true; size: number } | { ok: false; reason: 'unreadable' | 'not-file' };
+
+function fileSize(absolutePath: string): FileSizeResult {
   try {
     const stats = statSync(absolutePath);
-    return stats.isFile() ? stats.size : -1;
+    return stats.isFile() ? { ok: true, size: stats.size } : { ok: false, reason: 'not-file' };
   } catch {
-    return null;
+    return { ok: false, reason: 'unreadable' };
   }
 }
 
 function readHtml(value: string, absolutePath: string): PrototypeSource {
-  const size = fileSize(absolutePath);
-  if (size === null) {
+  const measured = fileSize(absolutePath);
+  if (!measured.ok) {
     return prototypeFailure(
       PROTOTYPE_SOURCE_CODES.pathUnsafe,
-      `the prototype file could not be read: ${value}`
+      measured.reason === 'not-file'
+        ? `the prototype is not a file: ${value}`
+        : `the prototype file could not be read: ${value}`
     );
   }
-  if (size < 0) {
-    return prototypeFailure(
-      PROTOTYPE_SOURCE_CODES.pathUnsafe,
-      `the prototype is not a file: ${value}`
-    );
-  }
-  if (size > HTML_SIZE_CAP_BYTES) {
+  if (measured.size > HTML_SIZE_CAP_BYTES) {
     return prototypeFailure(
       PROTOTYPE_SOURCE_CODES.tooLarge,
-      `${value} is ${String(size)} bytes; the HTML cap is ${String(HTML_SIZE_CAP_BYTES)}.`
+      `${value} is ${String(measured.size)} bytes; the HTML cap is ${String(HTML_SIZE_CAP_BYTES)}.`
     );
   }
   try {

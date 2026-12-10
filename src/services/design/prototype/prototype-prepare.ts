@@ -31,12 +31,14 @@ export type PrepareResult = { ok: true; prepared: Prepared } | RunFailure;
 
 type StorageStateResult = { ok: true; path: string | undefined } | RunFailure;
 
-function fileSize(absolutePath: string): number | null {
+type FileSizeResult = { ok: true; size: number } | { ok: false; reason: 'unreadable' | 'not-file' };
+
+function fileSize(absolutePath: string): FileSizeResult {
   try {
     const stats = statSync(absolutePath);
-    return stats.isFile() ? stats.size : null;
+    return stats.isFile() ? { ok: true, size: stats.size } : { ok: false, reason: 'not-file' };
   } catch {
-    return null;
+    return { ok: false, reason: 'unreadable' };
   }
 }
 
@@ -54,8 +56,8 @@ function resolveStorageState(projectRoot: string, raw: string | undefined): Stor
       '--storage-state must name a file inside the project'
     );
   }
-  const size = fileSize(absolute);
-  if (size === null || size > STORAGE_STATE_CAP_BYTES) {
+  const measured = fileSize(absolute);
+  if (!measured.ok || measured.size > STORAGE_STATE_CAP_BYTES) {
     return runFailure(
       RUN_CODES.storageStateInvalid,
       'the storage state must be a readable file under the 2 MiB cap'
