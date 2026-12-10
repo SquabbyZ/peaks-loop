@@ -24,7 +24,7 @@ function unbracket(hostname: string): string {
 }
 
 /** True for loopback-only-adjacent hosts: `.local`, unique-local, link-local. */
-function isPrivateHost(hostname: string): boolean {
+export function isPrivateHost(hostname: string): boolean {
   const host = unbracket(hostname).toLowerCase();
   if (host === '::' || host.endsWith('.local')) return true;
   // Any other IPv6 literal is untrusted: WHATWG canonicalizes an IPv4-mapped

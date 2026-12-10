@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "od-design-system-project/v1",
+  "id": "minimal",
+  "name": "Minimal",
+  "category": "Productivity & SaaS",
+  "description": "A synthesized fixture for the OpenDesign inspector tests. Not copied from any upstream package.",
+  "source": { "type": "synthetic", "origin": "tests/fixtures/design/open-design/minimal" },
+  "files": { "design": "DESIGN.md", "tokens": "tokens.css" }
+}

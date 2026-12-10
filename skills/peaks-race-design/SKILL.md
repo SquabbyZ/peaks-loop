@@ -291,6 +291,26 @@ budget, never "100% identical"; the reference names which differences are engine
 not to chase. A prototype spanning several routes or introducing shared components is not a
 fast-lane task — hand it to `peaks-design`.
 
+## OpenDesign handoff (fast lane)
+
+When the person gives a prototype link (or a local HTML/PNG) and the local front end is running,
+this lane can do the handoff for one page without dispatching a sub-agent:
+
+- **Public link:** do not fetch it; open it at 390x844, 834x1112 and 1280x800, save the PNGs,
+  and pass them as local files. **LAN/local:** pass the URL directly with the exact
+  `--allow-private-host`; metadata/link-local addresses are always refused.
+- The LLM runs `peaks design prototype capture` with `--prototype` and `--implementation`;
+  read the snapshot, the mismatch % and the hotspots. A login wall without a storage state is
+  blocked, never a page to score.
+- If an OpenDesign package is given, the LLM runs `peaks design system inspect` and uses its
+  tokens for this page. Do not overwrite the contract from this lane; hand a contract change to
+  `peaks-design`.
+- Implement in this window, re-capture after each round, then run `peaks design critique` with
+  the prototype screenshot. `peaks design check --gate` still applies if the repo adopted a
+  contract.
+- Multi-route, shared components, or a durable audit trail: hand to `peaks-design`.
+- Full commands, snapshot layout and refusal codes: `../peaks-design/references/open-design-handoff.md`.
+
 ## Per-route parallel read-only audit
 
 When the check spans two or more routes (the page plus a redirect target, or a shared shell

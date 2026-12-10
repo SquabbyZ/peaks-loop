@@ -8,10 +8,16 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 
 import { settlePage, type LayoutReadiness } from './layout-readiness.js';
+import type { PlaywrightBrowser, Viewport } from './playwright-types.js';
 
 export { LAYOUT_READY_SCRIPT } from './layout-readiness.js';
-
-export type Viewport = { width: number; height: number };
+export type {
+  PlaywrightBrowser,
+  PlaywrightContext,
+  PlaywrightPage,
+  PlaywrightRoute,
+  Viewport
+} from './playwright-types.js';
 
 export type PaddingSides = { top: number; right: number; bottom: number; left: number };
 
@@ -69,18 +75,6 @@ export type LayoutPageCapture = { geometry: LayoutGeometry; html: string };
 
 export type LayoutPageResult =
   { ok: true; page: LayoutPageCapture } | { ok: false; reason: string };
-
-type PlaywrightPage = {
-  goto(url: string): Promise<unknown>;
-  evaluate<T>(expression: string): Promise<T>;
-  screenshot?(options: { path: string; type: 'png' }): Promise<unknown>;
-  close(): Promise<void>;
-};
-
-export type PlaywrightBrowser = {
-  newPage(options: { viewport: Viewport; deviceScaleFactor?: number }): Promise<PlaywrightPage>;
-  close(): Promise<void>;
-};
 
 type PlaywrightModule = {
   chromium: { launch(): Promise<PlaywrightBrowser> };

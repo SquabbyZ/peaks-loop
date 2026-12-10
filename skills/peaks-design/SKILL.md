@@ -273,6 +273,32 @@ direction / prototype workflow, never a boundary refusal.
   method and `references/directions.md` for the direction cards. This skill owns the direction
   decision and the fidelity acceptance; it never edits `src/**` itself.
 
+## OpenDesign prototype handoff (link + local app)
+
+When the person pastes a prototype link (an OpenDesign share page, a LAN preview, a local
+HTML/PNG) and says the local front end is running, take the handoff path instead of a manual
+screenshot review.
+
+- **Public link:** do not fetch it in this phase. Open it at 390x844, 834x1112 and 1280x800,
+  save the three PNGs, and pass them as local files. **LAN/local:** pass the URL directly; a LAN
+  host needs its exact `--allow-private-host`, and metadata/link-local addresses are always
+  refused.
+- **First action** is `peaks design prototype capture` (the LLM runs it). It writes a runtime
+  snapshot, per-viewport screenshots, implementation screenshots and a first-screen pixel diff.
+  A blocked capture is never a pass; read the refusal code back in plain language.
+- **Login:** obtain an optional Playwright storage state through a headed browser login the
+  person performs; keep it runtime-only and never log or commit it. No state + a login wall is
+  blocked.
+- **Design system:** if the person has an OpenDesign package folder, the LLM runs
+  `peaks design system inspect` on it; propose the token/contract change, show the diff, and
+  write it only after the person confirms (`.bak` first). The package is read-only; never vendor
+  it, and never copy its `DESIGN.md` wholesale into the contract.
+- **Implementation** stays delegated: `peaks-rd` for `src/**` and `peaks-ui` for the visual
+  artifact. Re-capture after each section and read the mismatch % + hotspots back to the person.
+- `peaks design check --gate` remains the only gate. Capture, diff and critique are advisory.
+- Full commands, snapshot layout, refusal codes and the token-mapping rules live in
+  `references/open-design-handoff.md`.
+
 ## Per-route parallel read-only audit
 
 The audit and the fidelity check are reads, so they may fan out; the page write never does.
