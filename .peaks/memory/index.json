@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T17:46:22.597Z",
+  "updatedAt": "2026-12-10T22:21:45.568Z",
   "hot": {
     "rule": [
       {
@@ -4088,6 +4088,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\npm-view-reads-a-local-cache.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "opendesign-catalog-and-fetch-picker-shipped",
+        "kind": "project",
+        "description": "and  shipped with local-first scanning and a fixed-repository GitHub fallback.",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\opendesign-catalog-and-fetch-picker-shipped.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-10-session-b23b7e/txt/handoff-rid-od-catalog.md",
+        "updatedAt": "2026-12-10"
       },
       {
         "name": "opendesign-prototype-handoff-phase-1-shipped",
