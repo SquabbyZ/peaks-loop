@@ -18,6 +18,7 @@ import { registerDesignCommands } from './design-commands.js';
 import { registerDesignFidelityCommand } from './design-fidelity-command.js';
 import { registerDesignPrototypeCommand } from './design-prototype-command.js';
 import { registerDesignSystemCommand } from './design-system-command.js';
+import { registerDesignTemplateCommand } from './design-template-command.js';
 import { registerEvaluationCommand } from './evaluate-command.js';
 import { registerCodeReviewCommands } from './code-review-commands.js';
 import { registerCommentsCommands } from './comments-commands.js';
@@ -216,6 +217,9 @@ const REGISTRATIONS: readonly Registration[] = [
   // Registered after the prototype command: it attaches `design system inspect`
   // to the same existing `design` parent.
   ['design-system-command', registerDesignSystemCommand],
+  // Registered right after the system command: it attaches `design template
+  // catalog|fetch` to the same existing `design` parent.
+  ['design-template-command', registerDesignTemplateCommand],
   ['evaluate-command', registerEvaluationCommand],
   ['best-practice-scan-command', registerBestPracticeScanCommand],
   ['mut-commands', registerMutCommands],

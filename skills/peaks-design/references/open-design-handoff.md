@@ -51,6 +51,28 @@ or hand-authors JSON.
 8. **Delivery still belongs to the gate.** `peaks design check --gate` is the only design gate.
    Capture, diff and critique are advisory evidence; a `blocked` capture is not a pass.
 
+## Catalog and picker (optional)
+
+When the person has not named a system or a template, run the catalog; never ask for a slug, an
+id or a filesystem path.
+
+- `peaks design system catalog --dir <local> [--source local|github|auto]` — scan the local
+  `design-systems/*/manifest.json` first; when it is absent or empty, list the official
+  `nexu-io/open-design` repository via the GitHub API. Each entry carries
+  `id/name/category/description/path/source`.
+- `peaks design system fetch --slug <slug> [--dir <local>]` — local-first; when absent, fetch
+  `manifest.json`, `DESIGN.md` and `tokens.css` from the fixed official repo into the runtime;
+  validate the manifest; record sha256/source/license.
+- `peaks design template catalog` / `fetch --slug` — the same local-first/GitHub-fallback path; a
+  default template fetch takes `SKILL.md` and `references/`; assets are opt-in (`--with-assets`)
+  and capped.
+- Show 3–5 candidates in everyday language (name, category, one line, why it suits the page); the
+  person picks; "你帮我选" gets one recommendation with a reason, then a confirmation.
+- The GitHub directory listing uses the unauthenticated API (about 60 requests/hour). A rate limit
+  is `blocked` with a next action (provide a local clone/dir, or fetch a known slug); never a
+  fabricated catalog. A raw `fetch --slug` is not subject to that listing limit.
+- Runtime cache only; no repository writes; the package/template is read-only.
+
 ## Snapshot layout
 
 ```

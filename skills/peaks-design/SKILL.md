@@ -299,6 +299,23 @@ screenshot review.
 - Full commands, snapshot layout, refusal codes and the token-mapping rules live in
   `references/open-design-handoff.md`.
 
+## OpenDesign catalog (optional picker)
+
+When the person wants an OpenDesign look but has not named a system or a template, run the
+catalog first; never ask for a slug, an id or a filesystem path.
+
+- **Local first:** scan the local `design-systems/` (or the folder the person points at); when it
+  is absent or empty, fall back to the official `nexu-io/open-design` repository.
+- **Show 3–5 candidates in everyday language:** name, category, one-line description, and why it
+  suits this page. The person picks; "你帮我选" gets one recommendation with a reason, then a
+  confirmation.
+- **After the pick:** fetch the package into the runtime, inspect it, propose the token/contract
+  change, show the diff, and write only after the person confirms (`.bak` first).
+- **Templates:** the same catalog/fetch path; a template is direction/prototype reference, not a
+  design system.
+- **Never block:** an empty or rate-limited catalog offers a local folder or the existing default;
+  the screenshot/HTML path keeps working. The whole OpenDesign surface stays optional.
+
 ## Per-route parallel read-only audit
 
 The audit and the fidelity check are reads, so they may fan out; the page write never does.

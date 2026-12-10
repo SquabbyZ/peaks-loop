@@ -311,6 +311,16 @@ this lane can do the handoff for one page without dispatching a sub-agent:
 - Multi-route, shared components, or a durable audit trail: hand to `peaks-design`.
 - Full commands, snapshot layout and refusal codes: `../peaks-design/references/open-design-handoff.md`.
 
+## OpenDesign catalog (fast-lane picker)
+
+When the person has not named a system or a template, run the catalog first; never ask for a
+slug, an id or a path. Scan the local `design-systems/` first, fall back to the official repo; show
+3–5 candidates in everyday language (name, category, one line, why it suits this page); the person
+picks, and "你帮我选" gets one recommendation with a reason. After the pick, fetch into the runtime,
+inspect, and use the tokens for this page. Templates work the same way and are reference material.
+An empty or rate-limited catalog offers a local folder or the default; the whole surface is
+optional and never blocks the existing path.
+
 ## Per-route parallel read-only audit
 
 When the check spans two or more routes (the page plus a redirect target, or a shared shell
