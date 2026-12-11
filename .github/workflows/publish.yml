@@ -77,6 +77,11 @@ on:
         type: string
         required: false
         default: ''
+      retry_partial:
+        description: 'Recovery: publish only the packages missing from the registry. Runs in THIS workflow file so npm trusted publishing stays valid; skips the strict preflight and exact-tag gates.'
+        type: boolean
+        required: false
+        default: false
 
 # Default to least privilege. `id-token: write` is REQUIRED for npm OIDC;
 # removing it will fail the publish step with "Cannot get JWT".
@@ -92,6 +97,10 @@ concurrency:
 jobs:
   publish:
     name: trusted-publish (release-pack + OIDC)
+    # A manual retry_partial dispatch runs the `publish-retry` job below
+    # instead of this one: this job's strict preflight refuses a version that
+    # a previous attempt already published, which is exactly the recovery case.
+    if: github.event_name != 'workflow_dispatch' || inputs.retry_partial != true
     runs-on: ubuntu-latest
     # 2026-10-30: raised from 30. The job's cost is NOT one step:
     #   install (cold pnpm store + `npm install -g npm@latest`) → build
@@ -556,3 +565,49 @@ jobs:
         # actually configured for. The publish.yml permission block
         # above already grants id-token: write, so the OIDC JWT will
         # be minted automatically; NODE_AUTH_TOKEN must remain unset.
+
+  # Recovery job for a partially published release. It lives in THIS file on
+  # purpose: npm Trusted Publishing matches the workflow FILE (publish.yml),
+  # not the job name, so a separate workflow file would be rejected with a
+  # 404 on the registry PUT. `release-pack.mjs` skips every version already on
+  # the registry and publishes the rest in the same dependency-safe order.
+  publish-retry:
+    name: trusted-publish retry (partial release)
+    if: github.event_name == 'workflow_dispatch' && inputs.retry_partial
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm (corepack, Node 24 self-installer workaround)
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.11.0 --activate
+          pnpm --version
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Upgrade npm to 11+ (required for OIDC Trusted Publishing)
+        run: npm install -g npm@latest
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: pnpm -r --filter "./packages/*" run build
+
+      - name: Build root
+        run: pnpm run build
+
+      - name: Publish the remaining packages
+        # No NODE_AUTH_TOKEN: npm CLI 11 + Trusted Publishing must see the
+        # OIDC JWT, and this step runs under publish.yml's id-token: write.
+        run: node ./scripts/release-pack.mjs
