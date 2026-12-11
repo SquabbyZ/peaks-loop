@@ -2,7 +2,7 @@
 
 > Auto-generated project memory. Peaks reads this at the start of each session to understand
 > the project's history, tech stack, conventions, and past decisions.
-> Last updated: 2026-11-15T17:19:27.967Z
+> Last updated: 2026-12-04T04:48:15.254Z
 
 ## Project: peaks-loop
 
@@ -45,24 +45,24 @@
 
 <!-- peaks-managed:session-history-start -->
 
-## Timeline (30 sessions, showing last 15)
+## Timeline (57 sessions, showing last 15)
 
 | Date | Directory | Title | What |
 |------|-----------|-------|------|
-| 2026-11-15 | `2026-11-15-session-de77f6` | Untitled | Consumer projects install peaks-loop and run `peaks workspace init` on |
-| 2026-11-05 | `2026-11-05-session-af31e4` | S1 抽 workspace-runtime 共享包 | requestId: "2026-11-05-workspace-runtime-extract" |
-| 2026-11-03 | `2026-11-03-session-70b238` | peaks-harness: pi 融合方向 PRD 与切片拆分 | 本工件的交付物是 **peaks-harness 方向的实现契约与切片分解**，不是实现。按 D3，本次不写任何 `src/**`、`pac |
-| 2026-10-28 | `2026-10-28-session-2ffed0` | Untitled | peaks-prd |
-| 2026-10-26 | `2026-10-26-session-fb8cc6` | Untitled | > **日期**：2026-10-28 |
-| 2026-10-25 | `2026-10-25-session-267981a1` | Untitled | **「单测时长会超长」不是将来可能发生的风险，而是已经发生、且可预测的线性增长。** |
-| 2026-10-23 | `2026-10-23-session-5e40e0` | Untitled | (body) instead of `CLAUDE.md` (pointer) |
-| 2026-10-23 | `2026-10-23-session-2bd220` | Untitled | - |
-| 2026-10-23 | `2026-10-23-session-d8c6a8` | Untitled | - |
-| 2026-10-22 | `2026-10-22-session-b0e6e2` | Untitled | N/A — no perf surface. The slice adds a GATE, not a hot path: nothing  |
-| 2026-10-20 | `2026-10-20-session-f7f45b` | 刷新codegraph索引并总览项目功能 | N/A — no perf surface. Pure verbatim module extraction, no behavior ch |
-| 2026-10-20 | `2026-10-20-session-c620de` | 修 macOS CI 探针超时 | | 检查 | 命令 | 结果 | |
-| 2026-10-20 | `2026-10-20-session-a545d0` | 生产依赖升版与适配 | peaks-code |
-| 2026-10-19 | `2026-10-19-session-94b084` | Step 0.8 gate remedy exemption | peaks-code |
-| 2026-10-18 | `2026-10-18-session-dedff6` | 硬化 backCompatUntil 过期窗口 | Started 2026-10-19 after the user asked for 24h mode and full backlog  |
+| 2026-12-02 | `2026-12-02-session-d39beb` | 自进化差距报告与最小闭环 | peaks-mut |
+| 2026-11-29 | `2026-11-29-session-5c8e65` | Untitled | peaks-code |
+| 2026-11-27 | `2026-11-28-session-8bdf67` | Untitled | 你是 peaks-rd。修 **B1：CI 上 `scan api-surface` 退出码 1**。项目根 D:\projects\pea |
+| 2026-11-26 | `2026-11-27-session-791264` | Untitled | schemaVersion: 1 |
+| 2026-11-23 | `2026-11-23-session-320f58` | Untitled | schemaVersion: 5 |
+| 2026-11-22 | `2026-11-22-session-c3fd41` | Untitled | - |
+| 2026-11-22 | `2026-11-22-session-dbd9aa` | Untitled | - |
+| 2026-11-20 | `2026-11-20-session-440937` | Untitled | - |
+| 2026-11-20 | `2026-11-20-session-cd1418` | Untitled | - |
+| 2026-11-20 | `2026-11-20-session-1f7459` | Untitled | - |
+| 2026-11-20 | `2026-11-20-session-fdf422` | Untitled | - |
+| 2026-11-20 | `2026-11-20-session-7e11eb` | Untitled | - |
+| 2026-11-20 | `2026-11-20-session-94c59f` | Untitled | N/A — no perf surface |
+| 2026-11-20 | `2026-11-20-session-44ec73` | Untitled | - |
+| 2026-11-20 | `2026-11-20-session-ef6240` | Untitled | - |
 
 <!-- peaks-managed:session-history-end -->
