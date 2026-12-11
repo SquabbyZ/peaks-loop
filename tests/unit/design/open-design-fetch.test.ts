@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
+import { normalizePath, stableRealPath } from '../../../src/shared/path-utils.js';
 import {
   fetchOpenDesign,
   type FetchResult
@@ -129,7 +130,7 @@ describe('Scenario: behavior — local first', () => {
       })
     );
     expect(result.source).toBe('local');
-    expect(result.packageDir).toBe(dir.replace(/\\/g, '/'));
+    expect(result.packageDir).toBe(normalizePath(stableRealPath(dir)));
     expect(result.provenance.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(result.name).toBe('Alpha');
     expect(calls).toEqual([]);
