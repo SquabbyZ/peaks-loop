@@ -9,8 +9,8 @@
     "pattern": "*.test.ts"
   },
   "totals": {
-    "violatingFiles": 615,
-    "violations": 4795
+    "violatingFiles": 614,
+    "violations": 4789
   },
   "files": [
     {
@@ -3564,12 +3564,6 @@
       "violations": 13,
       "reason": "description-no-should-when",
       "line": 137
-    },
-    {
-      "path": "tests/unit/standards/fast-lane-norm-single-source.test.ts",
-      "violations": 6,
-      "reason": "description-no-should-when",
-      "line": 52
     },
     {
       "path": "tests/unit/standards/file-size-cap.test.ts",

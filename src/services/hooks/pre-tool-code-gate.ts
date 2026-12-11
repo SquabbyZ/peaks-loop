@@ -143,12 +143,17 @@ function hardBlockedFamilyOf(reading: string): string | null {
  * The verdict for a file that one reading of the path placed in a
  * hard-blocked family.
  *
- * A driver that is not the fast lane falls through to the same deny a
- * two-argument call produces, so an unresolvable identity can never become a
- * silent pass.
+ * Two things open the family: the fast-lane driver, and an open dispatch
+ * window. Everything else falls through to the same deny a two-argument call
+ * produces, so an unresolvable identity can never become a silent pass.
  */
-function denyVerdict(family: string, requestedPath: string, driver: string | null): GateVerdict {
-  if (driver === FAST_LANE_DRIVER) {
+function denyVerdict(
+  family: string,
+  requestedPath: string,
+  driver: string | null,
+  dispatchWindowOpen: boolean
+): GateVerdict {
+  if (driver === FAST_LANE_DRIVER || dispatchWindowOpen) {
     return { action: 'allow' };
   }
   const reason = `${family} (orchestrator's hard-blocked path family)`;
@@ -183,6 +188,15 @@ function denyVerdict(family: string, requestedPath: string, driver: string | nul
  * file a call writes is the one that directory names. It does not move the
  * families - those stay relative to the project root - it only says which
  * file the payload points at.
+ *
+ * `dispatchWindowOpen` says whether an implementer dispatch (rd / qa / ui) is
+ * active for the canonical session. It is computed by the command layer and
+ * carried in the `roots` context argument; this module reads no filesystem.
+ * `true` opens the hard-blocked families for every driver, because the
+ * dispatched sub-agent inherits the orchestrator's caller id. That is a
+ * deliberate weakening: while the window is open the ORCHESTRATOR can also
+ * edit, and the window is a discipline boundary, not a security boundary.
+ * Absent or `false` keeps the previous verdict exactly.
  *
  * THE VERDICT IS THE STRICTEST OF THE TWO READINGS. The path is read
  * LEXICALLY - how it is written - and, when that reading has not already
@@ -223,6 +237,9 @@ export function decideGateAction(
     return { action: 'allow' };
   }
 
+  const dispatchWindowOpen =
+    typeof roots === 'object' && roots !== null && roots.dispatchWindowOpen === true;
+
   // The verdict is about the FILE, not about the spelling of the path that
   // names it, so the path is reduced to the project-relative form the
   // families are written in before anything is matched. The verdict still
@@ -234,7 +251,7 @@ export function decideGateAction(
   // for every driver — and then the hard-blocked families.
   const denyMatch = hardBlockedFamilyOf(filePath);
   if (denyMatch !== null) {
-    return denyVerdict(denyMatch, requestedPath, driver ?? null);
+    return denyVerdict(denyMatch, requestedPath, driver ?? null, dispatchWindowOpen);
   }
 
   // The CANONICAL reading, asked only when the lexical one has not already
@@ -244,7 +261,7 @@ export function decideGateAction(
   if (canonical !== null) {
     const canonicalMatch = hardBlockedFamilyOf(canonical);
     if (canonicalMatch !== null) {
-      return denyVerdict(canonicalMatch, requestedPath, driver ?? null);
+      return denyVerdict(canonicalMatch, requestedPath, driver ?? null, dispatchWindowOpen);
     }
   }
 

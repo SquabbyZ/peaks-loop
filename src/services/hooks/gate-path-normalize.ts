@@ -33,10 +33,14 @@ import { normalizePath, stablePath } from '../../shared/path-utils.js';
  * The roots a verdict is taken against: the project the caller named, and
  * the directory the tool call runs in. A bare string is the project root
  * alone — the shape every earlier call used.
+ *
+ * `dispatchWindowOpen` is NOT a path. It rides in this single explicit context
+ * argument so the pure decision keeps four parameters and one options object.
  */
 export interface GateRootPair {
   readonly projectRoot?: string | null;
   readonly toolCwd?: string | null;
+  readonly dispatchWindowOpen?: boolean;
 }
 
 /** The roots, in either of the two spellings. */

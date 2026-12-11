@@ -1,6 +1,6 @@
 ---
 name: peaks-race-code
-description: Fast lane for code work — this window edits source directly, with no sub-agents except the read-only batch fan-out and the file-set parallel-write dispatch, and no paperwork. Use it when a code task is small enough that opening a second context window is the whole cost, i.e. trivial and everyday small features and bug fixes whose diff you can hold in your head. Not for a task that touches one of the risk surfaces the fast-lane norm names (`../peaks-code/references/fast-lane-norm.md`), and not for work that needs a durable audit trail — those belong to peaks-code; read the norm before you decide. Triggers on "/peaks-race-code", "peaks race", "race this", "fast lane", "直接改，别走全流程".
+description: Fast lane for code work — this window edits source directly, with no sub-agents except the read-only batch fan-out and the file-set parallel-write dispatch, and no paperwork. Use it when a code task is small enough that opening a second context window is the whole cost, i.e. trivial and everyday small features and bug fixes whose diff you can hold in your head. Not for a task that touches one of the risk surfaces the fast-lane norm names (`references/fast-lane-norm.md`), and not for work that needs a durable audit trail — those belong to peaks-code; read the norm before you decide. Triggers on "/peaks-race-code", "peaks race", "race this", "fast lane", "直接改，别走全流程".
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 35. -->
@@ -177,7 +177,7 @@ Show the command and its real output. "It should pass" is not a proof, and this 
 gate machinery behind you to catch it.
 
 1. & 2. **The shared acceptance gate** — whatever §1 of
-   `../peaks-code/references/fast-lane-norm.md` says it is, no more and no less. It is stated
+   `references/fast-lane-norm.md` says it is, no more and no less. It is stated
    once, for both fast lanes, there. Go and run it there; do not re-derive it from this file,
    and do not restate it in the trace as if this file said it.
 3. **An honest commit.** The message says what changed and why. **No part of the commit path
@@ -206,17 +206,16 @@ diff is a read: it changes no source.
 ## Risk surfaces — where this lane stops
 
 The list of changes that do not belong in a fast lane lives in
-`../peaks-code/references/fast-lane-norm.md` §2. That file is the single source: read it
+`references/fast-lane-norm.md` §2. That file is the single source: read it
 before you start, and again once a diff exists. It is not restated here, and a second copy
 here would be exactly the drift the norm exists to prevent.
 
 **If the norm cannot be read, this lane stops.** A missing
-`../peaks-code/references/fast-lane-norm.md` is usually canonical-store / IDE-tree drift —
-`peaks doctor`'s `skills:reference-parity` check names it, and `peaks skill sync` is the
-repair. Run the sync once and re-read. If it is still unreadable, do **not** proceed on a
-remembered version of the rule: hand the task to `peaks-code`. A norm you could not read is
-not a norm you may assume, and "read nothing, then act" is the failure this paragraph exists
-to stop.
+`references/fast-lane-norm.md` is usually an incomplete skill install — `peaks doctor`'s
+`skills:reference-parity` check names it, and `peaks skill sync` is the repair. Run the sync
+once and re-read. If it is still unreadable, do **not** proceed on a remembered version of
+the rule: hand the task to `peaks-code`. A norm you could not read is not a norm you may
+assume, and "read nothing, then act" is the failure this paragraph exists to stop.
 
 **Probe before you start.** The norm's size row carries no number, but the probe does:
 `peaks code orchestrator-can-do --lane race --race-subtasks <n> --race-files <n> --race-risk <list>`
@@ -276,16 +275,33 @@ file before editing it, the TDD micro-cycle, the four Karpathy guidelines, one c
 query for the affected surface, one sentence before you start on what you will change and
 why, and nothing dropped in the project root.
 
+## Finish the authorized work
+
+When the person authorises the whole task — "全部做完再通知我", "do it all", "finish it" — that
+authorisation covers every step you can take without them: diagnosis, fix, verification, and the
+single commit. **Do not end a turn with a promise of a next step.** If you write "next I will …",
+execute it in the same turn. The only valid stop is a real blocker: a risk row, an input only the
+person can supply, or a red acceptance gate — and the stop names which one. Announcing work and not
+doing it is the failure this section exists to stop.
+
 ## Concurrency in this lane — self-operation is not serialisation
 
 This window implements the change itself. That removes a handoff, not the parallelism: a
 lane that edits directly still reads, diagnoses and verifies in parallel.
 
+**Choose the write path by size, not by habit.** Count the independent items and the files
+before the first edit. A single task whose diff you can hold in your head is a direct edit.
+**Two or more independent items, or more than four files, are the file-set parallel-write
+dispatch's case:** run the probe, and when it reports `parallelWriteEligible: true` the
+dispatch is the default, not the exception. Direct-editing a parallel-eligible batch is a
+lane violation; if you still choose it, state the reason in the trace (overlapping file sets,
+a risk row, or a dependency between items).
+
 **There is no numeric concurrency cap in this lane.** The only `maxConcurrent` default in the
 family belongs to *detached dispatch* (`--max-concurrent`, default 8 OS processes); it
 protects the host's RSS/CPU and is a per-dispatch flag, not a limit on how this lane works.
-In the plain case the **write** serialises here: one window owns the edits and the single
-commit. The file-set parallel-write dispatch (below) is the one path that leaves this
+In the single-task case the **write** serialises here: one window owns the edits and the
+single commit. The file-set parallel-write dispatch (below) is the one path that leaves this
 window — it also creates no rid, no artifact contract and no worktree lease, and its
 disjointness check plus `verify-files` are what make those writers safe. Reads, diagnosis
 and verification still fan out.
@@ -337,7 +353,7 @@ file-set dispatch (see *Parallel write* below); a risk hit hands off to `peaks-c
    (see *Parallel write* below); an item that collides with another stays serial in this
    window.
 4. **One unified verification.** The whole batch goes through the acceptance gate
-   **once** — the gate that §1 of `../peaks-code/references/fast-lane-norm.md` names, the
+   **once** — the gate that §1 of `references/fast-lane-norm.md` names, the
    same one a single task runs. Only the count changes; the strictness does not. When the
    write ran through the file-set dispatch, `peaks sub-agent verify-files` must report an
    empty `outside` before the single commit. A red unified verification points at the
@@ -374,7 +390,7 @@ reruns the failed readers or degrades the diagnosis to serial (one item at a tim
 window). Say which one was chosen, and that it was a degradation, in the conclusion.
 
 **Risk surfaces are judged per item, not per batch.** An item that touches any of the risk
-surfaces in §2 of `../peaks-code/references/fast-lane-norm.md` is pulled out of the batch
+surfaces in §2 of `references/fast-lane-norm.md` is pulled out of the batch
 and takes the single-task path on its own. That list lives in the norm and is not restated
 here; read it, judge each item against it, and pull the ones that hit it. A batch is not a
 way to carry a task that does not belong in this lane.

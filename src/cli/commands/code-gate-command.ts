@@ -18,12 +18,27 @@
  * + `src/services/ide/adapters/*`) is the only place that knows how
  * to render this into any IDE's settings.json shape. This file is
  * vendor-neutral — no vendor references in the source code itself.
+ *
+ * The hard-blocked families open in exactly two ways: a caller whose lease
+ * names the fast-lane skill, or an implementer dispatch (`rd`, `qa`, `ui`) that
+ * is either `queued`, `running` or `finalizing` for the canonical session. The
+ * canonical session is what `getSessionIdCanonical` resolves: the caller's live
+ * binding when one exists, otherwise the project's session file; the window is
+ * never keyed to the caller id itself. The
+ * second is a session-scoped window, not a per-caller permission: the
+ * dispatched sub-agent inherits the orchestrator's caller id, so the hook
+ * payload cannot distinguish the two. That is a DELIBERATE weakening — while
+ * the window is open the orchestrator can also edit — and this is a DISCIPLINE
+ * boundary, not a security boundary. A missing or unreadable dispatch index
+ * leaves the window closed; the shell sibling cannot read the index and keeps
+ * its unconditional refusal.
  */
 
 import type { Command } from 'commander';
 import { resolve } from 'node:path';
 
 import { type ProgramIO, addJsonOption, printResult } from '../cli-helpers.js';
+import { parsePayload, readPayload } from './code-gate-payload.js';
 import {
   decideGateAction,
   extractFilePath,
@@ -36,7 +51,9 @@ import {
   hasLeaseForCaller,
   resolveActiveSkillForCaller
 } from '../../services/audit/enforcers/active-skill-resolver.js';
+import { isDispatchWindowOpen } from '../../services/dispatch/code-gate-dispatch-window.js';
 import { resolveCanonicalProjectRoot } from '../../services/config/config-service.js';
+import { getSessionIdCanonical } from '../../services/session/session-manager.js';
 import { pluckObject, pluckString } from '../../services/ide/hook-translator.js';
 import { fail, ok } from 'peaks-loop-shared/result';
 
@@ -137,30 +154,6 @@ function undecidableReason(
   if (!isGatedTool(tool)) return null;
   if (extractFilePath(input).length > 0) return null;
   return 'the payload names a gated tool but no target path';
-}
-
-/** The payload as bytes, or `''` when stdin could not be read. */
-async function readPayload(): Promise<string> {
-  try {
-    return await readStdin();
-  } catch {
-    // Empty / unreadable stdin → fail-open allow. The shell-script
-    // sibling does the same.
-    return '';
-  }
-}
-
-/** The payload as an object, or `null` when it is empty or malformed. */
-function parsePayload(raw: string): HookPayload | null {
-  if (raw.trim().length === 0) return null;
-  let parsed: HookPayload | null = null;
-  try {
-    parsed = JSON.parse(raw) as HookPayload;
-  } catch {
-    // Malformed JSON → fail-open allow. Cannot decide safely.
-    parsed = null;
-  }
-  return parsed;
 }
 
 /** The verdict envelope, in the shape the `--dry-run` mode prints. */
@@ -273,7 +266,11 @@ async function runCodeGate(
   const canonicalRoot = resolveCanonicalProjectRoot(namedRoot);
   const driver = resolveDriver(canonicalRoot, parsed);
   const toolCwd = resolveToolCallDir(parsed, namedRoot);
-  const verdict = decideGateAction(tool, input, driver, { projectRoot: namedRoot, toolCwd });
+  // The canonical resolver: the caller's live binding, else the project file.
+  const sessionId = getSessionIdCanonical(canonicalRoot);
+  const dispatchWindowOpen = isDispatchWindowOpen(canonicalRoot, sessionId);
+  const roots = { projectRoot: namedRoot, toolCwd, dispatchWindowOpen };
+  const verdict = decideGateAction(tool, input, driver, roots);
   if (opts.dryRun === true) {
     printDryRunVerdict(io, opts.json === true, { tool, input, verdict, undecidable });
     return;
@@ -284,16 +281,4 @@ async function runCodeGate(
     process.exit(2);
   }
   process.exit(0);
-}
-
-function readStdin(): Promise<string> {
-  return new Promise<string>((resolveFn, reject) => {
-    let buf = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => {
-      buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
-    });
-    process.stdin.on('end', () => resolveFn(buf));
-    process.stdin.on('error', (err) => reject(err));
-  });
 }

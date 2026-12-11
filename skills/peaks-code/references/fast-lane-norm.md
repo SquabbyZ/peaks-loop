@@ -10,8 +10,16 @@
 > **The document itself is pinned by a test.** That is a different claim, and
 > the next paragraph says exactly what the test checks and what it does not.
 
-Two fast lanes share these two statements.
-`tests/unit/standards/fast-lane-norm-single-source.test.ts` walks every markdown file under skills/, asserting the gate sentence appears once and the risk-list heading appears once. That is the whole guard — a copy of the risk list **under a different heading** is not caught, which is why this paragraph names the mechanism instead of promising more. The design record under `docs/` quotes the gate too, because a design doc has to name what it specifies; that is documentation drift, not lane drift. Two places that cannot be word-for-word identical should not have been split in the first place.
+Two fast lanes share these two statements. The canonical file is
+`skills/peaks-code/references/fast-lane-norm.md`; `peaks-race-code` ships one
+byte-identical copy at `skills/peaks-race-code/references/fast-lane-norm.md`.
+`tests/unit/standards/fast-lane-norm-single-source.test.ts` walks
+every markdown file under skills/ and asserts that the gate sentence and the
+risk-list heading each appear in exactly those two files, and that the race copy
+is byte-equal to the canonical one. A third file carrying either statement fails
+the walk; any divergence, even one byte, fails the equality check. The design
+record under `docs/` quotes the gate too, because a design doc has to name what
+it specifies; that is documentation drift, not lane drift.
 
 ## 1. The acceptance gate
 
