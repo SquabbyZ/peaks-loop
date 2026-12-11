@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.1 — 2026-12-11
+
+**版本级别**：**patch**（新增 OpenDesign 原型交接与设计系统 catalog/fetch；不改变既有 gate）。
+
+- **`peaks design prototype capture`**：本地 HTML/PNG、本机 loopback、显式 `--allow-private-host` 的局域网链接；按 390x844、834x1112、1280x800 三档截首屏，与本地前端做像素 diff；可选 `--storage-state`；所有拒绝都是 blocked，不是 pass。
+- **`peaks design system inspect`**：只读解析 OpenDesign 包（`manifest.json` + `DESIGN.md` + `tokens.css`），输出 token、缺失项、章节、来源/许可证；不写文件。
+- **`peaks design system catalog/fetch` + `peaks design template catalog/fetch`**：本地优先，官方 `nexu-io/open-design` 固定 repo 回退；slug 正则、1 MiB/文件 + 3 MiB 总量、runtime 缓存、来源/许可证；模板默认只取 `SKILL.md` + `references/`，资产需 `--with-assets`。官方模板目录是 `design-templates/`（修复了 `templates/` 路径）。
+- **Skill 更新**：`peaks-design` / `peaks-race-design` 增加 OpenDesign 交接和可选 picker（3–5 个日常语言候选，不要求用户知道 slug/id/路径）。
+- **内部修复**：两个 `catch { return null }` 改为显式失败值，baseline 保持 monotonic。
+- 无 breaking change；既有 `peaks design check --gate` 仍是唯一设计门。
+
 ## 5.1.0 — 2026-12-09
 
 **版本级别**：**minor**（新增 `peaks-compose` 跨域组合能力、白盒方法卡层、默认前门与本地常用 lane 排序；`final-review` 改为按段投递证据）。
