@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.2 — 2026-12-11
+
+**版本级别**：**patch**（修复 code-gate 在 peaks-code 下拦截已派发子任务，以及 peaks-race-code 安装后缺少 fast-lane-norm）。
+
+- **code-gate 派发窗口**：当 canonical session 存在 `rd` / `qa` / `ui` 的 dispatch 且状态为 `queued` / `running` / `finalizing` 时，`src/`、`tests/unit/`、`tests/integration/`、`config/`、`bin/`、`scripts/` 六个硬拦截族对该会话放行；`peaks-race-code` 原有放行不变。窗口按会话而非调用者计，派发的子代理与编排器共享 caller id，因此这是**纪律门禁，不是安全边界**；索引缺失/损坏/终止状态继续拒绝，shell fallback 仍保守拒绝。
+- **peaks-race-code 自带 fast-lane norm**：`skills/peaks-race-code/references/fast-lane-norm.md` 与 `peaks-code` 正本逐字节一致，skill 全部改为本地引用；单源测试允许正本 + 这一份字节相同副本，第三份或任一字节差异都失败。修复了“只装 race skill / 只拷一棵 skill 树”时 norm 丢失的复发问题。
+- **peaks-race-code 规则收紧**：用户说“全部做完再通知我”时，授权覆盖诊断→修改→验证→提交，不允许用“下一步我会…”结束回合；≥2 个独立项或 >4 个文件时默认走 file-set 并行写，只有单个小任务才直接改。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.124、peaks-loop-mut 0.1.138、peaks-loop-shared 0.0.173、peaks-loop-shared-channel 0.0.141、peaks-loop-workspace-runtime 0.0.58。
+- 无 breaking change；`peaks-race-design` 与 `peaks-audit` 的同类跨 skill 引用记为后续，不在本次范围。
+
 ## 5.1.1 — 2026-12-11
 
 **版本级别**：**patch**（新增 OpenDesign 原型交接与设计系统 catalog/fetch；不改变既有 gate）。
