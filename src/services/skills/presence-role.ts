@@ -68,7 +68,11 @@ export const ORCHESTRATOR_ROLE_SKILLS: readonly string[] = [
   'peaks-eli5',
   // The cross-lane planner: a user-facing orchestrator that composes the other
   // lanes into a plan; nothing dispatches it, and it never runs a lane itself.
-  'peaks-compose'
+  'peaks-compose',
+  // The two quality lanes: user-facing entries that gate a release; nothing
+  // dispatches them, and they never replace an existing check.
+  'peaks-quality',
+  'peaks-race-quality'
 ];
 
 /** The 1-level sub-roles an orchestrator dispatches. */

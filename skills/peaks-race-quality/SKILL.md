@@ -1,0 +1,160 @@
+---
+name: peaks-race-quality
+description: Fast quality lane for small changes and everyday commits. Use when a change needs the deterministic quality subset quickly, with the same config, ledger and release gate as the full lane, and no required check silently dropped. The person only speaks or picks; the LLM runs the internal peaks quality primitives. Triggers on "快速质量检查", "小改动的质量检查", "peaks-race-quality".
+loadStrategy: on-demand
+outputStyle: peaks-concise-v1
+---
+
+<!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. Edit one, edit all 37. -->
+
+## Loop hygiene (every turn — MANDATORY)
+
+**Skill header.** While this skill is active, open every turn with
+`Peaks-Loop Skill: <skill> | Peaks-Loop Role: <role> | Peaks-Loop Gate: <gate> | Peaks-Loop Context: <ratio%> (<zone>) | Next: <one short action>`.
+Every turn, not only the first — it is how the user knows which skill is driving.
+`Role` and `Context` are machine facts: copy them from `peaks skill presence --json`
+(`data.role`, `data.context.ratioPct`, `data.context.action`) — never invent them.
+
+**Anchor the presence before anything else.** On the first turn, run
+`peaks skill presence:set <this skill's name>` — the `name:` value from this SKILL.md's
+frontmatter, for example `peaks-design` or `peaks-race-design`. Without it
+`peaks skill presence --json` returns `active: false`, the every-turn probe below has no
+`context` block, and the auto-compact rule can never fire; that is exactly how a long run
+ends up telling the user to start a new session. Re-run it whenever this skill takes over,
+and never end a turn with presence `active: false` while this skill is driving. The probe
+signals it as `data.anchorRequired: true` and `data.context.action: 'anchor-required'` —
+either one is the trigger. If the
+command itself reports no active session, bind one first (see *No active session* below).
+
+**Context is this skill's own business.** Run `peaks skill presence --json` every turn and
+read its `context` block. When `action` is `auto-fire`, `pre-compact`, or `red-line`,
+run `peaks code auto-compact --project .` **yourself**, then continue. Tell the user the
+ratio in one line if it helps, but never hand them the compaction step: asking the user to
+run `/compact` is the regression the zero-pause contract forbids. This holds in **every
+mode** — standard *and* 24h. The mode moves the threshold, never the obligation.
+**This command is not peaks-code-exclusive — every skill in this family may and must run it.**
+
+**No active session.** If any `peaks` command reports no active session — the envelope says
+`NO_ACTIVE_SESSION`, or stderr says "No active session bound" / "No active session —" — run
+`peaks workspace init --project <repo> --json` **once**, then retry the same command. Do not
+invent a `--session-id`, do not skip the step, and do not ask the user to run it: binding the
+session is this skill's own job, in every skill, exactly like auto-compact.
+
+**Read before you edit.** Read a file before your first `Edit` / `Write` / `MultiEdit` on
+it — the normal way to work here — for every path outside `.peaks/**` (source, tests, docs,
+config); `.peaks/**` writes are exempt.
+
+**Expect one denial per file anyway — and do NOT pre-empt it.** A `PreToolUse` gate (ECC's
+"Fact-Forcing Gate") denies the FIRST edit a session makes to any given path, once, by
+design. Reading does NOT prevent it: the gate keys on the path's first touch, not on whether
+you read it. **Do not recite its four questions before every edit** — it asks when it wants
+them, and reciting unprompted burns a round-trip per file for nothing. Answer only when a
+denial actually arrives.
+
+**When one does arrive:** a denial is not a failure and the tool is not broken — your edit
+was NOT applied. State the facts it asks for (importers, affected API, data schemas if any,
+the user's verbatim instruction), then retry the SAME operation. The retry is allowed. Do not
+switch tools, do not give up, do not retry blindly. One more thing worth knowing: an idle gap
+of ~30 minutes clears the gate's "already passed" list, so a file you cleared earlier can be
+denied again after a long pause. That is the gate resetting, not you regressing.
+
+**The user may have zero basis — never hand them a CLI verb.** Assume the person
+driving this skill has never seen `peaks`, does not know what a slice, a bee or a
+benchmark key is, and does not know a command line exists. Answer with the outcome,
+not the mechanism. The user has exactly two ways to take part: a multi-choice pick
+(`AskUserQuestion`) or their own words. Never require them to type a CLI verb,
+hand-author JSON / SKILL.md / a manifest, fill a field outside the picker, or repeat
+a fact you can read from the repository yourself — the LLM runs the command on their
+behalf. When they describe what they want in plain language, map it internally to
+this system's precise term and teach that term back in one short line, so the
+vocabulary is learned rather than demanded. This is the Human-NL-Choice-Only /
+Two-Forms-Only tenet; a downstream project gets the same treatment, not an exception.
+
+**Close the measurement loop yourself.** When the presence envelope carries
+`data.evolution.afterWindow`, act on it without being asked: `ready` with
+`alreadyMeasured` false means run the measurement it names and then the resulting
+proposal; `alreadyMeasured` true means go straight to the proposal; `ready` false
+means do nothing and never ask the person for help — the probe already names the
+shortfall. Bring the person only the keep/revert choice, and never make them
+remember to re-run a measurement.
+
+**24h mode is one session-wide state, not a skill's own mode.** The probe carries
+`data.session24h` (`state`, `active`, `driver`, `driverSince`) to every skill.
+When it is active and you are the driver, keep working without asking again for
+permission you already have; pause only where the choice is genuinely the
+person's (keep/revert, destructive or outward-facing actions, a visual
+direction). When it is active and another skill is the driver, do not start a
+parallel mode and never rewrite the state: keep helping under that driver, or
+take the handoff — `peaks session 24h-mode claim` with your own skill name and
+`--take-over` — which moves the same state to you and changes nothing else. When
+the work moves to another skill, hand the state over; never reset it.
+<!-- /peaks:loop-hygiene -->
+
+## Concurrency — parallel by default, serial only on a dependency
+
+- **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.
+- **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.
+- **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.
+- **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.
+- **Check the machine before adding a worker.** When the probe reports memory pressure or an active budget guard, lower concurrency instead of queueing more.
+- **Writes fan out only over disjoint files.** Parallel units are read-only unless the task says otherwise.
+
+# Peaks-Race-Quality (fast quality lane)
+
+**This is a lane, not a mode of `peaks-code`.** It is the small-change quality
+check: the same configuration, the same check ids, the same ledger and the same
+release gate as `peaks-quality`, with a subset of checks that finishes quickly.
+It is not a second standard. The user says "快速做一下质量检查"; this skill runs
+the subset, reports in plain language, and never silently drops a check the
+project declared as required.
+
+## What the person sees
+
+- One sentence: "快速检查会跑静态检查，并读取已有的测量结果".
+- The same plain release-scope confirmation as the full lane when a scope is
+  needed.
+- A verdict with what failed, why, and the evidence path.
+- A next-step pick: fix now, waive with an owner, or stop the release.
+
+The user only speaks or picks. The LLM runs the internal `peaks quality` verbs
+on their behalf; the person never types a command or edits JSON.
+
+## What the fast lane runs
+
+| Check | State in this block | Fast-lane behavior |
+|---|---|---|
+| Routes: build fence | **Available now** | Runs against the frozen scope and the build manifest. |
+| Routes: pre-release sentinel | **Available now** | Runs before promotion; an unreachable preview is `not-run`, which blocks. |
+| Style: token bypass and `!important` | Added in a later slice of this block | Will run the static scan when it ships. |
+| Test cases: five-dimension score | Added in a later slice of this block | Will run the static score when it ships. |
+| API latency + Lighthouse | Added in a later slice of this block | Reads recorded measurements when they ship; a missing required measurement is `not-run`. |
+
+The fast lane may skip work, but it may not skip a check the project config
+declares as required. If a required check has no fresh record, the gate is
+blocked exactly as in the full lane.
+
+## The shared gate and ledger (available now)
+
+- The same `peaks quality gate --release <id> --stage pre-release` decides both
+  lanes.
+- A missing record, a stale record, a record from another commit/build, a
+  tampered ledger or evidence file, and an expired waiver all block (exit 2).
+- `--stage promote` refuses without a valid `gate-<release-id>.json`; that is
+  "not silent", not a claim that a writer can never edit the pipeline.
+
+## Reporting
+
+The fast lane writes the same evidence shapes under
+`.peaks/_runtime/<session-id>/quality/`. Show the person three layers:
+
+1. **The scorecard.** Each dimension, its score, its weight and the evidence
+   behind it, plus a weighted total. Never a single opaque score. The rules
+   compute it; this skill only explains it.
+2. **The plain-language line for each finding.** What happened, why it matters,
+   how to fix or decide. The deterministic `message` stays in the JSON.
+3. **The control loop.** Where the feedback comes from, whether the result
+   drifts, whether the state is observable, and whether an input can reach the
+   target.
+
+Read the JSON for the verdict and show the Markdown summary plus the evidence
+path. Do not tell the person a later-slice check already ran.

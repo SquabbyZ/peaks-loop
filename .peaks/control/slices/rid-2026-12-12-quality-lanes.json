@@ -1,0 +1,61 @@
+{
+  "rid": "rid-2026-12-12-quality-lanes",
+  "kind": "execution",
+  "discoveryPoint": "发布门与质量检查报告：release scope、构建路由清单比对、预发哨兵证据、账本记录、设计稿像素差异、用例评分与角色分流、autocannon+artillery 压测、控制回路维度评分与大白话反馈",
+  "setpoint": {
+    "kind": "brief",
+    "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+    "sha256": "7a3c6c0076976995efd0263b1d360cb72bd9e36985bb767b040dcea2663aaabd",
+    "declaredAt": "2026-12-11T17:10:00.541Z"
+  },
+  "setpointHistory": [
+    {
+      "kind": "brief",
+      "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+      "sha256": "8b5e971b6b0d93ac65ab39f6c22c73645da56945bbd7653eeaf1df1d1be09af5",
+      "declaredAt": "2026-12-11T16:48:24.371Z"
+    },
+    {
+      "kind": "brief",
+      "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+      "sha256": "5a99a68c316aa5148afffc0a0dd90e32d7ed515088ab9b703538912e6faa7d37",
+      "declaredAt": "2026-12-11T16:49:33.360Z"
+    },
+    {
+      "kind": "brief",
+      "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+      "sha256": "e38e18dcc95b5f5f66ed302826d7f8dba638ae7df3032a6baaeda4c8736c6eca",
+      "declaredAt": "2026-12-11T16:51:28.395Z"
+    },
+    {
+      "kind": "brief",
+      "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+      "sha256": "4c1447323aff896ebf6ded44013ef1e53d27512af332edce042ebd8197ba1511",
+      "declaredAt": "2026-12-11T16:52:15.217Z"
+    },
+    {
+      "kind": "brief",
+      "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+      "sha256": "ad522a3587fb6671f015964a70ee6c0211740ac2a0634d30a655566d10196bdc",
+      "declaredAt": "2026-12-11T16:56:23.154Z"
+    },
+    {
+      "kind": "brief",
+      "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+      "sha256": "da653dbdeade2fa8e7ab346d07da78b826acee00ab2a81653ed653d38179ba50",
+      "declaredAt": "2026-12-11T16:59:18.646Z"
+    },
+    {
+      "kind": "brief",
+      "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+      "sha256": "a6f9ff4344a30b3afea0e123cbfefa6bdfac51d85a3f8deeaa1d046838666833",
+      "declaredAt": "2026-12-11T17:03:58.946Z"
+    },
+    {
+      "kind": "brief",
+      "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+      "sha256": "57782e3f94c58eb32da586807792ec9da39633a54e96bd8bd2864401ad08af48",
+      "declaredAt": "2026-12-11T17:07:32.691Z"
+    }
+  ]
+}

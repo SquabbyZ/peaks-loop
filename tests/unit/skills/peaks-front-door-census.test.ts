@@ -1,10 +1,11 @@
 // tests/unit/skills/peaks-front-door-census.test.ts
 //
-// The census of the default-front-door change, held to the real tree: exactly
-// two skill descriptions move (peaks-compose and peaks-solo), no skill is added
-// or removed, the plugin manifest re-renders from those descriptions, both lint
-// baselines keep their 35-skill population, and the two new routing modules are
-// named by the scan-coverage declaration that ratchets the shipped skill tree.
+// The census of the default-front-door change, held to the real tree: the two
+// front-door descriptions move (peaks-compose and peaks-solo), the two quality
+// lanes are the only later additions, the plugin manifest re-renders from those
+// descriptions, both lint baselines keep their 37-skill population, and the
+// routing modules are named by the scan-coverage declaration that ratchets the
+// shipped skill tree.
 //
 // Dimensions:
 //   - integration: the shipped skills tree, the plugin manifest, both baselines
@@ -64,11 +65,11 @@ function descriptionOf(file: string): string {
 }
 
 describe('(integration) the shipped tree keeps its population', () => {
-  it('when the skills tree is walked, should still hold 35 skills', () => {
+  it('when the skills tree is walked, should still hold 37 skills', () => {
     // given: the shipped skills tree
     // when: every SKILL.md is counted
-    // then: the population is unchanged at 35
-    expect(skillNamesOnDisk()).toHaveLength(35);
+    // then: the two quality lanes are the only additions
+    expect(skillNamesOnDisk()).toHaveLength(37);
   });
 
   it('when the two routing modules are looked for, should both ship', () => {
@@ -78,22 +79,22 @@ describe('(integration) the shipped tree keeps its population', () => {
     for (const path of ROUTING_MODULES) expect(existsSync(path)).toBe(true);
   });
 
-  it('when the plugin manifest is read, should carry 35 skills with the shipped descriptions', () => {
+  it('when the plugin manifest is read, should carry 37 skills with the shipped descriptions', () => {
     // given: the rendered plugin manifest
     // when: its skill entries and the two moved descriptions are read
-    // then: the count is 35 and each entry matches its SKILL.md
+    // then: the count is 37 and each entry matches its SKILL.md
     const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as {
       plugins: Array<{ skills: Array<{ name: string; description: string }> }>;
     };
     const skills = manifest.plugins[0]?.skills ?? [];
-    expect(skills).toHaveLength(35);
+    expect(skills).toHaveLength(37);
     for (const name of ['peaks-compose', 'peaks-solo']) {
       const entry = skills.find((skill) => skill.name === name);
       expect(entry?.description).toBe(descriptionOf(join(SKILLS_ROOT, name, 'SKILL.md')).trimEnd());
     }
   });
 
-  it('when both lint baselines are read, should keep the 35-skill population', () => {
+  it('when both lint baselines are read, should keep the 37-skill population', () => {
     // given: the skill-quality and plain-language baselines
     // when: their populations are counted
     // then: neither moved and neither gained a front-door finding
@@ -104,8 +105,8 @@ describe('(integration) the shipped tree keeps its population', () => {
       scannedFiles: number;
       findings: Array<{ file: string }>;
     };
-    expect(Object.keys(quality.skills)).toHaveLength(35);
-    expect(plain.scannedFiles).toBe(35);
+    expect(Object.keys(quality.skills)).toHaveLength(37);
+    expect(plain.scannedFiles).toBe(37);
     expect(
       plain.findings.filter((finding) => /peaks-(compose|solo)\/SKILL\.md$/.test(finding.file))
     ).toEqual([]);
@@ -126,11 +127,11 @@ describe('(integration) the shipped tree keeps its population', () => {
   });
 });
 
-describe('(behavior) only the two front-door skills may move', () => {
-  it('when the working tree is diffed against HEAD, should change no other description', () => {
+describe('(behavior) only the front-door skills and the hygiene-count marker may move', () => {
+  it('when the working tree is diffed against HEAD, should change no other skill', () => {
     // given: the tracked tree and the committed tip
     // when: the changed SKILL.md files are listed
-    // then: only peaks-compose and peaks-solo may appear (zero after the commit)
+    // then: only the front-door descriptions and the marker count may differ
     const changed = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', 'skills'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -138,8 +139,21 @@ describe('(behavior) only the two front-door skills may move', () => {
     })
       .split(/\r?\n/)
       .filter((path) => path.endsWith('/SKILL.md'));
-    const names = changed.map((path) => path.split('/').at(-2) ?? '');
-    expect(names.every((name) => name === 'peaks-compose' || name === 'peaks-solo')).toBe(true);
+    const allowed = new Set(['peaks-compose', 'peaks-solo', 'peaks-quality', 'peaks-race-quality']);
+    const normalizeMarker = (text: string): string =>
+      text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');
+    const unexpected = changed.filter((path) => {
+      const name = path.split('/').at(-2) ?? '';
+      if (allowed.has(name)) return false;
+      const before = execFileSync('git', ['show', `HEAD:${path}`], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+        windowsHide: true
+      });
+      const after = readFileSync(join(REPO_ROOT, path), 'utf8');
+      return normalizeMarker(before) !== normalizeMarker(after);
+    });
+    expect(unexpected).toEqual([]);
   });
 });
 

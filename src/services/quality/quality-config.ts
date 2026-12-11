@@ -1,0 +1,120 @@
+/**
+ * The quality lane's project config.
+ *
+ * The project's quality config file (the .peaks/quality/config.json file at the
+ * project root) declares the inputs the deterministic checks are allowed to read.
+ * Missing fields take documented defaults; a malformed file is a refusal, never
+ * a silent fallback to defaults, because "the config was unreadable" and "the
+ * config said nothing" must not produce the same verdict.
+ */
+
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { QualityInputError, type QualityConfig, type QualityWaiver } from './quality-types.js';
+
+export const QUALITY_CONFIG_REL = '.peaks/quality/config.json';
+export const QUALITY_SCOPE_REL = '.peaks/quality/release-scope.json';
+export const QUALITY_BUILD_MANIFEST_REL = '.peaks/quality/build-manifest.json';
+
+const DEFAULTS: QualityConfig = {
+  version: 1,
+  scopePath: QUALITY_SCOPE_REL,
+  buildManifestPath: QUALITY_BUILD_MANIFEST_REL,
+  baseManifestPath: null,
+  requirementsPath: null,
+  bugsPath: null,
+  previewUrl: null,
+  previewManifestPath: '/__quality/routes',
+  requiredChecks: ['routes'],
+  freshnessHours: 24,
+  maxTicketAgeHours: 0,
+  waivers: []
+};
+
+function asString(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function asStringArray(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const strings = value.filter((entry): entry is string => typeof entry === 'string');
+  return strings.length === value.length ? strings : null;
+}
+
+function asPositiveNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function parseWaivers(value: unknown): QualityWaiver[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    throw new QualityInputError('QUALITY_CONFIG_CORRUPT', 'config.waivers must be an array');
+  }
+  return value.map((raw, index) => {
+    const entry = (raw ?? {}) as Record<string, unknown>;
+    const waiver: QualityWaiver = {
+      checkId: asString(entry['checkId']) ?? '',
+      owner: asString(entry['owner']) ?? '',
+      reason: asString(entry['reason']) ?? '',
+      approvedBy: asString(entry['approvedBy']) ?? '',
+      approvedAt: asString(entry['approvedAt']) ?? '',
+      expiresAt: asString(entry['expiresAt']) ?? ''
+    };
+    if (Object.values(waiver).some((field) => field.length === 0)) {
+      throw new QualityInputError(
+        'QUALITY_CONFIG_CORRUPT',
+        `config.waivers[${index}] must carry checkId, owner, reason, approvedBy, approvedAt and expiresAt`
+      );
+    }
+    return waiver;
+  });
+}
+
+function parseConfig(raw: Record<string, unknown>): QualityConfig {
+  const requiredChecks = asStringArray(raw['requiredChecks']) ?? [...DEFAULTS.requiredChecks];
+  return {
+    version: typeof raw['version'] === 'number' ? raw['version'] : DEFAULTS.version,
+    scopePath: asString(raw['scopePath']) ?? DEFAULTS.scopePath,
+    buildManifestPath: asString(raw['buildManifestPath']) ?? DEFAULTS.buildManifestPath,
+    baseManifestPath: asString(raw['baseManifestPath']),
+    requirementsPath: asString(raw['requirementsPath']),
+    bugsPath: asString(raw['bugsPath']),
+    previewUrl: asString(raw['previewUrl']),
+    previewManifestPath: asString(raw['previewManifestPath']) ?? DEFAULTS.previewManifestPath,
+    requiredChecks: requiredChecks.length > 0 ? requiredChecks : [...DEFAULTS.requiredChecks],
+    freshnessHours: asPositiveNumber(raw['freshnessHours'], DEFAULTS.freshnessHours),
+    maxTicketAgeHours:
+      typeof raw['maxTicketAgeHours'] === 'number' && raw['maxTicketAgeHours'] >= 0
+        ? raw['maxTicketAgeHours']
+        : DEFAULTS.maxTicketAgeHours,
+    waivers: parseWaivers(raw['waivers'])
+  };
+}
+
+/** Resolve the config; a missing file yields the documented defaults. */
+export function loadQualityConfig(projectRoot: string): QualityConfig {
+  const file = join(projectRoot, QUALITY_CONFIG_REL);
+  if (!existsSync(file)) return DEFAULTS;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new QualityInputError(
+      'QUALITY_CONFIG_CORRUPT',
+      `${QUALITY_CONFIG_REL} is not valid JSON: ${(error as Error).message}`
+    );
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new QualityInputError(
+      'QUALITY_CONFIG_CORRUPT',
+      `${QUALITY_CONFIG_REL} must be an object`
+    );
+  }
+  return parseConfig(parsed as Record<string, unknown>);
+}
+
+/** Absolute path for a config-declared project-relative path. */
+export function projectPath(projectRoot: string, relativePath: string): string {
+  return join(projectRoot, relativePath);
+}

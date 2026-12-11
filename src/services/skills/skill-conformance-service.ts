@@ -19,8 +19,7 @@
  *      this is the "CLI-back 注解 100% 覆盖" check)
  */
 
-import { readFileSync, statSync } from 'node:fs';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export type LoadStrategy = 'eager' | 'on-demand';
@@ -59,7 +58,9 @@ const SKILL_NAMES = [
   'peaks-test',
   'peaks-sop',
   'peaks-txt',
-  'peaks-doctor'
+  'peaks-doctor',
+  'peaks-quality',
+  'peaks-race-quality'
 ] as const;
 
 const REQUIRED_FRONTMATTER_FIELDS = ['name', 'description'] as const;

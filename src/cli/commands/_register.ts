@@ -61,6 +61,7 @@ import { registerOpenSpecCommands } from './openspec-commands.js';
 import { registerOuterCacheCommands } from './outer-cache-commands.js';
 import { registerPerfAuditCommands } from './perf-audit-commands.js';
 import { registerPerfCommands } from './perf-commands.js';
+import { registerQualityCommands } from './quality-commands.js';
 import { registerPlaywrightCommands } from './playwright-commands.js';
 import { registerPolyrepoCommands } from './polyrepo-commands.js';
 import { registerPrdBlocksCommands } from './prd-blocks-commands.js';
@@ -129,6 +130,7 @@ const REGISTRATIONS: readonly Registration[] = [
   ['codegraph-commands', registerCodegraphCommands],
   ['openspec-commands', registerOpenSpecCommands],
   ['perf-commands', registerPerfCommands],
+  ['quality-commands', registerQualityCommands],
   ['preferences-commands', registerPreferencesCommands],
   ['project-commands', registerProjectCommands],
   ['prd-commands', registerPrdCommands],

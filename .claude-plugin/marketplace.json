@@ -166,6 +166,11 @@
           "userInvocable": false
         },
         {
+          "name": "peaks-quality",
+          "path": "./skills/peaks-quality",
+          "description": "Full quality lane for a release. Use when the person asks for a pre-release quality check, or when a release needs route, style, test-case, latency or frontend-performance evidence before it ships. The person only speaks or picks; the LLM runs the internal peaks quality primitives on their behalf. Triggers on \"帮我做发布前质量检查\", \"质量跑道\", \"发布前检查\", \"quality gate\"."
+        },
+        {
           "name": "peaks-race-code",
           "path": "./skills/peaks-race-code",
           "description": "Fast lane for code work — this window edits source directly, with no sub-agents except the read-only batch fan-out and the file-set parallel-write dispatch, and no paperwork. Use it when a code task is small enough that opening a second context window is the whole cost, i.e. trivial and everyday small features and bug fixes whose diff you can hold in your head. Not for a task that touches one of the risk surfaces the fast-lane norm names (`references/fast-lane-norm.md`), and not for work that needs a durable audit trail — those belong to peaks-code; read the norm before you decide. Triggers on \"/peaks-race-code\", \"peaks race\", \"race this\", \"fast lane\", \"直接改，别走全流程\"."
@@ -179,6 +184,11 @@
           "name": "peaks-race-idea",
           "path": "./skills/peaks-race-idea",
           "description": "Fast-lane triage for a single product requirement. Use when the person asks \"这个需求要不要做 / 值不值得做 / 怎么做\" about one request and the answer is a quick judgement, not a full discovery run. Produces a compact confirmation table, a true/false verdict, a one-line value case and a route (full peaks-idea / direct peaks-prd / not now). The person only speaks or picks."
+        },
+        {
+          "name": "peaks-race-quality",
+          "path": "./skills/peaks-race-quality",
+          "description": "Fast quality lane for small changes and everyday commits. Use when a change needs the deterministic quality subset quickly, with the same config, ledger and release gate as the full lane, and no required check silently dropped. The person only speaks or picks; the LLM runs the internal peaks quality primitives. Triggers on \"快速质量检查\", \"小改动的质量检查\", \"peaks-race-quality\"."
         },
         {
           "name": "peaks-rd",
