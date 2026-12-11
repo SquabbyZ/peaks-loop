@@ -27,7 +27,6 @@ import {
 } from './prototype-run-model.js';
 import { classifyPrototypeSource } from './prototype-source.js';
 import { writeSnapshotMeta } from './prototype-snapshot.js';
-import { servePrototype } from '../layout/fidelity-static-server.js';
 
 export type { DesignPrototypeCaptureOptions, PrototypeRunDeps } from './prototype-run-model.js';
 
@@ -38,7 +37,14 @@ const UNEXPECTED_EXIT_CODE = 1;
 const DEFAULT_DEPS: PrototypeRunDeps = {
   classify: classifyPrototypeSource,
   capture: capturePrototypePage,
-  serve: servePrototype,
+  // Loaded lazily: `fidelity-static-server` imports `createServer` from
+  // `node:http`, and the read-only proof replaces that namespace with a wrapper
+  // exporting only `request`/`get`. A static import would break every command at
+  // CLI startup under that proof.
+  serve: async (bytes) => {
+    const { servePrototype } = await import('../layout/fidelity-static-server.js');
+    return servePrototype(bytes);
+  },
   diff: runPrototypeDiff,
   now: () => new Date()
 };

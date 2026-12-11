@@ -8,7 +8,7 @@
 - **`peaks design system inspect`**：只读解析 OpenDesign 包（`manifest.json` + `DESIGN.md` + `tokens.css`），输出 token、缺失项、章节、来源/许可证；不写文件。
 - **`peaks design system catalog/fetch` + `peaks design template catalog/fetch`**：本地优先，官方 `nexu-io/open-design` 固定 repo 回退；slug 正则、1 MiB/文件 + 3 MiB 总量、runtime 缓存、来源/许可证；模板默认只取 `SKILL.md` + `references/`，资产需 `--with-assets`。官方模板目录是 `design-templates/`（修复了 `templates/` 路径）。
 - **Skill 更新**：`peaks-design` / `peaks-race-design` 增加 OpenDesign 交接和可选 picker（3–5 个日常语言候选，不要求用户知道 slug/id/路径）。
-- **内部修复**：两个 `catch { return null }` 改为显式失败值，baseline 保持 monotonic。
+- **内部修复**：两个 `catch { return null }` 改为显式失败值，baseline 保持 monotonic；`prototype` 的 `servePrototype` 改为懒加载，避免只读证明的 `node:http` wrapper 在 CLI 启动时失败。
 - 无 breaking change；既有 `peaks design check --gate` 仍是唯一设计门。
 
 ## 5.1.0 — 2026-12-09
