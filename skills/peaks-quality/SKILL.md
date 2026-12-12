@@ -170,6 +170,21 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
   verdict are rule-computed. A lowered threshold needs a recorded human
   confirmation. The LLM may draft or explain cases, never change a score.
 
+## Case generation (available now)
+
+- `peaks quality testcases generate` turns a requirement into a case set with
+  the seven strategies (positive, negative, boundary, equivalence, state/flow,
+  scenario, priority/type) and the API, functional, performance and automation
+  standards. Decision-table combinations and illegal transitions are included,
+  and boundary cases sit at -1, the value and +1.
+- The existing five-dimension score decides the verdict. A below-threshold set
+  is supplemented from the named deductions; the original cases are kept and a
+  changed-vs-original summary is shown. A human confirms the final set; the LLM
+  only drafts and no model can raise a score.
+- The Markdown table, evidence and redacted requirement are written under the
+  quality directory. Secrets and PII are redacted, and the final set stays
+  rule-computed.
+
 ## Latency, performance and contract (available now)
 
 - API latency: autocannon after warmup, per endpoint. p95 or p99 over the

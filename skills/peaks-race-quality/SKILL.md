@@ -134,6 +134,15 @@ The fast lane may skip work, but it may not skip a check the project config
 declares as required. If a required check has no fresh record, the gate is
 blocked exactly as in the full lane.
 
+## Case generation (available now)
+
+`peaks quality testcases generate|revise` turns a requirement into cases with
+the seven strategies and the API, functional, performance and automation
+standards, then judges them with the existing five-dimension score. A set below
+the threshold is supplemented while the original cases stay; the LLM only
+drafts, a human confirms the final set, and secrets/PII are redacted from the
+evidence.
+
 ## Toolchain doctor (available now)
 
 `peaks quality doctor` reports the toolchain as READY or NOT-RUN with one

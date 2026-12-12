@@ -21,6 +21,13 @@ const PATTERNS: readonly Pattern[] = [
   { kind: 'github-token', pattern: /\bghp_[A-Za-z0-9]{20,}\b/ },
   { kind: 'api-key', pattern: /\bsk-[A-Za-z0-9]{20,}\b/ },
   { kind: 'authorization-header', pattern: /Authorization\s*:\s*Bearer\s+\S+/i },
+  {
+    kind: 'authorization-header',
+    // A token-like value: at least 6 chars with a digit/symbol, or 12+ chars.
+    // Placeholder prose ("Bearer token", "Bearer header", …) is not a secret.
+    pattern:
+      /\bBearer\s+(?!(?:token|header|authentication|credential)\b)(?=[A-Za-z0-9._~+/-]{6,}=*)(?=[A-Za-z0-9._~+/-]*[0-9._~+/-]|[A-Za-z0-9._~+/-]{12,})[A-Za-z0-9._~+/-]+=*/i
+  },
   { kind: 'cookie', pattern: /\b(?:Cookie|Set-Cookie)\s*[:=]\s*\S+/i },
   { kind: 'cookie', pattern: /\bsessionid\s*=\s*[^;\s]+/i },
   { kind: 'personal-id', pattern: /\b\d{17}[\dXx]\b/ },

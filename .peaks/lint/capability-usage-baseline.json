@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-12T11:01:46.613Z",
+  "generatedAt": "2026-12-12T17:25:56.926Z",
   "unreferenced": [
     "ack",
     "acquire-ocr-18",
@@ -49,7 +49,6 @@
     "fork",
     "freeze-update",
     "gate-classify",
-    "generate",
     "generate-skill",
     "get",
     "graph",
@@ -108,6 +107,7 @@
     "retag",
     "retrospective",
     "revert",
+    "revise",
     "revoke",
     "role",
     "rollback",
