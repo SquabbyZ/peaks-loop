@@ -144,6 +144,17 @@ or verdict. A run records its tool id and version in evidence, and evidence from
 a different version is refused. Installing a tool or enabling an external
 service needs explicit human consent; nothing auto-installs.
 
+## Issue export (available now)
+
+A finding can be turned into a six-question defect draft (what happened, what
+the evidence proves, candidate causes, how to verify, fix and prevention, and
+closure conditions) with facts, inferences and marked hypotheses kept apart.
+`peaks quality issue publish` writes only to the designated board, only with a
+valid first-write authorization and explicit consent; otherwise it stays a
+draft. A developer gets one lane pick (`peaks-code` or `peaks-race-code`) and
+the LLM runs the handoff; other roles register the issue and change no code.
+Secrets, Cookies and PII are never sent.
+
 ## Browser evidence (available now)
 
 The fast lane keeps the same browser rule as the full lane. Playwright MCP is for

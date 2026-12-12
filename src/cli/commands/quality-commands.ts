@@ -21,6 +21,7 @@ import { runMeasurementKind, runDesignKind } from './quality-command-measurement
 import { registerScopeCommands } from './quality-scope-commands.js';
 import { registerReportCommand } from './quality-report-command.js';
 import { registerToolchainCommands } from './quality-toolchain-commands.js';
+import { registerIssueCommands } from './quality-issue-commands.js';
 import { runGate, type GateOutcome } from '../../services/quality/quality-gate.js';
 import {
   QualityInputError,
@@ -216,6 +217,7 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
 
   registerReportCommand(quality, io);
   registerToolchainCommands(quality, io);
+  registerIssueCommands(quality, io);
 
   addJsonOption(
     quality

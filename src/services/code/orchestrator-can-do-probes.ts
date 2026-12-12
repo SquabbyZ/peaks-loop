@@ -32,13 +32,14 @@ const DEFAULT_PEAKS_BIN = 'peaks';
  * Budget for the Q2 sub-agent probe. macOS CI runs this whole suite in parallel;
  * there the old 5 s budget killed the probe at 5035 ms while the 10 s Q4 probe
  * passed in the same run, so "slow" was reported as "unavailable". A healthy CLI
- * answers in well under a second — this ceiling only bounds a hung one, so it is
- * the worst case, not the expected cost.
+ * answers in well under a second, but a host with a synchronous filesystem
+ * filter can spend several seconds loading the command graph before any work
+ * starts; the budget bounds a hung CLI, it is not the expected cost.
  */
-export const SUB_AGENT_PROBE_TIMEOUT_MS = 15_000;
+export const SUB_AGENT_PROBE_TIMEOUT_MS = 20_000;
 
-/** Budget for the Q4 context probe. Unchanged; Q2 must stay at least this large. */
-export const CONTEXT_RATIO_PROBE_TIMEOUT_MS = 10_000;
+/** Budget for the Q4 context probe. Q2 must stay at least this large. */
+export const CONTEXT_RATIO_PROBE_TIMEOUT_MS = 20_000;
 
 /**
  * Spawn argv for the peaks CLI. An explicitly injected `peaksBin` (the

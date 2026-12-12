@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-11T17:03:18.956Z",
+  "generatedAt": "2026-12-12T11:01:46.613Z",
   "unreferenced": [
     "ack",
     "acquire-ocr-18",
@@ -12,6 +12,7 @@
     "archive-screenshots",
     "artifact",
     "ask",
+    "authorize",
     "autonomous",
     "autonomous-resume",
     "autonomous-swarm",
@@ -40,7 +41,6 @@
     "distill",
     "downgrade",
     "dry-run",
-    "e2e",
     "eval",
     "feedback",
     "files",

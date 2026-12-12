@@ -215,6 +215,21 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
   and `peaks quality ui` (Midscene) are supplemental: they never change a check
   score or the release verdict. External model or cloud calls stay opt-in.
 
+## Issue export (available now)
+
+- A finding becomes a six-question draft: what happened, what the evidence
+  proves, which causes are candidates, how to verify next, what the fix covers
+  and how recurrence is prevented, and what closes the issue. Facts and
+  inferences stay separate; every guess is marked as a hypothesis and never
+  changes the check verdict.
+- `peaks quality issue publish` writes only to the designated board, only after
+  the first write was authorized (board, scope, expiry) and only with explicit
+  consent for that run. An unauthorized, out-of-scope or expired write stays a
+  draft. Secrets, Cookies and PII are never sent.
+- A developer gets one pick between `peaks-code` and `peaks-race-code`; the LLM
+  runs the chosen handoff and never starts a fix automatically. Every other role
+  registers the issue with its evidence and changes no code.
+
 ## Browser evidence (available now)
 
 - Playwright MCP is for short exploration only. Every `browser_snapshot`,

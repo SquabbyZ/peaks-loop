@@ -235,12 +235,15 @@ export function registerStatuslineSuiteHooks(): void {
     };
     rpcChild = fork(RPC_HELPER_PATH, [], forkOptions);
     setupRpcChild(rpcChild);
+    // The warm-up waits only for the helper's first module load. A host with a
+    // synchronous filesystem filter can spend several seconds loading the full
+    // command graph, so this budget bounds a hung helper, not a slow one.
     await ipcCall({
       args: ['-V'],
       stdinPayload: '',
       cwd: REPO_ROOT,
       env: {},
-      timeoutMs: 5000
+      timeoutMs: 20_000
     });
   });
 
