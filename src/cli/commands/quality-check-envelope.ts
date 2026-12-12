@@ -25,6 +25,18 @@ function testCaseCode(report: QualityCheckReport): string {
   return report.reasonCode ?? 'QUALITY_TESTCASES_NOT_RUN';
 }
 
+function measurementCode(report: QualityCheckReport): string {
+  const prefix =
+    report.kind === 'api-latency'
+      ? 'QUALITY_API_LATENCY'
+      : report.kind === 'web-perf'
+        ? 'QUALITY_WEB_PERF'
+        : 'QUALITY_CONTRACT';
+  if (report.status === 'pass') return `${prefix}_PASS`;
+  if (report.status === 'fail') return `${prefix}_FAIL`;
+  return report.reasonCode ?? `${prefix}_NOT_RUN`;
+}
+
 function routeCode(report: QualityCheckReport): string {
   if (report.status === 'pass') {
     return report.stage === 'pre-release' ? 'QUALITY_ROUTE_PREVIEW_PASS' : 'QUALITY_ROUTE_PASS';
@@ -38,23 +50,43 @@ function routeCode(report: QualityCheckReport): string {
 function checkCode(report: QualityCheckReport): string {
   if (report.kind === 'style') return styleCode(report);
   if (report.kind === 'testcases') return testCaseCode(report);
+  if (report.kind === 'api-latency' || report.kind === 'web-perf' || report.kind === 'contract') {
+    return measurementCode(report);
+  }
   return routeCode(report);
+}
+
+function isMeasurementKind(report: QualityCheckReport): boolean {
+  return report.kind === 'api-latency' || report.kind === 'web-perf' || report.kind === 'contract';
+}
+
+function nounFor(report: QualityCheckReport): string {
+  if (report.kind === 'style') return 'style';
+  if (report.kind === 'testcases') return 'test-case';
+  if (isMeasurementKind(report)) return 'measurement';
+  return 'route';
+}
+
+function nextActionFor(report: QualityCheckReport): string {
+  if (report.kind === 'style') {
+    return 'Replace the literal with a token, remove !important, or add an exact allowlist entry with an owner and an expiry.';
+  }
+  if (report.kind === 'testcases') {
+    return 'Fix the deductions by case id, then re-run; a lowered threshold needs a recorded confirmation.';
+  }
+  if (isMeasurementKind(report)) {
+    return 'Fix the budget breach, restore a stable environment, or provide the missing confirmed baseline, then re-run.';
+  }
+  return 'Fix the ticket status or the route, or run the check again with a complete input.';
 }
 
 export function checkEnvelope(report: QualityCheckReport): ResultEnvelope<QualityCheckReport> {
   const code = checkCode(report);
   if (report.status === 'pass') return { ...ok('quality.check', report), code };
-  const noun =
-    report.kind === 'style' ? 'style' : report.kind === 'testcases' ? 'test-case' : 'route';
+  const noun = nounFor(report);
   const message =
     report.status === 'fail'
       ? `${report.findings?.length ?? 0} ${noun} finding(s) block this stage`
       : (report.warnings[0] ?? `the ${noun} check did not run; not-run is treated as failure`);
-  const next =
-    report.kind === 'style'
-      ? 'Replace the literal with a token, remove !important, or add an exact allowlist entry with an owner and an expiry.'
-      : report.kind === 'testcases'
-        ? 'Fix the deductions by case id, then re-run; a lowered threshold needs a recorded confirmation.'
-        : 'Fix the ticket status or the route, or run the check again with a complete input.';
-  return { ...fail('quality.check', code, message, report, [next]), code };
+  return { ...fail('quality.check', code, message, report, [nextActionFor(report)]), code };
 }

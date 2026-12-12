@@ -122,6 +122,93 @@ export function testCaseSensitiveFinding(caseId: string, kind: string): QualityF
   };
 }
 
+export const API_LATENCY_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    'autocannon measurements after warmup, compared with the project latency budgets; no model opinion decides a verdict.',
+  stability:
+    'The same endpoint, environment and config produce the same measurement fields; an unstable error rate is retried once and then not-run.',
+  observability:
+    'Each endpoint record carries samples, p50/p95/p99, budgets, error rate and the environment hash; each breach is a finding.',
+  controllability:
+    'Reduce the measured latency, raise capacity, or restore a stable environment, then re-run; the budget itself must not be lowered to pass.'
+};
+
+export const WEB_PERF_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    'Lighthouse performance metrics over fixed device/network settings, compared with the project budgets.',
+  stability:
+    'Multiple runs are reduced by a per-metric median; Chrome or Lighthouse unavailability is not-run, never a pass.',
+  observability:
+    'The median value, budget, delta, report paths, Lighthouse version and Chrome version are written to evidence.',
+  controllability:
+    'Fix the page, rebuild, and re-run; no rounding or tolerance may hide a value that is over its budget.'
+};
+
+export const CONTRACT_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    'The existing peaks api check --diff comparison of a human-confirmed baseline with the current OpenAPI document.',
+  stability:
+    'The same two documents produce the same DIFF001–DIFF009 classification; an unreadable or missing document is not-run.',
+  observability:
+    'Each breaking change keeps its DIFF code and location in the finding and evidence.',
+  controllability:
+    'Move the change behind a new major version or keep the old shape additive, then re-run the comparison.'
+};
+
+export type MeasurementRuleId =
+  | 'QUALITY_API_P95_OVER_BUDGET'
+  | 'QUALITY_API_P99_OVER_BUDGET'
+  | 'QUALITY_WEB_PERF_OVER_BUDGET'
+  | 'QUALITY_CONTRACT_BREAKING';
+
+const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage']> = {
+  QUALITY_API_P95_OVER_BUDGET: {
+    what: '接口的 p95 超过了项目预算。',
+    why: '变慢的接口会让用户等待，也可能拖垮上下游。',
+    how: '先定位这次改动带来的耗时，优化或扩容后再测；不要把预算调低来绕过。'
+  },
+  QUALITY_API_P99_OVER_BUDGET: {
+    what: '接口的 p99 超过了项目预算。',
+    why: '尾延迟过高时，少数用户会明显卡顿，高峰期更严重。',
+    how: '排查长尾请求、锁竞争或下游超时，修复后再测；预算本身不能调低。'
+  },
+  QUALITY_WEB_PERF_OVER_BUDGET: {
+    what: '页面的一项性能指标超过了项目预算。',
+    why: '页面变慢会直接影响用户体感和转化。',
+    how: '优化对应的资源或渲染代码，重新构建后再测；不允许用四舍五入或容差隐藏超限。'
+  },
+  QUALITY_CONTRACT_BREAKING: {
+    what: '接口契约出现了破坏性变更。',
+    why: '已有的调用方会因此报错。',
+    how: '把变更放到新的大版本，或保持旧结构兼容，再重新对比。'
+  }
+};
+
+export function measurementFinding(input: {
+  readonly checkId: string;
+  readonly ruleId: MeasurementRuleId;
+  readonly message: string;
+}): QualityFinding {
+  return {
+    checkId: input.checkId,
+    ruleId: input.ruleId,
+    severity: 'error',
+    route: null,
+    sourceFile: null,
+    line: null,
+    column: null,
+    ticketId: null,
+    ticketStatus: null,
+    hitValue: null,
+    suggestion: null,
+    message: input.message,
+    plainLanguage: {
+      ...MEASUREMENT_PLAIN[input.ruleId],
+      what: `${MEASUREMENT_PLAIN[input.ruleId].what} ${input.message}`
+    }
+  };
+}
+
 function routePlainLanguage(ruleId: string, route: string): QualityFinding['plainLanguage'] {
   switch (ruleId) {
     case 'QUALITY_ROUTE_IN_TEST':

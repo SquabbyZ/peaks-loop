@@ -1,0 +1,89 @@
+/**
+ * Measurement types for the API-latency, web-performance and contract checks.
+ * Kept in their own module so the shared quality types stay under the cap.
+ */
+
+export type ApiLatencyEndpoint = {
+  readonly id: string;
+  readonly method: string;
+  readonly path: string;
+  readonly p95BudgetMs: number;
+  readonly p99BudgetMs: number;
+  readonly minSamples: number;
+  readonly maxErrorRate: number;
+  readonly timeoutMs: number;
+  readonly warmup: number;
+  readonly baseUrlEnv: string;
+};
+
+export type QualityApiLatencyConfig = {
+  readonly endpoints: readonly ApiLatencyEndpoint[];
+  readonly connections: number;
+  readonly requests: number;
+};
+
+export type WebPerfBudgets = {
+  readonly lcpMs: number;
+  readonly cls: number;
+  readonly tbtMs: number;
+  readonly totalBytes: number;
+};
+
+export type QualityWebPerfConfig = {
+  readonly budgets: WebPerfBudgets | null;
+  readonly runs: number;
+  readonly preset: 'desktop' | 'mobile';
+  readonly approvedHosts: readonly string[];
+};
+
+export type QualityContractConfig = {
+  readonly baselinePath: string | null;
+  readonly currentPath: string | null;
+  readonly baselineConfirmedBy: string | null;
+  readonly baselineConfirmedAt: string | null;
+};
+
+export type ApiLatencyMeasurement = {
+  readonly endpointId: string;
+  readonly method: string;
+  readonly path: string;
+  readonly samples: number;
+  readonly p50: number;
+  readonly p90: number;
+  readonly p95: number;
+  readonly p97_5: number;
+  readonly p99: number;
+  readonly p95Method: string;
+  readonly p95BudgetMs: number;
+  readonly p99BudgetMs: number;
+  readonly errorRate: number;
+  readonly maxErrorRate: number;
+  readonly attempt: number;
+};
+
+export type WebPerfMetric = {
+  readonly metric: string;
+  readonly value: number;
+  readonly budget: number;
+  readonly delta: number;
+};
+
+export type MeasurementSummary = {
+  readonly kind: 'api-latency' | 'web-perf' | 'contract';
+  readonly toolVersion: string;
+  readonly environmentHash: string;
+  readonly endpoints: readonly ApiLatencyMeasurement[];
+  readonly retry: { readonly firstErrorRate: number; readonly secondErrorRate: number } | null;
+  readonly lighthouse: {
+    readonly version: string;
+    readonly chromeVersion: string;
+    readonly runs: number;
+    readonly reportPaths: readonly string[];
+    readonly metrics: readonly WebPerfMetric[];
+  } | null;
+  readonly contract: {
+    readonly baseline: string | null;
+    readonly current: string | null;
+    readonly breaking: number;
+  } | null;
+};

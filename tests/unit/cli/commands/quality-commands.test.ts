@@ -190,7 +190,7 @@ describe('peaks quality CLI', () => {
   });
 
   it('when a later-slice kind is requested, should exit 2 without pretending it ran', async () => {
-    // given: the api-latency kind, which this block does not implement
+    // given: the design-review kind, which this block does not implement
     // when: the check runs
     // then: exit 2 with a named unsupported-kind code
     const root = ws().path;
@@ -199,7 +199,7 @@ describe('peaks quality CLI', () => {
       'quality',
       'check',
       '--kind',
-      'api-latency',
+      'design-review',
       '--stage',
       'build',
       '--release',

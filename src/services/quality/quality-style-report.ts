@@ -25,6 +25,7 @@ import { scanStyles } from './quality-style-scan.js';
 import { styleMarkdown } from './quality-style-report-markdown.js';
 import { STYLE_TOKEN_RULES_VERSION } from './quality-style-rules.js';
 import { loadFrozenScope } from './quality-scope-io.js';
+import type { StyleAllowlistSummary } from './quality-style-types.js';
 import {
   QualityInputError,
   QUALITY_CHECK_VERSION,
@@ -32,8 +33,7 @@ import {
   type QualityCheckReport,
   type QualityConfig,
   type QualityFinding,
-  type QualityStage,
-  type StyleAllowlistSummary
+  type QualityStage
 } from './quality-types.js';
 
 /* eslint-disable-next-line no-magic-numbers -- a short run id keeps evidence unique */
@@ -83,6 +83,7 @@ function baseStyleReport(
     domPath: null,
     style: null,
     testCases: null,
+    measurements: null,
     evidencePath: null,
     evidenceHash: null,
     resultHash: null,

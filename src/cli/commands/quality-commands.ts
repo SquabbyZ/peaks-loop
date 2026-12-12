@@ -12,28 +12,20 @@ import { fail, getErrorMessage, ok, type ResultEnvelope } from 'peaks-loop-share
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
 import { checkEnvelope, exitForStatus } from './quality-check-envelope.js';
 import { releaseIdOrLocal, resolveCheckStage, resolveGateStage } from './quality-command-inputs.js';
-import {
-  buildDraftScope,
-  draftScopePath,
-  freezeScope,
-  loadFrozenScope,
-  readDraftScope,
-  writeScope
-} from '../../services/quality/quality-scope-io.js';
+import { loadFrozenScope } from '../../services/quality/quality-scope-io.js';
 import { loadQualityConfig } from '../../services/quality/quality-config.js';
 import { runRouteCheck } from '../../services/quality/quality-route-check.js';
 import { runStyleCheck } from '../../services/quality/quality-style-report.js';
 import { runTestCaseCheck } from '../../services/quality/quality-testcases-report.js';
+import { runMeasurementKind } from './quality-command-measurements.js';
+import { registerScopeCommands } from './quality-scope-commands.js';
 import { runGate, type GateOutcome } from '../../services/quality/quality-gate.js';
 import {
   QualityInputError,
-  type QualityCheckReport,
-  type ReleaseScope
+  type QualityCheckReport
 } from '../../services/quality/quality-types.js';
 
 type CommonOptions = { project?: string; json?: boolean };
-type ScopeDraftOptions = CommonOptions & { release?: string; write?: boolean };
-type ScopeFreezeOptions = CommonOptions & { by?: string };
 type CheckOptions = CommonOptions & {
   kind?: string;
   stage?: string;
@@ -48,22 +40,6 @@ function projectRoot(options: CommonOptions): string {
   return options.project ?? process.cwd();
 }
 
-function summary(scope: ReleaseScope): {
-  production: number;
-  inTest: number;
-  blocked: number;
-  unknown: number;
-} {
-  const count = (decision: string): number =>
-    scope.routeDecisions.filter((entry) => entry.decision === decision).length;
-  return {
-    production: count('production'),
-    inTest: count('in-test'),
-    blocked: count('blocked'),
-    unknown: count('unknown')
-  };
-}
-
 function handleCheckError(io: ProgramIO, asJson: boolean, error: unknown): void {
   const code = error instanceof QualityInputError ? error.code : 'QUALITY_ERROR';
   printResult(
@@ -76,84 +52,23 @@ function handleCheckError(io: ProgramIO, asJson: boolean, error: unknown): void 
   process.exitCode = 2;
 }
 
-async function runDraftAction(io: ProgramIO, options: ScopeDraftOptions): Promise<void> {
-  const root = projectRoot(options);
-  try {
-    if (options.release === undefined || options.release.length === 0) {
-      throw new QualityInputError('QUALITY_RELEASE_ID_MISSING', '--release <id> is required');
-    }
-    const config = loadQualityConfig(root);
-    const scope = buildDraftScope({ projectRoot: root, config, releaseId: options.release });
-    const draftPath = draftScopePath(config);
-    if (options.write === true) writeScope(root, draftPath, scope);
-    printResult(
-      io,
-      {
-        ...ok('quality.scope.draft', {
-          scope,
-          summary: summary(scope),
-          draftPath: options.write === true ? draftPath : null
-        }),
-        nextActions: ['Ask the person to confirm the draft; the tool must not freeze it for them.']
-      },
-      options.json
-    );
-    process.exitCode = 0;
-  } catch (error) {
-    printResult(
-      io,
-      fail(
-        'quality.scope.draft',
-        error instanceof QualityInputError ? error.code : 'QUALITY_ERROR',
-        getErrorMessage(error),
-        {
-          summary: null
-        }
-      ),
-      options.json
-    );
-    process.exitCode = 2;
-  }
-}
-
-async function runFreezeAction(io: ProgramIO, options: ScopeFreezeOptions): Promise<void> {
-  const root = projectRoot(options);
-  try {
-    if (options.by === undefined || options.by.trim().length === 0) {
-      throw new QualityInputError('QUALITY_SCOPE_FREEZE_REFUSED', '--by <person> is required');
-    }
-    const config = loadQualityConfig(root);
-    const frozen = freezeScope(readDraftScope(root, config), options.by, new Date().toISOString());
-    writeScope(root, config.scopePath, frozen);
-    printResult(
-      io,
-      { ...ok('quality.scope.freeze', { scope: frozen, summary: summary(frozen) }) },
-      options.json
-    );
-    process.exitCode = 0;
-  } catch (error) {
-    printResult(
-      io,
-      fail(
-        'quality.scope.freeze',
-        error instanceof QualityInputError ? error.code : 'QUALITY_ERROR',
-        getErrorMessage(error),
-        {
-          scope: null
-        }
-      ),
-      options.json
-    );
-    process.exitCode = 2;
-  }
-}
-
-function resolveKind(raw: string | undefined): 'routes' | 'style' | 'testcases' {
+function resolveKind(
+  raw: string | undefined
+): 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' {
   const kind = raw ?? 'routes';
-  if (kind === 'routes' || kind === 'style' || kind === 'testcases') return kind;
+  if (
+    kind === 'routes' ||
+    kind === 'style' ||
+    kind === 'testcases' ||
+    kind === 'api-latency' ||
+    kind === 'web-perf' ||
+    kind === 'contract'
+  ) {
+    return kind;
+  }
   throw new QualityInputError(
     'QUALITY_KIND_UNSUPPORTED',
-    `check kind "${kind}" is not implemented; use routes, style or testcases`
+    `check kind "${kind}" is not implemented; use routes, style, testcases, api-latency, web-perf or contract`
   );
 }
 
@@ -166,7 +81,7 @@ type ReportContext = {
 };
 
 async function reportForKind(
-  kind: 'routes' | 'style' | 'testcases',
+  kind: 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract',
   context: ReportContext
 ): Promise<QualityCheckReport> {
   const { root, config, releaseId, stage, options } = context;
@@ -182,6 +97,16 @@ async function reportForKind(
       stage,
       inputPath: options.input ?? '',
       ...owner
+    });
+  }
+  if (kind === 'api-latency' || kind === 'web-perf' || kind === 'contract') {
+    return runMeasurementKind(kind, {
+      root,
+      config,
+      releaseId,
+      stage,
+      url: options.url,
+      owner: options.owner
     });
   }
   const preview = options.url === undefined ? {} : { previewUrl: options.url };
@@ -251,31 +176,17 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
     .command('quality')
     .description('Internal quality-lane primitives (the quality skills call these for the user)');
 
-  const scope = quality.command('scope').description('Generate and freeze the release scope draft');
-  addJsonOption(
-    scope
-      .command('draft')
-      .description(
-        'Generate the read-only release-scope draft from tickets, git diff and build manifests'
-      )
-      .option('--project <path>', 'target project root (default: cwd)')
-      .option('--release <id>', 'release identifier')
-      .option('--write', 'write the draft next to the frozen scope', false)
-  ).action((options: ScopeDraftOptions) => runDraftAction(io, options));
-
-  addJsonOption(
-    scope
-      .command('freeze')
-      .description('Freeze a confirmed draft and write release-scope.json')
-      .option('--project <path>', 'target project root (default: cwd)')
-      .option('--by <person>', 'person who confirmed the draft')
-  ).action((options: ScopeFreezeOptions) => runFreezeAction(io, options));
+  registerScopeCommands(quality, io);
 
   addJsonOption(
     quality
       .command('check')
-      .description('Run the routes, style or testcases check at the build or pre-release stage')
-      .option('--kind <kind>', 'check kind (routes | style | testcases)', 'routes')
+      .description('Run a routes, style, testcases, api-latency, web-perf or contract check')
+      .option(
+        '--kind <kind>',
+        'check kind (routes | style | testcases | api-latency | web-perf | contract)',
+        'routes'
+      )
       .option('--stage <stage>', 'build | pre-release', 'build')
       .option('--project <path>', 'target project root (default: cwd)')
       .option('--release <id>', 'release identifier')

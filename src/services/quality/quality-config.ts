@@ -18,6 +18,14 @@ import {
   type QualityWaiver
 } from './quality-types.js';
 import type { QualityTestCaseConfig } from './quality-testcase-types.js';
+import {
+  DEFAULT_API_LATENCY,
+  DEFAULT_CONTRACT,
+  DEFAULT_WEB_PERF,
+  parseApiLatency,
+  parseContract,
+  parseWebPerf
+} from './quality-measurement-config.js';
 
 export const QUALITY_CONFIG_REL = '.peaks/quality/config.json';
 export const QUALITY_SCOPE_REL = '.peaks/quality/release-scope.json';
@@ -55,7 +63,10 @@ const DEFAULTS: QualityConfig = {
   maxTicketAgeHours: 0,
   waivers: [],
   style: DEFAULT_STYLE,
-  testCases: DEFAULT_TEST_CASES
+  testCases: DEFAULT_TEST_CASES,
+  apiLatency: DEFAULT_API_LATENCY,
+  webPerf: DEFAULT_WEB_PERF,
+  contract: DEFAULT_CONTRACT
 };
 
 function asString(value: unknown): string | null {
@@ -186,7 +197,10 @@ function parseConfig(raw: Record<string, unknown>): QualityConfig {
         : DEFAULTS.maxTicketAgeHours,
     waivers: parseWaivers(raw['waivers']),
     style: parseStyle(raw['style']),
-    testCases: parseTestCases(raw['testCases'])
+    testCases: parseTestCases(raw['testCases']),
+    apiLatency: parseApiLatency(raw['apiLatency']),
+    webPerf: parseWebPerf(raw['webPerf']),
+    contract: parseContract(raw['contract'])
   };
 }
 

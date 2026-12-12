@@ -7,6 +7,13 @@
  */
 
 import type { QualityTestCaseConfig, TestCaseSummary } from './quality-testcase-types.js';
+import type {
+  MeasurementSummary,
+  QualityApiLatencyConfig,
+  QualityContractConfig,
+  QualityWebPerfConfig
+} from './quality-measurement-types.js';
+import type { StyleSummary } from './quality-style-types.js';
 
 export const QUALITY_SCHEMA_VERSION = 1 as const;
 export const QUALITY_CHECK_VERSION = 1 as const;
@@ -148,24 +155,8 @@ export type QualityFinding = {
   readonly plainLanguage: PlainLanguage;
 };
 
-export type QualityCheckKind = 'routes' | 'style' | 'testcases';
-
-export type StyleAllowlistSummary = {
-  readonly file: string;
-  readonly selector: string;
-  readonly property: string | null;
-  readonly value: string;
-  readonly owner: string;
-  readonly reason: string;
-  readonly expiresAt: string;
-};
-
-export type StyleSummary = {
-  readonly scannedFiles: number;
-  readonly tokenRulesVersion: string;
-  readonly allowlistFile: string;
-  readonly validAllowlistEntries: readonly StyleAllowlistSummary[];
-};
+export type QualityCheckKind =
+  'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract';
 
 export type QualityCheckReport = {
   readonly checkId: string;
@@ -184,6 +175,7 @@ export type QualityCheckReport = {
   readonly domPath: string | null;
   readonly style: StyleSummary | null;
   readonly testCases: TestCaseSummary | null;
+  readonly measurements: MeasurementSummary | null;
   readonly evidencePath: string | null;
   readonly evidenceHash: string | null;
   readonly resultHash: string | null;
@@ -253,6 +245,9 @@ export type QualityConfig = {
   readonly waivers: readonly QualityWaiver[];
   readonly style: QualityStyleConfig;
   readonly testCases: QualityTestCaseConfig;
+  readonly apiLatency: QualityApiLatencyConfig;
+  readonly webPerf: QualityWebPerfConfig;
+  readonly contract: QualityContractConfig;
 };
 
 export type GateCheckResult = {

@@ -66,6 +66,7 @@ export function baseRouteReport(
     domPath: null,
     style: null,
     testCases: null,
+    measurements: null,
     evidencePath: null,
     evidenceHash: null,
     resultHash: null,

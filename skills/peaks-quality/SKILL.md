@@ -170,6 +170,21 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
   verdict are rule-computed. A lowered threshold needs a recorded human
   confirmation. The LLM may draft or explain cases, never change a score.
 
+## Latency, performance and contract (available now)
+
+- API latency: autocannon after warmup, per endpoint. p95 or p99 over the
+  project budget fails; samples below the configured minimum are `not-run`; an
+  error rate over the maximum retries once and is then `not-run`.
+- Frontend performance: Lighthouse with project budgets for LCP, CLS, TBT and
+  total bytes, fixed device/network settings, median of several runs. A value
+  just over its budget fails; Chrome or Lighthouse unavailable is `not-run`.
+- The page URL must be https, carry no credentials and use an approved host.
+- Contract: the existing `peaks api check --diff` comparison against a
+  human-confirmed baseline; a breaking change fails, a missing baseline is
+  `not-run`.
+- Evidence records measured values, budgets, deltas, environment hash, tool
+  versions and report paths; the numbers and the verdict are rule-computed.
+
 ## The four checks
 
 | Check | State in this block | What it will prove |
@@ -177,7 +192,7 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 | Routes: build fence and pre-release sentinel | **Available now** | A testing route never enters a production build or a preview that promotes to production. |
 | Style: token bypass and `!important` | **Available now** | A shared component does not hardcode a style or override with `!important`; a token definition file is exempt. |
 | Test cases: five-dimension score | **Available now** | A test set that looks complete but has weak assertions is sent back. |
-| API latency + Lighthouse | Added in a later slice of this block | p95/p99 and frontend budgets are measured, not assumed. |
+| API latency + Lighthouse | **Available now** | p95/p99 and frontend budgets are measured, not assumed. |
 
 Do not tell the person a later-slice check already ran. If they ask for one,
 say plainly that it is planned for the next slice of this block.

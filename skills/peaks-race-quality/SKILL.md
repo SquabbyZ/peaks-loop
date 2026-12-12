@@ -127,7 +127,7 @@ on their behalf; the person never types a command or edits JSON.
 | Routes: pre-release sentinel | **Available now** | Runs before promotion; an unreachable preview is `not-run`, which blocks. |
 | Style: token bypass and `!important` | **Available now** | Runs the static CSS/SCSS/LESS and component-inline scan; a token definition file is exempt. |
 | Test cases: five-dimension score | **Available now** | Runs the static score over the provided Markdown cases; a missing required column is `not-run`, which blocks. |
-| API latency + Lighthouse | Added in a later slice of this block | Reads recorded measurements when they ship; a missing required measurement is `not-run`. |
+| API latency + Lighthouse | **Available now** | Measures p95/p99 and page budgets; Chrome or Lighthouse unavailable is `not-run`. |
 
 The fast lane may skip work, but it may not skip a check the project config
 declares as required. If a required check has no fresh record, the gate is
