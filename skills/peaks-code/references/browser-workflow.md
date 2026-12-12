@@ -13,6 +13,18 @@ Peaks skills standardize on **Playwright MCP** as the controlled headed-browser 
 
 > **Slice #016 (2026-06-09)**: peaks-loop no longer manages MCP install / dispatch. Skill bodies instruct the LLM to (a) check its own tool list for any Playwright MCP entry, (b) invoke the tool by name if present, (c) tell the user the install command if absent. There is no peaks-loop MCP indirection layer anymore.
 
+## Evidence policy — disk, not context
+
+Playwright MCP is for short exploration, never a regression runner. Every
+`browser_snapshot`, `browser_take_screenshot` and large `browser_evaluate` call
+MUST pass a `filename` under `.peaks/_runtime/<sessionId>/quality/browser/`; the
+turn returns a one-line summary plus the path, reads only the targeted slice
+(`ref` / `element` / `grep`), and closes the page with `browser_close` when done.
+Any evidence over 2 KB goes to disk. A long regression uses the project's own
+Playwright CLI / `e2e` suite with disk artifacts as a dev/CI option; Playwright
+stays MCP-only and no runtime dependency or user-facing CLI verb is added. Full
+policy: `browser-evidence.md` (this directory).
+
 ## When to open the headed browser
 
 Open a controlled browser when:

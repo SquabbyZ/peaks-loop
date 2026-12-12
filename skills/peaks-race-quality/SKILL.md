@@ -134,6 +134,18 @@ The fast lane may skip work, but it may not skip a check the project config
 declares as required. If a required check has no fresh record, the gate is
 blocked exactly as in the full lane.
 
+## Browser evidence (available now)
+
+The fast lane keeps the same browser rule as the full lane. Playwright MCP is for
+short exploration only: every snapshot, screenshot and large evaluate passes a
+`filename` under `.peaks/_runtime/<session-id>/quality/browser/` and returns one
+line plus the path. Read only the targeted slice, close the page when done, never
+repeat navigation, and send any evidence over 2 KB to disk. A long regression
+belongs to the project's own `e2e` suite on disk, not to the MCP. Read
+`references/browser-evidence.md` before driving the browser; measure the cost
+before and after with `peaks code context-audit` (the LLM runs it), and never
+put image bytes, base64, secrets or PII in the report.
+
 ## The shared gate and ledger (available now)
 
 - The same `peaks quality gate --release <id> --stage pre-release` decides both

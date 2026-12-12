@@ -1,0 +1,76 @@
+# Browser evidence policy (Playwright MCP)
+
+Playwright MCP is a **short-exploration surface**, not a regression runner and not
+a document store. The browser proves one observable fact; the bytes it produces
+land on disk, and the context receives only a one-line summary plus the path.
+
+## The `filename` rule (mandatory)
+
+Every `browser_snapshot`, every `browser_take_screenshot`, and any
+`browser_evaluate` that returns more than a short scalar MUST pass a `filename`
+under:
+
+`.peaks/_runtime/<sessionId>/quality/browser/`
+
+- `filename` is an absolute path inside that directory: `.png` for a screenshot,
+  `.json` for a snapshot or evaluate result, `.txt` for a console or network
+  slice.
+- One file per capture. Never append two captures to one file.
+- The turn returns a **one-line summary** plus the path: what was observed, and
+  where it was written. Never paste the snapshot, the accessibility tree, the DOM
+  or the image inline.
+- Name the file for the check it serves, for example
+  `<release>-<check>-<timestamp>.png`, so a report can cite it.
+- Any evidence over **2 KB** goes to disk, by the same rule the large-tool-output
+  discipline already applies. The context keeps the summary; the disk keeps the
+  evidence.
+- The path stays in the check report and the role artifact; the bytes stay in the
+  file.
+
+## Read a targeted slice, not the page
+
+- Use the narrowed form the installed MCP exposes: a `ref` or `element` on the
+  snapshot, a `level` or `filter` on console or network output, a `grep` over a
+  capture already on disk, or a short expression on `browser_evaluate`.
+- When the installed MCP has no narrowing for the shape you need, write the full
+  capture to `filename` and read only the slice you need with a text tool. Do not
+  echo the whole capture into context.
+- Never let a `browser_evaluate` return the document body, an image, storage
+  state or a full response body.
+
+## Short exploration, one page
+
+- Use the MCP for short exploration: confirm a page, a control, one console error
+  or one visual fact.
+- Navigate once per task. Reuse the page; do not repeat navigation to "refresh"
+  evidence. If the page state changed, reload once and say why.
+- Close the page with `browser_close` when the task ends. Do not leave a headed
+  browser running.
+- A long regression is not an MCP task. It belongs to the project's own Playwright
+  CLI / `e2e` suite, run as a dev/CI option that writes its artifacts to disk.
+  Playwright stays MCP-only for peaks-loop: this policy adds **no runtime
+  dependency** and no new CLI verb.
+
+## No secrets, no bytes in context
+
+- Never persist or inline cookies, request or response headers, session tokens,
+  storage state, login or redirect URLs carrying tokens, QR payloads, or raw
+  network logs.
+- Never base64-embed an image or a response body in a report, an artifact or the
+  conversation.
+- Never retain a screenshot that shows PII, an SSO or MFA challenge, or an
+  authenticated account page. Redact first, or record a sanitized observation
+  instead.
+- A capture that would require any of the above is `blocked` with the sanitized
+  reason, never silently downgraded to a text fetch or a manual transcription.
+
+## Measure the cost of the exploration
+
+- Before and after a browser task, the LLM runs `peaks code context-audit` on the
+  person's behalf and records both numbers in the evidence. The person never
+  types the command.
+- The audit explains where context went; it is not a quality verdict and it never
+  changes a score.
+- If the MCP is absent, surface the install command and mark the browser-dependent
+  check `blocked`. Do not substitute an unauthenticated fetch, a screenshot-only
+  path, or manual transcription.

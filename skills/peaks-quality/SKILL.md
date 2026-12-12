@@ -201,6 +201,21 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 - The report gives the developer the peaks-code / peaks-race-code next step and
   the non-developer a "register a style issue with the evidence" next step.
 
+## Browser evidence (available now)
+
+- Playwright MCP is for short exploration only. Every `browser_snapshot`,
+  `browser_take_screenshot` and large `browser_evaluate` writes to
+  `.peaks/_runtime/<session-id>/quality/browser/` and returns one line plus the
+  path; no full snapshot, image bytes, base64, cookie, token or PII enters the
+  report.
+- Read only the targeted slice, close the page when done, and do not repeat
+  navigation. Any evidence over 2 KB goes to disk; a long regression belongs to
+  the project's own `e2e` suite on disk, never to the MCP.
+- The rule is shared with the fast lane and peaks-code; read
+  `references/browser-evidence.md` before driving the browser. Measure the cost
+  before and after with `peaks code context-audit`; the LLM runs it, and it never
+  changes a quality verdict.
+
 ## The release report and four audiences (available now)
 
 - Every check report shares one contract: a dimensional scorecard (score,
