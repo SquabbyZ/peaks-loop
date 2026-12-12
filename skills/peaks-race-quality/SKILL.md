@@ -159,3 +159,9 @@ The fast lane writes the same evidence shapes under
 
 Read the JSON for the verdict and show the Markdown summary plus the evidence
 path. Do not tell the person a later-slice check already ran.
+
+The aggregate release report rolls up every check with totals, dimensions and
+evidence, keeps missing/not-run checks visible (never green), and renders the
+same rule-computed report for a developer, tester, product person and designer
+in the `peaks-eli5` style. The renderer only explains; it never changes a score
+or the gate exit code.

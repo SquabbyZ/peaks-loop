@@ -201,6 +201,21 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 - The report gives the developer the peaks-code / peaks-race-code next step and
   the non-developer a "register a style issue with the evidence" next step.
 
+## The release report and four audiences (available now)
+
+- Every check report shares one contract: a dimensional scorecard (score,
+  weight, evidence, weighted total), a plain-language what/why/how per finding,
+  and the four control-loop answers — feedback source, stability, observability
+  and controllability.
+- The aggregate release report rolls up every check with its total, dimensions
+  and evidence path, plus a plain-language summary. Missing, not-run and blocked
+  checks stay visible and are never shown as green; the exit code matches the
+  release gate.
+- The same report is rendered for a developer, a tester, a product person and a
+  designer in the `peaks-eli5` style: outcome first, one idea per sentence, and
+  one-line explanations for terms like p95 or CLS. The renderer only explains;
+  the score and verdict are rule-computed and never change.
+
 ## The four checks
 
 | Check | State in this block | What it will prove |

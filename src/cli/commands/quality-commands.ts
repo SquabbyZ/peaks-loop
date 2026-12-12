@@ -19,6 +19,7 @@ import { runStyleCheck } from '../../services/quality/quality-style-report.js';
 import { runTestCaseCheck } from '../../services/quality/quality-testcases-report.js';
 import { runMeasurementKind, runDesignKind } from './quality-command-measurements.js';
 import { registerScopeCommands } from './quality-scope-commands.js';
+import { registerReportCommand } from './quality-report-command.js';
 import { runGate, type GateOutcome } from '../../services/quality/quality-gate.js';
 import {
   QualityInputError,
@@ -211,6 +212,8 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
       .option('--actual <png>', 'rendered screenshot PNG for the design kind')
       .option('--owner <name>', 'person responsible for this run', 'peaks-quality')
   ).action((options: CheckOptions) => runCheckAction(io, options));
+
+  registerReportCommand(quality, io);
 
   addJsonOption(
     quality
