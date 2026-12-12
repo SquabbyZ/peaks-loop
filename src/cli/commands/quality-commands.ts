@@ -20,6 +20,7 @@ import { runTestCaseCheck } from '../../services/quality/quality-testcases-repor
 import { runMeasurementKind, runDesignKind } from './quality-command-measurements.js';
 import { registerScopeCommands } from './quality-scope-commands.js';
 import { registerReportCommand } from './quality-report-command.js';
+import { registerToolchainCommands } from './quality-toolchain-commands.js';
 import { runGate, type GateOutcome } from '../../services/quality/quality-gate.js';
 import {
   QualityInputError,
@@ -214,6 +215,7 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
   ).action((options: CheckOptions) => runCheckAction(io, options));
 
   registerReportCommand(quality, io);
+  registerToolchainCommands(quality, io);
 
   addJsonOption(
     quality

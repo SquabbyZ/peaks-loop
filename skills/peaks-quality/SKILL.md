@@ -201,6 +201,20 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 - The report gives the developer the peaks-code / peaks-race-code next step and
   the non-developer a "register a style issue with the evidence" next step.
 
+## Toolchain doctor and adapters (available now)
+
+- `peaks quality doctor` reports each tool as READY or NOT-RUN with one
+  remediation line: Lighthouse + Chrome, autocannon, Hoppscotch, e2e and
+  Midscene are required; JMeter, locust and the TestSprite/Moli recipes are
+  optional. A missing required tool makes the doctor `not-run`, never green.
+- A tool run records its id and version in evidence. Evidence recorded by a
+  different version is stale and is refused, not reused. Installing a tool or
+  enabling an external service needs explicit human consent; the doctor never
+  auto-installs, and the LLM installs only after the person agrees.
+- The internal adapters `peaks quality api` (Hoppscotch), `peaks quality e2e`
+  and `peaks quality ui` (Midscene) are supplemental: they never change a check
+  score or the release verdict. External model or cloud calls stay opt-in.
+
 ## Browser evidence (available now)
 
 - Playwright MCP is for short exploration only. Every `browser_snapshot`,

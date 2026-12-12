@@ -134,6 +134,16 @@ The fast lane may skip work, but it may not skip a check the project config
 declares as required. If a required check has no fresh record, the gate is
 blocked exactly as in the full lane.
 
+## Toolchain doctor (available now)
+
+`peaks quality doctor` reports the toolchain as READY or NOT-RUN with one
+remediation line per tool; a missing required tool is `not-run`, never green.
+The internal `peaks quality api` (Hoppscotch), `peaks quality e2e` and
+`peaks quality ui` (Midscene) adapters are supplemental and never change a score
+or verdict. A run records its tool id and version in evidence, and evidence from
+a different version is refused. Installing a tool or enabling an external
+service needs explicit human consent; nothing auto-installs.
+
 ## Browser evidence (available now)
 
 The fast lane keeps the same browser rule as the full lane. Playwright MCP is for

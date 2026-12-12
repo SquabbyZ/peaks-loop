@@ -1,0 +1,162 @@
+/**
+ * Availability and version probes for the quality toolchain.
+ *
+ * A probe returns a version or a named reason — never a silent null. The
+ * package probe reads the installed package.json; the command probe spawns
+ * with an argument array and a timeout, and the installed Chrome is found via
+ * CHROME_PATH or the usual executable names.
+ */
+
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+
+import { isWindows } from '../../shared/platform.js';
+import type {
+  QualityToolDefinition,
+  ToolProbeDependencies,
+  ToolProbeResult
+} from './quality-tool-types.js';
+
+const require = createRequire(import.meta.url);
+const VERSION_PATTERN = /(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)/;
+const PROBE_TIMEOUT_MS = 5000;
+const WINDOWS_CHROME_PATHS = [
+  join('C:', 'Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+  join('C:', 'Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe')
+] as const;
+const POSIX_CHROME_COMMANDS = [
+  ['google-chrome', '--version'],
+  ['chromium', '--version'],
+  ['chromium-browser', '--version'],
+  ['chrome', '--version']
+] as const;
+
+function failure(reason: string): ToolProbeResult {
+  return { ok: false, reason };
+}
+
+function success(version: string): ToolProbeResult {
+  return { ok: true, version };
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export type PackageRoot =
+  { readonly ok: true; readonly dir: string } | { readonly ok: false; readonly reason: string };
+
+const PACKAGE_WALK_DEPTH = 10;
+
+/**
+ * The installed package's root, even when its `exports` map hides
+ * `package.json`. A CLI-only package (`e2e`) rejects the subpath, so the
+ * fallback resolves the entry and walks up to the matching package.json.
+ */
+export function resolvePackageRoot(packageName: string): PackageRoot {
+  let direct: string | undefined;
+  try {
+    direct = require.resolve(`${packageName}/package.json`);
+  } catch {
+    direct = undefined;
+  }
+  if (direct !== undefined) return { ok: true, dir: dirname(direct) };
+  try {
+    let current = dirname(require.resolve(packageName));
+    for (let depth = 0; depth < PACKAGE_WALK_DEPTH; depth += 1) {
+      const candidate = join(current, 'package.json');
+      if (existsSync(candidate)) {
+        const parsed: unknown = JSON.parse(readFileSync(candidate, 'utf8'));
+        if (
+          typeof parsed === 'object' &&
+          parsed !== null &&
+          (parsed as { name?: unknown }).name === packageName
+        ) {
+          return { ok: true, dir: current };
+        }
+      }
+      const parent = dirname(current);
+      if (parent === current) break;
+      current = parent;
+    }
+    return { ok: false, reason: `cannot find the package root for ${packageName}` };
+  } catch (error) {
+    return { ok: false, reason: `cannot resolve ${packageName}: ${errorMessage(error)}` };
+  }
+}
+
+export function probePackageVersion(packageName: string): ToolProbeResult {
+  const root = resolvePackageRoot(packageName);
+  if (!root.ok) return failure(root.reason);
+  const packageJsonPath = join(root.dir, 'package.json');
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
+    const version =
+      typeof parsed === 'object' && parsed !== null && 'version' in parsed
+        ? (parsed as { version?: unknown }).version
+        : undefined;
+    if (typeof version === 'string' && version.length > 0) return success(version);
+    return failure(`${packageName} declares no version`);
+  } catch (error) {
+    return failure(`cannot read ${packageName}/package.json: ${errorMessage(error)}`);
+  }
+}
+
+export function probeCommandVersion(command: readonly string[]): ToolProbeResult {
+  const [binary, ...args] = command;
+  if (binary === undefined) return failure('empty command');
+  const run = spawnSync(binary, args, {
+    encoding: 'utf8',
+    timeout: PROBE_TIMEOUT_MS,
+    windowsHide: true
+  });
+  if (run.error !== undefined) return failure(`${binary} is not available: ${run.error.message}`);
+  const text = `${run.stdout ?? ''} ${run.stderr ?? ''}`.trim();
+  const version = VERSION_PATTERN.exec(text)?.[1];
+  return version === undefined ? failure(`${binary} did not report a version`) : success(version);
+}
+
+function windowsChrome(): ToolProbeResult {
+  for (const path of WINDOWS_CHROME_PATHS) {
+    if (existsSync(path)) return probeCommandVersion([path, '--version']);
+  }
+  return failure('Chrome/Chromium not found; install Chrome or set CHROME_PATH');
+}
+
+export function probeChromeVersion(): ToolProbeResult {
+  const fromEnv = process.env['CHROME_PATH'];
+  if (fromEnv !== undefined && fromEnv.length > 0 && existsSync(fromEnv)) {
+    return probeCommandVersion([fromEnv, '--version']);
+  }
+  if (isWindows) return windowsChrome();
+  for (const command of POSIX_CHROME_COMMANDS) {
+    const result = probeCommandVersion(command);
+    if (result.ok) return result;
+  }
+  return failure('Chrome/Chromium not found; install Chrome or set CHROME_PATH');
+}
+
+export function defaultToolProbeDependencies(): ToolProbeDependencies {
+  return {
+    packageVersion: probePackageVersion,
+    commandVersion: probeCommandVersion,
+    chromeVersion: probeChromeVersion,
+    now: () => new Date().toISOString()
+  };
+}
+
+/** The version a wrapper records: the package version, or the command version. */
+export function resolveToolVersion(
+  definition: QualityToolDefinition,
+  dependencies: ToolProbeDependencies
+): ToolProbeResult {
+  if (definition.packageName !== undefined) {
+    return dependencies.packageVersion(definition.packageName);
+  }
+  if (definition.command !== undefined) {
+    return dependencies.commandVersion(definition.command);
+  }
+  return failure(`${definition.id} has no package or command to probe`);
+}
