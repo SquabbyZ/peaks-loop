@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-12T17:25:56.926Z",
+  "generatedAt": "2026-12-12T19:30:36.764Z",
   "unreferenced": [
     "ack",
     "acquire-ocr-18",
@@ -68,6 +68,7 @@
     "mark-keep",
     "mark-lost",
     "mark-qa-initiated",
+    "match",
     "measure",
     "memory-index",
     "migrate",

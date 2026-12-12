@@ -134,6 +134,13 @@ The fast lane may skip work, but it may not skip a check the project config
 declares as required. If a required check has no fresh record, the gate is
 blocked exactly as in the full lane.
 
+## Test knowledge base (available now)
+
+The project knowledge base under `.peaks/quality/knowledge/` routes a scenario
+keyword through `index.md` to interface, middleware, UI and standard docs. A
+miss stops with a plain-language ask and never guesses; docs are project-local,
+cross-skill citations are refused, and secrets/PII are redacted before evidence.
+
 ## Case generation (available now)
 
 `peaks quality testcases generate|revise` turns a requirement into cases with

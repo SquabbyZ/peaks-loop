@@ -15,6 +15,12 @@ import { fail, getErrorMessage, ok } from 'peaks-loop-shared/result';
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
 import { isInsidePath } from '../../shared/path-utils.js';
 import {
+  DEFAULT_KNOWLEDGE_DIR,
+  loadKnowledge,
+  matchKnowledge
+} from '../../services/quality/quality-knowledge-load.js';
+import type { KnowledgeMatch } from '../../services/quality/quality-knowledge-types.js';
+import {
   generateTestCases,
   reviseTestCases
 } from '../../services/quality/quality-testcase-generate.js';
@@ -26,6 +32,7 @@ type GenerateOptions = CommonOptions & {
   apiSpec?: string;
   diff?: string;
   threshold?: number;
+  knowledge?: string;
 };
 type ReviseOptions = CommonOptions & { input?: string; threshold?: number };
 
@@ -82,8 +89,39 @@ function summaryOf(input: {
   };
 }
 
+function knowledgeFor(
+  root: string,
+  options: GenerateOptions,
+  requirementText: string
+): KnowledgeMatch | null {
+  const report = loadKnowledge({
+    projectRoot: root,
+    knowledgeDir: options.knowledge ?? DEFAULT_KNOWLEDGE_DIR
+  });
+  const required = options.knowledge !== undefined;
+  if (report.status !== 'ready') {
+    if (required) {
+      throw new QualityInputError(
+        'QUALITY_KNOWLEDGE_NOT_RUN',
+        report.gaps[0]?.ask ?? 'the knowledge base is not ready'
+      );
+    }
+    return null;
+  }
+  const match = matchKnowledge(report, requirementText);
+  if (match.status === 'ready') return match;
+  if (required) {
+    throw new QualityInputError(
+      'QUALITY_KNOWLEDGE_NOT_RUN',
+      match.gaps[0]?.ask ?? 'no knowledge matches the requirement'
+    );
+  }
+  return null;
+}
+
 function generateFor(root: string, options: GenerateOptions): ReturnType<typeof generateTestCases> {
   const requirementText = readText(root, options.input, '--input');
+  const knowledge = knowledgeFor(root, options, requirementText);
   const apiSpec =
     options.apiSpec === undefined
       ? null
@@ -95,7 +133,8 @@ function generateFor(root: string, options: GenerateOptions): ReturnType<typeof 
     apiSpec,
     diff,
     threshold: thresholdOf(options.threshold),
-    now: new Date().toISOString()
+    now: new Date().toISOString(),
+    knowledge
   });
 }
 
@@ -208,6 +247,7 @@ export function registerTestcaseGenerateCommands(quality: Command, io: ProgramIO
       .requiredOption('--input <path>', 'requirement Markdown/plain text inside the project')
       .option('--api-spec <path>', 'optional API spec JSON inside the project')
       .option('--diff <path>', 'optional code diff inside the project')
+      .option('--knowledge <path>', 'knowledge directory (default: .peaks/quality/knowledge)')
       .option('--threshold <n>', 'score threshold (70-100)', (value) => Number.parseInt(value, 10))
       .option('--project <path>', 'target project root (default: cwd)')
   ).action((options: GenerateOptions) => runGenerate(io, options));

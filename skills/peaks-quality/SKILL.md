@@ -170,6 +170,18 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
   verdict are rule-computed. A lowered threshold needs a recorded human
   confirmation. The LLM may draft or explain cases, never change a score.
 
+## Test knowledge base (available now)
+
+- The project knowledge base lives under `.peaks/quality/knowledge/`
+  (configurable): `index.md` routes a scenario keyword to `interfaces/`,
+  `middleware/`, `ui/` and `standards/` docs with stable sections. The loader
+  matches the scenario and exposes the docs to case generation.
+- A missing doc, section, field or keyword stops the flow with a plain-language
+  ask; the loader never fabricates knowledge. Docs are project-local Markdown, a
+  citation that leaves the knowledge root is refused, and secrets or PII are
+  redacted before evidence. No external call is made, and the future E2E flow
+  consumes the same matched docs.
+
 ## Case generation (available now)
 
 - `peaks quality testcases generate` turns a requirement into a case set with

@@ -27,6 +27,7 @@ import type {
   StandardsCoverage
 } from './quality-testcase-generate-types.js';
 import { evaluateAndRevise } from './quality-testcase-evaluate.js';
+import type { KnowledgeMatch } from './quality-knowledge-types.js';
 import { redactSensitive } from './quality-testcases-sensitivity.js';
 
 export const TESTCASE_GENERATION_SCHEMA = 'quality-testcase-generation/1' as const;
@@ -98,6 +99,7 @@ function evidenceFor(input: {
   readonly threshold: number;
   readonly now: string;
   readonly mode: 'generate' | 'revise';
+  readonly knowledge: KnowledgeMatch | null;
 }): unknown {
   return {
     schemaVersion: TESTCASE_GENERATION_SCHEMA,
@@ -111,6 +113,7 @@ function evidenceFor(input: {
     changed: input.evaluation.changed,
     supplements: input.evaluation.supplements,
     humanConfirmationRequired: input.evaluation.humanConfirmationRequired,
+    knowledge: input.knowledge,
     requirement: {
       redacted: redactSensitive(input.requirementText),
       apiSpecProvided: input.apiSpec !== null && input.apiSpec !== undefined,
@@ -136,6 +139,7 @@ export function generateTestCases(input: {
   readonly diff?: string | null;
   readonly threshold: number;
   readonly now: string;
+  readonly knowledge?: KnowledgeMatch | null;
 }): GenerationOutcome {
   const redactedRequirement = redactSensitive(input.requirementText);
   const analysis = analyzeRequirement({ text: redactedRequirement, apiSpec: input.apiSpec });
@@ -165,7 +169,8 @@ export function generateTestCases(input: {
     diff: input.diff ?? null,
     threshold: input.threshold,
     now: input.now,
-    mode: 'generate'
+    mode: 'generate',
+    knowledge: input.knowledge ?? null
   });
   const written = writeEvidence(input.projectRoot, 'testcases-generated', json, markdown);
   return {
@@ -220,7 +225,8 @@ export function reviseTestCases(input: {
     diff: null,
     threshold: input.threshold,
     now: input.now,
-    mode: 'revise'
+    mode: 'revise',
+    knowledge: null
   });
   const written = writeEvidence(input.projectRoot, 'testcases-revised', json, markdown);
   return {
