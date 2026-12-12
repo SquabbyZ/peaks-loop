@@ -137,16 +137,38 @@ export type QualityFinding = {
   readonly route: string | null;
   readonly sourceFile: string | null;
   readonly line: number | null;
+  readonly column: number | null;
   readonly ticketId: string | null;
   readonly ticketStatus: string | null;
+  readonly hitValue: string | null;
+  readonly suggestion: string | null;
   readonly message: string;
   readonly plainLanguage: PlainLanguage;
+};
+
+export type QualityCheckKind = 'routes' | 'style';
+
+export type StyleAllowlistSummary = {
+  readonly file: string;
+  readonly selector: string;
+  readonly property: string | null;
+  readonly value: string;
+  readonly owner: string;
+  readonly reason: string;
+  readonly expiresAt: string;
+};
+
+export type StyleSummary = {
+  readonly scannedFiles: number;
+  readonly tokenRulesVersion: string;
+  readonly allowlistFile: string;
+  readonly validAllowlistEntries: readonly StyleAllowlistSummary[];
 };
 
 export type QualityCheckReport = {
   readonly checkId: string;
   readonly version: number;
-  readonly kind: 'routes';
+  readonly kind: QualityCheckKind;
   readonly stage: QualityStage;
   readonly status: QualityStatus;
   readonly releaseId: string;
@@ -158,6 +180,7 @@ export type QualityCheckReport = {
   readonly previewRoutes: readonly string[] | null;
   readonly httpStatus: number | null;
   readonly domPath: string | null;
+  readonly style: StyleSummary | null;
   readonly evidencePath: string | null;
   readonly evidenceHash: string | null;
   readonly resultHash: string | null;
@@ -203,6 +226,15 @@ export type QualityWaiver = {
   readonly expiresAt: string;
 };
 
+export type QualityStyleConfig = {
+  readonly componentDirs: readonly string[];
+  readonly styleDirs: readonly string[];
+  readonly pageStyleDirs: readonly string[];
+  readonly includePageStyles: boolean;
+  readonly tokenFiles: readonly string[];
+  readonly allowlistPath: string;
+};
+
 export type QualityConfig = {
   readonly version: number;
   readonly scopePath: string;
@@ -216,6 +248,7 @@ export type QualityConfig = {
   readonly freshnessHours: number;
   readonly maxTicketAgeHours: number;
   readonly waivers: readonly QualityWaiver[];
+  readonly style: QualityStyleConfig;
 };
 
 export type GateCheckResult = {

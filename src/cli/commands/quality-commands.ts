@@ -10,6 +10,7 @@ import type { Command } from 'commander';
 import { fail, getErrorMessage, ok, type ResultEnvelope } from 'peaks-loop-shared/result';
 
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
+import { checkEnvelope, exitForStatus } from './quality-check-envelope.js';
 import { releaseIdOrLocal, resolveCheckStage, resolveGateStage } from './quality-command-inputs.js';
 import {
   buildDraftScope,
@@ -21,12 +22,9 @@ import {
 } from '../../services/quality/quality-scope-io.js';
 import { loadQualityConfig } from '../../services/quality/quality-config.js';
 import { runRouteCheck } from '../../services/quality/quality-route-check.js';
+import { runStyleCheck } from '../../services/quality/quality-style-report.js';
 import { runGate, type GateOutcome } from '../../services/quality/quality-gate.js';
-import {
-  QualityInputError,
-  type QualityCheckReport,
-  type ReleaseScope
-} from '../../services/quality/quality-types.js';
+import { QualityInputError, type ReleaseScope } from '../../services/quality/quality-types.js';
 
 type CommonOptions = { project?: string; json?: boolean };
 type ScopeDraftOptions = CommonOptions & { release?: string; write?: boolean };
@@ -57,35 +55,6 @@ function summary(scope: ReleaseScope): {
     inTest: count('in-test'),
     blocked: count('blocked'),
     unknown: count('unknown')
-  };
-}
-
-function exitForStatus(status: QualityCheckReport['status']): 0 | 1 | 2 {
-  return status === 'pass' ? 0 : status === 'fail' ? 1 : 2;
-}
-
-function checkCode(report: QualityCheckReport): string {
-  if (report.status === 'pass') {
-    return report.stage === 'pre-release' ? 'QUALITY_ROUTE_PREVIEW_PASS' : 'QUALITY_ROUTE_PASS';
-  }
-  if (report.status === 'fail') {
-    return report.stage === 'pre-release' ? 'QUALITY_ROUTE_PREVIEW_EXTRA' : 'QUALITY_ROUTE_FAIL';
-  }
-  return report.reasonCode ?? 'QUALITY_NOT_RUN';
-}
-
-function checkEnvelope(report: QualityCheckReport): ResultEnvelope<QualityCheckReport> {
-  const code = checkCode(report);
-  if (report.status === 'pass') return { ...ok('quality.check', report), code };
-  const message =
-    report.status === 'fail'
-      ? `${report.findings?.length ?? 0} route finding(s) block this stage`
-      : (report.warnings[0] ?? 'the route check did not run; not-run is treated as failure');
-  return {
-    ...fail('quality.check', code, message, report, [
-      'Fix the ticket status or the route, or run the check again with a complete input.'
-    ]),
-    code
   };
 }
 
@@ -173,26 +142,40 @@ async function runFreezeAction(io: ProgramIO, options: ScopeFreezeOptions): Prom
   }
 }
 
+function resolveKind(raw: string | undefined): 'routes' | 'style' {
+  const kind = raw ?? 'routes';
+  if (kind === 'routes' || kind === 'style') return kind;
+  throw new QualityInputError(
+    'QUALITY_KIND_UNSUPPORTED',
+    `check kind "${kind}" is not implemented; use routes or style`
+  );
+}
+
 async function runCheckAction(io: ProgramIO, options: CheckOptions): Promise<void> {
   const asJson = options.json ?? false;
   const root = projectRoot(options);
   try {
-    if (options.kind !== 'routes') {
-      throw new QualityInputError(
-        'QUALITY_KIND_UNSUPPORTED',
-        `check kind "${options.kind ?? ''}" is not available in this slice; only routes is implemented`
-      );
-    }
+    const kind = resolveKind(options.kind);
     const stage = resolveCheckStage(options.stage);
     const config = loadQualityConfig(root);
-    const report = await runRouteCheck({
-      projectRoot: root,
-      config,
-      releaseId: releaseIdOrLocal(root, config, options.release),
-      stage,
-      ...(options.url === undefined ? {} : { previewUrl: options.url }),
-      ...(options.owner === undefined ? {} : { owner: options.owner })
-    });
+    const releaseId = releaseIdOrLocal(root, config, options.release);
+    const report =
+      kind === 'style'
+        ? await runStyleCheck({
+            projectRoot: root,
+            config,
+            releaseId,
+            stage,
+            ...(options.owner === undefined ? {} : { owner: options.owner })
+          })
+        : await runRouteCheck({
+            projectRoot: root,
+            config,
+            releaseId,
+            stage,
+            ...(options.url === undefined ? {} : { previewUrl: options.url }),
+            ...(options.owner === undefined ? {} : { owner: options.owner })
+          });
     printResult(io, checkEnvelope(report), asJson);
     process.exitCode = exitForStatus(report.status);
   } catch (error) {
@@ -264,8 +247,8 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
   addJsonOption(
     quality
       .command('check')
-      .description('Run the routes check at the build or pre-release stage')
-      .option('--kind <kind>', 'check kind (routes)', 'routes')
+      .description('Run the routes or style check at the build or pre-release stage')
+      .option('--kind <kind>', 'check kind (routes | style)', 'routes')
       .option('--stage <stage>', 'build | pre-release', 'build')
       .option('--project <path>', 'target project root (default: cwd)')
       .option('--release <id>', 'release identifier')

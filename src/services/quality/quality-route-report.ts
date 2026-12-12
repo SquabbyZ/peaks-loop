@@ -64,6 +64,7 @@ export function baseRouteReport(
     previewRoutes: null,
     httpStatus: null,
     domPath: null,
+    style: null,
     evidencePath: null,
     evidenceHash: null,
     resultHash: null,

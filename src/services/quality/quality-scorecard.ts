@@ -9,6 +9,9 @@
 /* eslint-disable no-magic-numbers -- score penalties and the rounding factor are policy constants */
 const ROUTE_FINDING_PENALTY = 25;
 const TICKET_FINDING_PENALTY = 30;
+const STYLE_HARDCODED_PENALTY = 10;
+const STYLE_IMPORTANT_PENALTY = 20;
+const STYLE_ALLOWLIST_PENALTY = 25;
 const ROUND_FACTOR = 10;
 /* eslint-enable no-magic-numbers */
 
@@ -144,6 +147,43 @@ export function gateScorecard(
       score: pct(intact),
       weight: 0.25,
       evidence: `${intact}/${required} required check(s) have an intact, same-commit record`
+    }
+  ];
+  return { total: totalOf(dimensions), dimensions };
+}
+
+export type StyleScoreInput = {
+  readonly status: QualityStatus;
+  readonly findings: readonly QualityFinding[] | null;
+};
+
+/** The style check: token compliance, the `!important` budget, allowlist hygiene. */
+export function styleScorecard(input: StyleScoreInput): Scorecard {
+  const findings = input.findings ?? [];
+  const hardcoded = findings.filter((finding) => finding.ruleId === 'STYLE_HARDCODED_VALUE').length;
+  const important = findings.filter((finding) => finding.ruleId === 'STYLE_IMPORTANT').length;
+  const allowlist = findings.filter(
+    (finding) => finding.ruleId === 'STYLE_ALLOWLIST_INVALID'
+  ).length;
+  const notRun = input.status === 'not-run' || input.status === 'error';
+  const dimensions = [
+    {
+      dimension: 'token_compliance',
+      score: notRun ? 0 : Math.max(0, 100 - hardcoded * STYLE_HARDCODED_PENALTY),
+      weight: 0.5,
+      evidence: `${hardcoded} hardcoded-value finding(s)`
+    },
+    {
+      dimension: 'important_budget',
+      score: notRun ? 0 : Math.max(0, 100 - important * STYLE_IMPORTANT_PENALTY),
+      weight: 0.3,
+      evidence: `${important} unapproved !important finding(s)`
+    },
+    {
+      dimension: 'allowlist_hygiene',
+      score: notRun ? 0 : Math.max(0, 100 - allowlist * STYLE_ALLOWLIST_PENALTY),
+      weight: 0.2,
+      evidence: `${allowlist} invalid allowlist entry(ies)`
     }
   ];
   return { total: totalOf(dimensions), dimensions };

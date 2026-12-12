@@ -190,7 +190,7 @@ describe('peaks quality CLI', () => {
   });
 
   it('when a later-slice kind is requested, should exit 2 without pretending it ran', async () => {
-    // given: the style kind, which this slice does not implement
+    // given: the testcases kind, which this block does not implement
     // when: the check runs
     // then: exit 2 with a named unsupported-kind code
     const root = ws().path;
@@ -199,7 +199,7 @@ describe('peaks quality CLI', () => {
       'quality',
       'check',
       '--kind',
-      'style',
+      'testcases',
       '--stage',
       'build',
       '--release',
@@ -207,6 +207,44 @@ describe('peaks quality CLI', () => {
     ]);
     expect(exitCode).toBe(2);
     expect(parsed.code).toBe('QUALITY_KIND_UNSUPPORTED');
+  });
+
+  it('when the style check passes, should exit 0 with QUALITY_STYLE_PASS', async () => {
+    // given: a component that uses tokens
+    // when: `quality check --kind style` runs
+    // then: exit 0 and the envelope names the style pass
+    const root = ws().path;
+    prepare(root, [decision('/home', 'production')]);
+    writeJson(join(root, '.peaks/quality/config.json'), {
+      style: { componentDirs: ['src/components'], styleDirs: [] }
+    });
+    mkdirSync(join(root, 'src/components'), { recursive: true });
+    writeFileSync(
+      join(root, 'src/components/Button.css'),
+      '.button { color: var(--color-brand); }\n',
+      'utf8'
+    );
+    const { exitCode, parsed } = await runJson(root, ['quality', 'check', '--kind', 'style']);
+    expect(exitCode).toBe(0);
+    expect(parsed.code).toBe('QUALITY_STYLE_PASS');
+    expect(parsed.data.status).toBe('pass');
+  });
+
+  it('when the style check finds a literal, should exit 1 with QUALITY_STYLE_VIOLATIONS', async () => {
+    // given: a component with a hardcoded color
+    // when: `quality check --kind style` runs
+    // then: exit 1 and the finding names the value
+    const root = ws().path;
+    prepare(root, [decision('/home', 'production')]);
+    writeJson(join(root, '.peaks/quality/config.json'), {
+      style: { componentDirs: ['src/components'], styleDirs: [] }
+    });
+    mkdirSync(join(root, 'src/components'), { recursive: true });
+    writeFileSync(join(root, 'src/components/Button.css'), '.button { color: #ffffff; }\n', 'utf8');
+    const { exitCode, parsed } = await runJson(root, ['quality', 'check', '--kind', 'style']);
+    expect(exitCode).toBe(1);
+    expect(parsed.code).toBe('QUALITY_STYLE_VIOLATIONS');
+    expect(parsed.data.findings?.[0]?.ruleId).toBe('STYLE_HARDCODED_VALUE');
   });
 
   it('when the scope is missing, should exit 2 and report not-run', async () => {

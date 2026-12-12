@@ -11,11 +11,26 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { QualityInputError, type QualityConfig, type QualityWaiver } from './quality-types.js';
+import {
+  QualityInputError,
+  type QualityConfig,
+  type QualityStyleConfig,
+  type QualityWaiver
+} from './quality-types.js';
 
 export const QUALITY_CONFIG_REL = '.peaks/quality/config.json';
 export const QUALITY_SCOPE_REL = '.peaks/quality/release-scope.json';
 export const QUALITY_BUILD_MANIFEST_REL = '.peaks/quality/build-manifest.json';
+export const QUALITY_STYLE_ALLOWLIST_REL = '.peaks/quality/style-allowlist.json';
+
+const DEFAULT_STYLE: QualityStyleConfig = {
+  componentDirs: [],
+  styleDirs: [],
+  pageStyleDirs: [],
+  includePageStyles: false,
+  tokenFiles: [],
+  allowlistPath: QUALITY_STYLE_ALLOWLIST_REL
+};
 
 const DEFAULTS: QualityConfig = {
   version: 1,
@@ -29,7 +44,8 @@ const DEFAULTS: QualityConfig = {
   requiredChecks: ['routes'],
   freshnessHours: 24,
   maxTicketAgeHours: 0,
-  waivers: []
+  waivers: [],
+  style: DEFAULT_STYLE
 };
 
 function asString(value: unknown): string | null {
@@ -71,6 +87,31 @@ function parseWaivers(value: unknown): QualityWaiver[] {
   });
 }
 
+function stringArrayField(value: unknown, name: string): string[] {
+  if (value === undefined) return [];
+  const parsed = asStringArray(value);
+  if (parsed === null) {
+    throw new QualityInputError('QUALITY_CONFIG_CORRUPT', `config.${name} must be a string array`);
+  }
+  return parsed;
+}
+
+function parseStyle(value: unknown): QualityStyleConfig {
+  if (value === undefined) return DEFAULT_STYLE;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new QualityInputError('QUALITY_CONFIG_CORRUPT', 'config.style must be an object');
+  }
+  const root = value as Record<string, unknown>;
+  return {
+    componentDirs: stringArrayField(root['componentDirs'], 'style.componentDirs'),
+    styleDirs: stringArrayField(root['styleDirs'], 'style.styleDirs'),
+    pageStyleDirs: stringArrayField(root['pageStyleDirs'], 'style.pageStyleDirs'),
+    includePageStyles: root['includePageStyles'] === true,
+    tokenFiles: stringArrayField(root['tokenFiles'], 'style.tokenFiles'),
+    allowlistPath: asString(root['allowlistPath']) ?? DEFAULT_STYLE.allowlistPath
+  };
+}
+
 function parseConfig(raw: Record<string, unknown>): QualityConfig {
   const requiredChecks = asStringArray(raw['requiredChecks']) ?? [...DEFAULTS.requiredChecks];
   return {
@@ -88,7 +129,8 @@ function parseConfig(raw: Record<string, unknown>): QualityConfig {
       typeof raw['maxTicketAgeHours'] === 'number' && raw['maxTicketAgeHours'] >= 0
         ? raw['maxTicketAgeHours']
         : DEFAULTS.maxTicketAgeHours,
-    waivers: parseWaivers(raw['waivers'])
+    waivers: parseWaivers(raw['waivers']),
+    style: parseStyle(raw['style'])
   };
 }
 

@@ -135,12 +135,30 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 - If a source is unavailable, stale, or the diff baseline is missing, the result
   is `not-run` (exit 2). Do not guess a classification.
 
+## Style check (available now)
+
+- Scan the public/shared component directories and their style directories
+  declared in the project config; a token definition file is exempt.
+- Flag hardcoded color (hex, rgb/hsl/hwb/lab/lch, `color()`, named colors and
+  gradient stops), spacing, font size, radius, shadow, z-index and motion
+  duration, and `!important` outside the exact allowlist. Only a lone token
+  passes: `calc(var(--space-4) + 8px)` and `border: 2px solid var(--color)`
+  still fail, and a React numeric style value is a pixel unless it is `0`.
+- CSS/SCSS/LESS use a CSS AST; components use a JS/TS AST. Unsupported syntax or
+  a parse failure is `not-run`, never a regex pass.
+- An allowlist entry must name one file, its selector, the hit value, an owner,
+  a reason, an approval time and an expiry inside 7 days; an expired, ownerless,
+  selectorless or wildcard entry is itself a finding. Every valid entry is
+  listed in the report and evidence with its owner, reason and expiry.
+- The LLM runs `peaks quality check --kind style --project . --json` on the
+  person's behalf; the ASTs decide the verdict, not the model.
+
 ## The four checks
 
 | Check | State in this block | What it will prove |
 |---|---|---|
 | Routes: build fence and pre-release sentinel | **Available now** | A testing route never enters a production build or a preview that promotes to production. |
-| Style: token bypass and `!important` | Added in a later slice of this block | A shared component does not hardcode a style or override with `!important`. |
+| Style: token bypass and `!important` | **Available now** | A shared component does not hardcode a style or override with `!important`; a token definition file is exempt. |
 | Test cases: five-dimension score | Added in a later slice of this block | A test set that looks complete but has weak assertions is sent back. |
 | API latency + Lighthouse | Added in a later slice of this block | p95/p99 and frontend budgets are measured, not assumed. |
 

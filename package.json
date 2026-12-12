@@ -178,6 +178,7 @@
   },
   "dependencies": {
     "@alibaba-group/open-code-review": "^1.14.9",
+    "@babel/parser": "7.29.19",
     "@colbymchenry/codegraph": "1.6.7",
     "@upstash/context7-mcp": "^4.9.5",
     "commander": "^15.1.0",
@@ -191,6 +192,9 @@
     "picomatch": "4.0.7",
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
+    "postcss": "8.5.35",
+    "postcss-less": "8.1.0",
+    "postcss-scss": "4.0.9",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },

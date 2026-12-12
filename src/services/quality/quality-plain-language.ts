@@ -29,6 +29,17 @@ export const GATE_CONTROL_LOOP: ControlLoop = {
     'Run the missing check, fix the finding, or add a waiver with an owner, approver and an expiry inside 7 days.'
 };
 
+export const STYLE_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    'The CSS/SCSS/LESS and component ASTs, plus the allowlist file; no model and no regex decide a verdict.',
+  stability:
+    'The same files and allowlist produce the same findings; a parse failure is not-run, never a regex pass.',
+  observability:
+    'Each finding names the file, 1-based line and column, rule id, hit value and a suggested token or allowlist entry.',
+  controllability:
+    'Replace the literal with a token, remove !important, or add an exact allowlist entry with an owner and an expiry inside 7 days.'
+};
+
 function routePlainLanguage(ruleId: string, route: string): QualityFinding['plainLanguage'] {
   switch (ruleId) {
     case 'QUALITY_ROUTE_IN_TEST':
@@ -80,8 +91,11 @@ export function routeFinding(input: {
     route: input.route,
     sourceFile: input.sourceFile,
     line: input.line,
+    column: null,
     ticketId: input.ticketId,
     ticketStatus: input.ticketStatus,
+    hitValue: null,
+    suggestion: null,
     message: input.message,
     plainLanguage: routePlainLanguage(input.ruleId, input.route)
   };
@@ -96,8 +110,11 @@ export function gateFinding(message: string, ruleId = 'QUALITY_GATE_CHECK_FAILED
     route: null,
     sourceFile: null,
     line: null,
+    column: null,
     ticketId: null,
     ticketStatus: null,
+    hitValue: null,
+    suggestion: null,
     message,
     plainLanguage: {
       what: message,
