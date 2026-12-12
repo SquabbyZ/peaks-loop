@@ -153,13 +153,30 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 - The LLM runs `peaks quality check --kind style --project . --json` on the
   person's behalf; the ASTs decide the verdict, not the model.
 
+## Test-case score (available now)
+
+- Read a Markdown table (or labelled Markdown sections) with id, title,
+  preconditions, steps, expected result, assertions, C01–C14 tags and priority;
+  a missing column or an unrecognisable header is `not-run`, never a score.
+- Five frozen weights: coverage 25%, assertion quality 25%, exception flow 20%,
+  executability 15%, maintainability 15%. Default threshold 85; 70–84 is
+  "needs supplement" and still blocks; below 70 is "reject". Every dimension also
+  has a 70 minimum, so a high total cannot hide one weak dimension.
+- Each function point needs 1 positive plus 3 exception/boundary cases. API
+  cases need HTTP status, business code and key field values; weak assertions
+  such as "normal is fine" are deducted. `peaks-mut` evidence, when present, is
+  attached to assertion quality; a missing required report is `not-run`.
+- Every deduction names the case id and the reason; every valid number and the
+  verdict are rule-computed. A lowered threshold needs a recorded human
+  confirmation. The LLM may draft or explain cases, never change a score.
+
 ## The four checks
 
 | Check | State in this block | What it will prove |
 |---|---|---|
 | Routes: build fence and pre-release sentinel | **Available now** | A testing route never enters a production build or a preview that promotes to production. |
 | Style: token bypass and `!important` | **Available now** | A shared component does not hardcode a style or override with `!important`; a token definition file is exempt. |
-| Test cases: five-dimension score | Added in a later slice of this block | A test set that looks complete but has weak assertions is sent back. |
+| Test cases: five-dimension score | **Available now** | A test set that looks complete but has weak assertions is sent back. |
 | API latency + Lighthouse | Added in a later slice of this block | p95/p99 and frontend budgets are measured, not assumed. |
 
 Do not tell the person a later-slice check already ran. If they ask for one,

@@ -17,6 +17,7 @@ import {
   type QualityStyleConfig,
   type QualityWaiver
 } from './quality-types.js';
+import type { QualityTestCaseConfig } from './quality-testcase-types.js';
 
 export const QUALITY_CONFIG_REL = '.peaks/quality/config.json';
 export const QUALITY_SCOPE_REL = '.peaks/quality/release-scope.json';
@@ -32,6 +33,14 @@ const DEFAULT_STYLE: QualityStyleConfig = {
   allowlistPath: QUALITY_STYLE_ALLOWLIST_REL
 };
 
+const DEFAULT_TEST_CASES: QualityTestCaseConfig = {
+  threshold: 85,
+  requireMutEvidence: false,
+  mutReportPath: 'mut/mut-report.json',
+  thresholdConfirmedBy: null,
+  thresholdConfirmedAt: null
+};
+
 const DEFAULTS: QualityConfig = {
   version: 1,
   scopePath: QUALITY_SCOPE_REL,
@@ -45,7 +54,8 @@ const DEFAULTS: QualityConfig = {
   freshnessHours: 24,
   maxTicketAgeHours: 0,
   waivers: [],
-  style: DEFAULT_STYLE
+  style: DEFAULT_STYLE,
+  testCases: DEFAULT_TEST_CASES
 };
 
 function asString(value: unknown): string | null {
@@ -112,6 +122,51 @@ function parseStyle(value: unknown): QualityStyleConfig {
   };
 }
 
+function parseThreshold(root: Record<string, unknown>): number {
+  const threshold = root['threshold'];
+  if (
+    typeof threshold !== 'number' ||
+    !Number.isFinite(threshold) ||
+    threshold < 1 ||
+    threshold > 100
+  ) {
+    throw new QualityInputError(
+      'QUALITY_CONFIG_CORRUPT',
+      'config.testCases.threshold must be a number between 1 and 100'
+    );
+  }
+  return threshold;
+}
+
+function parseConfirmation(root: Record<string, unknown>): {
+  readonly thresholdConfirmedBy: string | null;
+  readonly thresholdConfirmedAt: string | null;
+} {
+  const raw = root['thresholdConfirmation'];
+  const confirmation =
+    raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    thresholdConfirmedBy:
+      asString(root['thresholdConfirmedBy']) ?? asString(confirmation['confirmedBy']),
+    thresholdConfirmedAt:
+      asString(root['thresholdConfirmedAt']) ?? asString(confirmation['confirmedAt'])
+  };
+}
+
+function parseTestCases(value: unknown): QualityTestCaseConfig {
+  if (value === undefined) return DEFAULT_TEST_CASES;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new QualityInputError('QUALITY_CONFIG_CORRUPT', 'config.testCases must be an object');
+  }
+  const root = value as Record<string, unknown>;
+  return {
+    threshold: parseThreshold(root),
+    requireMutEvidence: root['requireMutEvidence'] === true,
+    mutReportPath: asString(root['mutReportPath']) ?? DEFAULT_TEST_CASES.mutReportPath,
+    ...parseConfirmation(root)
+  };
+}
+
 function parseConfig(raw: Record<string, unknown>): QualityConfig {
   const requiredChecks = asStringArray(raw['requiredChecks']) ?? [...DEFAULTS.requiredChecks];
   return {
@@ -130,7 +185,8 @@ function parseConfig(raw: Record<string, unknown>): QualityConfig {
         ? raw['maxTicketAgeHours']
         : DEFAULTS.maxTicketAgeHours,
     waivers: parseWaivers(raw['waivers']),
-    style: parseStyle(raw['style'])
+    style: parseStyle(raw['style']),
+    testCases: parseTestCases(raw['testCases'])
   };
 }
 

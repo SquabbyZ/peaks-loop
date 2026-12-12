@@ -82,6 +82,7 @@ function baseStyleReport(
     httpStatus: null,
     domPath: null,
     style: null,
+    testCases: null,
     evidencePath: null,
     evidenceHash: null,
     resultHash: null,

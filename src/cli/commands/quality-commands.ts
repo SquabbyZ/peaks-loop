@@ -23,8 +23,13 @@ import {
 import { loadQualityConfig } from '../../services/quality/quality-config.js';
 import { runRouteCheck } from '../../services/quality/quality-route-check.js';
 import { runStyleCheck } from '../../services/quality/quality-style-report.js';
+import { runTestCaseCheck } from '../../services/quality/quality-testcases-report.js';
 import { runGate, type GateOutcome } from '../../services/quality/quality-gate.js';
-import { QualityInputError, type ReleaseScope } from '../../services/quality/quality-types.js';
+import {
+  QualityInputError,
+  type QualityCheckReport,
+  type ReleaseScope
+} from '../../services/quality/quality-types.js';
 
 type CommonOptions = { project?: string; json?: boolean };
 type ScopeDraftOptions = CommonOptions & { release?: string; write?: boolean };
@@ -34,6 +39,7 @@ type CheckOptions = CommonOptions & {
   stage?: string;
   release?: string;
   url?: string;
+  input?: string;
   owner?: string;
 };
 type GateOptions = CommonOptions & { release?: string; stage?: string };
@@ -142,13 +148,44 @@ async function runFreezeAction(io: ProgramIO, options: ScopeFreezeOptions): Prom
   }
 }
 
-function resolveKind(raw: string | undefined): 'routes' | 'style' {
+function resolveKind(raw: string | undefined): 'routes' | 'style' | 'testcases' {
   const kind = raw ?? 'routes';
-  if (kind === 'routes' || kind === 'style') return kind;
+  if (kind === 'routes' || kind === 'style' || kind === 'testcases') return kind;
   throw new QualityInputError(
     'QUALITY_KIND_UNSUPPORTED',
-    `check kind "${kind}" is not implemented; use routes or style`
+    `check kind "${kind}" is not implemented; use routes, style or testcases`
   );
+}
+
+type ReportContext = {
+  readonly root: string;
+  readonly config: ReturnType<typeof loadQualityConfig>;
+  readonly releaseId: string;
+  readonly stage: ReturnType<typeof resolveCheckStage>;
+  readonly options: CheckOptions;
+};
+
+async function reportForKind(
+  kind: 'routes' | 'style' | 'testcases',
+  context: ReportContext
+): Promise<QualityCheckReport> {
+  const { root, config, releaseId, stage, options } = context;
+  const owner = options.owner === undefined ? {} : { owner: options.owner };
+  if (kind === 'style') {
+    return runStyleCheck({ projectRoot: root, config, releaseId, stage, ...owner });
+  }
+  if (kind === 'testcases') {
+    return runTestCaseCheck({
+      projectRoot: root,
+      config,
+      releaseId,
+      stage,
+      inputPath: options.input ?? '',
+      ...owner
+    });
+  }
+  const preview = options.url === undefined ? {} : { previewUrl: options.url };
+  return runRouteCheck({ projectRoot: root, config, releaseId, stage, ...preview, ...owner });
 }
 
 async function runCheckAction(io: ProgramIO, options: CheckOptions): Promise<void> {
@@ -159,23 +196,13 @@ async function runCheckAction(io: ProgramIO, options: CheckOptions): Promise<voi
     const stage = resolveCheckStage(options.stage);
     const config = loadQualityConfig(root);
     const releaseId = releaseIdOrLocal(root, config, options.release);
-    const report =
-      kind === 'style'
-        ? await runStyleCheck({
-            projectRoot: root,
-            config,
-            releaseId,
-            stage,
-            ...(options.owner === undefined ? {} : { owner: options.owner })
-          })
-        : await runRouteCheck({
-            projectRoot: root,
-            config,
-            releaseId,
-            stage,
-            ...(options.url === undefined ? {} : { previewUrl: options.url }),
-            ...(options.owner === undefined ? {} : { owner: options.owner })
-          });
+    if (kind === 'testcases' && (options.input === undefined || options.input.length === 0)) {
+      throw new QualityInputError(
+        'QUALITY_TESTCASES_INPUT_MISSING',
+        '--input <cases.md> is required for the testcases kind'
+      );
+    }
+    const report = await reportForKind(kind, { root, config, releaseId, stage, options });
     printResult(io, checkEnvelope(report), asJson);
     process.exitCode = exitForStatus(report.status);
   } catch (error) {
@@ -247,12 +274,13 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
   addJsonOption(
     quality
       .command('check')
-      .description('Run the routes or style check at the build or pre-release stage')
-      .option('--kind <kind>', 'check kind (routes | style)', 'routes')
+      .description('Run the routes, style or testcases check at the build or pre-release stage')
+      .option('--kind <kind>', 'check kind (routes | style | testcases)', 'routes')
       .option('--stage <stage>', 'build | pre-release', 'build')
       .option('--project <path>', 'target project root (default: cwd)')
       .option('--release <id>', 'release identifier')
       .option('--url <url>', 'preview/staging URL for the pre-release sentinel')
+      .option('--input <path>', 'Markdown test-case file for the testcases kind')
       .option('--owner <name>', 'person responsible for this run', 'peaks-quality')
   ).action((options: CheckOptions) => runCheckAction(io, options));
 

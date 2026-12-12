@@ -190,7 +190,7 @@ describe('peaks quality CLI', () => {
   });
 
   it('when a later-slice kind is requested, should exit 2 without pretending it ran', async () => {
-    // given: the testcases kind, which this block does not implement
+    // given: the api-latency kind, which this block does not implement
     // when: the check runs
     // then: exit 2 with a named unsupported-kind code
     const root = ws().path;
@@ -199,7 +199,7 @@ describe('peaks quality CLI', () => {
       'quality',
       'check',
       '--kind',
-      'testcases',
+      'api-latency',
       '--stage',
       'build',
       '--release',
@@ -331,11 +331,11 @@ describe('peaks quality CLI', () => {
       releaseId: 'rel-1',
       stage: 'pre-release',
       previewUrl: 'https://preview.example.test',
-      fetchImpl: (async () =>
+      fetchImpl: async () =>
         new Response(JSON.stringify(['/home']), {
           status: 200,
           headers: { 'content-type': 'application/json' }
-        })) as typeof fetch
+        })
     });
     const { exitCode, parsed } = await runJson(root, ['quality', 'gate', '--stage', 'pre-release']);
     expect(exitCode).toBe(0);
@@ -382,5 +382,61 @@ describe('peaks quality CLI', () => {
       frozenBy: string;
     };
     expect(written.frozenBy).toBe('SquabbyZ');
+  });
+
+  it('when the test-case score passes, should exit 0 with QUALITY_TESTCASES_PASS', async () => {
+    // given: a complete case table and the testcases kind
+    // when: the check runs with --input
+    // then: exit 0 and the envelope names the pass
+    const root = ws().path;
+    writeJson(join(root, '.peaks/quality/config.json'), { testCases: { threshold: 85 } });
+    const header =
+      'id | title | function point | preconditions | steps | test data | expected result | assertions | tags | priority | owner | cleanup | type | http status | business code | key fields';
+    const row = (id: string, tags: string, code: string): string =>
+      `| ${[id, `Case ${id}`, 'login', 'user exists', 'submit -> 200', 'user=alice', 'ok', `HTTP 200; business code = ${code}; data.token = present`, tags, 'P1', 'alice', 'none', 'api', '200', code, 'data.token'].join(' | ')} |`;
+    writeFileSync(
+      join(root, 'cases.md'),
+      [
+        `| ${header} |`,
+        `| ${Array.from({ length: 16 }, () => '---').join(' | ')} |`,
+        row('TC-C-P1', 'C01', '0'),
+        row('TC-C-E1', 'C02', '1'),
+        row('TC-C-E2', 'C03', '2'),
+        row('TC-C-E3', 'C12', '3')
+      ].join('\n'),
+      'utf8'
+    );
+    const { exitCode, parsed } = await runJson(root, [
+      'quality',
+      'check',
+      '--kind',
+      'testcases',
+      '--input',
+      'cases.md',
+      '--release',
+      'rel-1'
+    ]);
+    expect(exitCode).toBe(0);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.code).toBe('QUALITY_TESTCASES_PASS');
+    expect(parsed.data.status).toBe('pass');
+  });
+
+  it('when the testcases kind has no --input, should exit 2', async () => {
+    // given: the testcases kind without an input file
+    // when: the check runs
+    // then: it is not-run with the named missing-input code
+    const root = ws().path;
+    writeJson(join(root, '.peaks/quality/config.json'), { testCases: { threshold: 85 } });
+    const { exitCode, parsed } = await runJson(root, [
+      'quality',
+      'check',
+      '--kind',
+      'testcases',
+      '--release',
+      'rel-1'
+    ]);
+    expect(exitCode).toBe(2);
+    expect(parsed.code).toBe('QUALITY_TESTCASES_INPUT_MISSING');
   });
 });

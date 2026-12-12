@@ -40,6 +40,88 @@ export const STYLE_CONTROL_LOOP: ControlLoop = {
     'Replace the literal with a token, remove !important, or add an exact allowlist entry with an owner and an expiry inside 7 days.'
 };
 
+export const TESTCASE_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    'The parsed Markdown case table and the five rule-computed dimensions; no model opinion changes a score or a verdict.',
+  stability:
+    'The same case table and configuration produce the same scores and verdict; an unreadable table or missing required column is not-run.',
+  observability:
+    'Each deduction names the case id, the dimension and the reason; the scorecard and evidence path are in the report.',
+  controllability:
+    'Add the missing positive/exception case, assertion layer, precondition, test data, cleanup, owner or priority, then re-run the score.'
+};
+
+const TESTCASE_DIMENSION_LABEL: Record<string, string> = {
+  coverage_completeness: '覆盖完整性',
+  assertion_quality: '断言质量',
+  exception_flow_coverage: '异常流覆盖',
+  executability: '可执行性',
+  maintainability: '可维护性'
+};
+
+export function testCaseDeductionFinding(input: {
+  readonly caseId: string;
+  readonly dimension: string;
+  readonly reason: string;
+}): QualityFinding {
+  const label = TESTCASE_DIMENSION_LABEL[input.dimension] ?? input.dimension;
+  return {
+    checkId: 'testcases',
+    ruleId: 'QUALITY_TESTCASE_DEDUCTION',
+    severity: 'warning',
+    route: null,
+    sourceFile: null,
+    line: null,
+    column: null,
+    ticketId: null,
+    ticketStatus: input.caseId,
+    hitValue: null,
+    suggestion: null,
+    message: `用例 ${input.caseId} 在「${label}」维度扣分：${input.reason}`,
+    plainLanguage: {
+      what: `用例 ${input.caseId} 在「${label}（${input.dimension}）」维度扣分：${input.reason}`,
+      why: '用例不够完整或不够明确，提测时会漏掉场景或无法判断是否真的通过。',
+      how: '按扣分原因补齐用例，再重新运行评分；门槛和维度最低分都不会因为解释而降低。'
+    }
+  };
+}
+
+const SENSITIVE_LABEL: Record<string, string> = {
+  'private-key': '私钥',
+  'aws-access-key': '云访问密钥',
+  'github-token': '代码托管令牌',
+  'api-key': '接口密钥',
+  'authorization-header': '授权头',
+  cookie: 'Cookie',
+  'personal-id': '身份证号',
+  phone: '手机号',
+  email: '邮箱',
+  credential: '账号或令牌'
+};
+
+export function testCaseSensitiveFinding(caseId: string, kind: string): QualityFinding {
+  const label = SENSITIVE_LABEL[kind] ?? '敏感值';
+  return {
+    checkId: 'testcases',
+    ruleId: 'QUALITY_TESTCASE_SENSITIVE_DATA',
+    severity: 'error',
+    route: null,
+    sourceFile: null,
+    line: null,
+    column: null,
+    ticketId: null,
+    ticketStatus: caseId,
+    hitValue: null,
+    suggestion: 'Replace the value with a placeholder or an environment-variable reference.',
+    message: `用例 ${caseId} 含疑似${label}，请脱敏。`,
+    plainLanguage: {
+      what: `用例 ${caseId} 里有疑似${label}。`,
+      why: '真实密钥、Cookie 或个人信息会泄露到测试记录和报告里。',
+      how: '把这些值换成占位符或环境变量引用，再重新运行；证据里不会保存原始值。'
+    }
+  };
+}
+
 function routePlainLanguage(ruleId: string, route: string): QualityFinding['plainLanguage'] {
   switch (ruleId) {
     case 'QUALITY_ROUTE_IN_TEST':

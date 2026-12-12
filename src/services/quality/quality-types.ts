@@ -6,6 +6,8 @@
  * LLM-produced text can change a verdict.
  */
 
+import type { QualityTestCaseConfig, TestCaseSummary } from './quality-testcase-types.js';
+
 export const QUALITY_SCHEMA_VERSION = 1 as const;
 export const QUALITY_CHECK_VERSION = 1 as const;
 export const QUALITY_TOOL_VERSION = 'peaks-quality/1.0.0';
@@ -146,7 +148,7 @@ export type QualityFinding = {
   readonly plainLanguage: PlainLanguage;
 };
 
-export type QualityCheckKind = 'routes' | 'style';
+export type QualityCheckKind = 'routes' | 'style' | 'testcases';
 
 export type StyleAllowlistSummary = {
   readonly file: string;
@@ -181,6 +183,7 @@ export type QualityCheckReport = {
   readonly httpStatus: number | null;
   readonly domPath: string | null;
   readonly style: StyleSummary | null;
+  readonly testCases: TestCaseSummary | null;
   readonly evidencePath: string | null;
   readonly evidenceHash: string | null;
   readonly resultHash: string | null;
@@ -249,6 +252,7 @@ export type QualityConfig = {
   readonly maxTicketAgeHours: number;
   readonly waivers: readonly QualityWaiver[];
   readonly style: QualityStyleConfig;
+  readonly testCases: QualityTestCaseConfig;
 };
 
 export type GateCheckResult = {

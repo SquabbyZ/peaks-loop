@@ -126,7 +126,7 @@ on their behalf; the person never types a command or edits JSON.
 | Routes: build fence | **Available now** | Runs against the frozen scope and the build manifest. |
 | Routes: pre-release sentinel | **Available now** | Runs before promotion; an unreachable preview is `not-run`, which blocks. |
 | Style: token bypass and `!important` | **Available now** | Runs the static CSS/SCSS/LESS and component-inline scan; a token definition file is exempt. |
-| Test cases: five-dimension score | Added in a later slice of this block | Will run the static score when it ships. |
+| Test cases: five-dimension score | **Available now** | Runs the static score over the provided Markdown cases; a missing required column is `not-run`, which blocks. |
 | API latency + Lighthouse | Added in a later slice of this block | Reads recorded measurements when they ship; a missing required measurement is `not-run`. |
 
 The fast lane may skip work, but it may not skip a check the project config
