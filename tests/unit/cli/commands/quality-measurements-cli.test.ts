@@ -110,6 +110,50 @@ describe('peaks quality CLI — measurement kinds', () => {
     expect(parsed.code).toBe('QUALITY_CONTRACT_BASELINE_UNCONFIRMED');
   });
 
+  it('when design has no threshold, should exit 2 with the named reason', async () => {
+    // given: a design config without maxDiffPct
+    // when: the design kind runs
+    // then: exit 2 and a not-run code, never a pass
+    const root = ws().path;
+    writeJson(root, '.peaks/quality/config.json', { design: {} });
+    const { exitCode, parsed } = await runJson(root, [
+      'quality',
+      'check',
+      '--kind',
+      'design',
+      '--expected',
+      'design.png',
+      '--actual',
+      'actual.png',
+      '--release',
+      'rel-1'
+    ]);
+    expect(exitCode).toBe(2);
+    expect(parsed.code).toBe('QUALITY_DESIGN_THRESHOLD_MISSING');
+  });
+
+  it('when design inputs are missing, should exit 2', async () => {
+    // given: a configured threshold but no image files
+    // when: the design kind runs
+    // then: it is not-run with the named missing-input code
+    const root = ws().path;
+    writeJson(root, '.peaks/quality/config.json', { design: { maxDiffPct: 2 } });
+    const { exitCode, parsed } = await runJson(root, [
+      'quality',
+      'check',
+      '--kind',
+      'design',
+      '--expected',
+      'design.png',
+      '--actual',
+      'actual.png',
+      '--release',
+      'rel-1'
+    ]);
+    expect(exitCode).toBe(2);
+    expect(parsed.code).toBe('QUALITY_DESIGN_INPUT_MISSING');
+  });
+
   it('when the package is inspected, lighthouse is a pinned main dependency', () => {
     // given: the published package manifest
     // when: the dependency and installed version are read

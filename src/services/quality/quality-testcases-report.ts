@@ -80,6 +80,7 @@ function baseReport(options: TestCaseCheckOptions, startedAt: string): QualityCh
     style: null,
     testCases: null,
     measurements: null,
+    design: null,
     evidencePath: null,
     evidenceHash: null,
     resultHash: null,

@@ -122,75 +122,30 @@ export function testCaseSensitiveFinding(caseId: string, kind: string): QualityF
   };
 }
 
-export const API_LATENCY_CONTROL_LOOP: ControlLoop = {
+export const DESIGN_CONTROL_LOOP: ControlLoop = {
   feedbackSource:
-    'autocannon measurements after warmup, compared with the project latency budgets; no model opinion decides a verdict.',
+    'The measured pixel diff from the existing peaks design diff comparison; peaks design critique is advisory only and never the blocking basis.',
   stability:
-    'The same endpoint, environment and config produce the same measurement fields; an unstable error rate is retried once and then not-run.',
+    'The same two PNGs, grid, pixel threshold and diff threshold produce the same percentage and hotspots; a missing input or unjudgeable noise is not-run.',
   observability:
-    'Each endpoint record carries samples, p50/p95/p99, budgets, error rate and the environment hash; each breach is a finding.',
+    'The evidence records the diff percentage, threshold, hotspots, viewport/DPR/device, image paths and environment hash.',
   controllability:
-    'Reduce the measured latency, raise capacity, or restore a stable environment, then re-run; the budget itself must not be lowered to pass.'
+    'Fix the page, recapture the screenshot, and re-run; no model opinion or critique score may turn an over-threshold diff into a pass.'
 };
 
-export const WEB_PERF_CONTROL_LOOP: ControlLoop = {
-  feedbackSource:
-    'Lighthouse performance metrics over fixed device/network settings, compared with the project budgets.',
-  stability:
-    'Multiple runs are reduced by a per-metric median; Chrome or Lighthouse unavailability is not-run, never a pass.',
-  observability:
-    'The median value, budget, delta, report paths, Lighthouse version and Chrome version are written to evidence.',
-  controllability:
-    'Fix the page, rebuild, and re-run; no rounding or tolerance may hide a value that is over its budget.'
-};
+export const DESIGN_NEXT_STEPS = {
+  developer:
+    'Hand this finding to peaks-code for a full fix, or peaks-race-code for a quick fix; the quality check itself edits no code.',
+  nonDeveloper:
+    'Register a style issue for the developer and attach the evidence paths (design, screenshot, diff image and hotspot grid); the Feishu write arrives in a later slice.'
+} as const;
 
-export const CONTRACT_CONTROL_LOOP: ControlLoop = {
-  feedbackSource:
-    'The existing peaks api check --diff comparison of a human-confirmed baseline with the current OpenAPI document.',
-  stability:
-    'The same two documents produce the same DIFF001–DIFF009 classification; an unreadable or missing document is not-run.',
-  observability:
-    'Each breaking change keeps its DIFF code and location in the finding and evidence.',
-  controllability:
-    'Move the change behind a new major version or keep the old shape additive, then re-run the comparison.'
-};
-
-export type MeasurementRuleId =
-  | 'QUALITY_API_P95_OVER_BUDGET'
-  | 'QUALITY_API_P99_OVER_BUDGET'
-  | 'QUALITY_WEB_PERF_OVER_BUDGET'
-  | 'QUALITY_CONTRACT_BREAKING';
-
-const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage']> = {
-  QUALITY_API_P95_OVER_BUDGET: {
-    what: '接口的 p95 超过了项目预算。',
-    why: '变慢的接口会让用户等待，也可能拖垮上下游。',
-    how: '先定位这次改动带来的耗时，优化或扩容后再测；不要把预算调低来绕过。'
-  },
-  QUALITY_API_P99_OVER_BUDGET: {
-    what: '接口的 p99 超过了项目预算。',
-    why: '尾延迟过高时，少数用户会明显卡顿，高峰期更严重。',
-    how: '排查长尾请求、锁竞争或下游超时，修复后再测；预算本身不能调低。'
-  },
-  QUALITY_WEB_PERF_OVER_BUDGET: {
-    what: '页面的一项性能指标超过了项目预算。',
-    why: '页面变慢会直接影响用户体感和转化。',
-    how: '优化对应的资源或渲染代码，重新构建后再测；不允许用四舍五入或容差隐藏超限。'
-  },
-  QUALITY_CONTRACT_BREAKING: {
-    what: '接口契约出现了破坏性变更。',
-    why: '已有的调用方会因此报错。',
-    how: '把变更放到新的大版本，或保持旧结构兼容，再重新对比。'
-  }
-};
-
-export function measurementFinding(input: {
-  readonly checkId: string;
-  readonly ruleId: MeasurementRuleId;
+export function designFinding(input: {
+  readonly ruleId: 'QUALITY_DESIGN_DIFF_OVER_THRESHOLD';
   readonly message: string;
 }): QualityFinding {
   return {
-    checkId: input.checkId,
+    checkId: 'design',
     ruleId: input.ruleId,
     severity: 'error',
     route: null,
@@ -200,11 +155,13 @@ export function measurementFinding(input: {
     ticketId: null,
     ticketStatus: null,
     hitValue: null,
-    suggestion: null,
+    suggestion:
+      'Fix the layout or styling difference, or raise the project threshold with a recorded human confirmation.',
     message: input.message,
     plainLanguage: {
-      ...MEASUREMENT_PLAIN[input.ruleId],
-      what: `${MEASUREMENT_PLAIN[input.ruleId].what} ${input.message}`
+      what: `设计稿和实际页面的差异超出了项目阈值。${input.message}`,
+      why: '用户看到的页面和设计稿不一致，说明样式或布局没有按设计还原。',
+      how: '先看热点网格定位差异区域，修复后重新截图再比对。研发可以转 peaks-code 或 peaks-race-code；非研发把证据登记为样式问题交给研发。不要用 critique 的建议分数代替像素比对。'
     }
   };
 }

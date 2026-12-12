@@ -13,7 +13,7 @@ import { normalizePath } from '../../shared/path-utils.js';
 import { checkApiDiff } from '../api-check/api-check-diff.js';
 import { ApiCheckInputError, type ApiDiffReport } from '../api-check/api-check-types.js';
 import type { MeasurementSummary } from './quality-measurement-types.js';
-import { CONTRACT_CONTROL_LOOP, measurementFinding } from './quality-plain-language.js';
+import { CONTRACT_CONTROL_LOOP, measurementFinding } from './quality-measurement-plain-language.js';
 import {
   baseMeasurementReport,
   environmentHash,

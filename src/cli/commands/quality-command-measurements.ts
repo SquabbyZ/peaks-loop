@@ -11,6 +11,7 @@ import {
 } from '../../services/quality/quality-types.js';
 import { runApiLatencyCheck } from '../../services/quality/quality-api-latency.js';
 import { runContractCheck } from '../../services/quality/quality-contract.js';
+import { runDesignCheck } from '../../services/quality/quality-design.js';
 import { runWebPerfCheck } from '../../services/quality/quality-web-perf.js';
 
 export type MeasurementKind = 'api-latency' | 'web-perf' | 'contract';
@@ -23,6 +24,26 @@ export type MeasurementCommandContext = {
   readonly url: string | undefined;
   readonly owner: string | undefined;
 };
+
+export type DesignCommandContext = MeasurementCommandContext & {
+  readonly expected: string | undefined;
+  readonly actual: string | undefined;
+};
+
+/** Run the design-fidelity kind; the caller maps the report status to an exit code. */
+export async function runDesignKind(context: DesignCommandContext): Promise<QualityCheckReport> {
+  const { root, config, releaseId, stage, expected, actual, url, owner } = context;
+  return runDesignCheck({
+    projectRoot: root,
+    config,
+    releaseId,
+    stage,
+    expected: expected ?? '',
+    actual: actual ?? '',
+    ...(url === undefined ? {} : { url }),
+    ...(owner === undefined ? {} : { owner })
+  });
+}
 
 /** Run one measurement kind; the caller maps the report status to an exit code. */
 export async function runMeasurementKind(

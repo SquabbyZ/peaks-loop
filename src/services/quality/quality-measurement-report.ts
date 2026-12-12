@@ -92,6 +92,7 @@ export function baseMeasurementReport(input: {
     style: null,
     testCases: null,
     measurements: null,
+    design: null,
     evidencePath: null,
     evidenceHash: null,
     resultHash: null,

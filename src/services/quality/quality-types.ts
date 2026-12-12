@@ -7,6 +7,7 @@
  */
 
 import type { QualityTestCaseConfig, TestCaseSummary } from './quality-testcase-types.js';
+import type { DesignSummary, QualityDesignConfig } from './quality-design-types.js';
 import type {
   MeasurementSummary,
   QualityApiLatencyConfig,
@@ -156,7 +157,7 @@ export type QualityFinding = {
 };
 
 export type QualityCheckKind =
-  'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract';
+  'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design';
 
 export type QualityCheckReport = {
   readonly checkId: string;
@@ -176,6 +177,7 @@ export type QualityCheckReport = {
   readonly style: StyleSummary | null;
   readonly testCases: TestCaseSummary | null;
   readonly measurements: MeasurementSummary | null;
+  readonly design: DesignSummary | null;
   readonly evidencePath: string | null;
   readonly evidenceHash: string | null;
   readonly resultHash: string | null;
@@ -248,6 +250,7 @@ export type QualityConfig = {
   readonly apiLatency: QualityApiLatencyConfig;
   readonly webPerf: QualityWebPerfConfig;
   readonly contract: QualityContractConfig;
+  readonly design: QualityDesignConfig;
 };
 
 export type GateCheckResult = {

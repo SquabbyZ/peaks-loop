@@ -17,7 +17,7 @@ import { loadQualityConfig } from '../../services/quality/quality-config.js';
 import { runRouteCheck } from '../../services/quality/quality-route-check.js';
 import { runStyleCheck } from '../../services/quality/quality-style-report.js';
 import { runTestCaseCheck } from '../../services/quality/quality-testcases-report.js';
-import { runMeasurementKind } from './quality-command-measurements.js';
+import { runMeasurementKind, runDesignKind } from './quality-command-measurements.js';
 import { registerScopeCommands } from './quality-scope-commands.js';
 import { runGate, type GateOutcome } from '../../services/quality/quality-gate.js';
 import {
@@ -32,6 +32,8 @@ type CheckOptions = CommonOptions & {
   release?: string;
   url?: string;
   input?: string;
+  expected?: string;
+  actual?: string;
   owner?: string;
 };
 type GateOptions = CommonOptions & { release?: string; stage?: string };
@@ -54,7 +56,7 @@ function handleCheckError(io: ProgramIO, asJson: boolean, error: unknown): void 
 
 function resolveKind(
   raw: string | undefined
-): 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' {
+): 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design' {
   const kind = raw ?? 'routes';
   if (
     kind === 'routes' ||
@@ -62,13 +64,14 @@ function resolveKind(
     kind === 'testcases' ||
     kind === 'api-latency' ||
     kind === 'web-perf' ||
-    kind === 'contract'
+    kind === 'contract' ||
+    kind === 'design'
   ) {
     return kind;
   }
   throw new QualityInputError(
     'QUALITY_KIND_UNSUPPORTED',
-    `check kind "${kind}" is not implemented; use routes, style, testcases, api-latency, web-perf or contract`
+    `check kind "${kind}" is not implemented; use routes, style, testcases, api-latency, web-perf, contract or design`
   );
 }
 
@@ -81,7 +84,7 @@ type ReportContext = {
 };
 
 async function reportForKind(
-  kind: 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract',
+  kind: 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design',
   context: ReportContext
 ): Promise<QualityCheckReport> {
   const { root, config, releaseId, stage, options } = context;
@@ -97,6 +100,18 @@ async function reportForKind(
       stage,
       inputPath: options.input ?? '',
       ...owner
+    });
+  }
+  if (kind === 'design') {
+    return runDesignKind({
+      root,
+      config,
+      releaseId,
+      stage,
+      expected: options.expected,
+      actual: options.actual,
+      url: options.url,
+      owner: options.owner
     });
   }
   if (kind === 'api-latency' || kind === 'web-perf' || kind === 'contract') {
@@ -184,14 +199,16 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
       .description('Run a routes, style, testcases, api-latency, web-perf or contract check')
       .option(
         '--kind <kind>',
-        'check kind (routes | style | testcases | api-latency | web-perf | contract)',
+        'check kind (routes | style | testcases | api-latency | web-perf | contract | design)',
         'routes'
       )
       .option('--stage <stage>', 'build | pre-release', 'build')
       .option('--project <path>', 'target project root (default: cwd)')
       .option('--release <id>', 'release identifier')
-      .option('--url <url>', 'preview/staging URL for the pre-release sentinel')
+      .option('--url <url>', 'preview/staging URL, or page context for the design kind')
       .option('--input <path>', 'Markdown test-case file for the testcases kind')
+      .option('--expected <png>', 'design draft PNG for the design kind')
+      .option('--actual <png>', 'rendered screenshot PNG for the design kind')
       .option('--owner <name>', 'person responsible for this run', 'peaks-quality')
   ).action((options: CheckOptions) => runCheckAction(io, options));
 

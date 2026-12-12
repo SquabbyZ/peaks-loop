@@ -128,6 +128,7 @@ on their behalf; the person never types a command or edits JSON.
 | Style: token bypass and `!important` | **Available now** | Runs the static CSS/SCSS/LESS and component-inline scan; a token definition file is exempt. |
 | Test cases: five-dimension score | **Available now** | Runs the static score over the provided Markdown cases; a missing required column is `not-run`, which blocks. |
 | API latency + Lighthouse | **Available now** | Measures p95/p99 and page budgets; Chrome or Lighthouse unavailable is `not-run`. |
+| Design fidelity: pixel diff | **Available now** | Compares the provided design and screenshot; a missing image or threshold is `not-run`. |
 
 The fast lane may skip work, but it may not skip a check the project config
 declares as required. If a required check has no fresh record, the gate is

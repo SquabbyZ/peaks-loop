@@ -13,7 +13,10 @@
 /* eslint-disable no-magic-numbers -- latency weights are protocol constants */
 
 import type { ApiLatencyMeasurement, MeasurementSummary } from './quality-measurement-types.js';
-import { API_LATENCY_CONTROL_LOOP, measurementFinding } from './quality-plain-language.js';
+import {
+  API_LATENCY_CONTROL_LOOP,
+  measurementFinding
+} from './quality-measurement-plain-language.js';
 import {
   AUTOCANNON_VERSION,
   defaultRunner,

@@ -185,6 +185,22 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 - Evidence records measured values, budgets, deltas, environment hash, tool
   versions and report paths; the numbers and the verdict are rule-computed.
 
+## Design fidelity (available now)
+
+- Compare a design-draft PNG with a rendered screenshot PNG through the
+  measured `peaks design diff` core; critique scores are advisory only and never
+  the blocking basis.
+- The screenshot comes from Playwright MCP or the person; the CLI adds no
+  Playwright dependency. A missing image, missing threshold or unreadable format
+  is `not-run`; a URL that needs login or is unreachable is also `not-run`, and
+  the check never re-captures the page itself.
+- A diff over the project threshold fails with the percentage, delta and hotspot
+  grid; diffuse font/antialias noise is `not-run` unless the project explicitly
+  chooses fail. Evidence records the viewport/DPR/device, image paths and
+  environment hash, with no uploads and no image bytes.
+- The report gives the developer the peaks-code / peaks-race-code next step and
+  the non-developer a "register a style issue with the evidence" next step.
+
 ## The four checks
 
 | Check | State in this block | What it will prove |
@@ -193,6 +209,7 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 | Style: token bypass and `!important` | **Available now** | A shared component does not hardcode a style or override with `!important`; a token definition file is exempt. |
 | Test cases: five-dimension score | **Available now** | A test set that looks complete but has weak assertions is sent back. |
 | API latency + Lighthouse | **Available now** | p95/p99 and frontend budgets are measured, not assumed. |
+| Design fidelity: pixel diff | **Available now** | A rendered page matches its design draft within the pixel threshold, with a hotspot grid for the fix. |
 
 Do not tell the person a later-slice check already ran. If they ask for one,
 say plainly that it is planned for the next slice of this block.

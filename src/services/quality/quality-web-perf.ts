@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 import { qualityDir, toProjectRelative } from './quality-evidence.js';
 import type { MeasurementSummary, WebPerfMetric } from './quality-measurement-types.js';
-import { WEB_PERF_CONTROL_LOOP, measurementFinding } from './quality-plain-language.js';
+import { WEB_PERF_CONTROL_LOOP, measurementFinding } from './quality-measurement-plain-language.js';
 import {
   baseMeasurementReport,
   environmentHash,

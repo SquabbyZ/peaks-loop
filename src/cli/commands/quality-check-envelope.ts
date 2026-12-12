@@ -31,7 +31,9 @@ function measurementCode(report: QualityCheckReport): string {
       ? 'QUALITY_API_LATENCY'
       : report.kind === 'web-perf'
         ? 'QUALITY_WEB_PERF'
-        : 'QUALITY_CONTRACT';
+        : report.kind === 'contract'
+          ? 'QUALITY_CONTRACT'
+          : 'QUALITY_DESIGN';
   if (report.status === 'pass') return `${prefix}_PASS`;
   if (report.status === 'fail') return `${prefix}_FAIL`;
   return report.reasonCode ?? `${prefix}_NOT_RUN`;
@@ -50,19 +52,30 @@ function routeCode(report: QualityCheckReport): string {
 function checkCode(report: QualityCheckReport): string {
   if (report.kind === 'style') return styleCode(report);
   if (report.kind === 'testcases') return testCaseCode(report);
-  if (report.kind === 'api-latency' || report.kind === 'web-perf' || report.kind === 'contract') {
+  if (
+    report.kind === 'api-latency' ||
+    report.kind === 'web-perf' ||
+    report.kind === 'contract' ||
+    report.kind === 'design'
+  ) {
     return measurementCode(report);
   }
   return routeCode(report);
 }
 
 function isMeasurementKind(report: QualityCheckReport): boolean {
-  return report.kind === 'api-latency' || report.kind === 'web-perf' || report.kind === 'contract';
+  return (
+    report.kind === 'api-latency' ||
+    report.kind === 'web-perf' ||
+    report.kind === 'contract' ||
+    report.kind === 'design'
+  );
 }
 
 function nounFor(report: QualityCheckReport): string {
   if (report.kind === 'style') return 'style';
   if (report.kind === 'testcases') return 'test-case';
+  if (report.kind === 'design') return 'design';
   if (isMeasurementKind(report)) return 'measurement';
   return 'route';
 }
@@ -73,6 +86,9 @@ function nextActionFor(report: QualityCheckReport): string {
   }
   if (report.kind === 'testcases') {
     return 'Fix the deductions by case id, then re-run; a lowered threshold needs a recorded confirmation.';
+  }
+  if (report.kind === 'design') {
+    return 'Fix the layout or styling difference, recapture the screenshot, and re-run; a developer can hand off to peaks-code or peaks-race-code, a non-developer should register a style issue with the evidence.';
   }
   if (isMeasurementKind(report)) {
     return 'Fix the budget breach, restore a stable environment, or provide the missing confirmed baseline, then re-run.';
