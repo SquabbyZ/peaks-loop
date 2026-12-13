@@ -199,6 +199,29 @@ and the invocation opt-in. A missing target, env var, record or sample, an
 unreachable endpoint, a timeout and an oversized or non-JSON body are `not-run`,
 never a pass. The person never types a CLI verb; the LLM runs it.
 
+## DB / message side effects (available now)
+
+`peaks quality check --kind side-effects` asserts the side effects a workflow
+leaves behind with named read-only probes from the project `sideEffects` config.
+An `http` probe reads a GET/HEAD endpoint (URL from an environment-variable NAME)
+and expects a status and/or a JSON-path value; a `command` probe runs a declared
+argument array — never a shell string — for one of four known read-only clients
+(`psql`, `mysql`, `redis-cli`, `kcat`) and expects an exit code, a stdout JSON
+path and/or a substring, within a timeout. Any other binary is refused. A
+command is admitted only in a read-only shape: psql/mysql take exactly one
+`-c`/`-e` statement starting with `SELECT`, `WITH`, `SHOW`, `EXPLAIN` or
+`VALUES`, with no second statement, file/pipe indirection or `COPY`/`LOAD
+DATA`/`nextval`/`setval` form; redis-cli takes only a read verb and refuses
+`--eval`/`--pipe`/`-x`; kcat may only consume (`-C`), never publish (`-P`).
+Shells, interpreters, wrappers and a non-GET/HEAD method are refused before
+anything runs, as a visible failure. The grammar is conservative (a table named
+`update` is refused), and a `SELECT` calling a side-effecting function cannot be
+recognised, so the real guarantee is a read-only account. A mismatch fails; a
+missing env var, missing binary, unreachable endpoint, timeout or unparseable
+output is `not-run`, and any `not-run` makes the whole check `not-run`, never a
+pass. Only the observed value and a bounded, redacted excerpt are stored, never a
+secret or a full body. The person never types a CLI verb; the LLM runs it.
+
 ## Toolchain doctor (available now)
 
 `peaks quality doctor` reports the toolchain as READY or NOT-RUN with one

@@ -11,6 +11,7 @@ import type { DesignSummary, QualityDesignConfig } from './quality-design-types.
 import type { QualityE2eConfig } from './quality-e2e-types.js';
 import type { QualityAiEvalConfig } from './quality-ai-eval-types.js';
 import type { QualityLoadConfig } from './quality-load-types.js';
+import type { QualitySideEffectsConfig } from './quality-side-effects-types.js';
 import type {
   MeasurementSummary,
   QualityApiLatencyConfig,
@@ -160,7 +161,7 @@ export type QualityFinding = {
 };
 
 // prettier-ignore
-export type QualityCheckKind = 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design' | 'load' | 'e2e' | 'ai-eval';
+export type QualityCheckKind = 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design' | 'load' | 'e2e' | 'ai-eval' | 'side-effects';
 
 export type QualityCheckReport = {
   readonly checkId: string;
@@ -257,8 +258,8 @@ export type QualityConfig = {
   readonly load: QualityLoadConfig;
   readonly e2e: QualityE2eConfig;
   readonly aiEval: QualityAiEvalConfig;
+  readonly sideEffects: QualitySideEffectsConfig;
 };
-
 export type GateCheckResult = {
   readonly checkId: string;
   readonly status: GateCheckStatus;

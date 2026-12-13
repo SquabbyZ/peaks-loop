@@ -297,6 +297,48 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 - The person never types a CLI verb; the LLM runs the check and brings back the
   distribution and the reasons in plain words.
 
+## DB / message side effects (available now)
+
+- `peaks quality check --kind side-effects` asserts the side effects a workflow
+  leaves behind — a database row, a message on a topic — with named read-only
+  probes declared in the project `sideEffects` config. An `http` probe reads a
+  GET/HEAD endpoint (the URL is an environment-variable NAME) and expects a
+  status and/or a value at a JSON path. A `command` probe runs a declared
+  argument array — never a shell string — for one of four known read-only
+  clients (`psql`, `mysql`, `redis-cli`, `kcat`) and expects an exit code, a
+  stdout JSON path and/or a stdout substring, within a timeout. Any other
+  binary is refused in this version.
+- The check performs no write of its own, and a command is admitted only in a
+  read-only shape. `psql`/`mysql` accept exactly one `-c`/`-e` statement that
+  starts with `SELECT`, `WITH`, `SHOW`, `EXPLAIN` or `VALUES`, with no second
+  statement, no backslash command, no `COPY`, `INTO`, `LOAD DATA`, `OUTFILE`,
+  `FOR UPDATE`, `nextval` or `setval`, and no write verb in the query. `redis-cli`
+  accepts only a read verb (`GET`, `MGET`, `HGET`, `LRANGE`, `SCAN`, `XREAD`,
+  `INFO`, …); `--eval`, `--pipe`, `-x`, `--rdb` and a credential flag are
+  refused. `kcat` may only consume (`-C`), never publish (`-P`). Shells,
+  interpreters and wrappers (`sh`, `bash`, `cmd`, `powershell`, `node`,
+  `python`, `env`, `xargs`, …) and an HTTP method other than GET/HEAD are
+  refused BEFORE the process starts or the request is sent. A refused probe is a
+  visible failure, never a silent skip. When the probe is wrong, fix it into a
+  read-only invocation; never add a write to make it match.
+- The grammar is deliberately conservative: a table literally named `update` is
+  refused rather than guessed safe, and a `SELECT` that calls a side-effecting
+  function cannot be recognised. The real read-only guarantee is the query and
+  the credential the client uses, so give the probe a read-only account. The
+  check itself never writes.
+- Each probe is pass, fail or `not-run`, and the report shows the observed value
+  beside the expected value. A mismatch fails the check; it is never downgraded.
+  A missing env var, missing binary, unreachable endpoint, timeout or
+  unparseable output is `not-run`, and any `not-run` makes the whole check
+  `not-run`, so it can never pass the release gate. There is no retry that hides
+  a failure.
+- Only the observed value and a bounded, redacted excerpt are stored: no secret,
+  no credential and no full response body. The config and evidence carry
+  env-var names, not URLs or secrets.
+- The person never types a CLI verb; the LLM runs the check and explains which
+  side effect was expected, what was observed, and whether it could be measured
+  at all.
+
 ## Design fidelity (available now)
 
 - Compare a design-draft PNG with a rendered screenshot PNG through the

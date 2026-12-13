@@ -71,6 +71,17 @@ export const AI_EVAL_CONTROL_LOOP: ControlLoop = {
     'Improve the feature or correct the rubric wording, then replay the stored samples or re-run with consent; the threshold itself must not be lowered to pass.'
 };
 
+export const SIDE_EFFECTS_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    'Read-only probes declared in the project config: an HTTP GET/HEAD status or JSON-path, or an existing read-only client command exit code and stdout; a model opinion never decides a verdict.',
+  stability:
+    'The same probe, environment and config produce the same observed value; a mismatch is a failure, and a value the check cannot read is not-run.',
+  observability:
+    'Each probe records its status, the expected value, the observed value and a named reason; no secret and no full response body is kept.',
+  controllability:
+    'Fix the row, message or endpoint the probe reads, or correct the probe, then re-run; never add a write to the probe or lower the expectation to pass.'
+};
+
 export type MeasurementRuleId =
   | 'QUALITY_API_P95_OVER_BUDGET'
   | 'QUALITY_API_P99_OVER_BUDGET'
@@ -80,7 +91,9 @@ export type MeasurementRuleId =
   | 'QUALITY_LOAD_P99_OVER_BUDGET'
   | 'QUALITY_LOAD_RPS_UNDER_MIN'
   | 'QUALITY_E2E_DETERMINISTIC_FAILED'
-  | 'QUALITY_AI_EVAL_BELOW_THRESHOLD';
+  | 'QUALITY_AI_EVAL_BELOW_THRESHOLD'
+  | 'QUALITY_SIDE_EFFECT_MISMATCH'
+  | 'QUALITY_SIDE_EFFECT_WRITE_REFUSED';
 
 const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage']> = {
   QUALITY_API_P95_OVER_BUDGET: {
@@ -127,6 +140,16 @@ const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage
     what: '这次 AI 能力评估的通过率低于项目设定的最低通过率。',
     why: '这说明输出质量不稳定或不符合约定；只看一次结果会漏掉这个问题。',
     how: '按每个样本给出的理由修正功能或评分规则措辞，再回放已记录的样本或重新采样；不要为了通过而调低最低通过率。'
+  },
+  QUALITY_SIDE_EFFECT_MISMATCH: {
+    what: '这次检查读到的副作用（数据库里的一行、消息队列里的一条消息）和期望不一致。',
+    why: '说明这次改动没有留下应有的结果，或者留下了不该有的结果。',
+    how: '按探针名核对实际值和期望值，修正代码或数据后重新检查；不要把期望值改成实际值来让它通过。'
+  },
+  QUALITY_SIDE_EFFECT_WRITE_REFUSED: {
+    what: '这次检查的探针里出现了写操作或 shell。',
+    why: '检查只允许读取；一旦写入，检查本身就会改坏数据，结果也不可信。',
+    how: '把探针改成只读的查询命令（去掉 INSERT/UPDATE/DELETE/SET 等）或换成只读账号，再重新检查。'
   }
 };
 

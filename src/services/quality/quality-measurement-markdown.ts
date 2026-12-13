@@ -126,21 +126,29 @@ function contractLines(contract: NonNullable<Summary['contract']>): string[] {
   ];
 }
 
+function sideEffectLines(sideEffects: NonNullable<Summary['sideEffects']>): string[] {
+  return sideEffects.probes.map((probe) => {
+    const reason = probe.reasonCode === null ? '' : ` (${probe.reasonCode})`;
+    return `- ${probe.name} (${probe.kind}): ${probe.status}${reason}; expected ${probe.expected}; observed ${probe.observed ?? '—'}`;
+  });
+}
+
+const SUMMARY_RENDERERS: Readonly<Record<Summary['kind'], (summary: Summary) => string[]>> = {
+  'api-latency': (summary) => apiLines(summary),
+  'web-perf': (summary) => (summary.lighthouse === null ? [] : webLines(summary.lighthouse)),
+  contract: (summary) => (summary.contract === null ? [] : contractLines(summary.contract)),
+  load: (summary) =>
+    summary.load === null || summary.load === undefined ? [] : loadLines(summary.load),
+  e2e: (summary) => e2eOrEmpty(summary),
+  'ai-eval': (summary) => aiEvalOrEmpty(summary),
+  'side-effects': (summary) =>
+    summary.sideEffects === null || summary.sideEffects === undefined
+      ? []
+      : sideEffectLines(summary.sideEffects)
+};
+
 function summaryLines(summary: Summary): string[] {
-  if (summary.kind === 'api-latency') return apiLines(summary);
-  if (summary.kind === 'web-perf') {
-    return summary.lighthouse === null ? [] : webLines(summary.lighthouse);
-  }
-  if (summary.kind === 'contract') {
-    return summary.contract === null ? [] : contractLines(summary.contract);
-  }
-  if (summary.kind === 'e2e') {
-    return e2eOrEmpty(summary);
-  }
-  if (summary.kind === 'ai-eval') {
-    return aiEvalOrEmpty(summary);
-  }
-  return summary.load === null || summary.load === undefined ? [] : loadLines(summary.load);
+  return SUMMARY_RENDERERS[summary.kind](summary);
 }
 
 function measurementLines(report: QualityCheckReport): string[] {

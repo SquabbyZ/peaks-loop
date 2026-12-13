@@ -25,21 +25,19 @@ function testCaseCode(report: QualityCheckReport): string {
   return report.reasonCode ?? 'QUALITY_TESTCASES_NOT_RUN';
 }
 
+const MEASUREMENT_PREFIXES: Readonly<Record<string, string>> = {
+  'api-latency': 'QUALITY_API_LATENCY',
+  'web-perf': 'QUALITY_WEB_PERF',
+  contract: 'QUALITY_CONTRACT',
+  load: 'QUALITY_LOAD',
+  e2e: 'QUALITY_E2E',
+  'ai-eval': 'QUALITY_AI_EVAL',
+  'side-effects': 'QUALITY_SIDE_EFFECT',
+  design: 'QUALITY_DESIGN'
+};
+
 function measurementCode(report: QualityCheckReport): string {
-  const prefix =
-    report.kind === 'api-latency'
-      ? 'QUALITY_API_LATENCY'
-      : report.kind === 'web-perf'
-        ? 'QUALITY_WEB_PERF'
-        : report.kind === 'contract'
-          ? 'QUALITY_CONTRACT'
-          : report.kind === 'load'
-            ? 'QUALITY_LOAD'
-            : report.kind === 'e2e'
-              ? 'QUALITY_E2E'
-              : report.kind === 'ai-eval'
-                ? 'QUALITY_AI_EVAL'
-                : 'QUALITY_DESIGN';
+  const prefix = MEASUREMENT_PREFIXES[report.kind] ?? 'QUALITY_DESIGN';
   if (report.status === 'pass') return `${prefix}_PASS`;
   if (report.status === 'fail') return `${prefix}_FAIL`;
   return report.reasonCode ?? `${prefix}_NOT_RUN`;
@@ -58,17 +56,7 @@ function routeCode(report: QualityCheckReport): string {
 function checkCode(report: QualityCheckReport): string {
   if (report.kind === 'style') return styleCode(report);
   if (report.kind === 'testcases') return testCaseCode(report);
-  if (
-    report.kind === 'api-latency' ||
-    report.kind === 'web-perf' ||
-    report.kind === 'contract' ||
-    report.kind === 'design' ||
-    report.kind === 'load' ||
-    report.kind === 'e2e' ||
-    report.kind === 'ai-eval'
-  ) {
-    return measurementCode(report);
-  }
+  if (isMeasurementKind(report)) return measurementCode(report);
   return routeCode(report);
 }
 
@@ -80,7 +68,8 @@ function isMeasurementKind(report: QualityCheckReport): boolean {
     report.kind === 'design' ||
     report.kind === 'load' ||
     report.kind === 'e2e' ||
-    report.kind === 'ai-eval'
+    report.kind === 'ai-eval' ||
+    report.kind === 'side-effects'
   );
 }
 
@@ -107,6 +96,9 @@ function nextActionFor(report: QualityCheckReport): string {
   }
   if (report.kind === 'ai-eval') {
     return 'Review the failing samples and their reasons; fix the feature or the rubric wording, then replay the stored samples or re-run with consent. Do not lower the minimum pass rate to pass.';
+  }
+  if (report.kind === 'side-effects') {
+    return 'Compare the observed value with the expected one and fix the data, message or endpoint the probe reads, or correct the probe; a refused write means the probe must become a read-only query. Do not change the expected value just to pass.';
   }
   if (isMeasurementKind(report)) {
     return 'Fix the budget breach, restore a stable environment, or provide the missing confirmed baseline, then re-run.';

@@ -15,9 +15,11 @@ import { runContractCheck } from '../../services/quality/quality-contract.js';
 import { runDesignCheck } from '../../services/quality/quality-design.js';
 import { runE2eCheck } from '../../services/quality/quality-e2e.js';
 import { runLoadCheck } from '../../services/quality/quality-load.js';
+import { runSideEffectsCheck } from '../../services/quality/quality-side-effects.js';
 import { runWebPerfCheck } from '../../services/quality/quality-web-perf.js';
 
-export type MeasurementKind = 'api-latency' | 'web-perf' | 'contract' | 'load' | 'e2e' | 'ai-eval';
+export type MeasurementKind =
+  'api-latency' | 'web-perf' | 'contract' | 'load' | 'e2e' | 'ai-eval' | 'side-effects';
 
 export type MeasurementCommandContext = {
   readonly root: string;
@@ -67,6 +69,7 @@ export async function runMeasurementKind(
   if (kind === 'api-latency') return runApiLatencyCheck(common);
   if (kind === 'contract') return runContractCheck(common);
   if (kind === 'load') return runLoadCheck(common);
+  if (kind === 'side-effects') return runSideEffectsCheck(common);
   if (kind === 'e2e') return runE2eCheck({ ...common, allowLiveAi: context.allowLiveAi === true });
   if (kind === 'ai-eval') {
     return runAiEvalCheck({
