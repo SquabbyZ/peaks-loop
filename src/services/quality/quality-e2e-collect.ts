@@ -12,7 +12,7 @@
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { isInsidePath } from '../../shared/path-utils.js';
+import { isInsidePath, stablePath } from '../../shared/path-utils.js';
 import { E2E_VERSION, redactSnippet } from './quality-e2e-run.js';
 import { parseE2eReport, type ParsedE2eReport } from './quality-e2e-report.js';
 import { failureFindings, supplementalWarning } from './quality-e2e-judge.js';
@@ -64,7 +64,13 @@ function containment(projectRoot: string, suite: QualityE2eSuite): E2eFailure | 
   const root = resolve(projectRoot);
   const absolute = resolve(root, suite.file);
   const insideLexically = isInsidePath(absolute, root);
-  const insideReally = isInsidePath(realPathOrSelf(absolute), realPathOrSelf(root));
+  // `stablePath` realpaths an existing file (so a symlink escape is still caught)
+  // and, for a file that does not exist, realpaths its deepest existing ancestor
+  // and appends the rest. Comparing a lexical path with a realpath root instead
+  // would let an aliased root manufacture an escape — macOS `/var` is a symlink
+  // to `/private/var`, so a suite file the injected runner never created on disk
+  // would look outside its own project.
+  const insideReally = isInsidePath(stablePath(absolute), stablePath(root));
   if (insideLexically && insideReally) return null;
   return {
     code: 'QUALITY_E2E_PATH_UNSAFE',
