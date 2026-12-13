@@ -10,7 +10,12 @@ declare module 'autocannon' {
   };
 
   export type AutocannonResult = {
-    readonly requests: { readonly sent: number; readonly sample: number };
+    readonly requests: {
+      readonly sent: number;
+      readonly sample: number;
+      readonly average?: number;
+      readonly total?: number;
+    };
     readonly non2xx: number;
     readonly errors: number;
     readonly latency: AutocannonLatency;

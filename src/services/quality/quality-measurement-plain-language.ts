@@ -38,11 +38,25 @@ export const CONTRACT_CONTROL_LOOP: ControlLoop = {
     'Move the change behind a new major version or keep the old shape additive, then re-run the comparison.'
 };
 
+export const LOAD_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    'autocannon endpoint stages after warmup and artillery scenario runs, compared with the project load budgets; no model opinion decides a verdict.',
+  stability:
+    'The same target, environment and config produce the same measurement fields; an unstable error rate is retried once and then not-run.',
+  observability:
+    'Each endpoint and scenario record carries samples, p50/p95/p99, RPS, error rate, budgets and the environment hash; each breach is a finding.',
+  controllability:
+    'Reduce the measured latency, raise capacity, or restore a stable environment, then re-run; the budget itself must not be lowered to pass.'
+};
+
 export type MeasurementRuleId =
   | 'QUALITY_API_P95_OVER_BUDGET'
   | 'QUALITY_API_P99_OVER_BUDGET'
   | 'QUALITY_WEB_PERF_OVER_BUDGET'
-  | 'QUALITY_CONTRACT_BREAKING';
+  | 'QUALITY_CONTRACT_BREAKING'
+  | 'QUALITY_LOAD_P95_OVER_BUDGET'
+  | 'QUALITY_LOAD_P99_OVER_BUDGET'
+  | 'QUALITY_LOAD_RPS_UNDER_MIN';
 
 const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage']> = {
   QUALITY_API_P95_OVER_BUDGET: {
@@ -64,6 +78,21 @@ const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage
     what: '接口契约出现了破坏性变更。',
     why: '已有的调用方会因此报错。',
     how: '把变更放到新的大版本，或保持旧结构兼容，再重新对比。'
+  },
+  QUALITY_LOAD_P95_OVER_BUDGET: {
+    what: '并发压测中接口的 p95 超过了项目预算。',
+    why: '并发升高时变慢的接口会让用户明显等待。',
+    how: '定位耗时点、优化或扩容后再压测；不能把预算调低来绕过。'
+  },
+  QUALITY_LOAD_P99_OVER_BUDGET: {
+    what: '并发压测中接口的 p99 超过了项目预算。',
+    why: '尾延迟过高时，少数请求会卡住，高峰期更明显。',
+    how: '排查长尾请求、锁竞争和下游超时，修复后重新压测。'
+  },
+  QUALITY_LOAD_RPS_UNDER_MIN: {
+    what: '压测达到的每秒请求数低于项目最低要求。',
+    why: '吞吐不足会让并发用户排队。',
+    how: '优化热点或扩容，使吞吐达到配置的最低 RPS，再重新压测。'
   }
 };
 

@@ -27,6 +27,7 @@ import {
   parseWebPerf
 } from './quality-measurement-config.js';
 import { DEFAULT_DESIGN, parseDesign } from './quality-design-config.js';
+import { DEFAULT_LOAD, parseLoad } from './quality-load-config.js';
 
 export const QUALITY_CONFIG_REL = '.peaks/quality/config.json';
 export const QUALITY_SCOPE_REL = '.peaks/quality/release-scope.json';
@@ -68,7 +69,8 @@ const DEFAULTS: QualityConfig = {
   apiLatency: DEFAULT_API_LATENCY,
   webPerf: DEFAULT_WEB_PERF,
   contract: DEFAULT_CONTRACT,
-  design: DEFAULT_DESIGN
+  design: DEFAULT_DESIGN,
+  load: DEFAULT_LOAD
 };
 
 function asString(value: unknown): string | null {
@@ -203,7 +205,8 @@ function parseConfig(raw: Record<string, unknown>): QualityConfig {
     apiLatency: parseApiLatency(raw['apiLatency']),
     webPerf: parseWebPerf(raw['webPerf']),
     contract: parseContract(raw['contract']),
-    design: parseDesign(raw['design'])
+    design: parseDesign(raw['design']),
+    load: parseLoad(raw['load'])
   };
 }
 

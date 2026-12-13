@@ -227,6 +227,24 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 - Evidence records measured values, budgets, deltas, environment hash, tool
   versions and report paths; the numbers and the verdict are rule-computed.
 
+## Concurrency and load (available now)
+
+- `peaks quality check --kind load` combines an autocannon endpoint set with
+  artillery scenarios. autocannon runs each configured stage (connections and
+  requests) after warmup; artillery runs request chains and phases from its
+  scenario file over HTTP, WebSocket or gRPC. The Playwright engine and JMeter
+  are not used.
+- Budgets are per endpoint and per scenario: p95, p99, error rate, minimum RPS
+  and minimum samples come from the config and are never lowered by the run. A
+  value over budget fails; fewer samples than the minimum is not-run; an error
+  rate over the maximum is retried once, and both rates are recorded; a rate
+  still over after the retry is not-run as unstable.
+- The base URL and any credential arrive through environment-variable names;
+  the config and evidence carry only the name. The evidence records the tool and
+  version, the endpoint/scenario, p50/p95/p99, RPS, error rate, samples and the
+  environment hash. A distributed artillery run is documented but is not
+  executed locally; it is a visible not-run.
+
 ## Design fidelity (available now)
 
 - Compare a design-draft PNG with a rendered screenshot PNG through the

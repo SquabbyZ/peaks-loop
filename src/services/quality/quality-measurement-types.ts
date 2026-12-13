@@ -3,6 +3,8 @@
  * Kept in their own module so the shared quality types stay under the cap.
  */
 
+import type { LoadMeasurements } from './quality-load-types.js';
+
 export type ApiLatencyEndpoint = {
   readonly id: string;
   readonly method: string;
@@ -69,7 +71,7 @@ export type WebPerfMetric = {
 };
 
 export type MeasurementSummary = {
-  readonly kind: 'api-latency' | 'web-perf' | 'contract';
+  readonly kind: 'api-latency' | 'web-perf' | 'contract' | 'load';
   readonly toolVersion: string;
   readonly environmentHash: string;
   readonly endpoints: readonly ApiLatencyMeasurement[];
@@ -86,4 +88,6 @@ export type MeasurementSummary = {
     readonly current: string | null;
     readonly breaking: number;
   } | null;
+  /** Set only by the load check; absent from the other measurement evidence. */
+  readonly load?: LoadMeasurements | null;
 };

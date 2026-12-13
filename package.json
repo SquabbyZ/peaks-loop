@@ -183,6 +183,7 @@
     "@hoppscotch/cli": "0.31.4",
     "@midscene/test": "1.19.2",
     "@upstash/context7-mcp": "^4.9.5",
+    "artillery": "2.0.34",
     "autocannon": "9.0.0",
     "commander": "^15.1.0",
     "designlang": "^13.4.1",

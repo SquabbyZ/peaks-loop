@@ -1,0 +1,193 @@
+/**
+ * artillery execution for the load check: a scenario file (request chains and
+ * phases/arrival rates live in it) is validated and then run; the aggregate
+ * latency, RPS and error rate feed the same thresholds as the autocannon path.
+ * Two real report shapes are parsed: the v2 modern aggregate
+ * (counters/rates/histograms) and the legacy aggregate
+ * (requestsCompleted/latency/rps/codes). Only errors and non-2xx codes count as
+ * failures. The Playwright engine is never used.
+ */
+
+/* eslint-disable no-magic-numbers -- ratio rounding and a short stderr slice */
+
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+export const ARTILLERY_VERSION = '2.0.34';
+
+export type ScenarioRun = {
+  readonly samples: number;
+  readonly p50: number;
+  readonly p95: number;
+  readonly p99: number;
+  readonly rps: number;
+  readonly errorRate: number;
+};
+
+export type ScenarioRunner = (input: {
+  readonly file: string;
+  readonly baseUrlEnv: string;
+}) => Promise<ScenarioRun>;
+
+export type ScenarioDryRunner = (file: string) => boolean;
+
+const require = createRequire(import.meta.url);
+
+function artilleryBin(): string {
+  // The package's exports map does not expose bin/run, but the file is present
+  // next to the resolved package.json and is what the `artillery` bin executes.
+  return join(dirname(require.resolve('artillery/package.json')), 'bin', 'run');
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
+function numberField(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function rounded(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function is2xx(code: string): boolean {
+  return /^2\d\d$/.test(code);
+}
+
+function sumValues(record: Record<string, unknown>): number {
+  return Object.values(record).reduce<number>((sum, value) => sum + numberField(value), 0);
+}
+
+/** Modern v2 aggregate: counters, rates and histograms. */
+function modernCounters(aggregate: Record<string, unknown>): {
+  readonly sent: number;
+  readonly failed: number;
+  readonly responses: number;
+} {
+  const counters = asRecord(aggregate['counters']);
+  let failedCodes = 0;
+  let responses = 0;
+  let errors = 0;
+  let endpointErrors = 0;
+  for (const [key, value] of Object.entries(counters)) {
+    const count = numberField(value);
+    const code = /^http\.codes\.(\d+)$/.exec(key);
+    if (code !== null) {
+      responses += count;
+      if (!is2xx(code[1] ?? '')) failedCodes += count;
+      continue;
+    }
+    if (key.startsWith('errors.')) errors += count;
+    if (key.includes('.errors.')) endpointErrors += count;
+  }
+  // A top-level error counter is authoritative; the per-endpoint counter mirrors it.
+  return {
+    sent: numberField(counters['http.requests']),
+    failed: failedCodes + (errors > 0 ? errors : endpointErrors),
+    responses
+  };
+}
+
+function modernRate(aggregate: Record<string, unknown>): number {
+  const value = asRecord(aggregate['rates'])['http.request_rate'];
+  return typeof value === 'number' ? value : numberField(asRecord(value)['mean']);
+}
+
+function parseModern(aggregate: Record<string, unknown>): ScenarioRun {
+  const counters = modernCounters(aggregate);
+  const histogram = asRecord(asRecord(aggregate['histograms'])['http.response_time']);
+  const histogramCount = numberField(histogram['count']);
+  const samples = histogramCount > 0 ? histogramCount : counters.responses;
+  return {
+    samples,
+    p50: rounded(numberField(histogram['p50'])),
+    p95: rounded(numberField(histogram['p95'])),
+    p99: rounded(numberField(histogram['p99'])),
+    rps: rounded(modernRate(aggregate)),
+    errorRate:
+      counters.sent === 0 ? 1 : Math.round((counters.failed / counters.sent) * 10000) / 10000
+  };
+}
+
+/** Legacy aggregate (ARTILLERY_USE_LEGACY_REPORT_FORMAT=1): a flat shape. */
+function legacyCodes(codes: Record<string, unknown>): number {
+  let failed = 0;
+  for (const [code, value] of Object.entries(codes)) {
+    if (!is2xx(code)) failed += numberField(value);
+  }
+  return failed;
+}
+
+function parseLegacy(aggregate: Record<string, unknown>): ScenarioRun {
+  const latency = asRecord(aggregate['latency']);
+  const rps = asRecord(aggregate['rps']);
+  const completed = numberField(aggregate['requestsCompleted']);
+  const errored = sumValues(asRecord(aggregate['errors']));
+  const failed = legacyCodes(asRecord(aggregate['codes'])) + errored;
+  const sent = completed + errored;
+  return {
+    samples: completed,
+    p50: rounded(numberField(latency['p50'])),
+    p95: rounded(numberField(latency['p95'])),
+    p99: rounded(numberField(latency['p99'])),
+    rps: rounded(numberField(rps['mean'])),
+    errorRate: sent === 0 ? 1 : Math.round((failed / sent) * 10000) / 10000
+  };
+}
+
+/** Read artillery's `--output` report into the four fields the check judges. */
+export function parseArtilleryReport(raw: unknown): ScenarioRun {
+  const aggregate = asRecord(asRecord(raw)['aggregate']);
+  const isLegacy = 'requestsCompleted' in aggregate || 'latency' in aggregate;
+  return isLegacy ? parseLegacy(aggregate) : parseModern(aggregate);
+}
+
+/**
+ * Validate a scenario without sending load. artillery 2.0.34 has no
+ * `run --dry-run` flag, so the check reads the script and enforces the parts
+ * the runner depends on: a config block, a target, at least one scenario, and
+ * a non-Playwright engine. A malformed file is refused before any traffic.
+ */
+export const defaultScenarioDryRunner: ScenarioDryRunner = (file) => {
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    // An unreadable script is a refusal, not a thrown error from the check.
+    return false;
+  }
+  if (text.trim().length === 0) return false;
+  if (!/^\s*config\s*:/m.test(text)) return false;
+  if (!/^\s*target\s*:/m.test(text)) return false;
+  if (!/^\s*scenarios\s*:/m.test(text)) return false;
+  if (/^\s*engine\s*:\s*playwright\s*$/m.test(text)) return false;
+  return true;
+};
+
+export const defaultScenarioRunner: ScenarioRunner = async (input) => {
+  const env = process.env;
+  if (env[input.baseUrlEnv] === undefined || env[input.baseUrlEnv]?.trim() === '') {
+    throw new Error(`environment variable ${input.baseUrlEnv} is not set`);
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'peaks-artillery-'));
+  const output = join(dir, 'report.json');
+  try {
+    const outcome = spawnSync(
+      process.execPath,
+      [artilleryBin(), 'run', '--output', output, input.file],
+      { encoding: 'utf8', windowsHide: true, env, timeout: 600000 }
+    );
+    if (outcome.status !== 0) {
+      throw new Error(
+        `artillery exited ${String(outcome.status)}: ${(outcome.stderr ?? '').slice(0, 500)}`
+      );
+    }
+    return parseArtilleryReport(JSON.parse(readFileSync(output, 'utf8')) as unknown);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};

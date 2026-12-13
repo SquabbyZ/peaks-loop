@@ -159,6 +159,15 @@ pass. The product conclusion is plain language and follows the shared report
 contract; the tool proposes a verdict and changes no code, and the final
 accept/reject needs a human confirmation.
 
+## Concurrency and load (available now)
+
+`peaks quality check --kind load` runs autocannon endpoint stages after warmup
+and artillery scenarios over HTTP, WebSocket or gRPC, judged against per-target
+p95/p99, error-rate, minimum-RPS and sample budgets. Over budget fails; too few
+samples or a still-unstable error rate after one retry is not-run. Base URLs and
+credentials are environment-variable names only; a distributed run is not
+executed locally. No Playwright engine and no JMeter.
+
 ## Toolchain doctor (available now)
 
 `peaks quality doctor` reports the toolchain as READY or NOT-RUN with one

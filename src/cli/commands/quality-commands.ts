@@ -17,7 +17,11 @@ import { loadQualityConfig } from '../../services/quality/quality-config.js';
 import { runRouteCheck } from '../../services/quality/quality-route-check.js';
 import { runStyleCheck } from '../../services/quality/quality-style-report.js';
 import { runTestCaseCheck } from '../../services/quality/quality-testcases-report.js';
-import { runMeasurementKind, runDesignKind } from './quality-command-measurements.js';
+import {
+  runMeasurementKind,
+  runDesignKind,
+  type MeasurementKind
+} from './quality-command-measurements.js';
 import { registerScopeCommands } from './quality-scope-commands.js';
 import { registerReportCommand } from './quality-report-command.js';
 import { registerToolchainCommands } from './quality-toolchain-commands.js';
@@ -60,24 +64,36 @@ function handleCheckError(io: ProgramIO, asJson: boolean, error: unknown): void 
   process.exitCode = 2;
 }
 
-function resolveKind(
-  raw: string | undefined
-): 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design' {
+type CheckKind =
+  'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design' | 'load';
+
+const MEASUREMENT_KINDS: ReadonlySet<CheckKind> = new Set([
+  'api-latency',
+  'web-perf',
+  'contract',
+  'load'
+]);
+
+function isMeasurementKind(kind: CheckKind): kind is MeasurementKind {
+  return MEASUREMENT_KINDS.has(kind);
+}
+
+function resolveKind(raw: string | undefined): CheckKind {
   const kind = raw ?? 'routes';
-  if (
-    kind === 'routes' ||
-    kind === 'style' ||
-    kind === 'testcases' ||
-    kind === 'api-latency' ||
-    kind === 'web-perf' ||
-    kind === 'contract' ||
-    kind === 'design'
-  ) {
-    return kind;
-  }
+  const kinds: readonly CheckKind[] = [
+    'routes',
+    'style',
+    'testcases',
+    'api-latency',
+    'web-perf',
+    'contract',
+    'design',
+    'load'
+  ];
+  if ((kinds as readonly string[]).includes(kind)) return kind as CheckKind;
   throw new QualityInputError(
     'QUALITY_KIND_UNSUPPORTED',
-    `check kind "${kind}" is not implemented; use routes, style, testcases, api-latency, web-perf, contract or design`
+    `check kind "${kind}" is not implemented; use ${kinds.join(', ')}`
   );
 }
 
@@ -89,10 +105,7 @@ type ReportContext = {
   readonly options: CheckOptions;
 };
 
-async function reportForKind(
-  kind: 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design',
-  context: ReportContext
-): Promise<QualityCheckReport> {
+async function reportForKind(kind: CheckKind, context: ReportContext): Promise<QualityCheckReport> {
   const { root, config, releaseId, stage, options } = context;
   const owner = options.owner === undefined ? {} : { owner: options.owner };
   if (kind === 'style') {
@@ -120,7 +133,7 @@ async function reportForKind(
       owner: options.owner
     });
   }
-  if (kind === 'api-latency' || kind === 'web-perf' || kind === 'contract') {
+  if (isMeasurementKind(kind)) {
     return runMeasurementKind(kind, {
       root,
       config,
@@ -202,10 +215,12 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
   addJsonOption(
     quality
       .command('check')
-      .description('Run a routes, style, testcases, api-latency, web-perf or contract check')
+      .description(
+        'Run a routes, style, testcases, api-latency, web-perf, contract, design or load check'
+      )
       .option(
         '--kind <kind>',
-        'check kind (routes | style | testcases | api-latency | web-perf | contract | design)',
+        'check kind (routes | style | testcases | api-latency | web-perf | contract | design | load)',
         'routes'
       )
       .option('--stage <stage>', 'build | pre-release', 'build')

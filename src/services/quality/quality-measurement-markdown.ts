@@ -31,6 +31,23 @@ function apiLines(summary: NonNullable<QualityCheckReport['measurements']>): str
   return lines;
 }
 
+function loadLines(
+  load: NonNullable<NonNullable<QualityCheckReport['measurements']>['load']>
+): string[] {
+  const lines: string[] = [];
+  for (const endpoint of load.endpoints) {
+    lines.push(
+      `- ${endpoint.endpointId} ${endpoint.method} ${endpoint.path}: samples ${endpoint.samples}, p50 ${endpoint.p50}ms, p95 ${endpoint.p95}ms (${endpoint.p95Method}), p97.5 ${endpoint.p97_5}ms, p99 ${endpoint.p99}ms, rps ${endpoint.rps}, error rate ${endpoint.errorRate} (max ${endpoint.maxErrorRate}), stages ${endpoint.stages}, budget p95 ${endpoint.p95BudgetMs}ms / p99 ${endpoint.p99BudgetMs}ms, min rps ${endpoint.minRps}`
+    );
+  }
+  for (const scenario of load.scenarios) {
+    lines.push(
+      `- ${scenario.scenarioId} (${scenario.target}): samples ${scenario.samples}, p50 ${scenario.p50}ms, p95 ${scenario.p95}ms, p99 ${scenario.p99}ms, rps ${scenario.rps}, error rate ${scenario.errorRate} (max ${scenario.maxErrorRate}), budget p95 ${scenario.p95BudgetMs}ms / p99 ${scenario.p99BudgetMs}ms, min rps ${scenario.minRps}`
+    );
+  }
+  return lines;
+}
+
 function webLines(
   lighthouse: NonNullable<NonNullable<QualityCheckReport['measurements']>['lighthouse']>
 ): string[] {
@@ -46,21 +63,35 @@ function webLines(
   return lines;
 }
 
+type Summary = NonNullable<QualityCheckReport['measurements']>;
+
+function contractLines(contract: NonNullable<Summary['contract']>): string[] {
+  return [
+    `- baseline ${contract.baseline ?? '—'} → current ${contract.current ?? '—'}; breaking ${contract.breaking}`
+  ];
+}
+
+function summaryLines(summary: Summary): string[] {
+  if (summary.kind === 'api-latency') return apiLines(summary);
+  if (summary.kind === 'web-perf') {
+    return summary.lighthouse === null ? [] : webLines(summary.lighthouse);
+  }
+  if (summary.kind === 'contract') {
+    return summary.contract === null ? [] : contractLines(summary.contract);
+  }
+  return summary.load === null || summary.load === undefined ? [] : loadLines(summary.load);
+}
+
 function measurementLines(report: QualityCheckReport): string[] {
   const summary = report.measurements;
   if (summary === null) return [];
-  const lines = ['## Measurements', ''];
-  if (summary.kind === 'api-latency') lines.push(...apiLines(summary));
-  if (summary.kind === 'web-perf' && summary.lighthouse !== null) {
-    lines.push(...webLines(summary.lighthouse));
-  }
-  if (summary.kind === 'contract' && summary.contract !== null) {
-    lines.push(
-      `- baseline ${summary.contract.baseline ?? '—'} → current ${summary.contract.current ?? '—'}; breaking ${summary.contract.breaking}`
-    );
-  }
-  lines.push(`- environment hash: ${summary.environmentHash}`, '');
-  return lines;
+  return [
+    '## Measurements',
+    '',
+    ...summaryLines(summary),
+    `- environment hash: ${summary.environmentHash}`,
+    ''
+  ];
 }
 
 function findingLines(report: QualityCheckReport): string[] {

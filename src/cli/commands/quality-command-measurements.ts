@@ -12,9 +12,10 @@ import {
 import { runApiLatencyCheck } from '../../services/quality/quality-api-latency.js';
 import { runContractCheck } from '../../services/quality/quality-contract.js';
 import { runDesignCheck } from '../../services/quality/quality-design.js';
+import { runLoadCheck } from '../../services/quality/quality-load.js';
 import { runWebPerfCheck } from '../../services/quality/quality-web-perf.js';
 
-export type MeasurementKind = 'api-latency' | 'web-perf' | 'contract';
+export type MeasurementKind = 'api-latency' | 'web-perf' | 'contract' | 'load';
 
 export type MeasurementCommandContext = {
   readonly root: string;
@@ -60,6 +61,7 @@ export async function runMeasurementKind(
   };
   if (kind === 'api-latency') return runApiLatencyCheck(common);
   if (kind === 'contract') return runContractCheck(common);
+  if (kind === 'load') return runLoadCheck(common);
   if (url === undefined || url.length === 0) {
     throw new QualityInputError(
       'QUALITY_WEB_PERF_URL_UNSAFE',

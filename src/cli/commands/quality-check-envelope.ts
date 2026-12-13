@@ -33,7 +33,9 @@ function measurementCode(report: QualityCheckReport): string {
         ? 'QUALITY_WEB_PERF'
         : report.kind === 'contract'
           ? 'QUALITY_CONTRACT'
-          : 'QUALITY_DESIGN';
+          : report.kind === 'load'
+            ? 'QUALITY_LOAD'
+            : 'QUALITY_DESIGN';
   if (report.status === 'pass') return `${prefix}_PASS`;
   if (report.status === 'fail') return `${prefix}_FAIL`;
   return report.reasonCode ?? `${prefix}_NOT_RUN`;
@@ -56,7 +58,8 @@ function checkCode(report: QualityCheckReport): string {
     report.kind === 'api-latency' ||
     report.kind === 'web-perf' ||
     report.kind === 'contract' ||
-    report.kind === 'design'
+    report.kind === 'design' ||
+    report.kind === 'load'
   ) {
     return measurementCode(report);
   }
@@ -68,7 +71,8 @@ function isMeasurementKind(report: QualityCheckReport): boolean {
     report.kind === 'api-latency' ||
     report.kind === 'web-perf' ||
     report.kind === 'contract' ||
-    report.kind === 'design'
+    report.kind === 'design' ||
+    report.kind === 'load'
   );
 }
 
