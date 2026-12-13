@@ -44,7 +44,7 @@ const CEILING_REL = join('.peaks', 'lint', 'test-duration-ceiling.json');
 const JOB = 'test-duration-ratchet';
 const STEP = 'node .husky/test-duration-ratchet.mjs';
 const TEST_JOB = 'test';
-const TEST_STEP = 'npx vitest run --reporter=default --reporter=github-actions';
+const TEST_STEP = 'pnpm exec vitest run --reporter=default --reporter=github-actions';
 
 /**
  * The two swallow shapes, as PATTERNS and NOT AS SUBSTRINGS.

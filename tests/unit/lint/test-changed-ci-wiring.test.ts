@@ -185,7 +185,7 @@ export function authoritativeJobProblems(job: Job | undefined): string[] {
   }
   const fullSuite = steps.find((step) => {
     const run = (step.run ?? '').trim();
-    return /^npx vitest run\b/.test(run) && !/\.test\.ts|\btests\//.test(run);
+    return /^(?:npx|pnpm exec) vitest run\b/.test(run) && !/\.test\.ts|\btests\//.test(run);
   });
   if (fullSuite === undefined)
     problems.push('the authoritative job no longer runs the whole suite');
