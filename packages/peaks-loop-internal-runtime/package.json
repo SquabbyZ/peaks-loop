@@ -1,6 +1,6 @@
 {
   "name": "peaks-loop-internal-runtime",
-  "version": "0.0.126",
+  "version": "0.0.127",
   "description": "Detached sub-agent runtime: ProcessSupervisor + LifecycleOwner + VendorAdapter (claude/codex/copilot) + G8 infinite-context auto-compact. Slice 2026-08-10.",
   "repository": {
     "type": "git",
@@ -18,9 +18,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run"
-  },
-  "peerDependencies": {
-    "peaks-loop-shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
