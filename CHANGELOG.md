@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.1.3 — 2026-12-14
+
+**版本级别**：**patch**（新增 peaks-quality / peaks-race-quality 两条质量跑道与配套检查种类；修复子代理存活性误报；不改变既有 gate 语义）。
+
+- **两条质量跑道**：`peaks-quality` 与 `peaks-race-quality`。发布范围由需求/缺陷状态 + git diff 推导，不依赖测试标记；构建清单、发布前哨、哈希链台账、必须检查与 not-run 阻断。
+- **检查种类**：`routes`（路由/发布范围）、`style`（公共组件库、token 绕过、`!important`）、`testcases`（五维评分）、`api-latency`、`web-perf`（Lighthouse）、`contract`（Hoppscotch）、`design`（像素级比对）、`load`（autocannon + artillery）、`e2e`（replay 优先）、`ai-eval`（多次采样 + rubric）、`side-effects`（只读 DB/消息探针）。
+- **工具链**：Lighthouse、autocannon、artillery、Hoppscotch CLI、e2e、@midscene/test 进入主依赖并由 `peaks quality` 包装；Playwright 继续 MCP-only；`peaks quality doctor` 统一体检，缺 Chrome 等外部条件按 not-run 阻断。
+- **报告与反馈**：维度分/权重/证据/加权总分，控制回路四问，peaks-eli5 角色化大白话；测试知识库、需求→用例、产品验收、缺陷分析转修复。
+- **存活性修复**：子代理存活性改为读取时判定（状态 + 心跳年龄 + 启动预算 + detached pid）；新增只读 `sub-agent liveness`；状态栏不再把 quiet 记录显示为活跃；`finalize --all-quiet` 显式清扫并有会话/路径约束；detached 记录写入合法 schema；Claude Code 的 agent 列表仅作附加信号。
+- **已知限制**：E2E replay 靠剥离密钥 + 报告/用量证明，不是绝对零调用（有调用即 not-run）；副作用检查拒绝已知写入/间接路径，但 SELECT 仍可能调用未知的服务端副作用函数，真正的保证是只读账号；AI 评估的目标是操作者配置的 http(s) 地址；detached 存活性只看 pid；replay 重评已脱敏样本，分数可能不同。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.125、peaks-loop-mut 0.1.139、peaks-loop-shared 0.0.174、peaks-loop-shared-channel 0.0.142、peaks-loop-workspace-runtime 0.0.59。
+- 无 breaking change；既有检查种类、分数与发布门语义保持不变。
+
 ## 5.1.2 — 2026-12-11
 
 **版本级别**：**patch**（修复 code-gate 在 peaks-code 下拦截已派发子任务，以及 peaks-race-code 安装后缺少 fast-lane-norm）。
