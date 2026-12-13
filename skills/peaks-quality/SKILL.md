@@ -245,6 +245,26 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
   environment hash. A distributed artillery run is documented but is not
   executed locally; it is a visible not-run.
 
+## End-to-end suites (available now)
+
+- `peaks quality check --kind e2e` runs the project's named E2E suites through
+  the pinned `e2e` runner. Each suite names a file inside the project and a mode;
+  a path that escapes the project (including through a symlink) is refused before
+  anything starts, as is a configured base-URL env var that is not set.
+- Replay is the default and is model-free only when the report proves zero model
+  calls: the runner passes `--strict-cache` and strips the model-provider API-key
+  variables, and a report with ANY model call, live/healed step or non-zero
+  model-token usage is `not-run`. A cache miss is never a silent live run. A live
+  run needs two independent opt-ins — the config's `allowLiveAi` and the check's
+  live flag — and never happens silently.
+- A deterministic assertion failure fails the check. A flaky result, a failed
+  serial-group member, an interrupted/incomplete run and an all-skipped
+  configured suite are each `not-run` or failed, never a pass. In live mode a
+  healed/live step is supplemental evidence and an AI-only result is `not-run`,
+  so the release gate cannot pass on it. A missing tool, an empty suite list, a
+  spawn failure or an unreadable/partial report is `not-run`, never a pass.
+- Only bounded fields are stored: no full model transcript and no secret.
+
 ## Design fidelity (available now)
 
 - Compare a design-draft PNG with a rendered screenshot PNG through the

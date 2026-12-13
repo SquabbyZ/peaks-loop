@@ -46,7 +46,7 @@ type RunContext = {
   readonly now: () => string;
 };
 
-type BinResolution =
+export type BinResolution =
   { readonly ok: true; readonly path: string } | { readonly ok: false; readonly reason: string };
 
 export const defaultRunner: ToolProcessRunner = (input) => {
@@ -54,7 +54,8 @@ export const defaultRunner: ToolProcessRunner = (input) => {
     cwd: input.cwd,
     encoding: 'utf8',
     timeout: input.timeoutMs,
-    windowsHide: true
+    windowsHide: true,
+    ...(input.env === undefined ? {} : { env: input.env })
   });
   return Promise.resolve({
     exitCode: run.status,
@@ -63,7 +64,8 @@ export const defaultRunner: ToolProcessRunner = (input) => {
   });
 };
 
-function resolveBin(id: ToolAdapterId): BinResolution {
+/** Resolve a tool's package-relative bin, or the reason it is unavailable. */
+export function resolveToolBin(id: ToolAdapterId): BinResolution {
   const definition = toolDefinition(id);
   if (definition.packageName === undefined || definition.bin === undefined) {
     return { ok: false, reason: `${id} has no package bin` };
@@ -199,7 +201,7 @@ async function executeRun(input: {
   readonly options: ToolRunOptions;
   readonly runner: ToolProcessRunner;
 }): Promise<ToolRunReport> {
-  const bin = resolveBin(input.id);
+  const bin = resolveToolBin(input.id);
   if (!bin.ok) {
     return blockedReport({
       context: input.context,

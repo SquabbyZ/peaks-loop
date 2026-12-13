@@ -92,6 +92,8 @@ export type ToolProcessRunner = (input: {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly timeoutMs: number;
+  /** When set, the child gets exactly this environment; absent inherits. */
+  readonly env?: NodeJS.ProcessEnv;
 }) => Promise<ToolProcessResult>;
 
 export type ToolProbeDependencies = {

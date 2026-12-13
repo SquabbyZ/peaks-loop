@@ -48,6 +48,25 @@ function loadLines(
   return lines;
 }
 
+function e2eLines(
+  e2e: NonNullable<NonNullable<QualityCheckReport['measurements']>['e2e']>
+): string[] {
+  const lines: string[] = [];
+  for (const suite of e2e.suites) {
+    lines.push(
+      `- ${suite.name} (${suite.mode}): selected ${suite.selected}, passed ${suite.passed}, failed ${suite.failed}, clean deterministic ${suite.deterministicPassed}, model calls ${suite.modelCalls}, supplemental ${suite.supplemental ? 'yes' : 'no'}`
+    );
+    for (const step of suite.healedSteps) {
+      const model = step.model === null ? '' : `, model ${step.model}`;
+      const reason = step.reason === null ? '' : `, reason ${step.reason}`;
+      lines.push(
+        `  - ${step.test} › ${step.step}: ${step.cacheMode}, replayed ${step.replayedActions}/${step.totalActions}${model}${reason}`
+      );
+    }
+  }
+  return lines;
+}
+
 function webLines(
   lighthouse: NonNullable<NonNullable<QualityCheckReport['measurements']>['lighthouse']>
 ): string[] {
@@ -65,6 +84,11 @@ function webLines(
 
 type Summary = NonNullable<QualityCheckReport['measurements']>;
 
+function e2eOrEmpty(summary: Summary): string[] {
+  const e2e = summary.e2e;
+  return e2e === null || e2e === undefined ? [] : e2eLines(e2e);
+}
+
 function contractLines(contract: NonNullable<Summary['contract']>): string[] {
   return [
     `- baseline ${contract.baseline ?? '—'} → current ${contract.current ?? '—'}; breaking ${contract.breaking}`
@@ -78,6 +102,9 @@ function summaryLines(summary: Summary): string[] {
   }
   if (summary.kind === 'contract') {
     return summary.contract === null ? [] : contractLines(summary.contract);
+  }
+  if (summary.kind === 'e2e') {
+    return e2eOrEmpty(summary);
   }
   return summary.load === null || summary.load === undefined ? [] : loadLines(summary.load);
 }

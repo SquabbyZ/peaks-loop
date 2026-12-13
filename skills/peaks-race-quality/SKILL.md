@@ -168,6 +168,20 @@ samples or a still-unstable error rate after one retry is not-run. Base URLs and
 credentials are environment-variable names only; a distributed run is not
 executed locally. No Playwright engine and no JMeter.
 
+## End-to-end suites (available now)
+
+`peaks quality check --kind e2e` runs the project's named E2E suites through the
+pinned `e2e` runner. Replay is the default and is model-free only when the report
+proves zero model calls (`--strict-cache` plus provider-key stripping); any model
+call, healed/live step or usage tokens in replay is `not-run`, so a cache miss is
+never a silent live run. A live run needs both the config opt-in and the invocation opt-in. A
+deterministic failure, a flaky result, a failed serial-group member, an
+interrupted run and an all-skipped suite fail or are `not-run`, never a pass. A
+live/healed step is supplemental evidence, and an AI-only result cannot be the
+sole gate. A missing tool, empty suite list, spawn failure or unreadable/partial
+report is `not-run`. Only bounded fields are kept, never a full model transcript
+or a secret.
+
 ## Toolchain doctor (available now)
 
 `peaks quality doctor` reports the toolchain as READY or NOT-RUN with one

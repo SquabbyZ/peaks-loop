@@ -12,10 +12,11 @@ import {
 import { runApiLatencyCheck } from '../../services/quality/quality-api-latency.js';
 import { runContractCheck } from '../../services/quality/quality-contract.js';
 import { runDesignCheck } from '../../services/quality/quality-design.js';
+import { runE2eCheck } from '../../services/quality/quality-e2e.js';
 import { runLoadCheck } from '../../services/quality/quality-load.js';
 import { runWebPerfCheck } from '../../services/quality/quality-web-perf.js';
 
-export type MeasurementKind = 'api-latency' | 'web-perf' | 'contract' | 'load';
+export type MeasurementKind = 'api-latency' | 'web-perf' | 'contract' | 'load' | 'e2e';
 
 export type MeasurementCommandContext = {
   readonly root: string;
@@ -24,6 +25,7 @@ export type MeasurementCommandContext = {
   readonly stage: QualityStage;
   readonly url: string | undefined;
   readonly owner: string | undefined;
+  readonly allowLiveAi?: boolean;
 };
 
 export type DesignCommandContext = MeasurementCommandContext & {
@@ -62,6 +64,7 @@ export async function runMeasurementKind(
   if (kind === 'api-latency') return runApiLatencyCheck(common);
   if (kind === 'contract') return runContractCheck(common);
   if (kind === 'load') return runLoadCheck(common);
+  if (kind === 'e2e') return runE2eCheck({ ...common, allowLiveAi: context.allowLiveAi === true });
   if (url === undefined || url.length === 0) {
     throw new QualityInputError(
       'QUALITY_WEB_PERF_URL_UNSAFE',

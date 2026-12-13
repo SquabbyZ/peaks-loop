@@ -45,6 +45,7 @@ type CheckOptions = CommonOptions & {
   expected?: string;
   actual?: string;
   owner?: string;
+  allowLiveAi?: boolean;
 };
 type GateOptions = CommonOptions & { release?: string; stage?: string };
 
@@ -65,13 +66,22 @@ function handleCheckError(io: ProgramIO, asJson: boolean, error: unknown): void 
 }
 
 type CheckKind =
-  'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design' | 'load';
+  | 'routes'
+  | 'style'
+  | 'testcases'
+  | 'api-latency'
+  | 'web-perf'
+  | 'contract'
+  | 'design'
+  | 'load'
+  | 'e2e';
 
 const MEASUREMENT_KINDS: ReadonlySet<CheckKind> = new Set([
   'api-latency',
   'web-perf',
   'contract',
-  'load'
+  'load',
+  'e2e'
 ]);
 
 function isMeasurementKind(kind: CheckKind): kind is MeasurementKind {
@@ -88,7 +98,8 @@ function resolveKind(raw: string | undefined): CheckKind {
     'web-perf',
     'contract',
     'design',
-    'load'
+    'load',
+    'e2e'
   ];
   if ((kinds as readonly string[]).includes(kind)) return kind as CheckKind;
   throw new QualityInputError(
@@ -140,7 +151,8 @@ async function reportForKind(kind: CheckKind, context: ReportContext): Promise<Q
       releaseId,
       stage,
       url: options.url,
-      owner: options.owner
+      owner: options.owner,
+      allowLiveAi: options.allowLiveAi === true
     });
   }
   const preview = options.url === undefined ? {} : { previewUrl: options.url };
@@ -216,11 +228,11 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
     quality
       .command('check')
       .description(
-        'Run a routes, style, testcases, api-latency, web-perf, contract, design or load check'
+        'Run a routes, style, testcases, api-latency, web-perf, contract, design, load or e2e check'
       )
       .option(
         '--kind <kind>',
-        'check kind (routes | style | testcases | api-latency | web-perf | contract | design | load)',
+        'check kind (routes | style | testcases | api-latency | web-perf | contract | design | load | e2e)',
         'routes'
       )
       .option('--stage <stage>', 'build | pre-release', 'build')
@@ -230,6 +242,10 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
       .option('--input <path>', 'Markdown test-case file for the testcases kind')
       .option('--expected <png>', 'design draft PNG for the design kind')
       .option('--actual <png>', 'rendered screenshot PNG for the design kind')
+      .option(
+        '--allow-live-ai',
+        'allow a live model call for an e2e suite; the config must also set allowLiveAi'
+      )
       .option('--owner <name>', 'person responsible for this run', 'peaks-quality')
   ).action((options: CheckOptions) => runCheckAction(io, options));
 

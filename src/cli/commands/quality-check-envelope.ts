@@ -35,7 +35,9 @@ function measurementCode(report: QualityCheckReport): string {
           ? 'QUALITY_CONTRACT'
           : report.kind === 'load'
             ? 'QUALITY_LOAD'
-            : 'QUALITY_DESIGN';
+            : report.kind === 'e2e'
+              ? 'QUALITY_E2E'
+              : 'QUALITY_DESIGN';
   if (report.status === 'pass') return `${prefix}_PASS`;
   if (report.status === 'fail') return `${prefix}_FAIL`;
   return report.reasonCode ?? `${prefix}_NOT_RUN`;
@@ -59,7 +61,8 @@ function checkCode(report: QualityCheckReport): string {
     report.kind === 'web-perf' ||
     report.kind === 'contract' ||
     report.kind === 'design' ||
-    report.kind === 'load'
+    report.kind === 'load' ||
+    report.kind === 'e2e'
   ) {
     return measurementCode(report);
   }
@@ -72,7 +75,8 @@ function isMeasurementKind(report: QualityCheckReport): boolean {
     report.kind === 'web-perf' ||
     report.kind === 'contract' ||
     report.kind === 'design' ||
-    report.kind === 'load'
+    report.kind === 'load' ||
+    report.kind === 'e2e'
   );
 }
 
@@ -93,6 +97,9 @@ function nextActionFor(report: QualityCheckReport): string {
   }
   if (report.kind === 'design') {
     return 'Fix the layout or styling difference, recapture the screenshot, and re-run; a developer can hand off to peaks-code or peaks-race-code, a non-developer should register a style issue with the evidence.';
+  }
+  if (report.kind === 'e2e') {
+    return 'Fix the failing step or refresh the recording, then re-run in replay; a live or healed step is supplemental evidence and cannot pass the gate on its own.';
   }
   if (isMeasurementKind(report)) {
     return 'Fix the budget breach, restore a stable environment, or provide the missing confirmed baseline, then re-run.';

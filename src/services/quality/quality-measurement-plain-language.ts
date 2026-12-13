@@ -49,6 +49,17 @@ export const LOAD_CONTROL_LOOP: ControlLoop = {
     'Reduce the measured latency, raise capacity, or restore a stable environment, then re-run; the budget itself must not be lowered to pass.'
 };
 
+export const E2E_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    "The pinned e2e runner's machine report: each suite's deterministic pass/fail and each step's replay-cache mode; no model opinion decides a verdict.",
+  stability:
+    'Replay runs with a strict cache, so the same recording and app produce the same verdict; a stale recording fails instead of quietly drifting into a live run.',
+  observability:
+    'Each suite records its selected/passed/failed counts, each step that ran live or healed with its replay progress and model name, and the model-call count; a supplemental result is a warning, never a pass.',
+  controllability:
+    'Fix the failing assertion or refresh the recording, then re-run; a live run is opt-in in both the config and the invocation and never lowers the deterministic bar.'
+};
+
 export type MeasurementRuleId =
   | 'QUALITY_API_P95_OVER_BUDGET'
   | 'QUALITY_API_P99_OVER_BUDGET'
@@ -56,7 +67,8 @@ export type MeasurementRuleId =
   | 'QUALITY_CONTRACT_BREAKING'
   | 'QUALITY_LOAD_P95_OVER_BUDGET'
   | 'QUALITY_LOAD_P99_OVER_BUDGET'
-  | 'QUALITY_LOAD_RPS_UNDER_MIN';
+  | 'QUALITY_LOAD_RPS_UNDER_MIN'
+  | 'QUALITY_E2E_DETERMINISTIC_FAILED';
 
 const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage']> = {
   QUALITY_API_P95_OVER_BUDGET: {
@@ -93,6 +105,11 @@ const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage
     what: '压测达到的每秒请求数低于项目最低要求。',
     why: '吞吐不足会让并发用户排队。',
     how: '优化热点或扩容，使吞吐达到配置的最低 RPS，再重新压测。'
+  },
+  QUALITY_E2E_DETERMINISTIC_FAILED: {
+    what: '端到端用例的确定性断言没有通过（或回放录制已经过期）。',
+    why: '这是真实的功能回归；如果放行，用户会碰到同样的错误。',
+    how: '按用例和步骤修复代码，或重新录制这一步，再回放；不要让 AI 步骤代替它通过。'
   }
 };
 

@@ -3,6 +3,7 @@
  * Kept in their own module so the shared quality types stay under the cap.
  */
 
+import type { E2eMeasurements } from './quality-e2e-types.js';
 import type { LoadMeasurements } from './quality-load-types.js';
 
 export type ApiLatencyEndpoint = {
@@ -71,7 +72,7 @@ export type WebPerfMetric = {
 };
 
 export type MeasurementSummary = {
-  readonly kind: 'api-latency' | 'web-perf' | 'contract' | 'load';
+  readonly kind: 'api-latency' | 'web-perf' | 'contract' | 'load' | 'e2e';
   readonly toolVersion: string;
   readonly environmentHash: string;
   readonly endpoints: readonly ApiLatencyMeasurement[];
@@ -90,4 +91,6 @@ export type MeasurementSummary = {
   } | null;
   /** Set only by the load check; absent from the other measurement evidence. */
   readonly load?: LoadMeasurements | null;
+  /** Set only by the e2e check; absent from the other measurement evidence. */
+  readonly e2e?: E2eMeasurements | null;
 };
