@@ -1,12 +1,12 @@
 {
   "rid": "rid-2026-12-12-quality-lanes",
   "kind": "execution",
-  "discoveryPoint": "反馈层 + AI 时代测试方法论：评估/分数+理由/记录回放 + 候选 AI 能力评估",
+  "discoveryPoint": "产品验收 MVU 10 + 后续子代理存活判定 bug 调查",
   "setpoint": {
     "kind": "brief",
     "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
-    "sha256": "f876903cb75336a6f970a8a1d16f982a00d3afa803d296a46028cab56f9058ad",
-    "declaredAt": "2026-12-12T05:53:44.194Z"
+    "sha256": "4144f034f69304a8beffd7f782e17f61e9fe8f5285392dc52cdb690fb5cb2900",
+    "declaredAt": "2026-12-13T00:10:07.575Z"
   },
   "setpointHistory": [
     {
@@ -104,6 +104,12 @@
       "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
       "sha256": "27b3762db6aed5c16ea34e1e4d80d649375433421e1f7c67437c10f34c1a99a7",
       "declaredAt": "2026-12-12T05:52:02.195Z"
+    },
+    {
+      "kind": "brief",
+      "path": ".peaks/_runtime/2026-12-11-session-ed5a3f/idea/brief-rid-2026-12-12-quality-lanes.md",
+      "sha256": "f876903cb75336a6f970a8a1d16f982a00d3afa803d296a46028cab56f9058ad",
+      "declaredAt": "2026-12-12T05:53:44.194Z"
     }
   ]
 }

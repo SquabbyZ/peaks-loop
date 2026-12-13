@@ -150,6 +150,15 @@ the threshold is supplemented while the original cases stay; the LLM only
 drafts, a human confirms the final set, and secrets/PII are redacted from the
 evidence.
 
+## Product acceptance (available now)
+
+`peaks quality accept` maps a requirement's explicit acceptance criteria to the
+C01–C14 tags and the checks that can attest them, then marks each criterion
+covered / gap / not-run. A missing or unverifiable check is not-run, never a
+pass. The product conclusion is plain language and follows the shared report
+contract; the tool proposes a verdict and changes no code, and the final
+accept/reject needs a human confirmation.
+
 ## Toolchain doctor (available now)
 
 `peaks quality doctor` reports the toolchain as READY or NOT-RUN with one

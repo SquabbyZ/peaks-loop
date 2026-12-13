@@ -197,6 +197,21 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
   quality directory. Secrets and PII are redacted, and the final set stays
   rule-computed.
 
+## Product acceptance (available now)
+
+- `peaks quality accept` takes a requirement plus explicit acceptance criteria
+  and an optional linked case set. Each criterion is mapped to the C01–C14 tags,
+  the seven strategies and the check that can attest it.
+- Each criterion is `covered`, `gap` or `not-run`; a missing check or a run that
+  could not happen is `not-run`, never a pass, and a passing case set proves a
+  criterion only when it has the criterion's distinctive tag. Evidence comes
+  from the hash-verified ledger and the linked case set.
+- The output is a plain-language product conclusion (what was verified, what was
+  not, which gaps block acceptance, the next action) rendered by the product
+  role renderer through the shared report contract, plus a Markdown artifact.
+  The tool proposes accept, reject or not-run and makes no code change and no
+  auto-fix; the final accept/reject needs a human confirmation.
+
 ## Latency, performance and contract (available now)
 
 - API latency: autocannon after warmup, per endpoint. p95 or p99 over the
