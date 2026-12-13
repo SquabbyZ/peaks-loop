@@ -127,11 +127,11 @@ describe('(integration) the shipped tree keeps its population', () => {
   });
 });
 
-describe('(behavior) only the front-door skills and the hygiene-count marker may move', () => {
+describe('(behavior) only the named skills and the hygiene-count marker may move', () => {
   it('when the working tree is diffed against HEAD, should change no other skill', () => {
     // given: the tracked tree and the committed tip
-    // when: the changed SKILL.md files are listed
-    // then: only the front-door descriptions and the marker count may differ
+    // when:  the changed SKILL.md files are listed
+    // then:  only the named skills and the marker count may differ
     const changed = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', 'skills'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -139,7 +139,16 @@ describe('(behavior) only the front-door skills and the hygiene-count marker may
     })
       .split(/\r?\n/)
       .filter((path) => path.endsWith('/SKILL.md'));
-    const allowed = new Set(['peaks-compose', 'peaks-solo', 'peaks-quality', 'peaks-race-quality']);
+    // `peaks-code` is named for rid-2026-12-13-dispatch-liveness, which adds the
+    // liveness-before-narrating rule to the orchestrator skill. Every other
+    // skill's existing text stays pinned.
+    const allowed = new Set([
+      'peaks-compose',
+      'peaks-solo',
+      'peaks-quality',
+      'peaks-race-quality',
+      'peaks-code'
+    ]);
     const normalizeMarker = (text: string): string =>
       text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');
     const unexpected = changed.filter((path) => {

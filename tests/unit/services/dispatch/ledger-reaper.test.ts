@@ -275,11 +275,12 @@ describe('Scenario: behavior — a live record is not reaped', () => {
     patchIndexStatus(root, runningPath, 'running');
     // when:  the reaper runs
     const reaped = reapNow(root);
-    // then:  age alone does not reap a dispatch that is not queued, and the
-    //        status line still resolves it as the live leaf
+    // then:  age alone does not reap a dispatch whose index row is not queued;
+    //        the status line now judges the RECORD (still `queued`, 7h old) as
+    //        never-started, so the stale row is no longer a false active leaf
     expect(reaped).toEqual([]);
     expect(readActiveDispatchIndex(root, SESSION_ID)[runningPath]?.status).toBe('running');
-    expect(readActiveLeaf(root, SESSION_ID)?.role).toBe('rd');
+    expect(readActiveLeaf(root, SESSION_ID)).toBeNull();
   });
 
   it('when the RECORD is running and its index row still reads queued, should not reap the live dispatch', () => {

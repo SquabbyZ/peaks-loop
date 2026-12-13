@@ -223,11 +223,12 @@ function resolvePresenceAge(
 // (e.g. `peaks-rd`) alongside the orchestrator (e.g. `peaks-code`).
 function resolveActiveLeaf(
   projectRoot: string,
-  sessionId: string | null
+  sessionId: string | null,
+  nowMs: number
 ): StatusLineActiveLeaf | null {
   let activeLeaf: StatusLineActiveLeaf | null = null;
   try {
-    activeLeaf = readActiveLeaf(projectRoot, sessionId);
+    activeLeaf = readActiveLeaf(projectRoot, sessionId, { now: () => new Date(nowMs) });
   } catch {
     activeLeaf = null;
   }
@@ -273,7 +274,7 @@ export function buildStatusLineModel(
   }
 
   const { ageMs, state } = resolvePresenceAge(presence, nowMs);
-  const activeLeaf = resolveActiveLeaf(projectRoot, sessionId);
+  const activeLeaf = resolveActiveLeaf(projectRoot, sessionId, nowMs);
   const twentyFourHourState = resolveOverlay(projectRoot, sessionId, state);
 
   return {

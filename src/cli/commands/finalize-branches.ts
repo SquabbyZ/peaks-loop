@@ -4,13 +4,18 @@
  * line cap. Each branch reads records, decides which to act on, and records
  * the outcome in the shared accumulator; the runner owns the envelope.
  */
+import { existsSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
 import { fail, getErrorMessage } from 'peaks-loop-shared/result';
 
 import { printResult, type ProgramIO } from '../cli-helpers.js';
+import { assertSafeDispatchRecordPath } from '../../services/security/safe-settings-path.js';
 import type {
   ActiveDispatchEntry,
   DispatchRecord
 } from '../../services/dispatch/dispatch-record-writer.js';
+import type { DispatchLivenessVerdict } from '../../services/dispatch/dispatch-liveness.js';
 import {
   FINALIZE_SELECTION_RULE,
   describeFinalizeRejection,
@@ -166,5 +171,75 @@ export async function finalizeByBatch(input: {
     } catch (e: unknown) {
       input.acc.errors.push({ recordPath: p, error: getErrorMessage(e) });
     }
+  }
+}
+
+/**
+ * `--all-quiet` — the explicit, never-automatic sweep for records that look
+ * dead. A `running`/`finalizing` record whose liveness verdict is `quiet`, or a
+ * `queued` record past its startup budget (`never-started`), is terminalized;
+ * a `live` record is left alone and reported in `skipped[]`.
+ *
+ * Why scan the records instead of the index: an index row reads `queued` even
+ * for a dispatch that is running right now, so the row cannot decide. The
+ * `--all-stale` branch has the same blind spot by construction.
+ */
+export function finalizeAllQuiet(input: {
+  projectRoot: string;
+  sessionId: string;
+  readOne: (recordPath: string) => DispatchRecord | null;
+  judge: (record: DispatchRecord) => DispatchLivenessVerdict;
+  apply: (recordPath: string, rid: string, verdict: DispatchLivenessVerdict) => void;
+  acc: FinalizeAccumulator;
+}): void {
+  const dir = resolve(input.projectRoot, '.peaks', '_sub_agents', input.sessionId);
+  if (!existsSync(dir)) return;
+  for (const name of readdirSync(dir)) {
+    if (!name.startsWith('dispatch-') || !name.endsWith('.json')) continue;
+    // Defense in depth: even with a validated session id, assert the record is
+    // under `.peaks/_sub_agents/` before it is read OR written. A symlink/
+    // junction or a future caller cannot escape the ledger.
+    const candidate = safeRecordPath(join(dir, name));
+    let recordPath: string;
+    try {
+      recordPath = assertSafeDispatchRecordPath(candidate, input.projectRoot);
+    } catch {
+      input.acc.skipped.push({ recordPath: candidate, reason: 'outside .peaks/_sub_agents/' });
+      continue;
+    }
+    const record = input.readOne(recordPath);
+    if (record === null) continue;
+    applyIfQuiet(input, recordPath, record);
+  }
+}
+
+const ACTIVE_STATUSES: ReadonlySet<DispatchRecord['status']> = new Set([
+  'queued',
+  'running',
+  'finalizing'
+]);
+
+function applyIfQuiet(
+  input: {
+    judge: (record: DispatchRecord) => DispatchLivenessVerdict;
+    apply: (recordPath: string, rid: string, verdict: DispatchLivenessVerdict) => void;
+    acc: FinalizeAccumulator;
+  },
+  recordPath: string,
+  record: DispatchRecord
+): void {
+  if (!ACTIVE_STATUSES.has(record.status)) {
+    input.acc.skipped.push({ recordPath, reason: 'status is ' + record.status });
+    return;
+  }
+  const verdict = input.judge(record);
+  if (verdict.state !== 'quiet' && verdict.state !== 'never-started') {
+    input.acc.skipped.push({ recordPath, reason: 'liveness is ' + verdict.state });
+    return;
+  }
+  try {
+    input.apply(recordPath, record.requestId, verdict);
+  } catch (e: unknown) {
+    input.acc.errors.push({ recordPath, error: getErrorMessage(e) });
   }
 }

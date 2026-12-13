@@ -49,6 +49,12 @@ export interface FinalizeOptions {
   outcome?: string;
   error?: string;
   allStale?: boolean;
+  /**
+   * Explicit sweep of records that look dead: a `running`/`finalizing` record
+   * whose liveness verdict is `quiet`, or a `queued` record past its startup
+   * budget (`never-started`). It is never run automatically from a read path.
+   */
+  allQuiet?: boolean;
   project?: string;
   sessionId?: string;
   json?: boolean;

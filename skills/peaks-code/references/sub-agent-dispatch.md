@@ -467,3 +467,17 @@ peaks skill presence:set peaks-code --project <repo> --mode <mode> --gate swarm-
 - **Orchestrator prose obligation (G11.5)**: before each detached dispatch, emit `⏳ Spawning detached sub-agent via <vendor>: rid=<rid> (ETA ~60s)`. Envelope field `data.orchestratorVisibleHint` carries the same string for tooling.
 
 Default mode remains `in-process` (backward compat). The dispatch CLI accepts `--mode in-process|detached`; existing 106+ tests dispatching without `--mode` continue to use the in-process IDE-internal Task path.
+
+---
+
+## Liveness — a record status is a claim, not a fact
+
+Before narrating any dispatch as "in progress", the orchestrator runs
+`peaks sub-agent liveness --json` and reads `data.anyLive` and
+`data.dispatches[].liveness`. `live` means a fresh heartbeat (or a live detached pid) exists;
+`quiet` / `never-started` / `unknown` mean nothing is running and the orchestrator says so
+instead of narrating a stage. In Claude Code the orchestrator also calls `ListAgents` and passes
+the normalized list through `--observed-agents <file>`; a dispatch the list does not name is
+`not-observed` even if its record says `running`. This is an additive signal, not a vendor
+dependency: the portable base is status + heartbeat age + startup budget + detached pid, so
+Codex / Copilot keep a valid verdict with no agent list.

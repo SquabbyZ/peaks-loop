@@ -47,6 +47,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import {
+  appendHeartbeat,
+  markCompleted,
+  writeInitialDispatchRecord
+} from '~/src/services/dispatch/dispatch-record-writer';
+
 declareDimensions('tests/unit/services/skills/skill-statusline-dual-skill.test.ts', [
   'behavior',
   'integration',
@@ -174,7 +180,50 @@ function writeActiveDispatchIndex(
 ): void {
   const dir = join(projectRoot, '.peaks', '_sub_agents', sessionId);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'active-dispatches.json'), JSON.stringify(entries, null, 2), 'utf8');
+  // `readActiveLeaf` now judges each non-terminal row from its RECORD, so the
+  // fixture must be a real record. A running/finalizing row gets a fresh beat
+  // (NOW_MS - 60s) so it is live under the 5-minute quiet threshold; a terminal
+  // row is finalized so its record agrees with the index row.
+  const rewritten: Record<string, (typeof entries)[string]> = {};
+  for (const entry of Object.values(entries)) {
+    const recordPath = writeFixtureRecord(projectRoot, sessionId, entry);
+    rewritten[recordPath] = { ...entry, recordPath };
+  }
+  writeFileSync(join(dir, 'active-dispatches.json'), JSON.stringify(rewritten, null, 2), 'utf8');
+}
+
+function writeFixtureRecord(
+  projectRoot: string,
+  sessionId: string,
+  entry: { requestId: string; role: string; batchId: string; createdAt: string; status: string }
+): string {
+  const createdAt = new Date(entry.createdAt);
+  const { path } = writeInitialDispatchRecord({
+    projectRoot,
+    sessionId,
+    requestId: entry.requestId,
+    role: entry.role,
+    prompt: `fixture ${entry.requestId}`,
+    toolCall: { name: 'Task', args: {} },
+    batchId: entry.batchId,
+    now: () => createdAt
+  });
+  if (entry.status === 'running' || entry.status === 'finalizing') {
+    appendHeartbeat({
+      recordPath: path,
+      status: 'running',
+      progress: 10,
+      now: () => new Date(NOW_MS - 60_000)
+    });
+    return path;
+  }
+  markCompleted({
+    recordPath: path,
+    status: entry.status as 'done' | 'failed' | 'cancelled' | 'no-execution' | 'stale',
+    outcome: 'success',
+    projectRoot
+  });
+  return path;
 }
 
 describe('Scenario: behavior — single session, no active leaf (Case 1)', () => {

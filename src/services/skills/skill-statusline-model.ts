@@ -15,10 +15,14 @@ import {
 } from '../compact-statusline/compact-statusline-service.js';
 import { tryGetSessionDir } from '../session/getSessionDir.js';
 import { getSessionIdCanonical } from '../session/session-manager.js';
-import {
-  readActiveDispatchIndex,
-  type ActiveDispatchEntry
-} from '../dispatch/dispatch-record-writer.js';
+
+import type { StatusLineActiveLeaf } from './skill-statusline-active-leaf.js';
+
+export { readActiveLeaf } from './skill-statusline-active-leaf.js';
+export type {
+  ActiveLeafReadOptions,
+  StatusLineActiveLeaf
+} from './skill-statusline-active-leaf.js';
 
 export type StatusLineStdin = {
   workspace?: { current_dir?: string; project_dir?: string };
@@ -51,11 +55,6 @@ export type StatusLinePresence = {
   gate?: string;
   setAt?: string;
   claudeSessionId?: string;
-};
-
-export type StatusLineActiveLeaf = {
-  role: string;
-  pendingCount: number;
 };
 
 export type StatusLineModel = {
@@ -187,47 +186,6 @@ export function resolveCallerId(stdin: StatusLineStdin | null): string | null {
   const fromEnv = process.env['CLAUDE_CODE_SESSION_ID'];
   if (typeof fromEnv === 'string' && fromEnv.length > 0) return fromEnv;
   return null;
-}
-
-/**
- * Read the active-dispatch index for the canonical session, filter to
- * in-flight entries (status NOT IN { done, failed, cancelled, no-execution,
- * never-started, unreadable, stale }), and return the most-recent leaf role
- * plus the total in-flight count. Returns `{ role: null, pendingCount: 0 }`
- * when no session id resolves, the index is empty, or every entry is terminal.
- *
- * READ-ONLY: only reads `.peaks/_sub_agents/<sid>/active-dispatches.json`.
- * Never mutates the on-disk record.
- */
-export function readActiveLeaf(
-  projectRoot: string,
-  sessionId: string | null
-): StatusLineActiveLeaf | null {
-  if (sessionId === null) return null;
-  let index: Record<string, ActiveDispatchEntry> = {};
-  try {
-    index = readActiveDispatchIndex(projectRoot, sessionId);
-  } catch {
-    return null;
-  }
-  const terminalStatuses: ReadonlySet<ActiveDispatchEntry['status']> = new Set([
-    'done',
-    'failed',
-    'cancelled',
-    'no-execution',
-    'never-started',
-    'unreadable',
-    'stale',
-    'queued'
-    // not pollute statusline as in-flight leaves.
-  ]);
-  const inFlight = Object.values(index).filter((e) => !terminalStatuses.has(e.status));
-  if (inFlight.length === 0) return null;
-  // Sort by createdAt descending — the most recently dispatched leaf wins.
-  const sorted = inFlight.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const latest = sorted[0];
-  if (latest === undefined) return null;
-  return { role: latest.role, pendingCount: inFlight.length };
 }
 
 /**

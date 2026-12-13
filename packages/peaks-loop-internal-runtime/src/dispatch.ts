@@ -87,24 +87,62 @@ export async function dispatchDetached(i: DispatchInput): Promise<DispatchResult
   return { pid: handle.pid, dispatchRecordPath: recPath, child: handle.child, spawnError };
 }
 
-function writeDispatchRecord(i: DispatchInput, spawnError: NodeJS.ErrnoException | null): string {
-  // Write dispatch record (placeholder — final shape per Task 8 schema)
+/**
+ * Write the detached dispatch record. Exported so the real writer can be driven
+ * directly by a test and judged through the root reader.
+ *
+ * The record is a schema-valid v4.1.0 dispatch record: `readRecord` /
+ * `upgradeRecord` require `version`, `role`, `requestId`, `sessionId`, `prompt`,
+ * `toolCall` and `createdAt`, and every other field is written explicitly so a
+ * live detached child is visible to `judgeDispatchLiveness` instead of being
+ * skipped as an unreadable file. The prior placeholder (`{rid, mode, vendor,
+ * status, heartbeats, at}`) had no `version`/`requestId`/`createdAt`, so the
+ * liveness probe could never see a detached dispatch.
+ */
+export function writeDispatchRecord(
+  i: DispatchInput,
+  spawnError: NodeJS.ErrnoException | null
+): string {
   const recPath = join(i.subAgentsDir, `dispatch-${i.rid}-${Date.now()}.json`);
   mkdirSync(i.subAgentsDir, { recursive: true });
   writeFileSync(
     recPath,
     JSON.stringify(
       {
-        rid: i.rid,
+        version: '4.1.0',
+        createdAt: new Date().toISOString(),
+        completedAt: null,
+        outcome: spawnError ? 'failed' : 'no-execution',
+        artifactPaths: [],
+        disposed: false,
+        disposedAt: null,
+        role: i.role,
+        requestId: i.rid,
+        sessionId: i.sid,
+        prompt: i.userTask,
+        toolCall: { name: 'Task', args: {}, toolCallVersion: '2.0.0' },
+        batchId: 'detached',
+        heartbeats: [],
+        lastBeatAt: null,
+        status: spawnError ? 'failed' : 'running',
+        stage: null,
+        leaseId: null,
+        isolationStartedAt: null,
+        serviceKill: [],
+        mergeBackAttempts: 0,
+        workflowId: null,
+        graphNodeId: null,
+        graphRef: null,
         mode: 'detached',
         vendor: i.vendor,
+        autoCompactEvents: [],
+        tokenUsage: null,
+        auditPlan: null,
         // The record must not claim a child is running when the launch failed —
         // that is the on-disk form of "looks green, checked nothing".
-        status: spawnError ? 'failed' : 'running',
         ...(spawnError
           ? { spawnError: { code: spawnError.code, message: spawnError.message } }
           : {}),
-        heartbeats: [],
         at: Date.now()
       },
       null,

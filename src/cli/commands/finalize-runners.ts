@@ -15,6 +15,7 @@ import { fail, getErrorMessage, ok } from 'peaks-loop-shared/result';
 
 import { printResult, type ProgramIO } from '../cli-helpers.js';
 import { getCurrentSessionId } from '../../services/skills/skill-presence-service.js';
+import { isSinglePathSegment } from '../../services/session/getSessionDir.js';
 import type { DispatchRecord } from '../../services/dispatch/dispatch-record-writer.js';
 import type { FinalizeOptions, FinalizeSelection } from './finalize-selection.js';
 import {
@@ -25,21 +26,23 @@ import {
   type FinalizeAccumulator
 } from './finalize-accumulator.js';
 import { finalizeAllStale, finalizeByBatch, finalizeByRequestId } from './finalize-branches.js';
+import { runQuietSweep } from './finalize-quiet-runner.js';
 
 export async function runFinalize(options: FinalizeOptions, io: ProgramIO): Promise<void> {
   const asJson = options.json === true;
   try {
     const projectRoot = resolve(options.project ?? process.cwd());
     const sessionId = options.sessionId ?? getCurrentSessionId(projectRoot) ?? 'unknown-sid';
-    if (!options.allStale && !options.requestId && !options.batch) {
+    const problem = targetProblem(options, sessionId);
+    if (problem !== null) {
       printResult(
         io,
         fail(
           'sub-agent.finalize',
-          'MISSING_TARGET',
-          'Pass --request-id or --batch (or --all-stale)',
+          problem.code,
+          problem.message,
           { ok: false } as never,
-          ['Call finalize after each Task completes.']
+          problem.hints
         ),
         asJson
       );
@@ -59,6 +62,39 @@ export async function runFinalize(options: FinalizeOptions, io: ProgramIO): Prom
   }
 }
 
+interface TargetProblem {
+  readonly code: string;
+  readonly message: string;
+  readonly hints: string[];
+}
+
+/** The one refusal `finalize` can make before it scans: bad session, bad or conflicting targets. */
+function targetProblem(options: FinalizeOptions, sessionId: string): TargetProblem | null {
+  // The session id is the last caller-supplied segment of the scan dir
+  // (`.peaks/_sub_agents/<sid>`); validate it before any filesystem scan so a
+  // `--session-id ..` cannot reach a record outside the ledger.
+  if (!isSinglePathSegment(sessionId)) {
+    return {
+      code: 'INVALID_SESSION_ID',
+      message: '--session-id must be a single path segment (no separators or "..").',
+      hints: ['Pass the session id alone, or omit --session-id to use the active session.']
+    };
+  }
+  if (options.allStale && options.allQuiet) {
+    return {
+      code: 'CONFLICTING_TARGETS',
+      message: 'Pass only one of --all-stale or --all-quiet.',
+      hints: ['Use --all-stale for queued rows, or --all-quiet for records that look dead.']
+    };
+  }
+  if (options.allStale || options.requestId || options.batch || options.allQuiet) return null;
+  return {
+    code: 'MISSING_TARGET',
+    message: 'Pass --request-id, --batch, --all-stale or --all-quiet',
+    hints: ['Call finalize after each Task completes.']
+  };
+}
+
 async function runFinalizeSweep(input: {
   options: FinalizeOptions;
   io: ProgramIO;
@@ -67,7 +103,10 @@ async function runFinalizeSweep(input: {
   sessionId: string;
 }): Promise<void> {
   const { options, io, asJson, projectRoot, sessionId } = input;
-  const outcome = (options.outcome ?? 'done') as 'done' | 'failed' | 'cancelled';
+  // `--all-quiet`'s default terminal is `failed`/`timeout`, so the envelope must
+  // not report the `done` default while the rows it finalized are failed.
+  const outcome = (options.outcome ?? (options.allQuiet ? 'failed' : 'done')) as
+    'done' | 'failed' | 'cancelled';
   const writerMod = await import('../../services/dispatch/dispatch-record-writer.js');
   const { readRecord, markCompleted, readActiveDispatchIndex } = writerMod;
   const mapped = OUTCOME_MAP[outcome] ?? OUTCOME_MAP['done']!;
@@ -87,6 +126,8 @@ async function runFinalizeSweep(input: {
   let selection: FinalizeSelection | null = null;
   if (options.allStale) {
     finalizeAllStale({ readActiveDispatchIndex, projectRoot, sessionId, apply, acc });
+  } else if (options.allQuiet) {
+    await runQuietSweep({ options, projectRoot, sessionId, readOne, acc });
   } else if (options.requestId) {
     const result = await finalizeByRequestId({
       projectRoot,

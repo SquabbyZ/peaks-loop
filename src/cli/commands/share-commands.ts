@@ -124,6 +124,10 @@ export function registerFinalizeCommand(parent: Command, io: ProgramIO): void {
       .option('--outcome <state>', 'done | failed | cancelled (default: done)')
       .option('--error <msg>', 'error message (when --outcome=failed)')
       .option('--all-stale', 'bulk-mark every queued record for this session as done')
+      .option(
+        '--all-quiet',
+        'bulk-finalize records that look dead (no heartbeat within 5 minutes) or never started; never marks them done'
+      )
       .option('--project <path>', 'target project root (defaults to cwd)')
       .option('--session-id <sid>', 'override active session id')
   ).action((options: FinalizeOptions) => {

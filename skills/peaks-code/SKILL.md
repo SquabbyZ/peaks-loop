@@ -100,6 +100,19 @@ the work moves to another skill, hand the state over; never reset it.
 > **Detached sub-agent mode (Phase A, slice 2026-08-10).** When the orchestrator requires true parallelism with isolated context windows and survives orchestrator session exit, dispatch sub-agents with `--mode detached --vendor <claude|codex|copilot>`. The CLI spawns a real OS process via `ProcessSupervisor` (Windows `DETACHED_PROCESS` + `CREATE_NEW_PROCESS_GROUP`, POSIX `setsid` + `nohup`); the child vendor LLM receives a 5–8KB minimum prompt slice (no orchestrator session history) and, via the `<peaks-auto-compact>` marker, is told to persist durable state to `.peaks/_runtime/<sid>/detached/<rid>/compact/<n>.json` before its own harness compacts the session (G8, corrected 2026-09-13 rid `2026-09-13-defects-e`: the child cannot compact itself and nothing is spliced back into its prompt; peaks runtime simply has no token-cost throttle, which is not the same as a granted budget). Orchestrator MUST emit one line of prose before every detached dispatch: `⏳ Spawning detached sub-agent via <vendor>: rid=<rid> (ETA ~60s)`. Status is read from `.peaks/_runtime/<sid>/detached/<rid>/status.json`; `LifecycleOwner` enforces 100% cleanup of `pid` / `log.txt` / `status.json` / `owner-session` on every exit path. `--no-throttle --max-concurrent <N>` bypasses `ResourceBudgetGuard` (user accepts risk; default max=8). See `references/sub-agent-dispatch.md` §"Detached Mode" for the full contract. Default mode remains `in-process` for backward compat (existing 106+ dispatch tests untouched).
 ---
 
+## Before claiming anything is in progress
+
+A dispatch record's status is a claim, not proof that a process is alive. Before you tell the
+person any sub-agent or stage is "in progress", run `peaks sub-agent liveness --json` yourself
+and read `data.anyLive`. If it is false, say "not running" — never narrate a stage from a record
+or a task notification alone.
+
+In Claude Code, also call `ListAgents` and pass the normalized list through
+`--observed-agents <file>` (or reconcile it in the same message). A dispatch the list does not
+name is "not running" even when its record says running. This is an extra signal, not a vendor
+dependency: the heartbeat + startup-budget + detached-pid verdict is the portable base, so Codex
+and Copilot get the same answer without an agent list.
+
 ## Scope (RL-8 — red line, locked 2026-07-08)
 
 `peaks-code` is a **code-domain long-task loop engineering orchestrator; not a general-purpose orchestrator.**
