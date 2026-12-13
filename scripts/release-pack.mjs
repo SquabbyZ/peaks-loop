@@ -57,12 +57,27 @@ function cleanup() {
   }
 }
 
+/** Pack one package with scripts skipped: release-pack already built it,
+ *  and the root prepack is a second full build that failed on the runner.
+ *  Captured stdout is printed on failure because pnpm reports there. */
+function runPack(pkgDir) {
+  try {
+    runPnpm(['pack', '--pack-destination', tarballDir, '--config.ignore-scripts=true'], {
+      cwd: resolve(projectRoot, pkgDir),
+      stdio: ['ignore', 'pipe', 'inherit']
+    });
+  } catch (error) {
+    const stdout = Buffer.isBuffer(error?.stdout) ? error.stdout.toString('utf8') : '';
+    const stderr = Buffer.isBuffer(error?.stderr) ? error.stderr.toString('utf8') : '';
+    if (stdout.length > 0) console.error(`[release-pack] pack stdout:\n${stdout}`);
+    if (stderr.length > 0) console.error(`[release-pack] pack stderr:\n${stderr}`);
+    throw error;
+  }
+}
+
 function packOne(pkgDir) {
   const spec = readPackage(pkgDir);
-  runPnpm(['pack', '--pack-destination', tarballDir], {
-    cwd: resolve(projectRoot, pkgDir),
-    stdio: ['ignore', 'pipe', 'inherit']
-  });
+  runPack(pkgDir);
   const tarballName = `${spec.name.replace('@', '').replace(/\//g, '-')}-${spec.version}.tgz`;
   return { tarball: join(tarballDir, tarballName), name: spec.name, version: spec.version };
 }
@@ -127,10 +142,7 @@ function readVersionJsFromTarball(tarball, label) {
 // case before npm publish.
 function packAndInspectTarball(pkgDir) {
   const spec = readPackage(pkgDir);
-  runPnpm(['pack', '--pack-destination', tarballDir], {
-    cwd: resolve(projectRoot, pkgDir),
-    stdio: ['ignore', 'pipe', 'inherit']
-  });
+  runPack(pkgDir);
   const tarballName = `${spec.name.replace('@', '').replace(/\//g, '-')}-${spec.version}.tgz`;
   const tarball = join(tarballDir, tarballName);
   if (spec.name === 'peaks-loop-shared') {
