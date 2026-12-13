@@ -265,6 +265,38 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
   spawn failure or an unreadable/partial report is `not-run`, never a pass.
 - Only bounded fields are stored: no full model transcript and no secret.
 
+## AI capability evaluation (available now)
+
+- `peaks quality check --kind ai-eval` evaluates an AI feature the way it
+  actually fails: it takes several samples (1–50, bounded) through the project's
+  own HTTP endpoint and scores every sample against an explicit predicate
+  rubric — contains, regex, JSON path or a latency bound. A JSON path can read
+  the HTTP status (`status`), the latency (`latencyMs`) or a body field
+  (`answer`, `body.answer`, `choices[0].message.content`), so a rubric can
+  require status 200.
+- The report gives a reason for every predicate on every sample, then the pass
+  rate across samples, the mean and the variance of the per-sample predicate
+  score. A pass rate below the configured minimum fails the check; it is never
+  downgraded to a warning. A high variance is reported, and it never silently
+  passes.
+- The request URL and any credential are environment-variable names; a header
+  that carries a secret must use `env`, so the config never stores a secret. The
+  record keeps only redacted, size-bounded bodies. A response over the byte cap
+  is not-run rather than truncated into a false score.
+- Replay re-scores the stored (redacted) samples with zero new requests. It can
+  differ from the live score where a rubric references a value that was
+  redacted, so the report shows the replay mode and score separately. A live run
+  needs two independent opt-ins — the config's `allowLive` and the check's live
+  opt-in — otherwise the check is not-run with a clear reason and nothing is
+  sent.
+- No target, a missing env var, an unreachable endpoint, a timeout, an oversized
+  or non-JSON body where a JSON path is required, a missing record or zero
+  stored samples is `not-run`, never a pass. Records live under
+  `.peaks/_runtime/<session-id>/quality/ai-eval/<release-id>/`, or the
+  configured project-relative record dir.
+- The person never types a CLI verb; the LLM runs the check and brings back the
+  distribution and the reasons in plain words.
+
 ## Design fidelity (available now)
 
 - Compare a design-draft PNG with a rendered screenshot PNG through the
@@ -349,6 +381,7 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 | Test cases: five-dimension score | **Available now** | A test set that looks complete but has weak assertions is sent back. |
 | API latency + Lighthouse | **Available now** | p95/p99 and frontend budgets are measured, not assumed. |
 | Design fidelity: pixel diff | **Available now** | A rendered page matches its design draft within the pixel threshold, with a hotspot grid for the fix. |
+| AI capability evaluation: multi-sample rubric | **Available now** | Several samples are scored by an explicit rubric with reasons; a below-threshold pass rate fails, and replay needs no new request. |
 
 Do not tell the person a later-slice check already ran. If they ask for one,
 say plainly that it is planned for the next slice of this block.

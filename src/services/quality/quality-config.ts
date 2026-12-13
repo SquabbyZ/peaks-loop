@@ -28,6 +28,7 @@ import {
 } from './quality-measurement-config.js';
 import { DEFAULT_DESIGN, parseDesign } from './quality-design-config.js';
 import { DEFAULT_E2E, parseE2e } from './quality-e2e-config.js';
+import { DEFAULT_AI_EVAL, parseAiEval } from './quality-ai-eval-config.js';
 import { DEFAULT_LOAD, parseLoad } from './quality-load-config.js';
 
 export const QUALITY_CONFIG_REL = '.peaks/quality/config.json';
@@ -72,7 +73,8 @@ const DEFAULTS: QualityConfig = {
   contract: DEFAULT_CONTRACT,
   design: DEFAULT_DESIGN,
   load: DEFAULT_LOAD,
-  e2e: DEFAULT_E2E
+  e2e: DEFAULT_E2E,
+  aiEval: DEFAULT_AI_EVAL
 };
 
 function asString(value: unknown): string | null {
@@ -209,7 +211,8 @@ function parseConfig(raw: Record<string, unknown>): QualityConfig {
     contract: parseContract(raw['contract']),
     design: parseDesign(raw['design']),
     load: parseLoad(raw['load']),
-    e2e: parseE2e(raw['e2e'])
+    e2e: parseE2e(raw['e2e']),
+    aiEval: parseAiEval(raw['aiEval'])
   };
 }
 

@@ -60,6 +60,17 @@ export const E2E_CONTROL_LOOP: ControlLoop = {
     'Fix the failing assertion or refresh the recording, then re-run; a live run is opt-in in both the config and the invocation and never lowers the deterministic bar.'
 };
 
+export const AI_EVAL_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    'Several samples of the project endpoint scored by the configured predicate rubric; the pass rate, mean and variance come from the samples, not from a model opinion.',
+  stability:
+    'The same target, rubric and stored samples produce the same scores on replay, except where a rubric references a redacted value; that difference is visible in the replay score instead of a passing guess.',
+  observability:
+    'Each target records its samples, each predicate reason, the pass rate, the mean and the variance; a high variance is a warning and a below-threshold rate is a failure.',
+  controllability:
+    'Improve the feature or correct the rubric wording, then replay the stored samples or re-run with consent; the threshold itself must not be lowered to pass.'
+};
+
 export type MeasurementRuleId =
   | 'QUALITY_API_P95_OVER_BUDGET'
   | 'QUALITY_API_P99_OVER_BUDGET'
@@ -68,7 +79,8 @@ export type MeasurementRuleId =
   | 'QUALITY_LOAD_P95_OVER_BUDGET'
   | 'QUALITY_LOAD_P99_OVER_BUDGET'
   | 'QUALITY_LOAD_RPS_UNDER_MIN'
-  | 'QUALITY_E2E_DETERMINISTIC_FAILED';
+  | 'QUALITY_E2E_DETERMINISTIC_FAILED'
+  | 'QUALITY_AI_EVAL_BELOW_THRESHOLD';
 
 const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage']> = {
   QUALITY_API_P95_OVER_BUDGET: {
@@ -110,6 +122,11 @@ const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage
     what: '端到端用例的确定性断言没有通过（或回放录制已经过期）。',
     why: '这是真实的功能回归；如果放行，用户会碰到同样的错误。',
     how: '按用例和步骤修复代码，或重新录制这一步，再回放；不要让 AI 步骤代替它通过。'
+  },
+  QUALITY_AI_EVAL_BELOW_THRESHOLD: {
+    what: '这次 AI 能力评估的通过率低于项目设定的最低通过率。',
+    why: '这说明输出质量不稳定或不符合约定；只看一次结果会漏掉这个问题。',
+    how: '按每个样本给出的理由修正功能或评分规则措辞，再回放已记录的样本或重新采样；不要为了通过而调低最低通过率。'
   }
 };
 

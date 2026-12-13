@@ -9,6 +9,7 @@ import {
   type QualityConfig,
   type QualityStage
 } from '../../services/quality/quality-types.js';
+import { runAiEvalCheck } from '../../services/quality/quality-ai-eval.js';
 import { runApiLatencyCheck } from '../../services/quality/quality-api-latency.js';
 import { runContractCheck } from '../../services/quality/quality-contract.js';
 import { runDesignCheck } from '../../services/quality/quality-design.js';
@@ -16,7 +17,7 @@ import { runE2eCheck } from '../../services/quality/quality-e2e.js';
 import { runLoadCheck } from '../../services/quality/quality-load.js';
 import { runWebPerfCheck } from '../../services/quality/quality-web-perf.js';
 
-export type MeasurementKind = 'api-latency' | 'web-perf' | 'contract' | 'load' | 'e2e';
+export type MeasurementKind = 'api-latency' | 'web-perf' | 'contract' | 'load' | 'e2e' | 'ai-eval';
 
 export type MeasurementCommandContext = {
   readonly root: string;
@@ -26,6 +27,8 @@ export type MeasurementCommandContext = {
   readonly url: string | undefined;
   readonly owner: string | undefined;
   readonly allowLiveAi?: boolean;
+  readonly allowLive?: boolean;
+  readonly replay?: boolean;
 };
 
 export type DesignCommandContext = MeasurementCommandContext & {
@@ -65,6 +68,13 @@ export async function runMeasurementKind(
   if (kind === 'contract') return runContractCheck(common);
   if (kind === 'load') return runLoadCheck(common);
   if (kind === 'e2e') return runE2eCheck({ ...common, allowLiveAi: context.allowLiveAi === true });
+  if (kind === 'ai-eval') {
+    return runAiEvalCheck({
+      ...common,
+      allowLive: context.allowLive === true,
+      replay: context.replay === true
+    });
+  }
   if (url === undefined || url.length === 0) {
     throw new QualityInputError(
       'QUALITY_WEB_PERF_URL_UNSAFE',

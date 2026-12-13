@@ -129,6 +129,7 @@ on their behalf; the person never types a command or edits JSON.
 | Test cases: five-dimension score | **Available now** | Runs the static score over the provided Markdown cases; a missing required column is `not-run`, which blocks. |
 | API latency + Lighthouse | **Available now** | Measures p95/p99 and page budgets; Chrome or Lighthouse unavailable is `not-run`. |
 | Design fidelity: pixel diff | **Available now** | Compares the provided design and screenshot; a missing image or threshold is `not-run`. |
+| AI capability evaluation: multi-sample rubric | **Available now** | Samples the target several times and scores each against the rubric; below threshold fails, live needs both opt-ins, and replay makes no new request. |
 
 The fast lane may skip work, but it may not skip a check the project config
 declares as required. If a required check has no fresh record, the gate is
@@ -181,6 +182,22 @@ live/healed step is supplemental evidence, and an AI-only result cannot be the
 sole gate. A missing tool, empty suite list, spawn failure or unreadable/partial
 report is `not-run`. Only bounded fields are kept, never a full model transcript
 or a secret.
+
+## AI capability evaluation (available now)
+
+`peaks quality check --kind ai-eval` samples a named target several times (1–50)
+through the project's own endpoint and scores every sample against a predicate
+rubric — contains, regex, JSON path or a latency bound — with a reason per
+predicate. The report gives the pass rate, the mean and the variance; a pass
+rate below the minimum fails, and a high variance is a visible warning, never a
+silent pass. The URL and any credential are env-var names, so the config holds
+no secret; the record keeps redacted, size-bounded bodies. Replay re-scores the
+stored (redacted) samples with zero new requests; it can differ from the live
+score where a rubric references a redacted value, so the report shows the replay
+mode and score separately. A live run needs both the config opt-in
+and the invocation opt-in. A missing target, env var, record or sample, an
+unreachable endpoint, a timeout and an oversized or non-JSON body are `not-run`,
+never a pass. The person never types a CLI verb; the LLM runs it.
 
 ## Toolchain doctor (available now)
 

@@ -37,7 +37,9 @@ function measurementCode(report: QualityCheckReport): string {
             ? 'QUALITY_LOAD'
             : report.kind === 'e2e'
               ? 'QUALITY_E2E'
-              : 'QUALITY_DESIGN';
+              : report.kind === 'ai-eval'
+                ? 'QUALITY_AI_EVAL'
+                : 'QUALITY_DESIGN';
   if (report.status === 'pass') return `${prefix}_PASS`;
   if (report.status === 'fail') return `${prefix}_FAIL`;
   return report.reasonCode ?? `${prefix}_NOT_RUN`;
@@ -62,7 +64,8 @@ function checkCode(report: QualityCheckReport): string {
     report.kind === 'contract' ||
     report.kind === 'design' ||
     report.kind === 'load' ||
-    report.kind === 'e2e'
+    report.kind === 'e2e' ||
+    report.kind === 'ai-eval'
   ) {
     return measurementCode(report);
   }
@@ -76,7 +79,8 @@ function isMeasurementKind(report: QualityCheckReport): boolean {
     report.kind === 'contract' ||
     report.kind === 'design' ||
     report.kind === 'load' ||
-    report.kind === 'e2e'
+    report.kind === 'e2e' ||
+    report.kind === 'ai-eval'
   );
 }
 
@@ -100,6 +104,9 @@ function nextActionFor(report: QualityCheckReport): string {
   }
   if (report.kind === 'e2e') {
     return 'Fix the failing step or refresh the recording, then re-run in replay; a live or healed step is supplemental evidence and cannot pass the gate on its own.';
+  }
+  if (report.kind === 'ai-eval') {
+    return 'Review the failing samples and their reasons; fix the feature or the rubric wording, then replay the stored samples or re-run with consent. Do not lower the minimum pass rate to pass.';
   }
   if (isMeasurementKind(report)) {
     return 'Fix the budget breach, restore a stable environment, or provide the missing confirmed baseline, then re-run.';

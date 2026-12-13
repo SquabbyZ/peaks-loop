@@ -67,6 +67,32 @@ function e2eLines(
   return lines;
 }
 
+const FAILED_REASON_LINE_MAX = 240;
+
+function aiEvalLines(
+  aiEval: NonNullable<NonNullable<QualityCheckReport['measurements']>['aiEval']>
+): string[] {
+  const lines = [
+    `- mode: ${aiEval.replay ? 'replay' : 'live'}; live allowed: ${aiEval.allowLive ? 'yes' : 'no'}; record: ${aiEval.recordPath ?? '—'}`
+  ];
+  for (const target of aiEval.targets) {
+    lines.push(
+      `- ${target.name} (${target.method} ${target.urlEnv}): samples ${target.samples}, passed ${target.passedSamples}, pass rate ${target.passRate} (min ${target.minPassRate}), mean ${target.meanScore}, variance ${target.variance}, std dev ${target.stdDev}, threshold ${target.thresholdMet ? 'met' : 'not met'}`
+    );
+    for (const sample of target.outcomes) {
+      const failed = sample.scores
+        .filter((score) => !score.passed)
+        .map((score) => `${score.predicateId}: ${score.reason}`);
+      const why =
+        failed.length === 0 ? '' : ` — ${failed.join('; ').slice(0, FAILED_REASON_LINE_MAX)}`;
+      lines.push(
+        `  - sample ${sample.index}: HTTP ${sample.status}, ${sample.latencyMs}ms, ${sample.passed ? 'pass' : 'fail'}${why}`
+      );
+    }
+  }
+  return lines;
+}
+
 function webLines(
   lighthouse: NonNullable<NonNullable<QualityCheckReport['measurements']>['lighthouse']>
 ): string[] {
@@ -89,6 +115,11 @@ function e2eOrEmpty(summary: Summary): string[] {
   return e2e === null || e2e === undefined ? [] : e2eLines(e2e);
 }
 
+function aiEvalOrEmpty(summary: Summary): string[] {
+  const aiEval = summary.aiEval;
+  return aiEval === null || aiEval === undefined ? [] : aiEvalLines(aiEval);
+}
+
 function contractLines(contract: NonNullable<Summary['contract']>): string[] {
   return [
     `- baseline ${contract.baseline ?? '—'} → current ${contract.current ?? '—'}; breaking ${contract.breaking}`
@@ -105,6 +136,9 @@ function summaryLines(summary: Summary): string[] {
   }
   if (summary.kind === 'e2e') {
     return e2eOrEmpty(summary);
+  }
+  if (summary.kind === 'ai-eval') {
+    return aiEvalOrEmpty(summary);
   }
   return summary.load === null || summary.load === undefined ? [] : loadLines(summary.load);
 }
