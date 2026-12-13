@@ -167,12 +167,16 @@ jobs:
         # is a finding about the product or the ceiling — triage it, and do not
         # drop this step or narrow the matrix to make it go away.
         run: node .husky/peaks-gate.mjs repo
+        env:
+          # The whole-repo eslint pass crossed the macOS runner's default
+          # heap after the quality-lane files landed; give it a 4 GB cap.
+          NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Test
         # github-actions reporter surfaces each failure as a GitHub
         # annotation, which is readable without repo-admin rights — the
         # job log itself is admin-only on this repo.
-        run: npx vitest run --reporter=default --reporter=github-actions
+        run: pnpm exec vitest run --reporter=default --reporter=github-actions
         env:
           # Suppress per-platform timing flake; tests stub Date where needed.
           TZ: UTC
