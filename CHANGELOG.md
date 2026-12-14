@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.7 — 2026-12-14
+
+**版本级别**：**patch**（安装兼容：把三个安装期重依赖改为可选；补齐 macOS Chrome 探测；不改变任何检查语义或分数）。
+
+- **安装兼容**：`@hoppscotch/cli`（会编译 `isolated-vm`）、`artillery`（会下载 Playwright Chrome）、`designlang`（依赖 Playwright）移入 `optionalDependencies`。全新安装遇到原生编译失败或浏览器 CDN 不可达时，npm 跳过这些可选工具，主包安装成功；缺工具时 doctor/API/load/design 报 not-run（design lane 为 blocked），不冒充通过。
+- **macOS Chrome 探测**：`/Applications` 与 `~/Applications` 的 Chrome/Chromium 应用路径加入共享探测列表（`src/shared/chrome-bundles.ts`），`CHROME_PATH` 仍然优先；质量与设计两条 lane 使用同一列表；doctor 区分 lighthouse 包缺失、版本不匹配与 Chrome 缺失。
+- **测试**：新增 `chrome-probe` 10 例（系统/用户路径、`CHROME_PATH`、首个候选失败后继续、缺失、darwin 补救、版本不匹配、包缺失）；artillery 缺包时跳过真实运行并覆盖 `requireArtilleryBin(null)`；design engine-status 对齐四个共享路径。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.129、peaks-loop-mut 0.1.143、peaks-loop-shared 0.0.178、peaks-loop-shared-channel 0.0.146、peaks-loop-workspace-runtime 0.0.63。
+- 无 breaking change；其余工具（lighthouse、autocannon、e2e、@midscene/test）仍为必需，既有检查语义和分数不变。
+- 已知限制：可选依赖仍会被 npm 尝试安装，网络不通时可能打印一次下载警告，但安装会成功；独立的按需工具包留待后续。
+
 ## 5.1.6 — 2026-12-14
 
 **版本级别**：**patch**（修复 macOS 上 E2E 路径包含检查的误判与 CI runner 的跨平台问题；不改变任何检查分数或 gate 语义）。
