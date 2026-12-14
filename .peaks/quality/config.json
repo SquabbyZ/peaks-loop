@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "baseManifestPath": ".peaks/quality/base-manifest.json",
+  "buildManifestPath": ".peaks/quality/build-manifest.json",
+  "requirementsPath": ".peaks/quality/requirements.json",
+  "bugsPath": ".peaks/quality/bugs.json",
+  "requiredChecks": ["routes"],
+  "freshnessHours": 24,
+  "maxTicketAgeHours": 0,
+  "style": {
+    "componentDirs": [],
+    "styleDirs": [],
+    "pageStyleDirs": [],
+    "includePageStyles": false,
+    "tokenFiles": [],
+    "allowlistPath": ".peaks/quality/style-allowlist.json"
+  }
+}

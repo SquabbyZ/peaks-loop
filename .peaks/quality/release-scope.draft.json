@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "releaseId": "5.1.6",
+  "baseCommit": "v5.1.5",
+  "headCommit": "HEAD",
+  "requirementTickets": [],
+  "bugTickets": [],
+  "diff": {
+    "newRoutes": [],
+    "changedRoutes": [],
+    "newApis": [],
+    "changedApis": []
+  },
+  "routeDecisions": [],
+  "sourceProvenance": [
+    {
+      "source": "requirements",
+      "kind": "ticket-source",
+      "path": ".peaks/quality/requirements.json",
+      "hash": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "source": "bugs",
+      "kind": "ticket-source",
+      "path": ".peaks/quality/bugs.json",
+      "hash": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "source": "base-manifest",
+      "kind": "build-manifest",
+      "path": ".peaks/quality/base-manifest.json",
+      "hash": "beef6d014670042ce4afe4285463da216be3dd73f614346281dde948d073fd3f"
+    },
+    {
+      "source": "head-manifest",
+      "kind": "build-manifest",
+      "path": ".peaks/quality/build-manifest.json",
+      "hash": "e401a4509f3c8ff4202fc97a3bd4bf787723dd5abbdffd9876db05d921d3460c"
+    },
+    {
+      "source": "git-diff",
+      "kind": "changed-files",
+      "path": "v5.1.5...HEAD",
+      "hash": "5f03f3d4c7721f1bd80977c089986d2847532593ffbdf1d3c429009863b10438"
+    }
+  ],
+  "confirmedBy": null,
+  "confirmedAt": null,
+  "frozenBy": null,
+  "frozenAt": null,
+  "scopeHash": "132445a21fbc55efde02079f2ac5587464a5aa777c853aa5362b68f86cbca5bb"
+}
