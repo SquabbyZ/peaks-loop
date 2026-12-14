@@ -10,6 +10,7 @@ import { AUTOCANNON_VERSION, type LatencyRunner } from './quality-api-latency-me
 import { runLoadEndpoint } from './quality-load-autocannon.js';
 import {
   ARTILLERY_VERSION,
+  ArtilleryUnavailableError,
   type ScenarioDryRunner,
   type ScenarioRun,
   type ScenarioRunner
@@ -134,6 +135,12 @@ async function measureOneScenario(input: {
       runner: input.runner
     });
   } catch (error) {
+    if (error instanceof ArtilleryUnavailableError) {
+      return {
+        code: 'QUALITY_LOAD_ARTILLERY_MISSING',
+        message: `${input.scenario.id}: ${error.message}`
+      };
+    }
     return {
       code: 'QUALITY_LOAD_SCENARIO_RUN_FAILED',
       message: `${input.scenario.id}: ${error instanceof Error ? error.message : String(error)}`

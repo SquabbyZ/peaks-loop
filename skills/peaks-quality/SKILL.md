@@ -358,9 +358,19 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
 ## Toolchain doctor and adapters (available now)
 
 - `peaks quality doctor` reports each tool as READY or NOT-RUN with one
-  remediation line: Lighthouse + Chrome, autocannon, Hoppscotch, e2e and
-  Midscene are required; JMeter, locust and the TestSprite/Moli recipes are
+  remediation line: Lighthouse + Chrome, autocannon, e2e and Midscene are
+  required; Hoppscotch, JMeter, locust and the TestSprite/Moli recipes are
   optional. A missing required tool makes the doctor `not-run`, never green.
+- Three checks depend on optional add-ons: Hoppscotch (`peaks quality api`),
+  artillery (load scenarios) and designlang (design check). They are optional at
+  install time, so the main CLI installs without a C++ compiler and without a
+  browser download; a blocked network may skip them, and each is installed on
+  demand only after the person agrees. On an Intel Mac, Xcode/CLT is needed only
+  if Hoppscotch is compiled from source; for artillery or designlang, a
+  Playwright browser mirror is a valid workaround when its browser download is
+  blocked. A missing optional add-on is `not-run` for its check (the doctor row,
+  the load check, the design check), never a pass or a crash. The person is never
+  asked to know npm internals or type a CLI verb — the LLM runs the install.
 - A tool run records its id and version in evidence. Evidence recorded by a
   different version is stale and is refused, not reused. Installing a tool or
   enabling an external service needs explicit human consent; the doctor never

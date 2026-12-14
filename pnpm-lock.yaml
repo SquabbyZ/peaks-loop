@@ -25,27 +25,18 @@ importers:
       '@colbymchenry/codegraph':
         specifier: 1.6.7
         version: 1.6.7
-      '@hoppscotch/cli':
-        specifier: 0.31.4
-        version: 0.31.4(undici@7.30.1)
       '@midscene/test':
         specifier: 1.19.2
         version: 1.19.2(@types/node@24.19.4)(playwright@1.65.2)(ws@8.23.2)
       '@upstash/context7-mcp':
         specifier: ^4.9.5
         version: 4.9.5
-      artillery:
-        specifier: 2.0.34
-        version: 2.0.34(@types/node@24.19.4)
       autocannon:
         specifier: 9.0.0
         version: 9.0.0
       commander:
         specifier: ^15.1.0
         version: 15.1.0
-      designlang:
-        specifier: ^13.4.1
-        version: 13.4.1(zod@4.6.7)
       e2e:
         specifier: 0.26.1
         version: 0.26.1
@@ -164,6 +155,16 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(patch_hash=f894c4961774592913de437c5faff25bae0f7764f81741a6d99dadc4900cd6ab)(@opentelemetry/api@1.9.1)(@types/node@24.19.4)(@vitest/coverage-istanbul@5.1.2)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.0)(tsx@4.23.15)(yaml@2.9.1))
+    optionalDependencies:
+      '@hoppscotch/cli':
+        specifier: 0.31.4
+        version: 0.31.4(undici@7.30.1)
+      artillery:
+        specifier: 2.0.34
+        version: 2.0.34(@types/node@24.19.4)
+      designlang:
+        specifier: 13.4.1
+        version: 13.4.1(zod@4.6.7)
 
   packages/peaks-loop-internal-runtime:
     devDependencies:
@@ -5698,7 +5699,8 @@ snapshots:
       '@alibaba-group/ocr-win32-arm64': 1.14.9
       '@alibaba-group/ocr-win32-x64': 1.14.9
 
-  '@artilleryio/sketches-js@2.1.1': {}
+  '@artilleryio/sketches-js@2.1.1':
+    optional: true
 
   '@assemblyscript/loader@0.19.23': {}
 
@@ -5709,6 +5711,7 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-cloudwatch-logs@3.1189.0':
     dependencies:
@@ -5720,6 +5723,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-cloudwatch@3.1189.0':
     dependencies:
@@ -5732,6 +5736,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-ec2@3.1189.0':
     dependencies:
@@ -5744,6 +5749,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-ecs@3.1189.0':
     dependencies:
@@ -5755,6 +5761,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-iam@3.1189.0':
     dependencies:
@@ -5766,6 +5773,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-lambda@3.1189.0':
     dependencies:
@@ -5777,6 +5785,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-s3@3.1189.0':
     dependencies:
@@ -5791,6 +5800,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-sqs@3.1189.0':
     dependencies:
@@ -5803,6 +5813,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-ssm@3.1189.0':
     dependencies:
@@ -5814,6 +5825,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/client-sts@3.1189.0':
     dependencies:
@@ -5826,6 +5838,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/core@3.981.4':
     dependencies:
@@ -5837,6 +5850,7 @@ snapshots:
       '@smithy/types': 4.21.0
       bowser: 2.15.1
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-provider-cognito-identity@3.972.87':
     dependencies:
@@ -5845,6 +5859,7 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-provider-env@3.972.88':
     dependencies:
@@ -5853,6 +5868,7 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-provider-http@3.972.91':
     dependencies:
@@ -5863,6 +5879,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-provider-ini@3.973.35':
     dependencies:
@@ -5879,6 +5896,7 @@ snapshots:
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-provider-login@3.972.96':
     dependencies:
@@ -5888,6 +5906,7 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-provider-node@3.972.102':
     dependencies:
@@ -5902,6 +5921,7 @@ snapshots:
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-provider-process@3.972.88':
     dependencies:
@@ -5910,6 +5930,7 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-provider-sso@3.973.32':
     dependencies:
@@ -5920,6 +5941,7 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-provider-web-identity@3.972.94':
     dependencies:
@@ -5929,6 +5951,7 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/credential-providers@3.1189.0':
     dependencies:
@@ -5948,6 +5971,7 @@ snapshots:
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/middleware-sdk-ec2@3.972.76':
     dependencies:
@@ -5957,6 +5981,7 @@ snapshots:
       '@smithy/signature-v4': 5.7.6
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/middleware-sdk-s3@3.972.95':
     dependencies:
@@ -5966,6 +5991,7 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/middleware-sdk-sqs@3.972.52':
     dependencies:
@@ -5973,6 +5999,7 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/nested-clients@3.998.7':
     dependencies:
@@ -5984,6 +6011,7 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/signature-v4-multi-region@3.996.53':
     dependencies:
@@ -5991,6 +6019,7 @@ snapshots:
       '@smithy/signature-v4': 5.7.6
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/token-providers@3.1188.0':
     dependencies:
@@ -6000,18 +6029,22 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/types@3.975.2':
     dependencies:
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@aws-sdk/xml-builder@3.972.45':
     dependencies:
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
-  '@aws/lambda-invoke-store@0.3.0': {}
+  '@aws/lambda-invoke-store@0.3.0':
+    optional: true
 
   '@azure-rest/core-client@2.9.0':
     dependencies:
@@ -6023,14 +6056,17 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/abort-controller@1.1.0':
     dependencies:
       tslib: 2.8.1
+    optional: true
 
   '@azure/abort-controller@2.2.0':
     dependencies:
       tslib: 2.8.1
+    optional: true
 
   '@azure/arm-containerinstance@9.1.0':
     dependencies:
@@ -6043,6 +6079,7 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/core-auth@1.11.0':
     dependencies:
@@ -6051,6 +6088,7 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/core-client@1.11.2':
     dependencies:
@@ -6063,12 +6101,14 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/core-http-compat@2.5.0(@azure/core-client@1.11.2)(@azure/core-rest-pipeline@1.25.1)':
     dependencies:
       '@azure/abort-controller': 2.2.0
       '@azure/core-client': 1.11.2
       '@azure/core-rest-pipeline': 1.25.1
+    optional: true
 
   '@azure/core-lro@2.7.2':
     dependencies:
@@ -6078,12 +6118,15 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/core-paging@1.7.0':
     dependencies:
       tslib: 2.8.1
+    optional: true
 
-  '@azure/core-process@1.0.0': {}
+  '@azure/core-process@1.0.0':
+    optional: true
 
   '@azure/core-rest-pipeline@1.25.1':
     dependencies:
@@ -6096,10 +6139,12 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/core-tracing@1.4.0':
     dependencies:
       tslib: 2.8.1
+    optional: true
 
   '@azure/core-util@1.14.0':
     dependencies:
@@ -6108,11 +6153,13 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/core-xml@1.6.1':
     dependencies:
       fast-xml-parser: 5.12.1
       tslib: 2.8.1
+    optional: true
 
   '@azure/identity@4.14.1':
     dependencies:
@@ -6130,6 +6177,7 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/logger@1.4.0':
     dependencies:
@@ -6137,17 +6185,21 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/msal-browser@5.31.2':
     dependencies:
       '@azure/msal-common': 16.18.0
+    optional: true
 
-  '@azure/msal-common@16.18.0': {}
+  '@azure/msal-common@16.18.0':
+    optional: true
 
   '@azure/msal-node@7.2.4':
     dependencies:
       '@azure/msal-common': 16.18.0
       jsonwebtoken: 9.0.3
+    optional: true
 
   '@azure/storage-blob@12.34.0':
     dependencies:
@@ -6168,6 +6220,7 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@azure/storage-common@12.5.0(@azure/core-client@1.11.2)':
     dependencies:
@@ -6183,6 +6236,7 @@ snapshots:
     transitivePeerDependencies:
       - '@azure/core-client'
       - supports-color
+    optional: true
 
   '@azure/storage-queue@12.32.0':
     dependencies:
@@ -6201,6 +6255,7 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@babel/code-frame@8.1.5':
     dependencies:
@@ -6647,6 +6702,7 @@ snapshots:
       pako: 2.2.0
     transitivePeerDependencies:
       - encoding
+    optional: true
 
   '@e2e-dev/core@0.26.1':
     dependencies:
@@ -6771,7 +6827,8 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@faker-js/faker@10.5.0': {}
+  '@faker-js/faker@10.5.0':
+    optional: true
 
   '@formatjs/fast-memoize@3.1.8': {}
 
@@ -6785,6 +6842,7 @@ snapshots:
     dependencies:
       '@grpc/proto-loader': 0.8.1
       '@js-sdsl/ordered-map': 4.4.2
+    optional: true
 
   '@grpc/proto-loader@0.8.1':
     dependencies:
@@ -6792,12 +6850,15 @@ snapshots:
       long: 5.3.2
       protobufjs: 7.6.6
       yargs: 17.7.3
+    optional: true
 
-  '@hapi/hoek@9.3.0': {}
+  '@hapi/hoek@9.3.0':
+    optional: true
 
   '@hapi/topo@5.1.0':
     dependencies:
       '@hapi/hoek': 9.3.0
+    optional: true
 
   '@hono/node-server@1.19.17(hono@4.13.1)':
     dependencies:
@@ -6826,6 +6887,7 @@ snapshots:
       - debug
       - supports-color
       - undici
+    optional: true
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -7340,15 +7402,18 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@js-sdsl/ordered-map@4.4.2': {}
+  '@js-sdsl/ordered-map@4.4.2':
+    optional: true
 
   '@jsep-plugin/assignment@1.4.0(jsep@1.6.0)':
     dependencies:
       jsep: 1.6.0
+    optional: true
 
   '@jsep-plugin/regex@1.1.0(jsep@1.6.0)':
     dependencies:
       jsep: 1.6.0
+    optional: true
 
   '@keyv/bigmap@1.3.1(keyv@5.6.0)':
     dependencies:
@@ -7467,6 +7532,7 @@ snapshots:
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@modelcontextprotocol/server@2.4.0':
     dependencies:
@@ -7524,7 +7590,8 @@ snapshots:
       '@napi-rs/image-win32-ia32-msvc': 1.16.0
       '@napi-rs/image-win32-x64-msvc': 1.16.0
 
-  '@nodable/entities@3.1.0': {}
+  '@nodable/entities@3.1.0':
+    optional: true
 
   '@oclif/core@4.14.0':
     dependencies:
@@ -7546,10 +7613,12 @@ snapshots:
       wordwrap: 1.0.0
       wrap-ansi: 7.0.0
       wsl-utils: 0.4.0
+    optional: true
 
   '@oclif/plugin-help@6.3.0':
     dependencies:
       '@oclif/core': 4.14.0
+    optional: true
 
   '@oclif/plugin-not-found@3.3.0(@types/node@24.19.4)':
     dependencies:
@@ -7559,27 +7628,33 @@ snapshots:
       fast-levenshtein: 3.0.0
     transitivePeerDependencies:
       - '@types/node'
+    optional: true
 
   '@oozcitak/dom@2.0.2':
     dependencies:
       '@oozcitak/infra': 2.0.2
       '@oozcitak/url': 3.0.0
       '@oozcitak/util': 10.0.0
+    optional: true
 
   '@oozcitak/infra@2.0.2':
     dependencies:
       '@oozcitak/util': 10.0.0
+    optional: true
 
   '@oozcitak/url@3.0.0':
     dependencies:
       '@oozcitak/infra': 2.0.2
       '@oozcitak/util': 10.0.0
+    optional: true
 
-  '@oozcitak/util@10.0.0': {}
+  '@oozcitak/util@10.0.0':
+    optional: true
 
   '@opentelemetry/api-logs@0.221.0':
     dependencies:
       '@opentelemetry/api': 1.9.1
+    optional: true
 
   '@opentelemetry/api-logs@0.222.0':
     dependencies:
@@ -7590,11 +7665,13 @@ snapshots:
   '@opentelemetry/context-async-hooks@2.12.1(@opentelemetry/api@1.9.1)':
     dependencies:
       '@opentelemetry/api': 1.9.1
+    optional: true
 
   '@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7610,6 +7687,7 @@ snapshots:
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/exporter-metrics-otlp-grpc@0.221.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7617,6 +7695,7 @@ snapshots:
       '@opentelemetry/exporter-metrics-otlp-http': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-grpc-exporter-base': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-transformer': 0.221.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/exporter-metrics-otlp-http@0.221.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7626,6 +7705,7 @@ snapshots:
       '@opentelemetry/otlp-transformer': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/resources': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/sdk-metrics': 2.10.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/exporter-metrics-otlp-proto@0.221.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7633,6 +7713,7 @@ snapshots:
       '@opentelemetry/exporter-metrics-otlp-http': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-exporter-base': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-transformer': 0.221.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/exporter-prometheus@0.222.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7649,6 +7730,7 @@ snapshots:
       '@opentelemetry/otlp-grpc-exporter-base': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-transformer': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/sdk-trace': 2.10.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7656,6 +7738,7 @@ snapshots:
       '@opentelemetry/otlp-exporter-base': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-transformer': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/sdk-trace': 2.10.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/exporter-trace-otlp-proto@0.221.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7663,6 +7746,7 @@ snapshots:
       '@opentelemetry/otlp-exporter-base': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-transformer': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/sdk-trace': 2.10.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/exporter-zipkin@2.12.1(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7671,6 +7755,7 @@ snapshots:
       '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.9.1)
       '@opentelemetry/sdk-trace': 2.12.1(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/instrumentation-runtime-node@0.35.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7695,6 +7780,7 @@ snapshots:
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/core': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-transformer': 0.221.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/otlp-grpc-exporter-base@0.221.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7703,6 +7789,7 @@ snapshots:
       '@opentelemetry/core': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-exporter-base': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-transformer': 0.221.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/otlp-transformer@0.221.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7713,12 +7800,14 @@ snapshots:
       '@opentelemetry/sdk-logs': 0.221.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/sdk-metrics': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/sdk-trace': 2.10.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/resources@2.10.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/core': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/resources@2.11.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7737,6 +7826,7 @@ snapshots:
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/core': 2.12.1(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/sdk-logs@0.221.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7745,12 +7835,14 @@ snapshots:
       '@opentelemetry/core': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/resources': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/sdk-metrics@2.10.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/core': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/resources': 2.10.0(@opentelemetry/api@1.9.1)
+    optional: true
 
   '@opentelemetry/sdk-metrics@2.11.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7771,6 +7863,7 @@ snapshots:
       '@opentelemetry/resources': 2.12.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/sdk-trace': 2.12.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/sdk-trace@2.10.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7778,6 +7871,7 @@ snapshots:
       '@opentelemetry/core': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/resources': 2.10.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/sdk-trace@2.12.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7785,6 +7879,7 @@ snapshots:
       '@opentelemetry/core': 2.12.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/resources': 2.12.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/sdk-trace@2.12.1(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -7792,6 +7887,7 @@ snapshots:
       '@opentelemetry/core': 2.12.1(@opentelemetry/api@1.9.1)
       '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.43.0
+    optional: true
 
   '@opentelemetry/semantic-conventions@1.43.0': {}
 
@@ -7922,40 +8018,53 @@ snapshots:
   '@pdf-lib/standard-fonts@1.0.0':
     dependencies:
       pako: 1.0.11
+    optional: true
 
   '@pdf-lib/upng@1.0.1':
     dependencies:
       pako: 1.0.11
+    optional: true
 
   '@playwright/browser-chromium@1.62.1':
     dependencies:
       playwright-core: 1.62.1
+    optional: true
 
   '@playwright/test@1.62.1':
     dependencies:
       playwright: 1.62.1
+    optional: true
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
 
-  '@protobufjs/aspromise@1.1.2': {}
+  '@protobufjs/aspromise@1.1.2':
+    optional: true
 
-  '@protobufjs/base64@1.1.2': {}
+  '@protobufjs/base64@1.1.2':
+    optional: true
 
-  '@protobufjs/codegen@2.0.5': {}
+  '@protobufjs/codegen@2.0.5':
+    optional: true
 
-  '@protobufjs/eventemitter@1.1.1': {}
+  '@protobufjs/eventemitter@1.1.1':
+    optional: true
 
   '@protobufjs/fetch@1.1.1':
     dependencies:
       '@protobufjs/aspromise': 1.1.2
+    optional: true
 
-  '@protobufjs/float@1.0.2': {}
+  '@protobufjs/float@1.0.2':
+    optional: true
 
-  '@protobufjs/path@1.1.2': {}
+  '@protobufjs/path@1.1.2':
+    optional: true
 
-  '@protobufjs/pool@1.1.0': {}
+  '@protobufjs/pool@1.1.0':
+    optional: true
 
-  '@protobufjs/utf8@1.1.2': {}
+  '@protobufjs/utf8@1.1.2':
+    optional: true
 
   '@puppeteer/browsers@3.3.2':
     dependencies:
@@ -8069,14 +8178,18 @@ snapshots:
   '@sideway/address@4.1.5':
     dependencies:
       '@hapi/hoek': 9.3.0
+    optional: true
 
-  '@sideway/formula@3.0.1': {}
+  '@sideway/formula@3.0.1':
+    optional: true
 
-  '@sideway/pinpoint@2.0.0': {}
+  '@sideway/pinpoint@2.0.0':
+    optional: true
 
   '@silvia-odwyer/photon@0.3.3': {}
 
-  '@sindresorhus/is@7.2.0': {}
+  '@sindresorhus/is@7.2.0':
+    optional: true
 
   '@sindresorhus/merge-streams@4.0.0': {}
 
@@ -8084,18 +8197,21 @@ snapshots:
     dependencies:
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@smithy/credential-provider-imds@4.6.0':
     dependencies:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@smithy/fetch-http-handler@5.8.1':
     dependencies:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@smithy/middleware-compression@4.6.2':
     dependencies:
@@ -8103,24 +8219,29 @@ snapshots:
       '@smithy/types': 4.21.0
       fflate: 0.8.3
       tslib: 2.8.1
+    optional: true
 
   '@smithy/node-http-handler@4.14.2':
     dependencies:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@smithy/signature-v4@5.7.6':
     dependencies:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
+    optional: true
 
   '@smithy/types@4.21.0':
     dependencies:
       tslib: 2.8.1
+    optional: true
 
-  '@socket.io/component-emitter@3.1.2': {}
+  '@socket.io/component-emitter@3.1.2':
+    optional: true
 
   '@standard-schema/spec@1.1.0': {}
 
@@ -8238,6 +8359,7 @@ snapshots:
   '@types/buffer-from@1.1.3':
     dependencies:
       '@types/node': 24.19.4
+    optional: true
 
   '@types/chai@5.2.3':
     dependencies:
@@ -8273,7 +8395,8 @@ snapshots:
 
   '@types/gensync@1.0.5': {}
 
-  '@types/http-cache-semantics@4.2.0': {}
+  '@types/http-cache-semantics@4.2.0':
+    optional: true
 
   '@types/http-errors@2.0.5': {}
 
@@ -8296,8 +8419,10 @@ snapshots:
   '@types/node@25.9.13':
     dependencies:
       undici-types: 7.24.6
+    optional: true
 
-  '@types/pako@1.0.7': {}
+  '@types/pako@1.0.7':
+    optional: true
 
   '@types/picomatch@4.0.3': {}
 
@@ -8422,6 +8547,7 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   '@ui-tars/action-parser@1.2.3':
     dependencies:
@@ -8451,6 +8577,7 @@ snapshots:
   '@upstash/redis@1.41.1':
     dependencies:
       uncrypto: 0.1.3
+    optional: true
 
   '@vitest/coverage-istanbul@5.1.2(vitest@5.1.2)':
     dependencies:
@@ -8461,7 +8588,7 @@ snapshots:
       magicast: 0.5.5
       obug: 3.0.0
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(patch_hash=f894c4961774592913de437c5faff25bae0f7764f81741a6d99dadc4900cd6ab)(@opentelemetry/api@1.9.1)(@types/node@24.19.4)(@vitest/coverage-istanbul@5.1.2)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(patch_hash=f894c4961774592913de437c5faff25bae0f7764f81741a6d99dadc4900cd6ab)(@opentelemetry/api@1.9.1)(@types/node@25.9.13)(@vitest/coverage-istanbul@5.1.2)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@25.9.13)(esbuild@0.28.0)(tsx@4.23.15)(yaml@2.9.1))
 
   '@vitest/coverage-v8@5.1.2(vitest@5.1.2)':
     dependencies:
@@ -8473,7 +8600,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(patch_hash=f894c4961774592913de437c5faff25bae0f7764f81741a6d99dadc4900cd6ab)(@opentelemetry/api@1.9.1)(@types/node@24.19.4)(@vitest/coverage-istanbul@5.1.2)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(patch_hash=f894c4961774592913de437c5faff25bae0f7764f81741a6d99dadc4900cd6ab)(@opentelemetry/api@1.9.1)(@types/node@25.9.13)(@vitest/coverage-istanbul@5.1.2)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@25.9.13)(esbuild@0.28.0)(tsx@4.23.15)(yaml@2.9.1))
 
   '@vitest/expect@5.1.2':
     dependencies:
@@ -8551,14 +8678,18 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
-  agent-base@7.1.4: {}
+  agent-base@7.1.4:
+    optional: true
 
-  agent-base@9.0.0: {}
+  agent-base@9.0.0:
+    optional: true
 
   agentkeepalive@4.6.0:
     dependencies:
       humanize-ms: 1.2.1
+    optional: true
 
   ajv-formats@3.0.1:
     dependencies:
@@ -8585,6 +8716,7 @@ snapshots:
   ansi-escapes@4.3.2:
     dependencies:
       type-fest: 0.21.3
+    optional: true
 
   ansi-regex@5.0.1: {}
 
@@ -8593,6 +8725,7 @@ snapshots:
   ansi-styles@3.2.1:
     dependencies:
       color-convert: 1.9.3
+    optional: true
 
   ansi-styles@4.3.0:
     dependencies:
@@ -8600,14 +8733,17 @@ snapshots:
 
   ansi-styles@6.2.3: {}
 
-  ansis@3.17.0: {}
+  ansis@3.17.0:
+    optional: true
 
   anymatch@3.1.3:
     dependencies:
       normalize-path: 3.0.0
       picomatch: 2.3.2
+    optional: true
 
-  anynum@1.0.1: {}
+  anynum@1.0.1:
+    optional: true
 
   apache-arrow@21.2.0:
     dependencies:
@@ -8615,10 +8751,12 @@ snapshots:
       flatbuffers: 25.9.23
       json-with-bigint: 3.5.13
       tslib: 2.8.1
+    optional: true
 
   argparse@1.0.10:
     dependencies:
       sprintf-js: 1.0.3
+    optional: true
 
   argparse@2.0.1: {}
 
@@ -8628,6 +8766,7 @@ snapshots:
       nanotimer: 0.3.14
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   artillery@2.0.34(@types/node@24.19.4):
     dependencies:
@@ -8730,6 +8869,7 @@ snapshots:
       - encoding
       - supports-color
       - utf-8-validate
+    optional: true
 
   assertion-error@2.0.1: {}
 
@@ -8742,6 +8882,7 @@ snapshots:
   async@2.6.4:
     dependencies:
       lodash: 4.18.1
+    optional: true
 
   async@3.2.6: {}
 
@@ -8778,7 +8919,8 @@ snapshots:
       semver: 7.8.6
       timestring: 6.0.0
 
-  aws4fetch@1.0.20: {}
+  aws4fetch@1.0.20:
+    optional: true
 
   axe-core@4.14.1: {}
 
@@ -8789,6 +8931,7 @@ snapshots:
       tough-cookie: 6.0.2
     transitivePeerDependencies:
       - undici
+    optional: true
 
   axios@1.19.0:
     dependencies:
@@ -8799,8 +8942,10 @@ snapshots:
     transitivePeerDependencies:
       - debug
       - supports-color
+    optional: true
 
-  balanced-match@1.0.2: {}
+  balanced-match@1.0.2:
+    optional: true
 
   balanced-match@4.0.4: {}
 
@@ -8812,16 +8957,19 @@ snapshots:
     dependencies:
       safe-buffer: 5.1.2
 
-  bignumber.js@9.3.1: {}
+  bignumber.js@9.3.1:
+    optional: true
 
-  binary-extensions@2.3.0: {}
+  binary-extensions@2.3.0:
+    optional: true
 
   bindings@1.5.0:
     dependencies:
       file-uri-to-path: 1.0.0
     optional: true
 
-  bintrees@1.0.2: {}
+  bintrees@1.0.2:
+    optional: true
 
   body-parser@2.3.0:
     dependencies:
@@ -8837,14 +8985,17 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  boolbase@1.0.0: {}
+  boolbase@1.0.0:
+    optional: true
 
-  bowser@2.15.1: {}
+  bowser@2.15.1:
+    optional: true
 
   brace-expansion@1.1.22:
     dependencies:
       balanced-match: 1.0.2
       concat-map: 0.0.1
+    optional: true
 
   brace-expansion@5.0.8:
     dependencies:
@@ -8857,6 +9008,7 @@ snapshots:
   braces@3.0.3:
     dependencies:
       fill-range: 7.1.1
+    optional: true
 
   browserslist@4.28.2:
     dependencies:
@@ -8866,9 +9018,11 @@ snapshots:
       node-releases: 2.0.48
       update-browserslist-db: 1.2.3(browserslist@4.28.2)
 
-  buffer-equal-constant-time@1.0.1: {}
+  buffer-equal-constant-time@1.0.1:
+    optional: true
 
-  buffer-from@1.1.2: {}
+  buffer-from@1.1.2:
+    optional: true
 
   buffer@6.0.3:
     dependencies:
@@ -8878,8 +9032,10 @@ snapshots:
   bundle-name@4.1.1:
     dependencies:
       run-applescript: 7.1.0
+    optional: true
 
-  byte-counter@0.1.0: {}
+  byte-counter@0.1.0:
+    optional: true
 
   bytes@3.1.2: {}
 
@@ -8899,7 +9055,8 @@ snapshots:
 
   cac@7.1.1: {}
 
-  cacheable-lookup@7.0.0: {}
+  cacheable-lookup@7.0.0:
+    optional: true
 
   cacheable-request@13.0.19:
     dependencies:
@@ -8910,6 +9067,7 @@ snapshots:
       mimic-response: 4.0.0
       normalize-url: 8.1.1
       responselike: 4.0.2
+    optional: true
 
   cacheable@2.5.0:
     dependencies:
@@ -8938,11 +9096,13 @@ snapshots:
       ansi-styles: 3.2.1
       escape-string-regexp: 1.0.5
       supports-color: 5.5.0
+    optional: true
 
   chalk@3.0.0:
     dependencies:
       ansi-styles: 4.3.0
       supports-color: 7.2.0
+    optional: true
 
   chalk@4.1.2:
     dependencies:
@@ -8965,6 +9125,7 @@ snapshots:
       domelementtype: 2.3.0
       domhandler: 5.0.3
       domutils: 3.2.2
+    optional: true
 
   cheerio@1.2.0:
     dependencies:
@@ -8979,6 +9140,7 @@ snapshots:
       parse5-parser-stream: 7.1.2
       undici: 7.30.1
       whatwg-mimetype: 4.0.0
+    optional: true
 
   chokidar@3.6.0:
     dependencies:
@@ -8991,6 +9153,7 @@ snapshots:
       readdirp: 3.6.0
     optionalDependencies:
       fsevents: 2.3.3
+    optional: true
 
   chrome-launcher@1.2.3:
     dependencies:
@@ -9007,25 +9170,31 @@ snapshots:
       mitt: 3.0.1
       zod: 4.6.7
 
-  ci-info@4.5.0: {}
+  ci-info@4.5.0:
+    optional: true
 
   cjs-module-lexer@2.3.0: {}
 
   clean-stack@3.0.1:
     dependencies:
       escape-string-regexp: 4.0.0
+    optional: true
 
   cli-cursor@3.1.0:
     dependencies:
       restore-cursor: 3.1.0
+    optional: true
 
   cli-cursor@5.0.0:
     dependencies:
       restore-cursor: 5.1.0
+    optional: true
 
-  cli-spinners@2.9.2: {}
+  cli-spinners@2.9.2:
+    optional: true
 
-  cli-spinners@3.4.0: {}
+  cli-spinners@3.4.0:
+    optional: true
 
   cli-table3@0.6.5:
     dependencies:
@@ -9047,17 +9216,20 @@ snapshots:
       strip-ansi: 7.2.0
       wrap-ansi: 9.0.2
 
-  clone@1.0.4: {}
+  clone@1.0.4:
+    optional: true
 
   color-convert@1.9.3:
     dependencies:
       color-name: 1.1.3
+    optional: true
 
   color-convert@2.0.1:
     dependencies:
       color-name: 1.1.4
 
-  color-name@1.1.3: {}
+  color-name@1.1.3:
+    optional: true
 
   color-name@1.1.4: {}
 
@@ -9073,7 +9245,8 @@ snapshots:
 
   commander@15.1.0: {}
 
-  concat-map@0.0.1: {}
+  concat-map@0.0.1:
+    optional: true
 
   configstore@8.0.0:
     dependencies:
@@ -9095,8 +9268,10 @@ snapshots:
     dependencies:
       cookie: 0.7.2
       cookie-signature: 1.0.6
+    optional: true
 
-  cookie-signature@1.0.6: {}
+  cookie-signature@1.0.6:
+    optional: true
 
   cookie-signature@1.2.2: {}
 
@@ -9106,6 +9281,7 @@ snapshots:
     dependencies:
       object-assign: 4.1.1
       vary: 1.1.2
+    optional: true
 
   corser@2.0.1: {}
 
@@ -9116,6 +9292,7 @@ snapshots:
       node-fetch: 2.7.0
     transitivePeerDependencies:
       - encoding
+    optional: true
 
   cross-spawn@7.0.6:
     dependencies:
@@ -9126,6 +9303,7 @@ snapshots:
   crypto-random-string@4.0.0:
     dependencies:
       type-fest: 1.4.0
+    optional: true
 
   csp_evaluator@1.1.8: {}
 
@@ -9136,10 +9314,13 @@ snapshots:
       domhandler: 5.0.3
       domutils: 3.2.2
       nth-check: 2.1.1
+    optional: true
 
-  css-what@6.2.2: {}
+  css-what@6.2.2:
+    optional: true
 
-  csv-parse@4.16.3: {}
+  csv-parse@4.16.3:
+    optional: true
 
   datadog-metrics@0.12.1:
     dependencies:
@@ -9148,6 +9329,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
       - supports-color
+    optional: true
 
   dayjs@1.11.23: {}
 
@@ -9168,31 +9350,39 @@ snapshots:
   decompress-response@10.0.0:
     dependencies:
       mimic-response: 4.0.0
+    optional: true
 
   decompress-response@6.0.0:
     dependencies:
       mimic-response: 3.1.0
+    optional: true
 
-  deep-extend@0.6.0: {}
+  deep-extend@0.6.0:
+    optional: true
 
   deep-for-each@3.0.0:
     dependencies:
       lodash.isplainobject: 4.0.6
+    optional: true
 
   deep-is@0.1.4: {}
 
-  default-browser-id@5.0.1: {}
+  default-browser-id@5.0.1:
+    optional: true
 
   default-browser@5.5.1:
     dependencies:
       bundle-name: 4.1.1
       default-browser-id: 5.0.1
+    optional: true
 
   defaults@1.0.4:
     dependencies:
       clone: 1.0.4
+    optional: true
 
-  define-lazy-prop@3.0.0: {}
+  define-lazy-prop@3.0.0:
+    optional: true
 
   delayed-stream@1.0.0: {}
 
@@ -9219,6 +9409,7 @@ snapshots:
       - '@cfworker/json-schema'
       - supports-color
       - zod
+    optional: true
 
   detect-libc@2.1.2: {}
 
@@ -9239,24 +9430,29 @@ snapshots:
       lodash: 4.18.1
       minimist: 1.2.8
       rc: 1.2.8
+    optional: true
 
   dom-serializer@2.0.0:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
       entities: 4.5.0
+    optional: true
 
-  domelementtype@2.3.0: {}
+  domelementtype@2.3.0:
+    optional: true
 
   domhandler@5.0.3:
     dependencies:
       domelementtype: 2.3.0
+    optional: true
 
   domutils@3.2.2:
     dependencies:
       dom-serializer: 2.0.0
       domelementtype: 2.3.0
       domhandler: 5.0.3
+    optional: true
 
   dot-prop@10.2.0:
     dependencies:
@@ -9267,6 +9463,7 @@ snapshots:
   driftless@2.0.3:
     dependencies:
       present: 0.0.3
+    optional: true
 
   dunder-proto@1.0.1:
     dependencies:
@@ -9305,10 +9502,12 @@ snapshots:
   ecdsa-sig-formatter@1.0.11:
     dependencies:
       safe-buffer: 5.1.2
+    optional: true
 
   ee-first@1.1.1: {}
 
-  ejs@6.0.1: {}
+  ejs@6.0.1:
+    optional: true
 
   electron-to-chromium@1.5.376: {}
 
@@ -9324,6 +9523,7 @@ snapshots:
     dependencies:
       iconv-lite: 0.6.3
       whatwg-encoding: 3.1.1
+    optional: true
 
   engine.io-client@6.6.9:
     dependencies:
@@ -9336,21 +9536,27 @@ snapshots:
       - bufferutil
       - supports-color
       - utf-8-validate
+    optional: true
 
-  engine.io-parser@5.2.3: {}
+  engine.io-parser@5.2.3:
+    optional: true
 
   enquirer@2.4.1:
     dependencies:
       ansi-colors: 4.1.3
       strip-ansi: 6.0.1
 
-  ensure-posix-path@1.1.1: {}
+  ensure-posix-path@1.1.1:
+    optional: true
 
-  entities@4.5.0: {}
+  entities@4.5.0:
+    optional: true
 
-  entities@6.0.1: {}
+  entities@6.0.1:
+    optional: true
 
-  entities@7.0.1: {}
+  entities@7.0.1:
+    optional: true
 
   es-define-property@1.0.1: {}
 
@@ -9371,7 +9577,8 @@ snapshots:
       has-tostringtag: 1.0.2
       hasown: 2.0.4
 
-  esbuild-wasm@0.28.2: {}
+  esbuild-wasm@0.28.2:
+    optional: true
 
   esbuild@0.28.0:
     optionalDependencies:
@@ -9406,7 +9613,8 @@ snapshots:
 
   escape-html@1.0.3: {}
 
-  escape-string-regexp@1.0.5: {}
+  escape-string-regexp@1.0.5:
+    optional: true
 
   escape-string-regexp@4.0.0: {}
 
@@ -9419,7 +9627,8 @@ snapshots:
 
   eslint-visitor-keys@3.4.3: {}
 
-  eslint-visitor-keys@4.2.1: {}
+  eslint-visitor-keys@4.2.1:
+    optional: true
 
   eslint-visitor-keys@5.0.1: {}
 
@@ -9463,6 +9672,7 @@ snapshots:
       acorn: 8.18.0
       acorn-jsx: 5.3.2(acorn@8.18.0)
       eslint-visitor-keys: 4.2.1
+    optional: true
 
   espree@11.2.0:
     dependencies:
@@ -9470,7 +9680,8 @@ snapshots:
       acorn-jsx: 5.3.2(acorn@8.18.0)
       eslint-visitor-keys: 5.0.1
 
-  esprima@4.0.1: {}
+  esprima@4.0.1:
+    optional: true
 
   esquery@1.7.0:
     dependencies:
@@ -9492,15 +9703,19 @@ snapshots:
 
   eventemitter3@4.0.7: {}
 
-  eventemitter3@5.0.4: {}
+  eventemitter3@5.0.4:
+    optional: true
 
-  events@3.3.0: {}
+  events@3.3.0:
+    optional: true
 
-  eventsource-parser@3.1.1: {}
+  eventsource-parser@3.1.1:
+    optional: true
 
   eventsource@3.0.7:
     dependencies:
       eventsource-parser: 3.1.1
+    optional: true
 
   execa@9.3.0:
     dependencies:
@@ -9541,6 +9756,7 @@ snapshots:
       ip-address: 10.7.6
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   express@5.2.1:
     dependencies:
@@ -9577,7 +9793,8 @@ snapshots:
 
   exsolve@1.2.0: {}
 
-  extend@3.0.2: {}
+  extend@3.0.2:
+    optional: true
 
   fast-deep-equal@3.1.3: {}
 
@@ -9588,6 +9805,7 @@ snapshots:
   fast-levenshtein@3.0.0:
     dependencies:
       fastest-levenshtein: 1.0.16
+    optional: true
 
   fast-string-truncated-width@3.0.3: {}
 
@@ -9605,6 +9823,7 @@ snapshots:
     dependencies:
       path-expression-matcher: 1.6.2
       xml-naming: 0.3.1
+    optional: true
 
   fast-xml-parser@5.12.1:
     dependencies:
@@ -9614,8 +9833,10 @@ snapshots:
       path-expression-matcher: 1.6.2
       strnum: 2.5.1
       xml-naming: 0.3.1
+    optional: true
 
-  fastest-levenshtein@1.0.16: {}
+  fastest-levenshtein@1.0.16:
+    optional: true
 
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
@@ -9626,7 +9847,8 @@ snapshots:
       socks: 2.8.11
       undici: 7.30.1
 
-  fflate@0.8.3: {}
+  fflate@0.8.3:
+    optional: true
 
   figures@6.1.0:
     dependencies:
@@ -9642,8 +9864,10 @@ snapshots:
   fill-range@7.1.1:
     dependencies:
       to-regex-range: 5.0.1
+    optional: true
 
-  filtrex@2.2.3: {}
+  filtrex@2.2.3:
+    optional: true
 
   finalhandler@2.1.1:
     dependencies:
@@ -9667,7 +9891,8 @@ snapshots:
       flatted: 3.4.4
       hookified: 1.15.1
 
-  flatbuffers@25.9.23: {}
+  flatbuffers@25.9.23:
+    optional: true
 
   flatted@3.4.4: {}
 
@@ -9680,7 +9905,8 @@ snapshots:
       cross-spawn: 7.0.6
       signal-exit: 4.1.0
 
-  form-data-encoder@4.1.0: {}
+  form-data-encoder@4.1.0:
+    optional: true
 
   form-data@4.0.7:
     dependencies:
@@ -9699,6 +9925,7 @@ snapshots:
       graceful-fs: 4.2.12
       jsonfile: 6.2.1
       universalify: 2.0.1
+    optional: true
 
   fsevents@2.3.2:
     optional: true
@@ -9729,7 +9956,8 @@ snapshots:
       hasown: 2.0.4
       math-intrinsics: 1.1.0
 
-  get-package-type@0.1.0: {}
+  get-package-type@0.1.0:
+    optional: true
 
   get-proto@1.0.1:
     dependencies:
@@ -9748,6 +9976,7 @@ snapshots:
   glob-parent@5.1.2:
     dependencies:
       is-glob: 4.0.3
+    optional: true
 
   glob-parent@6.0.2:
     dependencies:
@@ -9777,14 +10006,17 @@ snapshots:
       p-cancelable: 4.0.1
       responselike: 4.0.2
       type-fest: 4.41.0
+    optional: true
 
   graceful-fs@4.2.12: {}
 
-  graphql@16.13.2: {}
+  graphql@16.13.2:
+    optional: true
 
   has-async-hooks@1.0.0: {}
 
-  has-flag@3.0.0: {}
+  has-flag@3.0.0:
+    optional: true
 
   has-flag@4.0.0: {}
 
@@ -9821,8 +10053,10 @@ snapshots:
   hot-shots@10.2.1:
     optionalDependencies:
       unix-dgram: 2.0.7
+    optional: true
 
-  hpagent@0.1.2: {}
+  hpagent@0.1.2:
+    optional: true
 
   html-encoding-sniffer@3.0.0:
     dependencies:
@@ -9836,8 +10070,10 @@ snapshots:
       domhandler: 5.0.3
       domutils: 3.2.2
       entities: 7.0.1
+    optional: true
 
-  http-cache-semantics@4.3.0: {}
+  http-cache-semantics@4.3.0:
+    optional: true
 
   http-cookie-agent@7.0.4(tough-cookie@6.0.2)(undici@7.30.1):
     dependencies:
@@ -9845,6 +10081,7 @@ snapshots:
       tough-cookie: 6.0.2
     optionalDependencies:
       undici: 7.30.1
+    optional: true
 
   http-errors@2.0.1:
     dependencies:
@@ -9864,6 +10101,7 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   http-proxy@1.18.1:
     dependencies:
@@ -9896,6 +10134,7 @@ snapshots:
     dependencies:
       quick-lru: 5.1.1
       resolve-alpn: 1.2.1
+    optional: true
 
   https-proxy-agent@5.0.0:
     dependencies:
@@ -9903,6 +10142,7 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   https-proxy-agent@5.0.1:
     dependencies:
@@ -9910,6 +10150,7 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   https-proxy-agent@7.0.6:
     dependencies:
@@ -9917,6 +10158,7 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   human-id@4.2.2: {}
 
@@ -9927,6 +10169,7 @@ snapshots:
   humanize-ms@1.2.1:
     dependencies:
       ms: 2.1.3
+    optional: true
 
   husky@9.1.7: {}
 
@@ -9960,11 +10203,13 @@ snapshots:
 
   imurmurhash@0.1.4: {}
 
-  indent-string@4.0.0: {}
+  indent-string@4.0.0:
+    optional: true
 
   inherits@2.0.4: {}
 
-  ini@1.3.8: {}
+  ini@1.3.8:
+    optional: true
 
   intl-messageformat@12.2.1:
     dependencies:
@@ -9978,10 +10223,12 @@ snapshots:
   is-binary-path@2.1.0:
     dependencies:
       binary-extensions: 2.3.0
+    optional: true
 
   is-docker@2.2.1: {}
 
-  is-docker@3.0.0: {}
+  is-docker@3.0.0:
+    optional: true
 
   is-extglob@2.1.1: {}
 
@@ -9991,17 +10238,22 @@ snapshots:
     dependencies:
       is-extglob: 2.1.1
 
-  is-in-ssh@1.0.0: {}
+  is-in-ssh@1.0.0:
+    optional: true
 
   is-inside-container@1.0.0:
     dependencies:
       is-docker: 3.0.0
+    optional: true
 
-  is-interactive@1.0.0: {}
+  is-interactive@1.0.0:
+    optional: true
 
-  is-interactive@2.0.0: {}
+  is-interactive@2.0.0:
+    optional: true
 
-  is-number@7.0.0: {}
+  is-number@7.0.0:
+    optional: true
 
   is-plain-obj@4.1.0: {}
 
@@ -10009,13 +10261,15 @@ snapshots:
 
   is-safe-filename@0.1.1: {}
 
-  is-stream@3.0.0: {}
+  is-stream@3.0.0:
+    optional: true
 
   is-stream@4.0.1: {}
 
   is-unicode-supported@2.1.0: {}
 
-  is-unsafe@2.0.3: {}
+  is-unsafe@2.0.3:
+    optional: true
 
   is-wsl@2.2.0:
     dependencies:
@@ -10024,12 +10278,14 @@ snapshots:
   is-wsl@3.1.1:
     dependencies:
       is-inside-container: 1.0.0
+    optional: true
 
   isexe@2.0.0: {}
 
   isolated-vm@6.1.2:
     dependencies:
       node-gyp-build: 4.8.4
+    optional: true
 
   istanbul-lib-coverage@3.2.2: {}
 
@@ -10046,7 +10302,8 @@ snapshots:
 
   jju@1.4.0: {}
 
-  jmespath@0.16.0: {}
+  jmespath@0.16.0:
+    optional: true
 
   joi@17.13.9:
     dependencies:
@@ -10055,6 +10312,7 @@ snapshots:
       '@sideway/address': 4.1.5
       '@sideway/formula': 3.0.1
       '@sideway/pinpoint': 2.0.0
+    optional: true
 
   jose@5.9.6: {}
 
@@ -10066,7 +10324,8 @@ snapshots:
 
   js-md4@0.3.2: {}
 
-  js-md5@0.8.3: {}
+  js-md5@0.8.3:
+    optional: true
 
   js-sha256@0.11.0: {}
 
@@ -10076,18 +10335,21 @@ snapshots:
     dependencies:
       argparse: 1.0.10
       esprima: 4.0.1
+    optional: true
 
   js-yaml@4.3.2:
     dependencies:
       argparse: 2.0.1
 
-  jsep@1.6.0: {}
+  jsep@1.6.0:
+    optional: true
 
   jsesc@3.1.0: {}
 
   json-bigint@1.0.0:
     dependencies:
       bignumber.js: 9.3.1
+    optional: true
 
   json-rpc-2.0@1.8.1: {}
 
@@ -10095,13 +10357,15 @@ snapshots:
 
   json-schema-traverse@1.0.0: {}
 
-  json-schema-typed@8.0.2: {}
+  json-schema-typed@8.0.2:
+    optional: true
 
   json-schema@0.4.0: {}
 
   json-stable-stringify-without-jsonify@1.0.1: {}
 
-  json-with-bigint@3.5.13: {}
+  json-with-bigint@3.5.13:
+    optional: true
 
   json5@2.2.3: {}
 
@@ -10112,12 +10376,14 @@ snapshots:
       universalify: 2.0.1
     optionalDependencies:
       graceful-fs: 4.2.12
+    optional: true
 
   jsonpath-plus@10.4.0:
     dependencies:
       '@jsep-plugin/assignment': 1.4.0(jsep@1.6.0)
       '@jsep-plugin/regex': 1.1.0(jsep@1.6.0)
       jsep: 1.6.0
+    optional: true
 
   jsonrepair@3.15.0: {}
 
@@ -10133,17 +10399,20 @@ snapshots:
       lodash.once: 4.1.1
       ms: 2.1.3
       semver: 7.8.6
+    optional: true
 
   jwa@2.0.1:
     dependencies:
       buffer-equal-constant-time: 1.0.1
       ecdsa-sig-formatter: 1.0.11
       safe-buffer: 5.1.2
+    optional: true
 
   jws@4.0.1:
     dependencies:
       jwa: 2.0.1
       safe-buffer: 5.1.2
+    optional: true
 
   keyv@5.6.0:
     dependencies:
@@ -10245,7 +10514,8 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
-  lilconfig@3.1.5: {}
+  lilconfig@3.1.5:
+    optional: true
 
   lint-staged@17.6.3:
     dependencies:
@@ -10259,9 +10529,11 @@ snapshots:
     dependencies:
       p-locate: 5.0.0
 
-  lodash-es@4.18.1: {}
+  lodash-es@4.18.1:
+    optional: true
 
-  lodash.camelcase@4.3.0: {}
+  lodash.camelcase@4.3.0:
+    optional: true
 
   lodash.chunk@4.2.0: {}
 
@@ -10271,42 +10543,55 @@ snapshots:
 
   lodash.groupby@4.6.0: {}
 
-  lodash.includes@4.3.0: {}
+  lodash.includes@4.3.0:
+    optional: true
 
-  lodash.isboolean@3.0.3: {}
+  lodash.isboolean@3.0.3:
+    optional: true
 
-  lodash.isinteger@4.0.4: {}
+  lodash.isinteger@4.0.4:
+    optional: true
 
   lodash.isnumber@3.0.3: {}
 
-  lodash.isplainobject@4.0.6: {}
+  lodash.isplainobject@4.0.6:
+    optional: true
 
-  lodash.isstring@4.0.1: {}
+  lodash.isstring@4.0.1:
+    optional: true
 
   lodash.merge@4.6.2: {}
 
-  lodash.once@4.1.1: {}
+  lodash.once@4.1.1:
+    optional: true
 
-  lodash@4.18.1: {}
+  lodash@4.18.1:
+    optional: true
 
   log-symbols@3.0.0:
     dependencies:
       chalk: 2.4.2
+    optional: true
 
   log-symbols@7.0.1:
     dependencies:
       is-unicode-supported: 2.1.0
       yoctocolors: 2.1.2
+    optional: true
 
-  loglevel@1.9.2: {}
+  loglevel@1.9.2:
+    optional: true
 
-  long@5.3.2: {}
+  long@5.3.2:
+    optional: true
 
   longest-streak@3.1.0: {}
 
-  lossless-json@4.3.4: {}
+  lossless-json@4.3.4:
+    optional: true
 
-  lowercase-keys@3.0.0: {}
+  lowercase-keys@3.0.0:
+    optional: true
 
   lru-cache@11.5.4: {}
 
@@ -10331,6 +10616,7 @@ snapshots:
   matcher-collection@1.1.2:
     dependencies:
       minimatch: 3.1.5
+    optional: true
 
   math-intrinsics@1.1.0: {}
 
@@ -10531,13 +10817,17 @@ snapshots:
 
   mime@1.6.0: {}
 
-  mimic-fn@2.1.0: {}
+  mimic-fn@2.1.0:
+    optional: true
 
-  mimic-function@5.0.1: {}
+  mimic-function@5.0.1:
+    optional: true
 
-  mimic-response@3.1.0: {}
+  mimic-response@3.1.0:
+    optional: true
 
-  mimic-response@4.0.0: {}
+  mimic-response@4.0.0:
+    optional: true
 
   minimalistic-assert@1.0.1: {}
 
@@ -10553,6 +10843,7 @@ snapshots:
   minimatch@3.1.5:
     dependencies:
       brace-expansion: 1.1.22
+    optional: true
 
   minimist@1.2.8: {}
 
@@ -10565,12 +10856,14 @@ snapshots:
       https-proxy-agent: 5.0.0
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   modern-tar@0.8.7: {}
 
   module-details-from-path@1.0.4: {}
 
-  moment@2.31.0: {}
+  moment@2.31.0:
+    optional: true
 
   ms@2.1.3: {}
 
@@ -10586,7 +10879,8 @@ snapshots:
 
   mutation-testing-report-schema@3.8.4: {}
 
-  mute-stream@0.0.8: {}
+  mute-stream@0.0.8:
+    optional: true
 
   mute-stream@2.0.0: {}
 
@@ -10597,7 +10891,8 @@ snapshots:
 
   nanoid@3.3.20: {}
 
-  nanotimer@0.3.14: {}
+  nanotimer@0.3.14:
+    optional: true
 
   napi-windows-process-start-time@0.1.0:
     optional: true
@@ -10609,14 +10904,18 @@ snapshots:
   node-fetch@2.7.0:
     dependencies:
       whatwg-url: 5.0.0
+    optional: true
 
-  node-gyp-build@4.8.4: {}
+  node-gyp-build@4.8.4:
+    optional: true
 
   node-releases@2.0.48: {}
 
-  normalize-path@3.0.0: {}
+  normalize-path@3.0.0:
+    optional: true
 
-  normalize-url@8.1.1: {}
+  normalize-url@8.1.1:
+    optional: true
 
   npm-run-path@5.3.0:
     dependencies:
@@ -10630,8 +10929,10 @@ snapshots:
   nth-check@2.1.1:
     dependencies:
       boolbase: 1.0.0
+    optional: true
 
-  object-assign@4.1.1: {}
+  object-assign@4.1.1:
+    optional: true
 
   object-inspect@1.13.4: {}
 
@@ -10650,10 +10951,12 @@ snapshots:
   onetime@5.1.2:
     dependencies:
       mimic-fn: 2.1.0
+    optional: true
 
   onetime@7.0.0:
     dependencies:
       mimic-function: 5.0.1
+    optional: true
 
   open@11.0.4:
     dependencies:
@@ -10663,6 +10966,7 @@ snapshots:
       is-inside-container: 1.0.0
       powershell-utils: 0.2.1
       wsl-utils: 1.0.1
+    optional: true
 
   openai@6.3.0(ws@8.23.2)(zod@3.25.76):
     optionalDependencies:
@@ -10671,7 +10975,8 @@ snapshots:
 
   opener@1.5.2: {}
 
-  opentracing@0.14.7: {}
+  opentracing@0.14.7:
+    optional: true
 
   optionator@0.9.4:
     dependencies:
@@ -10692,6 +10997,7 @@ snapshots:
       mute-stream: 0.0.8
       strip-ansi: 6.0.1
       wcwidth: 1.0.1
+    optional: true
 
   ora@9.4.1:
     dependencies:
@@ -10703,6 +11009,7 @@ snapshots:
       log-symbols: 7.0.1
       stdin-discarder: 0.3.2
       string-width: 8.3.0
+    optional: true
 
   oxc-parser@0.161.0:
     dependencies:
@@ -10750,7 +11057,8 @@ snapshots:
       '@oxc-transform/binding-win32-ia32-msvc': 0.161.0
       '@oxc-transform/binding-win32-x64-msvc': 0.161.0
 
-  p-cancelable@4.0.1: {}
+  p-cancelable@4.0.1:
+    optional: true
 
   p-limit@3.1.0:
     dependencies:
@@ -10768,9 +11076,11 @@ snapshots:
 
   pako@1.0.11: {}
 
-  pako@2.2.0: {}
+  pako@2.2.0:
+    optional: true
 
-  papaparse@5.6.0: {}
+  papaparse@5.6.0:
+    optional: true
 
   parse-ms@4.0.0: {}
 
@@ -10778,20 +11088,24 @@ snapshots:
     dependencies:
       domhandler: 5.0.3
       parse5: 7.3.0
+    optional: true
 
   parse5-parser-stream@7.1.2:
     dependencies:
       parse5: 7.3.0
+    optional: true
 
   parse5@7.3.0:
     dependencies:
       entities: 6.0.1
+    optional: true
 
   parseurl@1.3.3: {}
 
   path-exists@4.0.0: {}
 
-  path-expression-matcher@1.6.2: {}
+  path-expression-matcher@1.6.2:
+    optional: true
 
   path-key@3.1.1: {}
 
@@ -10810,24 +11124,29 @@ snapshots:
       '@pdf-lib/upng': 1.0.1
       pako: 1.0.11
       tslib: 1.14.1
+    optional: true
 
   picocolors@1.1.1: {}
 
-  picomatch@2.3.2: {}
+  picomatch@2.3.2:
+    optional: true
 
   picomatch@4.0.7: {}
 
   pixelmatch@7.2.0:
     dependencies:
       pngjs: 7.0.0
+    optional: true
 
   pixelmatch@8.0.0:
     dependencies:
       pngjs: 7.0.0
 
-  pkce-challenge@5.0.2: {}
+  pkce-challenge@5.0.2:
+    optional: true
 
-  playwright-core@1.62.1: {}
+  playwright-core@1.62.1:
+    optional: true
 
   playwright-core@1.65.2: {}
 
@@ -10836,6 +11155,7 @@ snapshots:
       playwright-core: 1.62.1
     optionalDependencies:
       fsevents: 2.3.2
+    optional: true
 
   playwright@1.65.2:
     dependencies:
@@ -10864,13 +11184,16 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  powershell-utils@0.1.0: {}
+  powershell-utils@0.1.0:
+    optional: true
 
-  powershell-utils@0.2.1: {}
+  powershell-utils@0.2.1:
+    optional: true
 
   prelude-ls@1.2.1: {}
 
-  present@0.0.3: {}
+  present@0.0.3:
+    optional: true
 
   prettier@3.10.2: {}
 
@@ -10885,6 +11208,7 @@ snapshots:
   prom-client@14.2.0:
     dependencies:
       tdigest: 0.1.3
+    optional: true
 
   protobufjs@7.6.6:
     dependencies:
@@ -10899,13 +11223,15 @@ snapshots:
       '@protobufjs/utf8': 1.1.2
       '@types/node': 24.19.4
       long: 5.3.2
+    optional: true
 
   proxy-addr@2.0.7:
     dependencies:
       forwarded: 0.2.0
       ipaddr.js: 1.9.1
 
-  proxy-from-env@2.1.0: {}
+  proxy-from-env@2.1.0:
+    optional: true
 
   punycode@2.3.1: {}
 
@@ -10939,8 +11265,10 @@ snapshots:
     dependencies:
       es-define-property: 1.0.1
       side-channel: 1.1.1
+    optional: true
 
-  quick-lru@5.1.1: {}
+  quick-lru@5.1.1:
+    optional: true
 
   range-parser@1.3.0: {}
 
@@ -10957,10 +11285,12 @@ snapshots:
       ini: 1.3.8
       minimist: 1.2.8
       strip-json-comments: 2.0.1
+    optional: true
 
   readdirp@3.6.0:
     dependencies:
       picomatch: 2.3.2
+    optional: true
 
   reinterval@1.1.0: {}
 
@@ -10977,23 +11307,27 @@ snapshots:
 
   requires-port@1.0.0: {}
 
-  resolve-alpn@1.2.1: {}
+  resolve-alpn@1.2.1:
+    optional: true
 
   resolve-pkg-maps@1.0.0: {}
 
   responselike@4.0.2:
     dependencies:
       lowercase-keys: 3.0.0
+    optional: true
 
   restore-cursor@3.1.0:
     dependencies:
       onetime: 5.1.2
       signal-exit: 3.0.7
+    optional: true
 
   restore-cursor@5.1.0:
     dependencies:
       onetime: 7.0.0
       signal-exit: 4.1.0
+    optional: true
 
   retimer@3.0.0: {}
 
@@ -11053,7 +11387,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  run-applescript@7.1.0: {}
+  run-applescript@7.1.0:
+    optional: true
 
   rxjs@7.8.2:
     dependencies:
@@ -11067,7 +11402,8 @@ snapshots:
 
   semver@7.8.0: {}
 
-  semver@7.8.5: {}
+  semver@7.8.5:
+    optional: true
 
   semver@7.8.6: {}
 
@@ -11167,7 +11503,8 @@ snapshots:
       side-channel-map: 1.0.1
       side-channel-weakmap: 1.0.2
 
-  signal-exit@3.0.7: {}
+  signal-exit@3.0.7:
+    optional: true
 
   signal-exit@4.1.0: {}
 
@@ -11185,6 +11522,7 @@ snapshots:
       - bufferutil
       - supports-color
       - utf-8-validate
+    optional: true
 
   socket.io-parser@4.2.7:
     dependencies:
@@ -11192,8 +11530,10 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
-  socketio-wildcard@2.0.0: {}
+  socketio-wildcard@2.0.0:
+    optional: true
 
   socks@2.8.11:
     dependencies:
@@ -11212,7 +11552,8 @@ snapshots:
       image-ssim: 0.2.0
       jpeg-js: 0.4.4
 
-  sprintf-js@1.0.3: {}
+  sprintf-js@1.0.3:
+    optional: true
 
   sql.js@1.14.2: {}
 
@@ -11222,12 +11563,14 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+    optional: true
 
   statuses@2.0.2: {}
 
   std-env@4.3.0: {}
 
-  stdin-discarder@0.3.2: {}
+  stdin-discarder@0.3.2:
+    optional: true
 
   string-argv@0.4.0: {}
 
@@ -11258,11 +11601,13 @@ snapshots:
 
   strip-final-newline@4.0.0: {}
 
-  strip-json-comments@2.0.1: {}
+  strip-json-comments@2.0.1:
+    optional: true
 
   strnum@2.5.1:
     dependencies:
       anynum: 1.0.1
+    optional: true
 
   stubborn-fs@2.0.0:
     dependencies:
@@ -11273,6 +11618,7 @@ snapshots:
   supports-color@5.5.0:
     dependencies:
       has-flag: 3.0.0
+    optional: true
 
   supports-color@7.2.0:
     dependencies:
@@ -11281,14 +11627,17 @@ snapshots:
   supports-color@8.1.1:
     dependencies:
       has-flag: 4.0.0
+    optional: true
 
   tagged-tag@1.0.0: {}
 
   tdigest@0.1.3:
     dependencies:
       bintrees: 1.0.2
+    optional: true
 
-  temp-dir@3.0.0: {}
+  temp-dir@3.0.0:
+    optional: true
 
   tempy@3.2.0:
     dependencies:
@@ -11296,6 +11645,7 @@ snapshots:
       temp-dir: 3.0.0
       type-fest: 2.19.0
       unique-string: 3.0.0
+    optional: true
 
   test-exclude@8.0.0:
     dependencies:
@@ -11323,7 +11673,8 @@ snapshots:
 
   tinyrainbow@3.2.1: {}
 
-  tldts-core@6.1.86: {}
+  tldts-core@6.1.86:
+    optional: true
 
   tldts-core@7.6.7: {}
 
@@ -11334,14 +11685,17 @@ snapshots:
   tldts@6.1.86:
     dependencies:
       tldts-core: 6.1.86
+    optional: true
 
   tldts@7.0.30:
     dependencies:
       tldts-core: 7.6.7
+    optional: true
 
   to-regex-range@5.0.1:
     dependencies:
       is-number: 7.0.0
+    optional: true
 
   toidentifier@1.0.1: {}
 
@@ -11352,12 +11706,15 @@ snapshots:
   tough-cookie@5.1.2:
     dependencies:
       tldts: 6.1.86
+    optional: true
 
   tough-cookie@6.0.2:
     dependencies:
       tldts: 7.0.30
+    optional: true
 
-  tr46@0.0.3: {}
+  tr46@0.0.3:
+    optional: true
 
   tree-kill@1.2.2: {}
 
@@ -11365,7 +11722,8 @@ snapshots:
     dependencies:
       typescript: 6.0.3
 
-  tslib@1.14.1: {}
+  tslib@1.14.1:
+    optional: true
 
   tslib@2.8.1: {}
 
@@ -11381,13 +11739,17 @@ snapshots:
     dependencies:
       prelude-ls: 1.2.1
 
-  type-fest@0.21.3: {}
+  type-fest@0.21.3:
+    optional: true
 
-  type-fest@1.4.0: {}
+  type-fest@1.4.0:
+    optional: true
 
-  type-fest@2.19.0: {}
+  type-fest@2.19.0:
+    optional: true
 
-  type-fest@4.41.0: {}
+  type-fest@4.41.0:
+    optional: true
 
   type-fest@5.6.0:
     dependencies:
@@ -11413,7 +11775,8 @@ snapshots:
 
   typescript@6.0.3: {}
 
-  uncrypto@0.1.3: {}
+  uncrypto@0.1.3:
+    optional: true
 
   underscore@1.13.8: {}
 
@@ -11430,6 +11793,7 @@ snapshots:
   unique-string@3.0.0:
     dependencies:
       crypto-random-string: 4.0.0
+    optional: true
 
   unist-util-is@6.0.1:
     dependencies:
@@ -11450,7 +11814,8 @@ snapshots:
       unist-util-is: 6.0.1
       unist-util-visit-parents: 6.1.0
 
-  universalify@2.0.1: {}
+  universalify@2.0.1:
+    optional: true
 
   unix-dgram@2.0.7:
     dependencies:
@@ -11487,6 +11852,7 @@ snapshots:
   verzod@0.4.0(zod@3.25.32):
     dependencies:
       zod: 3.25.32
+    optional: true
 
   vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.0)(tsx@4.23.15)(yaml@2.9.1):
     dependencies:
@@ -11570,16 +11936,19 @@ snapshots:
     dependencies:
       ensure-posix-path: 1.1.1
       matcher-collection: 1.1.2
+    optional: true
 
   wcwidth@1.0.1:
     dependencies:
       defaults: 1.0.4
+    optional: true
 
   weapon-regex@2.0.6: {}
 
   webdriver-bidi-protocol@1.0.2: {}
 
-  webidl-conversions@3.0.1: {}
+  webidl-conversions@3.0.1:
+    optional: true
 
   whatwg-encoding@2.0.0:
     dependencies:
@@ -11588,13 +11957,16 @@ snapshots:
   whatwg-encoding@3.1.1:
     dependencies:
       iconv-lite: 0.6.3
+    optional: true
 
-  whatwg-mimetype@4.0.0: {}
+  whatwg-mimetype@4.0.0:
+    optional: true
 
   whatwg-url@5.0.0:
     dependencies:
       tr46: 0.0.3
       webidl-conversions: 3.0.1
+    optional: true
 
   when-exit@2.1.5: {}
 
@@ -11607,10 +11979,12 @@ snapshots:
   widest-line@3.1.0:
     dependencies:
       string-width: 4.2.3
+    optional: true
 
   word-wrap@1.2.5: {}
 
-  wordwrap@1.0.0: {}
+  wordwrap@1.0.0:
+    optional: true
 
   wrap-ansi@6.2.0:
     dependencies:
@@ -11632,7 +12006,8 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@7.5.15: {}
+  ws@7.5.15:
+    optional: true
 
   ws@8.23.2: {}
 
@@ -11640,15 +12015,18 @@ snapshots:
     dependencies:
       is-wsl: 3.1.1
       powershell-utils: 0.1.0
+    optional: true
 
   wsl-utils@1.0.1:
     dependencies:
       is-wsl: 3.1.1
       powershell-utils: 0.2.1
+    optional: true
 
   xdg-basedir@5.1.0: {}
 
-  xml-naming@0.3.1: {}
+  xml-naming@0.3.1:
+    optional: true
 
   xmlbuilder2@4.0.3:
     dependencies:
@@ -11656,12 +12034,15 @@ snapshots:
       '@oozcitak/infra': 2.0.2
       '@oozcitak/util': 10.0.0
       js-yaml: 4.3.2
+    optional: true
 
-  xmlhttprequest-ssl@2.1.3: {}
+  xmlhttprequest-ssl@2.1.3:
+    optional: true
 
   y18n@5.0.8: {}
 
-  yaml-js@0.3.1: {}
+  yaml-js@0.3.1:
+    optional: true
 
   yaml@2.9.1: {}
 
@@ -11699,8 +12080,10 @@ snapshots:
   zod-to-json-schema@3.25.2(zod@4.6.7):
     dependencies:
       zod: 4.6.7
+    optional: true
 
-  zod@3.25.32: {}
+  zod@3.25.32:
+    optional: true
 
   zod@3.25.76: {}
 

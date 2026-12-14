@@ -1,7 +1,7 @@
 /**
  * Render-engine availability for `peaks design check`.
  *
- * `designlang` is a hard dependency, but the engine is only usable when its bin
+ * `designlang` is an optional add-on installed on demand, but the engine is only usable when its bin
  * entry resolves AND a browser exists. A missing binary or browser must produce
  * `blocked`, never a pass — so this module reports every failing reason as a
  * code instead of throwing. `detectBrowser` probes the filesystem only: it never
@@ -12,6 +12,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+
+import { macosChromeCandidates } from '../../shared/chrome-bundles.js';
 
 export type EngineUnavailableCode =
   'DESIGN_ENGINE_UNAVAILABLE' | 'DESIGN_ENGINE_VERSION_UNSUPPORTED' | 'DESIGN_BROWSER_UNAVAILABLE';
@@ -116,7 +118,7 @@ function knownChromePaths(): string[] {
     ].filter((path) => path !== '');
   }
   if (process.platform === 'darwin') {
-    return ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+    return [...macosChromeCandidates()];
   }
   return ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/snap/bin/chromium'];
 }

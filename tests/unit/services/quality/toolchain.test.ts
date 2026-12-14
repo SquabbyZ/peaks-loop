@@ -109,34 +109,51 @@ describe('(behavior) the doctor reports READY only for a complete, pinned toolch
     ).toBe(true);
   });
 
-  it('when a required tool is missing, should go NOT-RUN and name the consent rule', () => {
-    // given: a probe that cannot find the Hoppscotch CLI
+  it('when the optional Hoppscotch add-on is missing, should stay READY and mark the row NOT-RUN', () => {
+    // given: a probe that cannot find the optional Hoppscotch add-on
     // when: the doctor runs
-    // then: the status is not-run and the row's remediation asks for consent
+    // then: the row is not-run with the install remediation and the doctor stays ready
     const dependencies = probes({
       packageVersion: (name) =>
         name === '@hoppscotch/cli' ? blocked('not installed') : ok(PINNED[name] ?? '1.0.0')
     });
     const report = runToolDoctor({ dependencies });
     const row = report.rows.find((candidate) => candidate.id === 'hoppscotch');
-    expect(report.status).toBe('not-run');
-    expect(row?.status).toBe('blocked');
+    expect(report.status).toBe('ready');
+    expect(row?.status).toBe('not-run');
+    expect(row?.remediation).toContain('optional');
     expect(row?.remediation).toContain('consent');
-    expect(formatDoctorLine(row!)).toMatch(/^BLOCKED hoppscotch/);
+    expect(formatDoctorLine(row!)).toMatch(/^OPTIONAL hoppscotch/);
   });
 
-  it('when an installed version differs from the pin, should report a mismatch', () => {
+  it('when a missing optional add-on sits beside a missing required tool, should not report READY', () => {
+    // given: a probe that cannot find Hoppscotch or a required tool
+    // when: the doctor runs
+    // then: the aggregate is not-run, so a missing required tool still blocks
+    const dependencies = probes({
+      packageVersion: (name) =>
+        name === '@hoppscotch/cli' || name === 'autocannon'
+          ? blocked('not installed')
+          : ok(PINNED[name] ?? '1.0.0')
+    });
+    const report = runToolDoctor({ dependencies });
+    expect(report.status).toBe('not-run');
+    expect(report.rows.find((row) => row.id === 'hoppscotch')?.status).toBe('not-run');
+    expect(report.rows.find((row) => row.id === 'autocannon')?.status).toBe('blocked');
+  });
+
+  it('when an installed version differs from the pin, should report a not-run mismatch', () => {
     // given: a probe that reports Hoppscotch 0.30.0 instead of the pinned 0.31.4
     // when: the doctor runs
-    // then: the row is blocked and names both versions
+    // then: the optional row is not-run and names both versions
     const dependencies = probes({
       packageVersion: (name) =>
         name === '@hoppscotch/cli' ? ok('0.30.0') : ok(PINNED[name] ?? '1.0.0')
     });
     const report = runToolDoctor({ dependencies });
     const row = report.rows.find((candidate) => candidate.id === 'hoppscotch');
-    expect(report.status).toBe('not-run');
-    expect(row?.status).toBe('blocked');
+    expect(report.status).toBe('ready');
+    expect(row?.status).toBe('not-run');
     expect(row?.remediation).toContain('0.30.0');
     expect(row?.remediation).toContain('0.31.4');
   });
@@ -192,10 +209,10 @@ describe('(behavior) every adapter passes, refuses, or is NOT-RUN', () => {
     expect(evidence.tool).toEqual({ id: 'hoppscotch', version: '0.31.4' });
   });
 
-  it('when the tool is missing, should be NOT-RUN and never call the runner', async () => {
+  it('when the optional add-on is missing, should resolve NOT-RUN with its remediation', async () => {
     // given: a probe that cannot find Hoppscotch
     // when: the API adapter runs
-    // then: the status is not-run with the missing code and no process spawned
+    // then: it resolves not-run, names the missing code, prints the remediation and spawns nothing
     const { runner, calls } = runnerOf({ exitCode: 0 });
     const report = await runQualityTool({
       id: 'hoppscotch',
@@ -205,6 +222,8 @@ describe('(behavior) every adapter passes, refuses, or is NOT-RUN', () => {
     });
     expect(report.status).toBe('not-run');
     expect(report.reasonCode).toBe('QUALITY_TOOL_MISSING');
+    expect(report.message).toContain('optional');
+    expect(report.message).toContain('consent');
     expect(calls).toEqual([]);
   });
 
@@ -395,15 +414,23 @@ describe('(render) the adapters build a narrow, argument-array command line', ()
 });
 
 describe('(integration) the installed dependency posture', () => {
-  it('when package.json is read, should pin the three tools and keep Playwright dev-only', () => {
+  it('when package.json is read, should keep the native add-on optional and the rest pinned', () => {
     // given: the repository manifest
     // when: the dependency maps are read
-    // then: the three tools are exact pins and Playwright is not a runtime dependency
+    // then: the browser-downloading add-ons are exact optional pins, the other tools are runtime pins
     const manifest = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
+      optionalDependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };
-    expect(manifest.dependencies?.['@hoppscotch/cli']).toBe('0.31.4');
+    expect(manifest.optionalDependencies?.['@hoppscotch/cli']).toBe('0.31.4');
+    expect(manifest.optionalDependencies?.['artillery']).toBe('2.0.34');
+    expect(manifest.optionalDependencies?.['designlang']).toBe('13.4.1');
+    expect(manifest.dependencies?.['@hoppscotch/cli']).toBeUndefined();
+    expect(manifest.dependencies?.['artillery']).toBeUndefined();
+    expect(manifest.dependencies?.['designlang']).toBeUndefined();
+    expect(manifest.dependencies?.['lighthouse']).toBe('13.8.0');
+    expect(manifest.dependencies?.['autocannon']).toBe('9.0.0');
     expect(manifest.dependencies?.['e2e']).toBe('0.26.1');
     expect(manifest.dependencies?.['@midscene/test']).toBe('1.19.2');
     expect(manifest.dependencies?.['playwright']).toBeUndefined();

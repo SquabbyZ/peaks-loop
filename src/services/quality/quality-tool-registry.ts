@@ -8,9 +8,10 @@
 
 import type { QualityToolDefinition, QualityToolId, ToolAdapterId } from './quality-tool-types.js';
 
-const CONSENT = 'needs explicit human consent — the LLM installs only after the person agrees';
+export const CONSENT =
+  'needs explicit human consent — the LLM installs only after the person agrees';
 
-/** The five required tools the doctor must find before it is READY. */
+/** The four required tools the doctor must find before it is READY. */
 const REQUIRED_TOOLS: readonly QualityToolDefinition[] = [
   {
     id: 'lighthouse',
@@ -20,7 +21,7 @@ const REQUIRED_TOOLS: readonly QualityToolDefinition[] = [
     packageName: 'lighthouse',
     installPackage: 'lighthouse',
     installVersion: '13.8.0',
-    remediation: `Lighthouse or Chrome is missing; ${CONSENT}: pnpm add -w -E lighthouse@13.8.0, then install Chrome or set CHROME_PATH`
+    remediation: `Lighthouse is missing; ${CONSENT}: pnpm add -w -E lighthouse@13.8.0`
   },
   {
     id: 'autocannon',
@@ -31,17 +32,6 @@ const REQUIRED_TOOLS: readonly QualityToolDefinition[] = [
     installPackage: 'autocannon',
     installVersion: '9.0.0',
     remediation: `autocannon is missing; ${CONSENT}: pnpm add -w -E autocannon@9.0.0`
-  },
-  {
-    id: 'hoppscotch',
-    label: 'Hoppscotch CLI',
-    kind: 'required',
-    external: false,
-    packageName: '@hoppscotch/cli',
-    bin: 'bin/hopp.js',
-    installPackage: '@hoppscotch/cli',
-    installVersion: '0.31.4',
-    remediation: `Hoppscotch CLI is missing; ${CONSENT}: pnpm add -w -E @hoppscotch/cli@0.31.4`
   },
   {
     id: 'e2e',
@@ -67,8 +57,23 @@ const REQUIRED_TOOLS: readonly QualityToolDefinition[] = [
   }
 ];
 
-/** Optional local tools: a missing one never blocks the doctor. */
+/**
+ * Optional tools: a missing one never blocks the doctor. Hoppscotch is
+ * optional at install time because its native `isolated-vm` dependency has no
+ * darwin-x64 prebuild, so a global install must not need a C++ compiler.
+ */
 const OPTIONAL_TOOLS: readonly QualityToolDefinition[] = [
+  {
+    id: 'hoppscotch',
+    label: 'Hoppscotch CLI',
+    kind: 'optional',
+    external: false,
+    packageName: '@hoppscotch/cli',
+    bin: 'bin/hopp.js',
+    installPackage: '@hoppscotch/cli',
+    installVersion: '0.31.4',
+    remediation: `Hoppscotch CLI is an optional add-on and is not installed; ${CONSENT}: pnpm add -w -E @hoppscotch/cli@0.31.4. It is installed on demand and needs Xcode/CLT only when it is compiled from source`
+  },
   {
     id: 'jmeter',
     label: 'Apache JMeter',

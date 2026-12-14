@@ -493,6 +493,10 @@ checklist.
 
 - Never return `pass` when the engine, the browser, URL trust or the change set is missing.
   `blocked` is not a pass.
+- designlang is optional at install time (it pulls a Playwright browser download), so the
+  main CLI installs without it. Install it on demand only after the person agrees; when a
+  blocked network stops its browser download, a Playwright browser mirror is a valid
+  workaround. A missing engine is `blocked`, never a pass.
 - **An audit always starts with `peaks design check`.** Do not inspect pages, reason about
   drift or draft findings before that command has run; if it cannot run, say why and report
   the reason. A manual audit is not a substitute for the engine's verdict.

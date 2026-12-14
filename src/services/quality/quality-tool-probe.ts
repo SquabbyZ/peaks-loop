@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
-import { isWindows } from '../../shared/platform.js';
+import { macosChromeCandidates } from '../../shared/chrome-bundles.js';
 import type {
   QualityToolDefinition,
   ToolProbeDependencies,
@@ -125,12 +125,27 @@ function windowsChrome(): ToolProbeResult {
   return failure('Chrome/Chromium not found; install Chrome or set CHROME_PATH');
 }
 
-export function probeChromeVersion(): ToolProbeResult {
+function macosChrome(): ToolProbeResult {
+  for (const path of macosChromeCandidates()) {
+    if (!existsSync(path)) continue;
+    const result = probeCommandVersion([path, '--version']);
+    if (result.ok) return result;
+  }
+  return failure('Chrome/Chromium not found; install Chrome or set CHROME_PATH');
+}
+
+export function probeChromeVersion(
+  currentPlatform: NodeJS.Platform = process.platform
+): ToolProbeResult {
   const fromEnv = process.env['CHROME_PATH'];
   if (fromEnv !== undefined && fromEnv.length > 0 && existsSync(fromEnv)) {
     return probeCommandVersion([fromEnv, '--version']);
   }
-  if (isWindows) return windowsChrome();
+  if (currentPlatform === 'win32') return windowsChrome();
+  if (currentPlatform === 'darwin') {
+    const fromApp = macosChrome();
+    if (fromApp.ok) return fromApp;
+  }
   for (const command of POSIX_CHROME_COMMANDS) {
     const result = probeCommandVersion(command);
     if (result.ok) return result;

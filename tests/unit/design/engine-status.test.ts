@@ -288,7 +288,10 @@ describe('Scenario: integration — the filesystem browser probes', () => {
       { withFileTypes: true }
     );
     expect(mocks.existsSync.mock.calls.map(([path]) => path)).toEqual([
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+      join('/Applications', 'Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'),
+      join('/Applications', 'Chromium.app', 'Contents', 'MacOS', 'Chromium'),
+      join('/Users/me', 'Applications', 'Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'),
+      join('/Users/me', 'Applications', 'Chromium.app', 'Contents', 'MacOS', 'Chromium')
     ]);
   });
 

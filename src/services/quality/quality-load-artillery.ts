@@ -18,6 +18,23 @@ import { dirname, join } from 'node:path';
 
 export const ARTILLERY_VERSION = '2.0.34';
 
+/**
+ * artillery is optional at install time (it pulls a Playwright browser
+ * download), so a missing package is a named not-run, never a thrown crash.
+ */
+export class ArtilleryUnavailableError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = 'ArtilleryUnavailableError';
+  }
+}
+
+export const ARTILLERY_REMEDIATION =
+  `artillery ${ARTILLERY_VERSION} is an optional add-on and is not installed; ` +
+  'ask the person before installing it on demand: pnpm add -w -E artillery@' +
+  `${ARTILLERY_VERSION}. If its Playwright browser download is blocked, a ` +
+  'Playwright browser mirror is a valid workaround.';
+
 export type ScenarioRun = {
   readonly samples: number;
   readonly p50: number;
@@ -36,10 +53,23 @@ export type ScenarioDryRunner = (file: string) => boolean;
 
 const require = createRequire(import.meta.url);
 
-function artilleryBin(): string {
+export function resolveArtilleryBin(): string | null {
   // The package's exports map does not expose bin/run, but the file is present
   // next to the resolved package.json and is what the `artillery` bin executes.
-  return join(dirname(require.resolve('artillery/package.json')), 'bin', 'run');
+  let packageJsonPath: string | undefined;
+  try {
+    packageJsonPath = require.resolve('artillery/package.json');
+  } catch {
+    packageJsonPath = undefined;
+  }
+  return packageJsonPath === undefined ? null : join(dirname(packageJsonPath), 'bin', 'run');
+}
+
+/** The resolved bin, or the named error a caller maps to a not-run check. */
+export function requireArtilleryBin(resolve: () => string | null = resolveArtilleryBin): string {
+  const bin = resolve();
+  if (bin === null) throw new ArtilleryUnavailableError(ARTILLERY_REMEDIATION);
+  return bin;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -169,6 +199,7 @@ export const defaultScenarioDryRunner: ScenarioDryRunner = (file) => {
 };
 
 export const defaultScenarioRunner: ScenarioRunner = async (input) => {
+  const bin = requireArtilleryBin();
   const env = process.env;
   if (env[input.baseUrlEnv] === undefined || env[input.baseUrlEnv]?.trim() === '') {
     throw new Error(`environment variable ${input.baseUrlEnv} is not set`);
@@ -176,11 +207,12 @@ export const defaultScenarioRunner: ScenarioRunner = async (input) => {
   const dir = mkdtempSync(join(tmpdir(), 'peaks-artillery-'));
   const output = join(dir, 'report.json');
   try {
-    const outcome = spawnSync(
-      process.execPath,
-      [artilleryBin(), 'run', '--output', output, input.file],
-      { encoding: 'utf8', windowsHide: true, env, timeout: 600000 }
-    );
+    const outcome = spawnSync(process.execPath, [bin, 'run', '--output', output, input.file], {
+      encoding: 'utf8',
+      windowsHide: true,
+      env,
+      timeout: 600000
+    });
     if (outcome.status !== 0) {
       throw new Error(
         `artillery exited ${String(outcome.status)}: ${(outcome.stderr ?? '').slice(0, 500)}`

@@ -226,6 +226,16 @@ secret or a full body. The person never types a CLI verb; the LLM runs it.
 
 `peaks quality doctor` reports the toolchain as READY or NOT-RUN with one
 remediation line per tool; a missing required tool is `not-run`, never green.
+Three checks depend on optional add-ons: Hoppscotch (`peaks quality api`),
+artillery (load scenarios) and designlang (design check). They are optional at
+install time, so the main CLI installs without a C++ compiler and without a
+browser download; a blocked network may skip them, and each is installed on
+demand only after the person agrees. On an Intel Mac, Xcode/CLT is needed only
+if Hoppscotch is compiled from source; for artillery or designlang, a Playwright
+browser mirror is a valid workaround when its browser download is blocked. A
+missing optional add-on is `not-run` for its check, never a pass or a crash. The
+person is never asked to know npm internals or type a CLI verb — the LLM runs the
+install.
 The internal `peaks quality api` (Hoppscotch), `peaks quality e2e` and
 `peaks quality ui` (Midscene) adapters are supplemental and never change a score
 or verdict. A run records its tool id and version in evidence, and evidence from

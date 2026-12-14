@@ -19,8 +19,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { declareDimensions } from '../../_setup/4dim-template.js';
 import { withTmpWorkspacePerTest } from '../../_setup/tmp-workspace.js';
 import {
+  ArtilleryUnavailableError,
   defaultScenarioRunner,
-  parseArtilleryReport
+  parseArtilleryReport,
+  requireArtilleryBin,
+  resolveArtilleryBin
 } from '~/src/services/quality/quality-load-artillery.js';
 
 declareDimensions(
@@ -78,6 +81,20 @@ function write(rel: string, content: string): string {
 }
 
 describe('(behavior) the real artillery report shapes are parsed', () => {
+  it('when artillery is not installed, should throw the named unavailable error', () => {
+    // given: a resolver that reports no artillery bin
+    // when: the runner requires the bin
+    // then: the named error carries the optional remediation, never a plain module error
+    let thrown: unknown;
+    try {
+      requireArtilleryBin(() => null);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(ArtilleryUnavailableError);
+    expect((thrown as Error).message).toContain('optional add-on');
+  });
+
   it('when a modern aggregate has 2xx codes and a histogram, should parse it', () => {
     // given: the v2 modern aggregate with counters, rates and a histogram
     // when: the report is parsed
@@ -164,29 +181,33 @@ describe('(behavior) the real artillery report shapes are parsed', () => {
 });
 
 describe('(integration) a real artillery scenario runs end to end', () => {
-  it('when the scenario target is a separate process, should parse a real report', async () => {
-    // given: a separate target server process and a tiny scenario
-    // when: the real artillery runner executes it
-    // then: samples, RPS and a zero error rate are returned
-    const url = targetBase;
-    process.env[ENV_NAME] = url;
-    const file = write(
-      'load/real.yml',
-      [
-        'config:',
-        `  target: "${url}"`,
-        '  phases:',
-        '    - duration: 1',
-        '      arrivalRate: 2',
-        'scenarios:',
-        '  - flow:',
-        '      - get:',
-        '          url: /ok'
-      ].join('\n')
-    );
-    const run = await defaultScenarioRunner({ file, baseUrlEnv: ENV_NAME });
-    expect(run.samples).toBeGreaterThan(0);
-    expect(run.errorRate).toBe(0);
-    expect(run.rps).toBeGreaterThan(0);
-  }, 30000);
+  it.skipIf(resolveArtilleryBin() === null)(
+    'when the scenario target is a separate process, should parse a real report',
+    async () => {
+      // given: a separate target server process and a tiny scenario
+      // when: the real artillery runner executes it
+      // then: samples, RPS and a zero error rate are returned
+      const url = targetBase;
+      process.env[ENV_NAME] = url;
+      const file = write(
+        'load/real.yml',
+        [
+          'config:',
+          `  target: "${url}"`,
+          '  phases:',
+          '    - duration: 1',
+          '      arrivalRate: 2',
+          'scenarios:',
+          '  - flow:',
+          '      - get:',
+          '          url: /ok'
+        ].join('\n')
+      );
+      const run = await defaultScenarioRunner({ file, baseUrlEnv: ENV_NAME });
+      expect(run.samples).toBeGreaterThan(0);
+      expect(run.errorRate).toBe(0);
+      expect(run.rps).toBeGreaterThan(0);
+    },
+    30000
+  );
 });

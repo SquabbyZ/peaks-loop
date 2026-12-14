@@ -180,13 +180,10 @@
     "@alibaba-group/open-code-review": "^1.14.9",
     "@babel/parser": "7.29.19",
     "@colbymchenry/codegraph": "1.6.7",
-    "@hoppscotch/cli": "0.31.4",
     "@midscene/test": "1.19.2",
     "@upstash/context7-mcp": "^4.9.5",
-    "artillery": "2.0.34",
     "autocannon": "9.0.0",
     "commander": "^15.1.0",
-    "designlang": "^13.4.1",
     "e2e": "0.26.1",
     "fzf": "^0.5.2",
     "lighthouse": "13.8.0",
@@ -203,6 +200,11 @@
     "postcss-scss": "4.0.9",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "@hoppscotch/cli": "0.31.4",
+    "artillery": "2.0.34",
+    "designlang": "13.4.1"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",

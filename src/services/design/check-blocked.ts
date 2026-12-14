@@ -10,7 +10,8 @@
 
 /** The sentence each blocked check code reports; `blockedMessage` falls back to the code. */
 export const CHECK_BLOCKED_MESSAGES: Record<string, string> = {
-  DESIGN_ENGINE_UNAVAILABLE: 'designlang is not installed; it is a hard dependency of peaks-loop.',
+  DESIGN_ENGINE_UNAVAILABLE:
+    'designlang is not installed; it is an optional add-on, installed on demand.',
   DESIGN_ENGINE_VERSION_UNSUPPORTED:
     'The installed designlang major is not the one this adapter was written against.',
   DESIGN_BROWSER_UNAVAILABLE:
@@ -82,7 +83,7 @@ export const CHECK_BLOCKED_ACTIONS: Record<string, string[]> = {
     'Re-run without --source-only to run G2, or record an acceptance with --allow-source-only and --accept-note "<their words>".'
   ],
   DESIGN_ENGINE_UNAVAILABLE: [
-    'Install peaks-loop dependencies so designlang resolves; it is a hard dependency.'
+    'Ask the person before installing the optional designlang add-on on demand; if its Playwright browser download is blocked, point Playwright at a browser mirror.'
   ],
   DESIGN_ENGINE_VERSION_UNSUPPORTED: [
     'Update peaks-loop or designlang so the installed major matches the adapter.'

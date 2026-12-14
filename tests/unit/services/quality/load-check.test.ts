@@ -23,6 +23,8 @@ import { withTmpWorkspacePerTest } from '../../_setup/tmp-workspace.js';
 import { loadQualityConfig } from '~/src/services/quality/quality-config.js';
 import { runLoadCheck } from '~/src/services/quality/quality-load.js';
 import {
+  ARTILLERY_REMEDIATION,
+  ArtilleryUnavailableError,
   defaultScenarioDryRunner,
   type ScenarioRunner
 } from '~/src/services/quality/quality-load-artillery.js';
@@ -366,6 +368,25 @@ describe('(integration) artillery scenarios and safety', () => {
     );
     expect(report.status).toBe('not-run');
     expect(report.reasonCode).toBe('QUALITY_LOAD_SCENARIO_PATH_UNSAFE');
+  });
+
+  it('when artillery is missing, should be not-run with the install remediation', async () => {
+    // given: a scenario whose runner reports the optional add-on missing
+    // when: the load check runs
+    // then: it is not-run with the named code, never a pass and never a thrown crash
+    write(root(), 'load/scenario.yml', 'config: {}\n');
+    const report = await run(
+      { scenarios: [SCENARIO] },
+      {
+        scenarioRunner: async () => {
+          throw new ArtilleryUnavailableError(ARTILLERY_REMEDIATION);
+        },
+        dryRunner: () => true
+      }
+    );
+    expect(report.status).toBe('not-run');
+    expect(report.reasonCode).toBe('QUALITY_LOAD_ARTILLERY_MISSING');
+    expect(report.warnings?.[0]).toContain('optional');
   });
 
   it('when the config asks for a distributed run, should be not-run locally', async () => {

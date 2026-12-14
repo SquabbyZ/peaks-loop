@@ -6,7 +6,7 @@
  * remediation — it never installs.
  */
 
-import { QUALITY_TOOL_DEFINITIONS } from './quality-tool-registry.js';
+import { CONSENT, QUALITY_TOOL_DEFINITIONS } from './quality-tool-registry.js';
 import { defaultToolProbeDependencies, resolveToolVersion } from './quality-tool-probe.js';
 import {
   QUALITY_TOOL_DOCTOR_SCHEMA,
@@ -14,6 +14,7 @@ import {
   type ToolDoctorReport,
   type ToolDoctorRow,
   type ToolProbeDependencies,
+  type ToolProbeResult,
   type ToolRowStatus
 } from './quality-tool-types.js';
 
@@ -38,9 +39,33 @@ function remediationFor(definition: QualityToolDefinition, reason: string | null
   return `${definition.remediation} (${reason})`;
 }
 
+/** The Lighthouse remediation, split by what is missing: the package, its pin, Chrome, or nothing. */
+function lighthouseRemediation(input: {
+  readonly definition: QualityToolDefinition;
+  readonly packageUsable: boolean;
+  readonly chrome: ToolProbeResult;
+  readonly reason: string | null;
+  readonly currentPlatform: NodeJS.Platform;
+  readonly mismatch: boolean;
+}): string {
+  if (!input.packageUsable) {
+    if (input.mismatch) {
+      return `Lighthouse is installed but not at the pinned version (${input.reason}); ${CONSENT}: pnpm add -w -E lighthouse@${input.definition.installVersion ?? 'unknown'}`;
+    }
+    return remediationFor(input.definition, input.reason);
+  }
+  if (input.chrome.ok) return 'available';
+  const hint =
+    input.currentPlatform === 'darwin'
+      ? 'install Chrome into /Applications (or ~/Applications), or set CHROME_PATH'
+      : 'install Chrome or set CHROME_PATH';
+  return `Lighthouse is installed but Chrome/Chromium was not found; ${hint} (${input.chrome.reason})`;
+}
+
 function lighthouseRow(
   definition: QualityToolDefinition,
-  dependencies: ToolProbeDependencies
+  dependencies: ToolProbeDependencies,
+  currentPlatform: NodeJS.Platform
 ): ToolDoctorRow {
   const lighthouse = dependencies.packageVersion('lighthouse');
   const chrome = dependencies.chromeVersion();
@@ -56,6 +81,15 @@ function lighthouseRow(
   const version = lighthouse.ok
     ? `${lighthouse.version}${chrome.ok ? ` (Chrome ${chrome.version})` : ''}`
     : null;
+  const remediation = lighthouseRemediation({
+    definition,
+    // `pinned` already implies the package resolved, so it is the usable flag.
+    packageUsable: pinned,
+    chrome,
+    reason,
+    currentPlatform,
+    mismatch: lighthouse.ok && !pinned
+  });
   return {
     id: definition.id,
     label: definition.label,
@@ -63,13 +97,14 @@ function lighthouseRow(
     external: definition.external,
     status: statusFor(definition, ready),
     version,
-    remediation: remediationFor(definition, reason)
+    remediation
   };
 }
 
 function rowFor(
   definition: QualityToolDefinition,
-  dependencies: ToolProbeDependencies
+  dependencies: ToolProbeDependencies,
+  currentPlatform: NodeJS.Platform
 ): ToolDoctorRow {
   if (definition.kind === 'recipe') {
     return {
@@ -82,7 +117,9 @@ function rowFor(
       remediation: definition.remediation
     };
   }
-  if (definition.id === 'lighthouse') return lighthouseRow(definition, dependencies);
+  if (definition.id === 'lighthouse') {
+    return lighthouseRow(definition, dependencies, currentPlatform);
+  }
   const probe = resolveToolVersion(definition, dependencies);
   const pinned = probe.ok && matchesPin(definition, probe.version);
   const reason = probe.ok
@@ -114,10 +151,15 @@ function summarize(rows: readonly ToolDoctorRow[]): string {
 export function runToolDoctor(
   input: {
     readonly dependencies?: ToolProbeDependencies;
+    /** Overrides the host platform so the darwin remediation is testable off-darwin. */
+    readonly currentPlatform?: NodeJS.Platform;
   } = {}
 ): ToolDoctorReport {
   const dependencies = input.dependencies ?? defaultToolProbeDependencies();
-  const rows = QUALITY_TOOL_DEFINITIONS.map((definition) => rowFor(definition, dependencies));
+  const currentPlatform = input.currentPlatform ?? process.platform;
+  const rows = QUALITY_TOOL_DEFINITIONS.map((definition) =>
+    rowFor(definition, dependencies, currentPlatform)
+  );
   const requiredBlocked = rows.some((row) => row.kind === 'required' && row.status !== 'ready');
   return {
     schemaVersion: QUALITY_TOOL_DOCTOR_SCHEMA,

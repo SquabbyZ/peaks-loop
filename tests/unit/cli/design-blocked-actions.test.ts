@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
-import { CHECK_BLOCKED_ACTIONS } from '../../../src/services/design/acceptance.js';
+import {
+  CHECK_BLOCKED_ACTIONS,
+  CHECK_BLOCKED_MESSAGES
+} from '../../../src/services/design/acceptance.js';
 
 declareDimensions(
   'tests/unit/cli/design-blocked-actions.test.ts',
@@ -46,5 +49,13 @@ describe('Scenario: a11y — every blocked check code names a next action', () =
     for (const code of codes) {
       expect(CHECK_BLOCKED_ACTIONS[code]?.length, code).toBeGreaterThan(0);
     }
+  });
+
+  it('when designlang is missing, should describe it as optional and offer the mirror workaround', () => {
+    // given: the engine-unavailable blocked code
+    // when: its sentence and next action are read
+    // then: it says optional and names the browser mirror workaround
+    expect(CHECK_BLOCKED_MESSAGES['DESIGN_ENGINE_UNAVAILABLE']).toContain('optional');
+    expect(CHECK_BLOCKED_ACTIONS['DESIGN_ENGINE_UNAVAILABLE']?.join(' ')).toMatch(/mirror/);
   });
 });
