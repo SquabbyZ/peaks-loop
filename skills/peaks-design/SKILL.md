@@ -493,10 +493,14 @@ checklist.
 
 - Never return `pass` when the engine, the browser, URL trust or the change set is missing.
   `blocked` is not a pass.
-- designlang is optional at install time (it pulls a Playwright browser download), so the
-  main CLI installs without it. Install it on demand only after the person agrees; when a
-  blocked network stops its browser download, a Playwright browser mirror is a valid
-  workaround. A missing engine is `blocked`, never a pass.
+- designlang is an on-demand add-on (not bundled in the main CLI install, so
+  `npm i -g peaks-loop` never downloads a browser). Install it on demand only
+  after the person agrees (with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` so the
+  install never downloads a browser either, or using a Playwright browser
+  mirror). Every browser check reuses the Chrome already installed on the
+  machine (`CHROME_PATH`, `/Applications/Google Chrome.app`, or system Chrome)
+  or the Chromium already cached by Playwright MCP — peaks never downloads a
+  browser. A missing engine or browser is `blocked`, never a pass.
 - **An audit always starts with `peaks design check`.** Do not inspect pages, reason about
   drift or draft findings before that command has run; if it cannot run, say why and report
   the reason. A manual audit is not a substitute for the engine's verdict.

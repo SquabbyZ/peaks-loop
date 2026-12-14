@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-import { macosChromeCandidates } from '../../shared/chrome-bundles.js';
+import { systemChromeExecutable } from '../../shared/chrome-bundles.js';
 
 export type EngineUnavailableCode =
   'DESIGN_ENGINE_UNAVAILABLE' | 'DESIGN_ENGINE_VERSION_UNSUPPORTED' | 'DESIGN_BROWSER_UNAVAILABLE';
@@ -44,8 +44,7 @@ export type EngineEvaluationInput = {
 /** Designlang major THIS adapter was written against; never taken from engine.json. */
 export const ADAPTER_SUPPORTED_MAJOR = 13;
 
-/** The `designlang` bin names to probe when Chrome is not at a known path. */
-const PATH_CHROME_NAMES = ['google-chrome', 'chromium', 'chromium-browser'] as const;
+const PROJECT_WALK_DEPTH = 8;
 
 function majorOf(version: string | null): number | null {
   if (version === null) return null;
@@ -96,57 +95,13 @@ function hasBundledChromium(): boolean {
   });
 }
 
-/** Well-known Chrome install locations for the current platform. */
-function knownChromePaths(): string[] {
-  if (process.platform === 'win32') {
-    return [
-      join(
-        process.env.PROGRAMFILES ?? 'C:\\Program Files',
-        'Google',
-        'Chrome',
-        'Application',
-        'chrome.exe'
-      ),
-      join(
-        process.env['PROGRAMFILES(X86)'] ?? 'C:\\Program Files (x86)',
-        'Google',
-        'Chrome',
-        'Application',
-        'chrome.exe'
-      ),
-      join(process.env.LOCALAPPDATA ?? '', 'Google', 'Chrome', 'Application', 'chrome.exe')
-    ].filter((path) => path !== '');
-  }
-  if (process.platform === 'darwin') {
-    return [...macosChromeCandidates()];
-  }
-  return ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/snap/bin/chromium'];
-}
-
-function findOnPath(names: readonly string[]): string | null {
-  // The separator belongs to the platform being inspected, not to the host.
-  const separator = process.platform === 'win32' ? ';' : ':';
-  const dirs = (process.env.PATH ?? '').split(separator).filter((dir) => dir !== '');
-  const suffixes = process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat'] : [''];
-  for (const name of names) {
-    for (const dir of dirs) {
-      for (const suffix of suffixes) {
-        const candidate = join(dir, `${name}${suffix}`);
-        if (existsSync(candidate)) return candidate;
-      }
-    }
-  }
-  return null;
-}
-
 function hasSystemChrome(): boolean {
-  if (knownChromePaths().some((path) => existsSync(path))) return true;
-  return findOnPath(PATH_CHROME_NAMES) !== null;
+  return systemChromeExecutable() !== null;
 }
 
 /**
- * Bundled Chromium under the Playwright cache wins, then a system Chrome at a
- * known path or on PATH. Filesystem probes only — no `designlang doctor`.
+ * Bundled Chromium under the Playwright cache wins, then a system Chrome at
+ * `CHROME_PATH`, a known path, or on PATH. Filesystem probes only — no `designlang doctor`.
  */
 export function detectBrowser(): BrowserKind {
   if (hasBundledChromium()) return 'bundled';
@@ -167,10 +122,34 @@ function binPathOf(bin: unknown): string | null {
   return null;
 }
 
-function resolveEngineEntry(): { entryPath: string | null; version: string | null } {
+function resolveDesignlangPackageJson(projectRoot?: string): string | null {
+  let ownResolved: string | null = null;
   try {
     const require = createRequire(import.meta.url);
-    const packageJsonPath = require.resolve('designlang/package.json');
+    ownResolved = require.resolve('designlang/package.json');
+  } catch {
+    ownResolved = null;
+  }
+  if (ownResolved !== null) return ownResolved;
+  if (projectRoot === undefined || projectRoot.length === 0) return null;
+  let current = resolve(projectRoot);
+  for (let depth = 0; depth < PROJECT_WALK_DEPTH; depth += 1) {
+    const candidate = join(current, 'node_modules', 'designlang', 'package.json');
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return null;
+}
+
+function resolveEngineEntry(projectRoot?: string): {
+  entryPath: string | null;
+  version: string | null;
+} {
+  const packageJsonPath = resolveDesignlangPackageJson(projectRoot);
+  if (packageJsonPath === null) return { entryPath: null, version: null };
+  try {
     const pkg = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as {
       version?: unknown;
       bin?: unknown;
@@ -186,8 +165,10 @@ function resolveEngineEntry(): { entryPath: string | null; version: string | nul
 }
 
 /** Resolve the installed designlang and a browser; never throws. */
-export function resolveEngine(options: { supportedMajor?: number } = {}): EngineAvailability {
-  const { entryPath, version } = resolveEngineEntry();
+export function resolveEngine(
+  options: { supportedMajor?: number; projectRoot?: string } = {}
+): EngineAvailability {
+  const { entryPath, version } = resolveEngineEntry(options.projectRoot);
   return evaluateEngine({
     entryPath,
     version,

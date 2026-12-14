@@ -96,7 +96,7 @@ export function readEngineContract(designRoot: string): EngineContractRead {
 export function buildEngineDeps(input: BuildEngineDepsInput): DesignEngineDeps {
   // Spec §4.5: the adapter constant is authoritative. engine.json is editable,
   // so handing its `supportedMajor` to the gate would let a user widen it.
-  const availability = resolveEngine();
+  const availability = resolveEngine({ projectRoot: input.projectRoot });
   const deps: DesignEngineDeps = {
     availability,
     resolveUrl: () =>

@@ -97,6 +97,7 @@ export async function measureCritiqueFidelity(
   const capture = deps.capture ?? ((value: DomMeasureInput) => captureDomMeasure(value));
   const rendered = await capture({
     url: input.url,
+    projectRoot: input.projectRoot,
     viewport: { width: inspected.width, height: inspected.height },
     screenshotPath: join(workspace.rootAbsolute, ACTUAL_FILE)
   });

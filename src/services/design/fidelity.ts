@@ -110,7 +110,7 @@ async function probeHttpStatus(url: string, timeoutMs = PROBE_TIMEOUT_MS): Promi
  * the contract lives at `web/design/`, not at the repository root.
  */
 export function buildFidelityDeps(appRoot: string): FidelityDeps {
-  const availability = resolveEngine();
+  const availability = resolveEngine({ projectRoot: appRoot });
   const read = readEngineContract(join(appRoot, 'design'));
   return {
     availability,

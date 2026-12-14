@@ -425,7 +425,8 @@ describe('(integration) the contract and the capture seam', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.reason).toContain('could not launch');
-      expect(result.reason).toContain('npx playwright install chromium');
+      expect(result.reason).toContain('CHROME_PATH');
+      expect(result.reason).toContain('Playwright MCP');
     }
   });
 

@@ -361,16 +361,20 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
   remediation line: Lighthouse + Chrome, autocannon, e2e and Midscene are
   required; Hoppscotch, JMeter, locust and the TestSprite/Moli recipes are
   optional. A missing required tool makes the doctor `not-run`, never green.
-- Three checks depend on optional add-ons: Hoppscotch (`peaks quality api`),
-  artillery (load scenarios) and designlang (design check). They are optional at
-  install time, so the main CLI installs without a C++ compiler and without a
-  browser download; a blocked network may skip them, and each is installed on
-  demand only after the person agrees. On an Intel Mac, Xcode/CLT is needed only
-  if Hoppscotch is compiled from source; for artillery or designlang, a
-  Playwright browser mirror is a valid workaround when its browser download is
-  blocked. A missing optional add-on is `not-run` for its check (the doctor row,
-  the load check, the design check), never a pass or a crash. The person is never
-  asked to know npm internals or type a CLI verb — the LLM runs the install.
+- Three checks depend on on-demand add-ons: Hoppscotch (`peaks quality api`),
+  artillery (load scenarios) and designlang (design check). None of the three is
+  bundled with the main CLI install, so `npm i -g peaks-loop` finishes without a
+  C++ compiler and without a browser download; each add-on is installed on
+  demand into the project or global tree only after the person agrees (with
+  `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` so an on-demand install never downloads a
+  browser either). On an Intel Mac, Xcode/CLT is needed only if Hoppscotch is
+  compiled from source. Every browser check reuses the Chrome already on the
+  machine (`CHROME_PATH`, `/Applications/Google Chrome.app`, or the system Chrome
+  path) or the Chromium already cached by Playwright MCP, and never downloads
+  its own browser. A missing add-on is `not-run` for its check (the doctor row,
+  the API/load check, or `blocked` in the design check), never a pass or a
+  crash. The person is never asked to know npm internals or type a CLI verb —
+  the LLM runs the install.
 - A tool run records its id and version in evidence. Evidence recorded by a
   different version is stale and is refused, not reused. Installing a tool or
   enabling an external service needs explicit human consent; the doctor never

@@ -26,6 +26,7 @@ import {
   toolEvidenceFreshness
 } from '~/src/services/quality/quality-tool-adapters.js';
 import { formatDoctorLine, runToolDoctor } from '~/src/services/quality/quality-tool-doctor.js';
+import { resolvePackageRoot } from '~/src/services/quality/quality-tool-probe.js';
 import { QUALITY_TOOL_DEFINITIONS } from '~/src/services/quality/quality-tool-registry.js';
 import { QualityInputError } from '~/src/services/quality/quality-types.js';
 import type {
@@ -414,27 +415,45 @@ describe('(render) the adapters build a narrow, argument-array command line', ()
 });
 
 describe('(integration) the installed dependency posture', () => {
-  it('when package.json is read, should keep the native add-on optional and the rest pinned', () => {
+  it('when package.json is read, should omit heavy add-ons from runtime maps and keep required pins', () => {
     // given: the repository manifest
     // when: the dependency maps are read
-    // then: the browser-downloading add-ons are exact optional pins, the other tools are runtime pins
+    // then: heavy add-ons are absent from dependencies/optionalDependencies and required pins stay
     const manifest = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
       optionalDependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };
-    expect(manifest.optionalDependencies?.['@hoppscotch/cli']).toBe('0.31.4');
-    expect(manifest.optionalDependencies?.['artillery']).toBe('2.0.34');
-    expect(manifest.optionalDependencies?.['designlang']).toBe('13.4.1');
+    expect(manifest.optionalDependencies?.['@hoppscotch/cli']).toBeUndefined();
+    expect(manifest.optionalDependencies?.['artillery']).toBeUndefined();
+    expect(manifest.optionalDependencies?.['designlang']).toBeUndefined();
     expect(manifest.dependencies?.['@hoppscotch/cli']).toBeUndefined();
     expect(manifest.dependencies?.['artillery']).toBeUndefined();
     expect(manifest.dependencies?.['designlang']).toBeUndefined();
+    expect(manifest.devDependencies?.['designlang']).toBe('13.4.1');
     expect(manifest.dependencies?.['lighthouse']).toBe('13.8.0');
     expect(manifest.dependencies?.['autocannon']).toBe('9.0.0');
     expect(manifest.dependencies?.['e2e']).toBe('0.26.1');
     expect(manifest.dependencies?.['@midscene/test']).toBe('1.19.2');
     expect(manifest.dependencies?.['playwright']).toBeUndefined();
     expect(manifest.devDependencies?.['playwright']).toBeTruthy();
+  });
+
+  it('when an on-demand add-on is installed in projectRoot node_modules, should resolve it', () => {
+    // given: a target project with an add-on under node_modules and another project without it
+    // when: resolvePackageRoot walks from each projectRoot
+    // then: the installed package dir resolves and the absent package stays not-ok
+    const pkgDir = join(root(), 'node_modules', '@acme', 'ondemand-tool');
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(
+      join(pkgDir, 'package.json'),
+      JSON.stringify({ name: '@acme/ondemand-tool', version: '1.2.3' }),
+      'utf8'
+    );
+    const resolved = resolvePackageRoot('@acme/ondemand-tool', join(root(), 'nested', 'app'));
+    expect(resolved).toEqual({ ok: true, dir: pkgDir });
+    const missing = resolvePackageRoot('@acme/not-installed-tool', root());
+    expect(missing.ok).toBe(false);
   });
 
   it('when .npmrc is read, should keep peer auto-install off', () => {

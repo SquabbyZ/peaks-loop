@@ -96,7 +96,7 @@ function readTextOrNull(path: string): string | null {
 function buildSuiteDeps(input: G3CheckInput, contractRoot: ContractRoot): G3SuiteDeps {
   const sessionId = input.sessionId ?? LOCAL_SESSION;
   const engineRead = readEngineContract(contractRoot.designRoot);
-  const availability = resolveEngine();
+  const availability = resolveEngine({ projectRoot: contractRoot.appRoot });
   return {
     fidelity: (run) =>
       runFidelity({

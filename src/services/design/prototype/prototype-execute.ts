@@ -54,6 +54,7 @@ async function captureSide(
     const captured: PrototypeCaptureResult = await deps.capture({
       url,
       viewport,
+      projectRoot: prepared.projectRoot,
       allowPrivateHosts: prepared.allowPrivateHosts,
       ...(prepared.storageStatePath === undefined
         ? {}

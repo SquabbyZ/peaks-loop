@@ -15,7 +15,7 @@ export const CHECK_BLOCKED_MESSAGES: Record<string, string> = {
   DESIGN_ENGINE_VERSION_UNSUPPORTED:
     'The installed designlang major is not the one this adapter was written against.',
   DESIGN_BROWSER_UNAVAILABLE:
-    'No Chromium or system Chrome was found; install a browser (peaks never downloads one).',
+    'No reusable Chrome or cached Chromium was found; set CHROME_PATH or install Chrome in the standard app location (peaks never downloads a browser).',
   DESIGN_RENDER_URL_MISSING:
     'No render URL is configured: pass --url, set PEAKS_DESIGN_URL, or record render.url or render.port in design/engine.json.',
   DESIGN_URL_UNTRUSTED:
@@ -83,13 +83,13 @@ export const CHECK_BLOCKED_ACTIONS: Record<string, string[]> = {
     'Re-run without --source-only to run G2, or record an acceptance with --allow-source-only and --accept-note "<their words>".'
   ],
   DESIGN_ENGINE_UNAVAILABLE: [
-    'Ask the person before installing the optional designlang add-on on demand; if its Playwright browser download is blocked, point Playwright at a browser mirror.'
+    'Ask the person before installing the optional designlang add-on on demand (set PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 to reuse system Chrome, or point Playwright at a browser mirror).'
   ],
   DESIGN_ENGINE_VERSION_UNSUPPORTED: [
     'Update peaks-loop or designlang so the installed major matches the adapter.'
   ],
   DESIGN_BROWSER_UNAVAILABLE: [
-    'Install Chrome or Chromium (peaks never downloads a browser), then re-run the check.'
+    'Reuse an installed Chrome (set CHROME_PATH or put Chrome in the standard app location) or use the Chromium cached by Playwright MCP (peaks never downloads a browser), then re-run the check.'
   ],
   DESIGN_RENDER_URL_MISSING: [
     'Pass --url, set PEAKS_DESIGN_URL, or record render.url or render.port in design/engine.json.'

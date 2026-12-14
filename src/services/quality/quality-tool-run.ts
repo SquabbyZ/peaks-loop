@@ -65,12 +65,12 @@ export const defaultRunner: ToolProcessRunner = (input) => {
 };
 
 /** Resolve a tool's package-relative bin, or the reason it is unavailable. */
-export function resolveToolBin(id: ToolAdapterId): BinResolution {
+export function resolveToolBin(id: ToolAdapterId, projectRoot?: string): BinResolution {
   const definition = toolDefinition(id);
   if (definition.packageName === undefined || definition.bin === undefined) {
     return { ok: false, reason: `${id} has no package bin` };
   }
-  const root = resolvePackageRoot(definition.packageName);
+  const root = resolvePackageRoot(definition.packageName, projectRoot);
   if (!root.ok) return { ok: false, reason: root.reason };
   return { ok: true, path: join(root.dir, definition.bin) };
 }
@@ -201,7 +201,7 @@ async function executeRun(input: {
   readonly options: ToolRunOptions;
   readonly runner: ToolProcessRunner;
 }): Promise<ToolRunReport> {
-  const bin = resolveToolBin(input.id);
+  const bin = resolveToolBin(input.id, input.context.projectRoot);
   if (!bin.ok) {
     return blockedReport({
       context: input.context,
@@ -245,7 +245,7 @@ export async function runQualityTool(input: {
   readonly dependencies?: ToolRunDependencies;
 }): Promise<ToolRunReport> {
   assertOptions(input.id, input.options);
-  const probe = input.dependencies?.probe ?? defaultToolProbeDependencies();
+  const probe = input.dependencies?.probe ?? defaultToolProbeDependencies(input.projectRoot);
   const runner = input.dependencies?.runner ?? defaultRunner;
   const definition = toolDefinition(input.id);
   const version = resolveToolVersion(definition, probe);

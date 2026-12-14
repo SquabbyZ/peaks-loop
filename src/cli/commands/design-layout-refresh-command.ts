@@ -244,7 +244,8 @@ function printRefresh(io: ProgramIO, view: ReportView): void {
 export async function runDesignLayoutRefresh(
   options: DesignLayoutRefreshOptions,
   io: ProgramIO,
-  capture: CaptureFn = captureLayoutPage
+  capture: CaptureFn = (page) =>
+    captureLayoutPage({ projectRoot: resolve(options.project), ...page })
 ): Promise<void> {
   const command = 'design.layout.refresh';
   const viewports = viewportList(options.viewport);

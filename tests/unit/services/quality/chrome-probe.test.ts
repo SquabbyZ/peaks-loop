@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declareDimensions } from '../../_setup/4dim-template.js';
-import { macosChromeCandidates } from '~/src/shared/chrome-bundles.js';
+import { macosChromeCandidates, systemChromeExecutable } from '~/src/shared/chrome-bundles.js';
 import { runToolDoctor } from '~/src/services/quality/quality-tool-doctor.js';
 import { QUALITY_TOOL_DEFINITIONS } from '~/src/services/quality/quality-tool-registry.js';
 import { probeChromeVersion } from '~/src/services/quality/quality-tool-probe.js';
@@ -177,6 +177,21 @@ describe('(behavior) the Chrome probe finds the macOS app bundles', () => {
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.reason).toContain('Chrome/Chromium not found');
     expect(result.ok ? '' : result.reason).toContain('CHROME_PATH');
+  });
+
+  it('when systemChromeExecutable probes, should prefer CHROME_PATH, then platform Chrome, else null', () => {
+    // given: CHROME_PATH, macOS app bundle, and absent-Chrome states
+    // when: systemChromeExecutable runs
+    // then: CHROME_PATH wins when present, else the platform candidate, else null
+    process.env['CHROME_PATH'] = '/custom/chrome';
+    mocks.existsSync.mockImplementation(
+      (path: string) => path === '/custom/chrome' || path === SYSTEM_CHROME
+    );
+    expect(systemChromeExecutable('darwin')).toBe('/custom/chrome');
+    delete process.env['CHROME_PATH'];
+    expect(systemChromeExecutable('darwin')).toBe(SYSTEM_CHROME);
+    mocks.existsSync.mockReturnValue(false);
+    expect(systemChromeExecutable('darwin')).toBeNull();
   });
 });
 

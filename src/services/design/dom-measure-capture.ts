@@ -7,6 +7,7 @@
  * value with a next action — never a pass and never a zero. The URL is sanitised
  * (userinfo and query/hash dropped) before it reaches any message.
  */
+import { BROWSER_REUSE_HINT } from '../../shared/chrome-bundles.js';
 import {
   DOM_MEASURE_SCRIPT,
   DOM_MEASURE_VIEWPORT,
@@ -23,7 +24,7 @@ import { settlePage } from './layout/layout-readiness.js';
 import { SCREENSHOT_CRITIQUE_CODES } from './screenshot-critique-schema.js';
 import { redactUrl } from './url-redact.js';
 
-const INSTALL_ACTION = 'Run `npx playwright install chromium`, then retry the critique.';
+const BROWSER_REUSE_ACTION = `${BROWSER_REUSE_HINT} Then retry the critique.`;
 
 /** The page surface the measurement needs; the real Playwright page matches it. */
 type MeasurePage = {
@@ -45,6 +46,7 @@ export type DomMeasureResult =
 export type DomMeasureInput = {
   url: string;
   viewport?: Viewport;
+  projectRoot?: string;
   /** When set, save a PNG of the settled page at that viewport before closing. */
   screenshotPath?: string;
   /** Injected by a test so no unit test launches a browser. */
@@ -101,12 +103,12 @@ export async function captureDomMeasure(input: DomMeasureInput): Promise<DomMeas
   }
   let browser: PlaywrightBrowser;
   try {
-    browser = await (input.launch ?? launchLayoutBrowser)();
+    browser = await (input.launch ?? (() => launchLayoutBrowser(input.projectRoot)))();
   } catch (error) {
     return blocked(
       SCREENSHOT_CRITIQUE_CODES.urlLaunch,
       `The measurement browser could not launch for ${safeUrl} (${errorText(error)}).`,
-      [INSTALL_ACTION]
+      [BROWSER_REUSE_ACTION]
     );
   }
   try {
@@ -117,7 +119,7 @@ export async function captureDomMeasure(input: DomMeasureInput): Promise<DomMeas
       return blocked(
         SCREENSHOT_CRITIQUE_CODES.urlLaunch,
         `The measurement browser could not open a page for ${safeUrl} (${errorText(error)}).`,
-        [INSTALL_ACTION]
+        [BROWSER_REUSE_ACTION]
       );
     }
     try {

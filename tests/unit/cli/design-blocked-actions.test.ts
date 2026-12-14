@@ -51,11 +51,18 @@ describe('Scenario: a11y — every blocked check code names a next action', () =
     }
   });
 
-  it('when designlang is missing, should describe it as optional and offer the mirror workaround', () => {
-    // given: the engine-unavailable blocked code
-    // when: its sentence and next action are read
-    // then: it says optional and names the browser mirror workaround
+  it('when designlang or browser is missing, should guide on-demand install and Chrome reuse', () => {
+    // given: the engine-unavailable and browser-unavailable blocked codes
+    // when: their sentences and next actions are read
+    // then: they guide on-demand install with SKIP_BROWSER_DOWNLOAD and system Chrome / MCP reuse
     expect(CHECK_BLOCKED_MESSAGES['DESIGN_ENGINE_UNAVAILABLE']).toContain('optional');
     expect(CHECK_BLOCKED_ACTIONS['DESIGN_ENGINE_UNAVAILABLE']?.join(' ')).toMatch(/mirror/);
+    expect(CHECK_BLOCKED_ACTIONS['DESIGN_ENGINE_UNAVAILABLE']?.join(' ')).toContain(
+      'PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1'
+    );
+    expect(CHECK_BLOCKED_MESSAGES['DESIGN_BROWSER_UNAVAILABLE']).toContain('CHROME_PATH');
+    expect(CHECK_BLOCKED_ACTIONS['DESIGN_BROWSER_UNAVAILABLE']?.join(' ')).toContain(
+      'Playwright MCP'
+    );
   });
 });

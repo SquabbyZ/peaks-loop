@@ -59,14 +59,10 @@ export function layoutCapture(input: {
   route: string;
   url: string;
   viewport: Viewport;
+  projectRoot?: string;
   waitForMarkers?: boolean;
 }): Promise<LayoutPageResult> {
-  return captureLayoutPage({
-    route: input.route,
-    url: input.url,
-    viewport: input.viewport,
-    waitForMarkers: input.waitForMarkers === true
-  });
+  return captureLayoutPage({ ...input, waitForMarkers: input.waitForMarkers === true });
 }
 
 type Captured =

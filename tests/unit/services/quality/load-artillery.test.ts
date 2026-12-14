@@ -14,7 +14,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { declareDimensions } from '../../_setup/4dim-template.js';
 import { withTmpWorkspacePerTest } from '../../_setup/tmp-workspace.js';
@@ -93,6 +93,39 @@ describe('(behavior) the real artillery report shapes are parsed', () => {
     }
     expect(thrown).toBeInstanceOf(ArtilleryUnavailableError);
     expect((thrown as Error).message).toContain('optional add-on');
+    expect((thrown as Error).message).toContain('PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1');
+  });
+
+  it('when artillery is installed under projectRoot node_modules, should resolve its bin', async () => {
+    // given: own tree lacks artillery, while projectRoot has node_modules/artillery/package.json
+    // when: resolveArtilleryBin is called with projectRoot and with an empty project
+    // then: the project-local bin path resolves when present and stays null when absent
+    vi.resetModules();
+    vi.doMock('node:module', () => ({
+      createRequire: () => ({
+        resolve: () => {
+          throw new Error('MODULE_NOT_FOUND');
+        }
+      })
+    }));
+    const { resolveArtilleryBin: resolveIsolated } =
+      await import('~/src/services/quality/quality-load-artillery.js');
+    const base = join(root(), 'isolated-artillery');
+    const pkgDir = join(base, 'app', 'node_modules', 'artillery');
+    mkdirSync(join(pkgDir, 'bin'), { recursive: true });
+    writeFileSync(join(pkgDir, 'package.json'), JSON.stringify({ name: 'artillery' }), 'utf8');
+    writeFileSync(join(pkgDir, 'bin', 'run'), '#!/usr/bin/env node\n', 'utf8');
+    expect(resolveIsolated(join(base, 'app', 'load'))).toBe(join(pkgDir, 'bin', 'run'));
+    const noBinRoot = join(base, 'no-bin');
+    const noBinPkg = join(noBinRoot, 'node_modules', 'artillery');
+    mkdirSync(noBinPkg, { recursive: true });
+    writeFileSync(join(noBinPkg, 'package.json'), JSON.stringify({ name: 'artillery' }), 'utf8');
+    expect(resolveIsolated(noBinRoot)).toBeNull();
+    const emptyProject = join(base, 'empty-project');
+    mkdirSync(emptyProject, { recursive: true });
+    expect(resolveIsolated(emptyProject)).toBeNull();
+    vi.doUnmock('node:module');
+    vi.resetModules();
   });
 
   it('when a modern aggregate has 2xx codes and a histogram, should parse it', () => {

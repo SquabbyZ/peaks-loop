@@ -135,7 +135,7 @@ function doctorEnvelope(report: ToolDoctorReport): ResultEnvelope<ToolDoctorRepo
 }
 
 function runDoctorAction(io: ProgramIO, options: DoctorOptions): void {
-  const report = runToolDoctor();
+  const report = runToolDoctor({ projectRoot: projectRoot(options) });
   if (options.json === true) {
     printResult(io, doctorEnvelope(report), true);
   } else {

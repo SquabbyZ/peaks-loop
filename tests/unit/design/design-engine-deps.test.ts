@@ -230,8 +230,10 @@ describe('Scenario: integration — the production wiring hands every value thro
     // when: the deps resolve the installed engine
     // then: the adapter constant is the gate, so engine.json cannot widen it
     buildEngineDeps({ projectRoot: PROJECT_ROOT, engine: engineWith({}, 99) });
-    expect(mocks.resolveEngine).toHaveBeenCalledWith();
-    expect(mocks.resolveEngine).not.toHaveBeenCalledWith({ supportedMajor: 99 });
+    expect(mocks.resolveEngine).toHaveBeenCalledWith({ projectRoot: PROJECT_ROOT });
+    expect(mocks.resolveEngine).not.toHaveBeenCalledWith(
+      expect.objectContaining({ supportedMajor: 99 })
+    );
   });
 
   it('when the entry path did not resolve, should refuse without spawning anything', async () => {

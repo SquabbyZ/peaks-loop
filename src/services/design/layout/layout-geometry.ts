@@ -1,16 +1,17 @@
 /**
  * Renders one page and measures every visible element's box, computed padding,
- * display and text. Playwright is the package's own pinned copy when installed,
- * else designlang's copy; both are the same Chromium stack, never a second
- * browser engine. Failures are values, never throws.
+ * display and text. Playwright resolves from peaks's tree, designlang's tree,
+ * the project's `node_modules`, or the npm exec cache, and launches cached
+ * Chromium or system Chrome without downloading a browser. Failures are values,
+ * never throws.
  */
-import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
-
+import { BROWSER_REUSE_HINT } from '../../../shared/chrome-bundles.js';
 import { settlePage, type LayoutReadiness } from './layout-readiness.js';
+import { launchBrowser, resolvePlaywright } from './playwright-browser.js';
 import type { PlaywrightBrowser, Viewport } from './playwright-types.js';
 
 export { LAYOUT_READY_SCRIPT } from './layout-readiness.js';
+export { resolvePlaywright };
 export type {
   PlaywrightBrowser,
   PlaywrightContext,
@@ -76,15 +77,13 @@ export type LayoutPageCapture = { geometry: LayoutGeometry; html: string };
 export type LayoutPageResult =
   { ok: true; page: LayoutPageCapture } | { ok: false; reason: string };
 
-type PlaywrightModule = {
-  chromium: { launch(): Promise<PlaywrightBrowser> };
-};
-
 export type LayoutCaptureInput = {
   /** The route this page represents (e.g. `/`); never derived from the URL. */
   route: string;
   url: string;
   viewport: Viewport;
+  /** Optional project root for resolving project-local Playwright. */
+  projectRoot?: string;
   /** One page action, a CSS selector to click, performed after navigation. */
   click?: string;
   /** Wait for the first `[data-peaks-object]` before settling; off by default. */
@@ -195,31 +194,9 @@ async function closeQuietly(close: () => Promise<void>): Promise<void> {
   }
 }
 
-/**
- * Resolve Playwright from the package's own install when it is there (a pinned
- * devDependency the CI browser step installs), otherwise from designlang's
- * install, which is what a consumer's tree has. Both paths reach the same
- * deduped copy in this repository; the fallback keeps a consumer working.
- */
-function resolvePlaywright(): PlaywrightModule {
-  const require = createRequire(import.meta.url);
-  try {
-    const direct: unknown = require(require.resolve('playwright'));
-    return direct as PlaywrightModule;
-  } catch {
-    const designlangEntry = require.resolve('designlang');
-    const playwrightEntry = require.resolve('playwright', { paths: [dirname(designlangEntry)] });
-    const fallback: unknown = require(playwrightEntry);
-    return fallback as PlaywrightModule;
-  }
-}
-
-async function launchBrowser(): Promise<PlaywrightBrowser> {
-  return resolvePlaywright().chromium.launch();
-}
-
-/** The same Chromium launch, for the DOM measurement adapter's own capture. */
-export const launchLayoutBrowser = (): Promise<PlaywrightBrowser> => launchBrowser();
+/** The same Chromium/Chrome launch, for the DOM measurement adapter's own capture. */
+export const launchLayoutBrowser = (projectRoot?: string): Promise<PlaywrightBrowser> =>
+  launchBrowser(projectRoot);
 
 /** The rendered document that the measured elements were cut from. */
 export const LAYOUT_HTML_SCRIPT = 'document.documentElement.outerHTML';
@@ -230,11 +207,11 @@ async function capturePage(
 ): Promise<LayoutPageResult> {
   let browser: PlaywrightBrowser;
   try {
-    browser = await (input.launch ?? launchBrowser)();
+    browser = await (input.launch ?? (() => launchBrowser(input.projectRoot)))();
   } catch (error) {
     return {
       ok: false,
-      reason: `the layout capture browser could not launch (${errorText(error)}); run \`npx playwright install chromium\``
+      reason: `the layout capture browser could not launch (${errorText(error)}); ${BROWSER_REUSE_HINT}`
     };
   }
   try {

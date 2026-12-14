@@ -243,10 +243,14 @@ function finishBuild(
   );
 }
 
+function defaultBuildCapture(project: string): CaptureFn {
+  return (page) => captureLayoutPage({ projectRoot: resolve(project), ...page });
+}
+
 export async function runDesignLayoutBuild(
   options: DesignLayoutBuildOptions,
   io: ProgramIO,
-  capture: CaptureFn = captureLayoutPage
+  capture: CaptureFn = defaultBuildCapture(options.project)
 ): Promise<void> {
   const command = 'design.layout.build';
   const viewports = viewportList(

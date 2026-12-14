@@ -7,6 +7,7 @@
  * named refusal, never a silent pass. A storage state is loaded through a
  * browser context and its contents never leave that context.
  */
+import { BROWSER_REUSE_HINT } from '../../../shared/chrome-bundles.js';
 import {
   launchLayoutBrowser,
   type PlaywrightContext,
@@ -20,6 +21,7 @@ import { shouldAllowRequest } from './prototype-source.js';
 export type PrototypeCaptureInput = {
   url: string;
   viewport: Viewport;
+  projectRoot?: string;
   allowPrivateHosts: readonly string[];
   storageStatePath?: string;
   screenshotPath: string;
@@ -192,13 +194,13 @@ async function captureOnPage(
 export async function capturePrototypePage(
   input: PrototypeCaptureInput
 ): Promise<PrototypeCaptureResult> {
-  const launch = input.launch ?? launchLayoutBrowser;
+  const launch = input.launch ?? (() => launchLayoutBrowser(input.projectRoot));
   let browser: PrototypeBrowser;
   try {
     browser = await launch();
   } catch (error) {
     return failed(
-      `the capture browser could not launch (${errorText(error)}); run \`npx playwright install chromium\``
+      `the capture browser could not launch (${errorText(error)}); ${BROWSER_REUSE_HINT}`
     );
   }
   let page: PlaywrightPage | null = null;

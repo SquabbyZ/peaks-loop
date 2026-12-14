@@ -150,12 +150,13 @@ function summarize(rows: readonly ToolDoctorRow[]): string {
 
 export function runToolDoctor(
   input: {
+    readonly projectRoot?: string;
     readonly dependencies?: ToolProbeDependencies;
     /** Overrides the host platform so the darwin remediation is testable off-darwin. */
     readonly currentPlatform?: NodeJS.Platform;
   } = {}
 ): ToolDoctorReport {
-  const dependencies = input.dependencies ?? defaultToolProbeDependencies();
+  const dependencies = input.dependencies ?? defaultToolProbeDependencies(input.projectRoot);
   const currentPlatform = input.currentPlatform ?? process.platform;
   const rows = QUALITY_TOOL_DEFINITIONS.map((definition) =>
     rowFor(definition, dependencies, currentPlatform)

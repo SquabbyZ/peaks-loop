@@ -11,12 +11,7 @@ declareDimensions('tests/unit/design/engine-status.test.ts', [
   'a11y'
 ]);
 
-/**
- * The SUT is imported per test after `vi.resetModules()` so its module-level
- * constants (the adapter major, the PATH names) initialise INSIDE a test body.
- * Under Stryker's per-test coverage a module-scope initialiser runs before any
- * test, so a mutant in it would read as unexecuted.
- */
+// Import SUT per test after vi.resetModules() so module-level constants run inside a test body.
 type EngineStatusModule = typeof EngineStatusModuleTypes;
 
 async function loadEngineStatus(): Promise<EngineStatusModule> {
@@ -42,7 +37,13 @@ vi.mock('node:module', () => ({ createRequire: mocks.createRequire }));
 vi.mock('node:os', () => ({ homedir: mocks.homedir }));
 
 const REAL_PLATFORM = process.platform;
-const ENV_KEYS = ['LOCALAPPDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PATH'] as const;
+const ENV_KEYS = [
+  'CHROME_PATH',
+  'LOCALAPPDATA',
+  'PROGRAMFILES',
+  'PROGRAMFILES(X86)',
+  'PATH'
+] as const;
 const savedEnv = new Map<string, string | undefined>();
 
 function setPlatform(value: NodeJS.Platform): void {
@@ -100,7 +101,6 @@ describe('Scenario: behavior — the engine availability gate', () => {
       codes: []
     });
   });
-
   it('when no major is supplied, should gate on the adapter constant rather than engine.json', async () => {
     // given: the adapter major and a designlang from the NEXT major
     // when: the gate evaluates without an explicit override
@@ -122,7 +122,6 @@ describe('Scenario: behavior — the engine availability gate', () => {
     expect(future.available).toBe(false);
     expect(future.codes).toContain('DESIGN_ENGINE_VERSION_UNSUPPORTED');
   });
-
   it('when every condition fails, should report one code per cause in plan order', async () => {
     // given: no entry, a future major, and no browser
     // when: the gate evaluates
@@ -142,7 +141,6 @@ describe('Scenario: behavior — the engine availability gate', () => {
       ]
     });
   });
-
   it('when the version is unparseable, should refuse it without throwing', async () => {
     // given: a version string with no numeric major
     // when: the gate evaluates
@@ -157,7 +155,6 @@ describe('Scenario: behavior — the engine availability gate', () => {
     expect(result.codes).toEqual(['DESIGN_ENGINE_VERSION_UNSUPPORTED']);
     expect(result.browserReady).toBe(true);
   });
-
   it('when a caller pins another major, should judge against the pin', async () => {
     // given: a 13.x install and a caller-pinned major no install carries
     // when: the gate evaluates
@@ -188,7 +185,6 @@ describe('Scenario: integration — the filesystem browser probes', () => {
       { withFileTypes: true }
     );
   });
-
   it('when the chromium name is a file or another dir, should not call it bundled', async () => {
     // given: a chromium-named FILE and a directory with another name
     // when: each cache listing is probed
@@ -204,7 +200,6 @@ describe('Scenario: integration — the filesystem browser probes', () => {
       expect(detectBrowser()).toBeNull();
     }
   });
-
   it('when the cache directory is unreadable, should fall through to a system browser', async () => {
     // given: readdirSync throwing on the Playwright cache
     // when: the browser is detected
@@ -216,7 +211,6 @@ describe('Scenario: integration — the filesystem browser probes', () => {
     const { detectBrowser } = await loadEngineStatus();
     expect(detectBrowser()).toBeNull();
   });
-
   it('when win32 has no LOCALAPPDATA, should probe only the two Program Files fallbacks', async () => {
     // given: win32 with LOCALAPPDATA, PROGRAMFILES and the x86 var all unset
     // when: the known Chrome paths are probed
@@ -233,7 +227,6 @@ describe('Scenario: integration — the filesystem browser probes', () => {
       join('', 'Google', 'Chrome', 'Application', 'chrome.exe')
     ]);
   });
-
   it('when win32 sets the env vars, should use each value in its candidate', async () => {
     // given: win32 with every Chrome location redirected
     // when: the known paths are probed
@@ -251,7 +244,6 @@ describe('Scenario: integration — the filesystem browser probes', () => {
       join('D:\\LAD', 'Google', 'Chrome', 'Application', 'chrome.exe')
     ]);
   });
-
   it('when win32 finds a chrome.exe on PATH, should report system chrome', async () => {
     // given: no known-path Chrome and a PATH entry holding google-chrome.exe
     // when: the browser is detected
@@ -273,7 +265,6 @@ describe('Scenario: integration — the filesystem browser probes', () => {
     expect(probed).toContain(join('C:\\tools', 'google-chrome.bat'));
     expect(probed).not.toContain(join('C:\\tools', 'chromium'));
   });
-
   it('when darwin probes, should use the Library cache and the app-bundle Chrome', async () => {
     // given: a darwin host with a home directory
     // when: the browser is detected
@@ -294,7 +285,6 @@ describe('Scenario: integration — the filesystem browser probes', () => {
       join('/Users/me', 'Applications', 'Chromium.app', 'Contents', 'MacOS', 'Chromium')
     ]);
   });
-
   it('when linux probes, should use the ~/.cache dir and the three binary paths', async () => {
     // given: a linux host with a home directory
     // when: the browser is detected
@@ -316,7 +306,6 @@ describe('Scenario: integration — the filesystem browser probes', () => {
       '/snap/bin/chromium'
     ]);
   });
-
   it('when PATH has empty segments, should skip them instead of probing an empty dir', async () => {
     // given: a linux PATH of separator-only entries
     // when: the browser is detected
@@ -330,6 +319,18 @@ describe('Scenario: integration — the filesystem browser probes', () => {
       '/usr/bin/google-chrome-stable',
       '/snap/bin/chromium'
     ]);
+  });
+  it('when CHROME_PATH is set and exists, should detect system-chrome ahead of known paths', async () => {
+    // given: linux with CHROME_PATH pointing to a custom binary
+    // when: detectBrowser runs
+    // then: CHROME_PATH satisfies system-chrome without probing fallback paths
+    setPlatform('linux');
+    setEnv('CHROME_PATH', '/opt/custom/chrome');
+    setEnv('PATH', '');
+    mocks.existsSync.mockImplementation((path: string) => path === '/opt/custom/chrome');
+    const { detectBrowser } = await loadEngineStatus();
+    expect(detectBrowser()).toBe('system-chrome');
+    expect(mocks.existsSync.mock.calls.map(([path]) => path)).toEqual(['/opt/custom/chrome']);
   });
 });
 
@@ -362,7 +363,6 @@ describe('Scenario: render — resolving the installed designlang package', () =
       codes: []
     });
   });
-
   it('when bin is a map, should prefer the designlang key then any string value', async () => {
     // given: bin maps with and without the designlang key
     // when: each is resolved
@@ -381,7 +381,6 @@ describe('Scenario: render — resolving the installed designlang package', () =
     packageResolvesTo({ version: '13.4.1', bin: { other: './other.js', note: 7 } });
     expect(resolveEngine().entryPath).toBe(fallback);
   });
-
   it('when no bin value is usable, should report a null entry but keep the version', async () => {
     // given: bin values that are null, numbers, and maps with no string
     // when: each is resolved
@@ -397,7 +396,6 @@ describe('Scenario: render — resolving the installed designlang package', () =
       expect(result.codes).toContain('DESIGN_ENGINE_UNAVAILABLE');
     }
   });
-
   it('when the entry path does not exist, should null the entry and keep the version', async () => {
     // given: a package whose bin points at a missing file
     // when: the engine is resolved
@@ -409,7 +407,6 @@ describe('Scenario: render — resolving the installed designlang package', () =
     expect(resolveEngine().entryPath).toBeNull();
     expect(resolveEngine().version).toBe('13.4.1');
   });
-
   it('when the package version is not a string, should report a null version', async () => {
     // given: package.json whose version is a number
     // when: the engine is resolved
@@ -423,7 +420,6 @@ describe('Scenario: render — resolving the installed designlang package', () =
     expect(result.version).toBeNull();
     expect(result.codes).toContain('DESIGN_ENGINE_VERSION_UNSUPPORTED');
   });
-
   it('when the package cannot be resolved or read, should degrade to nulls', async () => {
     // given: require.resolve throwing, an unreadable file, and invalid JSON
     // when: each resolution is attempted
@@ -454,7 +450,6 @@ describe('Scenario: render — resolving the installed designlang package', () =
     mocks.readFileSync.mockReturnValue('{ oops');
     expect(resolveEngine().entryPath).toBeNull();
   });
-
   it('when a caller pins the recorded major, should expose the testing seam', async () => {
     // given: the installed 13.x package and a pinned 99
     // when: the engine is resolved with the pin
@@ -468,5 +463,24 @@ describe('Scenario: render — resolving the installed designlang package', () =
       'DESIGN_ENGINE_VERSION_UNSUPPORTED'
     );
     expect(resolveEngine({ supportedMajor: 13 }).available).toBe(true);
+  });
+  it('when designlang is installed under projectRoot node_modules, should resolve it', async () => {
+    // given: require.resolve failing in own tree, but projectRoot/node_modules/designlang present
+    // when: resolveEngine runs with projectRoot
+    // then: the project-local designlang entry and version resolve
+    setPlatform('linux');
+    setEnv('PATH', '');
+    const projectPkg = resolve('/workspace/app', 'node_modules', 'designlang', 'package.json');
+    const projectEntry = resolve('/workspace/app', 'node_modules', 'designlang', 'bin', 'cli.js');
+    mocks.existsSync.mockImplementation(
+      (path: string) =>
+        path === projectPkg || path === projectEntry || path === '/usr/bin/google-chrome'
+    );
+    mocks.readFileSync.mockReturnValue(JSON.stringify({ version: '13.4.1', bin: './bin/cli.js' }));
+    const { resolveEngine } = await loadEngineStatus();
+    const resolved = resolveEngine({ projectRoot: '/workspace/app' });
+    expect(resolved.available).toBe(true);
+    expect(resolved.entryPath).toBe(projectEntry);
+    expect(resolved.version).toBe('13.4.1');
   });
 });

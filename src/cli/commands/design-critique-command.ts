@@ -11,6 +11,7 @@
  * Advisory only: the envelope reports `verdict: critique` and the exit code is 0
  * on success, 1 on a blocked review. It is never a design gate.
  */
+import { resolve } from 'node:path';
 import type { Command } from 'commander';
 
 import { fail, ok } from 'peaks-loop-shared/result';
@@ -115,7 +116,9 @@ async function measureUrl(
   deps: DesignCritiqueDeps
 ): Promise<DomMeasurement | DomMeasureFailure | null> {
   if (options.url === undefined) return null;
-  const measure = deps.measureUrl ?? ((url: string) => captureDomMeasure({ url }));
+  const measure =
+    deps.measureUrl ??
+    ((url: string) => captureDomMeasure({ url, projectRoot: resolve(options.project) }));
   const result = await measure(options.url);
   return result.ok ? result.measurement : result.failure;
 }

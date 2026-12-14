@@ -12,11 +12,12 @@
 
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 export const ARTILLERY_VERSION = '2.0.34';
+const PROJECT_WALK_DEPTH = 8;
 
 /**
  * artillery is optional at install time (it pulls a Playwright browser
@@ -31,9 +32,9 @@ export class ArtilleryUnavailableError extends Error {
 
 export const ARTILLERY_REMEDIATION =
   `artillery ${ARTILLERY_VERSION} is an optional add-on and is not installed; ` +
-  'ask the person before installing it on demand: pnpm add -w -E artillery@' +
-  `${ARTILLERY_VERSION}. If its Playwright browser download is blocked, a ` +
-  'Playwright browser mirror is a valid workaround.';
+  'ask the person before installing it on demand: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm add -w -E artillery@' +
+  `${ARTILLERY_VERSION} (the load check forbids the Playwright engine, so no browser download is needed; ` +
+  'if a download is still blocked, a browser mirror is a valid workaround).';
 
 export type ScenarioRun = {
   readonly samples: number;
@@ -53,7 +54,34 @@ export type ScenarioDryRunner = (file: string) => boolean;
 
 const require = createRequire(import.meta.url);
 
-export function resolveArtilleryBin(): string | null {
+function readVerifiedArtilleryBin(packageJsonPath: string): string | null {
+  if (!existsSync(packageJsonPath)) return null;
+  const binPath = join(dirname(packageJsonPath), 'bin', 'run');
+  if (!existsSync(binPath)) return null;
+  let validName = false;
+  try {
+    const parsed = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as { name?: unknown };
+    validName = parsed.name === 'artillery';
+  } catch {
+    validName = false;
+  }
+  return validName ? binPath : null;
+}
+
+function resolveProjectArtilleryBin(projectRoot: string): string | null {
+  let current = resolve(projectRoot);
+  for (let depth = 0; depth < PROJECT_WALK_DEPTH; depth += 1) {
+    const candidate = join(current, 'node_modules', 'artillery', 'package.json');
+    const matched = readVerifiedArtilleryBin(candidate);
+    if (matched !== null) return matched;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return null;
+}
+
+export function resolveArtilleryBin(projectRoot?: string): string | null {
   // The package's exports map does not expose bin/run, but the file is present
   // next to the resolved package.json and is what the `artillery` bin executes.
   let packageJsonPath: string | undefined;
@@ -62,7 +90,13 @@ export function resolveArtilleryBin(): string | null {
   } catch {
     packageJsonPath = undefined;
   }
-  return packageJsonPath === undefined ? null : join(dirname(packageJsonPath), 'bin', 'run');
+  if (packageJsonPath !== undefined) {
+    return join(dirname(packageJsonPath), 'bin', 'run');
+  }
+  if (projectRoot !== undefined && projectRoot.length > 0) {
+    return resolveProjectArtilleryBin(projectRoot);
+  }
+  return null;
 }
 
 /** The resolved bin, or the named error a caller maps to a not-run check. */
@@ -199,7 +233,7 @@ export const defaultScenarioDryRunner: ScenarioDryRunner = (file) => {
 };
 
 export const defaultScenarioRunner: ScenarioRunner = async (input) => {
-  const bin = requireArtilleryBin();
+  const bin = requireArtilleryBin(() => resolveArtilleryBin(dirname(input.file)));
   const env = process.env;
   if (env[input.baseUrlEnv] === undefined || env[input.baseUrlEnv]?.trim() === '') {
     throw new Error(`environment variable ${input.baseUrlEnv} is not set`);

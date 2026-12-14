@@ -45,7 +45,8 @@ describe('(integration) the measured DOM facts from a real render', () => {
     const result = await captureDomMeasure({ url });
     if (!result.ok) {
       expect(result.failure.code).toBe('DESIGN_CRITIQUE_URL_LAUNCH');
-      expect(result.failure.nextActions.join(' ')).toContain('npx playwright install chromium');
+      expect(result.failure.nextActions.join(' ')).toContain('CHROME_PATH');
+      expect(result.failure.nextActions.join(' ')).toContain('Playwright MCP');
       return;
     }
     const { measurement } = result;

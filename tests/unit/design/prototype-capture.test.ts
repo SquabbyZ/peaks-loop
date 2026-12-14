@@ -182,10 +182,10 @@ describe('Scenario: behavior — capture and the refusal matrix', () => {
 });
 
 describe('Scenario: integration — the browser seam', () => {
-  it('when the browser cannot launch, should return the named failure with the install hint', async () => {
+  it('when the browser cannot launch, should return the named failure with the reuse hint', async () => {
     // given: a launcher that throws
     // when: the prototype is captured
-    // then: the failure names the Chromium install command
+    // then: the failure names CHROME_PATH and Playwright MCP reuse
     const result = await capturePrototypePage({
       url: 'http://localhost:5173/',
       viewport: { width: 390, height: 844 },
@@ -198,7 +198,8 @@ describe('Scenario: integration — the browser seam', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.code).toBe(PROTOTYPE_CAPTURE_CODES.failed);
-      expect(result.message).toContain('playwright install chromium');
+      expect(result.message).toContain('CHROME_PATH');
+      expect(result.message).toContain('Playwright MCP');
     }
   });
 

@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { macosChromeCandidates } from '../../shared/chrome-bundles.js';
 import type {
@@ -49,34 +49,51 @@ export type PackageRoot =
   { readonly ok: true; readonly dir: string } | { readonly ok: false; readonly reason: string };
 
 const PACKAGE_WALK_DEPTH = 10;
+const PROJECT_WALK_DEPTH = 8;
 
-/**
- * The installed package's root, even when its `exports` map hides
- * `package.json`. A CLI-only package (`e2e`) rejects the subpath, so the
- * fallback resolves the entry and walks up to the matching package.json.
- */
-export function resolvePackageRoot(packageName: string): PackageRoot {
-  let direct: string | undefined;
+function readMatchingPackageDir(candidate: string, packageName: string): string | null {
+  if (!existsSync(candidate)) return null;
+  let parsed: unknown = null;
   try {
-    direct = require.resolve(`${packageName}/package.json`);
+    parsed = JSON.parse(readFileSync(candidate, 'utf8'));
   } catch {
-    direct = undefined;
+    parsed = null;
   }
-  if (direct !== undefined) return { ok: true, dir: dirname(direct) };
+  if (
+    typeof parsed === 'object' &&
+    parsed !== null &&
+    (parsed as { name?: unknown }).name === packageName
+  ) {
+    return dirname(candidate);
+  }
+  return null;
+}
+
+function resolveFromProjectTree(packageName: string, projectRoot: string): string | null {
+  const segments = packageName.split('/');
+  let current = resolve(projectRoot);
+  for (let depth = 0; depth < PROJECT_WALK_DEPTH; depth += 1) {
+    const candidate = join(current, 'node_modules', ...segments, 'package.json');
+    const matched = readMatchingPackageDir(candidate, packageName);
+    if (matched !== null) return matched;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return null;
+}
+
+function resolveFromOwnTree(packageName: string): PackageRoot {
+  try {
+    return { ok: true, dir: dirname(require.resolve(`${packageName}/package.json`)) };
+  } catch (directError) {
+    void directError;
+  }
   try {
     let current = dirname(require.resolve(packageName));
     for (let depth = 0; depth < PACKAGE_WALK_DEPTH; depth += 1) {
-      const candidate = join(current, 'package.json');
-      if (existsSync(candidate)) {
-        const parsed: unknown = JSON.parse(readFileSync(candidate, 'utf8'));
-        if (
-          typeof parsed === 'object' &&
-          parsed !== null &&
-          (parsed as { name?: unknown }).name === packageName
-        ) {
-          return { ok: true, dir: current };
-        }
-      }
+      const matched = readMatchingPackageDir(join(current, 'package.json'), packageName);
+      if (matched !== null) return { ok: true, dir: matched };
       const parent = dirname(current);
       if (parent === current) break;
       current = parent;
@@ -87,8 +104,24 @@ export function resolvePackageRoot(packageName: string): PackageRoot {
   }
 }
 
-export function probePackageVersion(packageName: string): ToolProbeResult {
-  const root = resolvePackageRoot(packageName);
+/**
+ * The installed package's root, even when its `exports` map hides
+ * `package.json`. Checks peaks's own module tree first, then walks up from
+ * `projectRoot` (`<projectRoot>/node_modules/...`, depth <= 8) when given.
+ */
+export function resolvePackageRoot(packageName: string, projectRoot?: string): PackageRoot {
+  const own = resolveFromOwnTree(packageName);
+  if (own.ok) return own;
+  if (projectRoot !== undefined && projectRoot.length > 0) {
+    const fromProject = resolveFromProjectTree(packageName, projectRoot);
+    if (fromProject !== null) return { ok: true, dir: fromProject };
+    return { ok: false, reason: `cannot find the package root for ${packageName}` };
+  }
+  return own;
+}
+
+export function probePackageVersion(packageName: string, projectRoot?: string): ToolProbeResult {
+  const root = resolvePackageRoot(packageName, projectRoot);
   if (!root.ok) return failure(root.reason);
   const packageJsonPath = join(root.dir, 'package.json');
   try {
@@ -153,9 +186,9 @@ export function probeChromeVersion(
   return failure('Chrome/Chromium not found; install Chrome or set CHROME_PATH');
 }
 
-export function defaultToolProbeDependencies(): ToolProbeDependencies {
+export function defaultToolProbeDependencies(projectRoot?: string): ToolProbeDependencies {
   return {
-    packageVersion: probePackageVersion,
+    packageVersion: (packageName) => probePackageVersion(packageName, projectRoot),
     commandVersion: probeCommandVersion,
     chromeVersion: probeChromeVersion,
     now: () => new Date().toISOString()

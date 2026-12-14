@@ -156,7 +156,8 @@ async function verdictFor(
 export async function runDesignFidelity(
   options: RouteOptions,
   io: ProgramIO,
-  capture: FidelityCaptureFn = layoutCapture
+  capture: FidelityCaptureFn = (page) =>
+    layoutCapture({ projectRoot: resolve(options.project), ...page })
 ): Promise<void> {
   const resolved = resolveOptions(io, options);
   if (resolved === null) return;
