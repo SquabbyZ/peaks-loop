@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.6 — 2026-12-14
+
+**版本级别**：**patch**（修复 macOS 上 E2E 路径包含检查的误判与 CI runner 的跨平台问题；不改变任何检查分数或 gate 语义）。
+
+- **macOS E2E 路径**：配置的 suite 文件不存在时，`/var` 与 `/private/var` 的 realpath 差异会把可运行/not-run 误报为 `QUALITY_E2E_PATH_UNSAFE`；现在用 `stablePath` 规范化两侧（存在的文件 realpath，缺失的文件规范化最深的已存在祖先），并加了目录别名回归测试。
+- **CI runner**：Windows 的 `npx vitest` 改为 `pnpm exec vitest`（npx 在 pnpm bin shim 上解析到错误路径）；macOS 的 whole-repo lint 给 4 GB 堆；两个 CI wiring 守卫接受两种写法、仍拒绝只跑子集。
+- **发布修复**：5.1.3 与 5.1.4 因 `peaks-loop-internal-runtime` 残留的 `workspace:*` peer 在打包阶段失败、未发布；5.1.5 已发布并包含完整质量跑道内容，5.1.6 在其上追加上述修复。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.128、peaks-loop-mut 0.1.142、peaks-loop-shared 0.0.177、peaks-loop-shared-channel 0.0.145、peaks-loop-workspace-runtime 0.0.62。
+- 无 breaking change。
+
 ## 5.1.5 — 2026-12-14
 
 **版本级别**：**patch**（新增 peaks-quality / peaks-race-quality 两条质量跑道与配套检查种类；修复子代理存活性误报；不改变既有 gate 语义）。
