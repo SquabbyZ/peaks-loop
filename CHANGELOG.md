@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.8 — 2026-12-14
+
+**版本级别**：**patch**（安装减重与浏览器复用：将三个重型可选工具彻底改为按需安装；统一复用本机 Chrome 与 Playwright MCP 缓存浏览器；不改变任何检查语义或分数）。
+
+- **按需安装（彻底移出安装期重依赖）**：将 `@hoppscotch/cli`、`artillery`、`designlang` 从根包 `optionalDependencies` 中彻底移出（发布的 npm 包中不再携带它们的浏览器下载或 `isolated-vm` 编译脚本，仅在仓库开发期 `devDependencies` 保留 `designlang@13.4.1` 供本仓库 CI 测试使用），解决 Volta 等忽略 `--omit=optional` 的环境全局安装卡住的问题。质量与设计解析器（`quality-tool-probe`、`quality-tool-run`、`quality-load-artillery`、`design/engine-status`）支持向上查找目标项目的 `<projectRoot>/node_modules`（深度 ≤ 8），并透传给 5 个设计采集入口：未安装时仍报 `not-run` / `blocked`，经用户同意按需安装后即可像之前一样运行。
+- **统一复用本机 Chrome 与 Playwright MCP 浏览器**：`src/shared/chrome-bundles.ts` 新增跨平台 `systemChromeExecutable()`（`CHROME_PATH` 优先，其次 macOS `/Applications` 与 `~/Applications`、Windows/Linux 标准路径及 `PATH`）与统一提示 `BROWSER_REUSE_HINT`；`design/engine-status` 支持 `CHROME_PATH`；新增 `src/services/design/layout/playwright-browser.ts`，布局采集、DOM 测量与原型截图优先复用 Playwright MCP 现有的 `ms-playwright` 缓存，缺失时自动回退系统 Chrome（`executablePath` → `channel: 'chrome'`，失败时保留真实 Chrome 错误），不再硬编码提示 `npx playwright install chromium`，也不自行下载浏览器。
+- **技能文档与测试**：更新 `peaks-quality`、`peaks-race-quality`、`peaks-design` 的按需安装（默认带 `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`）与浏览器复用说明；新增 `playwright-browser.test.ts`、`capture-project-root-wiring.test.ts`、`toolchain-ondemand.test.ts`，补齐项目级 `node_modules` 解析、容器包含校验、`CHROME_PATH` 与回退链路的 BDD 测试。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.130、peaks-loop-mut 0.1.144、peaks-loop-shared 0.0.179、peaks-loop-shared-channel 0.0.147、peaks-loop-workspace-runtime 0.0.64。
+- 无 breaking change；`lighthouse`、`autocannon`、`e2e`、`@midscene/test` 保持原版本，既有检查参数、证据结构、评分与门禁退出码不变。
+
 ## 5.1.7 — 2026-12-14
 
 **版本级别**：**patch**（安装兼容：把三个安装期重依赖改为可选；补齐 macOS Chrome 探测；不改变任何检查语义或分数）。
