@@ -25,6 +25,11 @@ import {
   rootPair,
   type GateRoots
 } from './gate-path-normalize.js';
+import {
+  canonicalQualityPath,
+  isQualityLaneDriver,
+  qualityDriverViolation
+} from './quality-gate-containment.js';
 
 export { normalizeGatePath };
 export type { GateRoots };
@@ -163,6 +168,11 @@ function denyVerdict(
   return { action: 'deny', filePath: requestedPath, reason, message };
 }
 
+/** Did the caller's roots carry an open implementer dispatch window? */
+function dispatchWindowOpenOf(roots: GateRoots | undefined): boolean {
+  return typeof roots === 'object' && roots !== null && roots.dispatchWindowOpen === true;
+}
+
 /**
  * Pure decision function. Given the tool name + input object, return
  * the gate verdict. Tolerates malformed payloads (allow).
@@ -237,8 +247,7 @@ export function decideGateAction(
     return { action: 'allow' };
   }
 
-  const dispatchWindowOpen =
-    typeof roots === 'object' && roots !== null && roots.dispatchWindowOpen === true;
+  const dispatchWindowOpen = dispatchWindowOpenOf(roots);
 
   // The verdict is about the FILE, not about the spelling of the path that
   // names it, so the path is reduced to the project-relative form the
@@ -246,6 +255,20 @@ export function decideGateAction(
   // echoes the path the tool actually asked for.
   const pair = rootPair(roots);
   const filePath = normalizeGatePath(requestedPath, pair.projectRoot, pair.toolCwd);
+
+  // The quality lanes own only .peaks/quality/ and .peaks/_runtime/: any other
+  // target is refused before the allow-list, in both the lexical and canonical
+  // readings, so a spelling or a symlink cannot step outside the boundary.
+  if (isQualityLaneDriver(driver)) {
+    const canonical = canonicalQualityPath(requestedPath, pair.projectRoot, pair.toolCwd);
+    const violation = qualityDriverViolation(driver, filePath, canonical, pair.projectRoot);
+    if (violation !== null) {
+      const message =
+        `PEAKS_CODE_PROHIBITED_DIRECT_EDIT: ${requestedPath} is outside the ${violation} for driver ${driver}; ` +
+        `${driver} may only Edit/Write under .peaks/quality/ or .peaks/_runtime/.`;
+      return { action: 'deny', filePath: requestedPath, reason: violation, message };
+    }
+  }
 
   // The LEXICAL reading: the allow-list first — it short-circuits any deny,
   // for every driver — and then the hard-blocked families.

@@ -6,9 +6,10 @@
  * always an argument array, never a shell string.
  */
 
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { isInsidePath } from '../../shared/path-utils.js';
+import { qualityDir } from './quality-evidence.js';
 import { TOOL_ADAPTER_DEFINITIONS } from './quality-tool-registry.js';
 import { QualityInputError } from './quality-types.js';
 import type { ToolAdapterId, ToolRunOptions } from './quality-tool-types.js';
@@ -99,9 +100,9 @@ function midsceneArgs(projectRoot: string, options: ToolRunOptions): string[] {
   if (options.config !== undefined) {
     args.push('--config', projectPath(projectRoot, options.config, '--config'));
   }
-  if (options.resultDir !== undefined) {
-    args.push('--result-dir', projectPath(projectRoot, options.resultDir, '--result-dir'));
-  }
+  const resultDir =
+    options.resultDir !== undefined ? options.resultDir : join(qualityDir(projectRoot), 'midscene');
+  args.push('--result-dir', projectPath(projectRoot, resultDir, '--result-dir'));
   if (options.reporter !== undefined) args.push('--reporter', options.reporter);
   return args;
 }

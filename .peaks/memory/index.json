@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T22:21:45.568Z",
+  "updatedAt": "2026-12-15T08:32:18.187Z",
   "hot": {
     "rule": [
       {
@@ -4368,6 +4368,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\prd-handoff-frontmatter-three-consumers-disagree.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "quality-lanes-directory-boundary-enforced-in-skills-and-code-gate",
+        "kind": "project",
+        "description": "and  may write only under  (durable config/scope/manifests/knowledge) and  (ephemeral reports/evidence/ledger/browser...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\quality-lanes-directory-boundary-enforced-in-skills-and-code-gate.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-15-session-4c95a0/txt/handoff.md",
+        "updatedAt": "2026-12-15"
       },
       {
         "name": "race-code-2",

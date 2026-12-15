@@ -119,6 +119,29 @@ project declared as required.
 The user only speaks or picks. The LLM runs the internal `peaks quality` verbs
 on their behalf; the person never types a command or edits JSON.
 
+## Directory boundary (MANDATORY — zero root pollution)
+
+The fast quality lane enforces the same directory boundary as `peaks-quality`.
+Never create `<projectRoot>/qa/`, `<projectRoot>/screenshots/`, `<projectRoot>/reports/`,
+`<projectRoot>/midscene_run/`, or any file or folder in the project root or application
+source tree:
+
+1. **`.peaks/quality/` (durable project quality configuration & knowledge):**
+   `config.json`, `release-scope.json` / `release-scope.draft.json`,
+   `build-manifest.json`, `base-manifest.json`, `style-allowlist.json`,
+   `feishu.json`, `requirements.json`, `bugs.json`, and `.peaks/quality/knowledge/**`.
+2. **`.peaks/_runtime/<session-id>/quality/` (ephemeral runtime evidence, reports & scratch):**
+   check reports (`<check>-<release-id>.json`/`.md`), gate reports
+   (`gate-<release-id>.json`/`.md`), aggregate reports, `ledger.jsonl`, Playwright MCP
+   captures (`.peaks/_runtime/<session-id>/quality/browser/`), AI-eval sample records,
+   tool adapter logs and Midscene outputs (`.peaks/_runtime/<session-id>/quality/midscene/`),
+   and any temporary evaluation scripts or scratch files
+   (`.peaks/_runtime/<session-id>/quality/scratch/`).
+
+PreToolUse `peaks code-gate` enforces this boundary mechanically while `peaks-race-quality`
+owns the active presence lease and blocks `Edit` / `Write` / `MultiEdit` calls outside
+`.peaks/quality/` and `.peaks/_runtime/`.
+
 ## What the fast lane runs
 
 | Check | State in this block | Fast-lane behavior |

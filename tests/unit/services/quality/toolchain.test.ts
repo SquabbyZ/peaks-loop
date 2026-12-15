@@ -95,6 +95,17 @@ function writeEvidenceFile(relativePath: string, tool: { id: string; version: st
   writeFileSync(join(root(), relativePath), JSON.stringify({ tool }), 'utf8');
 }
 
+function seedHoppscotchBin(): void {
+  const pkgDir = join(root(), 'node_modules', '@hoppscotch', 'cli');
+  mkdirSync(join(pkgDir, 'bin'), { recursive: true });
+  writeFileSync(
+    join(pkgDir, 'package.json'),
+    JSON.stringify({ name: '@hoppscotch/cli', version: '0.31.4' }),
+    'utf8'
+  );
+  writeFileSync(join(pkgDir, 'bin', 'hopp.js'), '#!/usr/bin/env node\n', 'utf8');
+}
+
 describe('(behavior) the doctor reports READY only for a complete, pinned toolchain', () => {
   it('when every required tool is present at its pin, should report READY', () => {
     // given: a probe that answers every package, command and Chrome
@@ -193,6 +204,7 @@ describe('(behavior) every adapter passes, refuses, or is NOT-RUN', () => {
     // given: an installed Hoppscotch CLI and a runner that exits 0
     // when: the API adapter runs
     // then: the report passes and its evidence document records the tool version
+    seedHoppscotchBin();
     const { runner, calls } = runnerOf({ exitCode: 0 });
     const report = await runQualityTool({
       id: 'hoppscotch',
@@ -225,6 +237,22 @@ describe('(behavior) every adapter passes, refuses, or is NOT-RUN', () => {
     expect(report.reasonCode).toBe('QUALITY_TOOL_MISSING');
     expect(report.message).toContain('optional');
     expect(report.message).toContain('consent');
+    expect(calls).toEqual([]);
+  });
+
+  it('when probe reports a version but the package bin is absent, should resolve NOT-RUN with QUALITY_TOOL_BIN_MISSING', async () => {
+    // given: a probe reporting Hoppscotch 0.31.4 without any package binary on disk
+    // when: the API adapter runs
+    // then: it resolves not-run with QUALITY_TOOL_BIN_MISSING and spawns nothing
+    const { runner, calls } = runnerOf({ exitCode: 0 });
+    const report = await runQualityTool({
+      id: 'hoppscotch',
+      projectRoot: root(),
+      options: { collection: 'collection.json' },
+      dependencies: { probe: probes(), runner }
+    });
+    expect(report.status).toBe('not-run');
+    expect(report.reasonCode).toBe('QUALITY_TOOL_BIN_MISSING');
     expect(calls).toEqual([]);
   });
 

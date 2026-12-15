@@ -118,6 +118,29 @@ Never ask the person to type a command, edit JSON, or read an evidence file. The
 LLM runs `peaks quality scope draft`, `peaks quality scope freeze`,
 `peaks quality check` and `peaks quality gate` on their behalf.
 
+## Directory boundary (MANDATORY — zero root pollution)
+
+All quality-lane reads and writes stay strictly inside two `.peaks/` directories.
+Never create `<projectRoot>/qa/`, `<projectRoot>/screenshots/`, `<projectRoot>/reports/`,
+`<projectRoot>/midscene_run/`, or any file or folder in the project root or application
+source tree:
+
+1. **`.peaks/quality/` (durable project quality configuration & knowledge):**
+   `config.json`, `release-scope.json` / `release-scope.draft.json`,
+   `build-manifest.json`, `base-manifest.json`, `style-allowlist.json`,
+   `feishu.json`, `requirements.json`, `bugs.json`, and `.peaks/quality/knowledge/**`.
+2. **`.peaks/_runtime/<session-id>/quality/` (ephemeral runtime evidence, reports & scratch):**
+   check reports (`<check>-<release-id>.json`/`.md`), gate reports
+   (`gate-<release-id>.json`/`.md`), aggregate reports, `ledger.jsonl`, Playwright MCP
+   captures (`.peaks/_runtime/<session-id>/quality/browser/`), AI-eval sample records
+   (`.peaks/_runtime/<session-id>/quality/ai-eval/<release-id>/`), tool adapter logs and
+   Midscene outputs (`.peaks/_runtime/<session-id>/quality/midscene/`), and any temporary
+   evaluation scripts or scratch files (`.peaks/_runtime/<session-id>/quality/scratch/`).
+
+PreToolUse `peaks code-gate` enforces this boundary mechanically while `peaks-quality`
+owns the active presence lease and blocks `Edit` / `Write` / `MultiEdit` calls outside
+`.peaks/quality/` and `.peaks/_runtime/`.
+
 ## Deterministic, not model-judged
 
 A verdict comes from files and comparisons, never from "the model thinks it is

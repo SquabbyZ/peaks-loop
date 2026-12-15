@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.1.9 — 2026-12-15
+
+**版本级别**：**patch**（补齐 `peaks-quality` / `peaks-race-quality` 目录边界约束，并修复 Hoppscotch 单元测试的跨机隔离性；不改变既有检查语义与分数）。
+
+- **质量跑道目录边界（技能说明 + 写入拦截）**：`skills/peaks-quality/SKILL.md` 与 `skills/peaks-race-quality/SKILL.md` 新增 `## Directory boundary (MANDATORY — zero root pollution)` 约束，只允许写入 `.peaks/quality/`（持久配置、范围清单与知识库）和 `.peaks/_runtime/<session-id>/quality/`（临时报告、证据、台账、浏览器截图、AI 评估记录、Midscene 输出与临时脚本），禁止在下游项目根目录创建 `qa/`、`screenshots/`、`reports/`、`midscene_run/` 或写入根目录文件。
+- **`peaks code-gate` 写入拦截**：新增 `src/services/hooks/quality-gate-containment.ts`，当驱动技能为 `peaks-quality` 或 `peaks-race-quality` 时，`decideGateAction` 在 allow-list 之前执行驱动级目录拦截；词法路径与规范化（realpath/junction）路径都必须位于 `.peaks/quality/` 或 `.peaks/_runtime/`，越界（含项目内外 junction/symlink 逃逸）统一以 `PEAKS_CODE_PROHIBITED_DIRECT_EDIT` 拒绝；`null`、`peaks-code`、`peaks-race-code` 等其他驱动的既有行为保持不变。
+- **默认输出目录约束**：`peaks quality ui`（Midscene）未显式传 `--result-dir` 时默认使用 `<projectRoot>/.peaks/_runtime/<sessionId>/quality/midscene`，避免在项目根生成 `midscene_run/`；显式路径仍经 `projectPath` 包含校验。
+- **测试隔离修复（Hoppscotch 单元测试）**：`tests/unit/services/quality/toolchain.test.ts` 在临时项目内自播种 `@hoppscotch/cli`，并在 `src/services/quality/quality-tool-run.ts` 中先校验/构造参数再解析二进制，修复全新 CI 环境缺少可选 `@hoppscotch/cli` 时的失败。
+- **测试**：新增 `tests/unit/hooks/code-gate-quality-containment.test.ts`、`tests/unit/hooks/code-gate-quality-cli.test.ts`、`tests/unit/services/quality/toolchain-midscene-dir.test.ts`，覆盖质量驱动允许/拒绝矩阵、项目内外 junction 逃逸、CLI 租约通道与 Midscene 默认/显式结果目录。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.131、peaks-loop-mut 0.1.145、peaks-loop-shared 0.0.180、peaks-loop-shared-channel 0.0.148、peaks-loop-workspace-runtime 0.0.65。
+- 无 breaking change；既有检查种类、分数、门禁退出码与 `HARD_BLOCKED_PATH_FAMILIES` / `ALLOW_LISTED_PATH_PATTERNS` 保持不变。
+
 ## 5.1.8 — 2026-12-14
 
 **版本级别**：**patch**（安装减重与浏览器复用：将三个重型可选工具彻底改为按需安装；统一复用本机 Chrome 与 Playwright MCP 缓存浏览器；不改变任何检查语义或分数）。

@@ -201,6 +201,7 @@ async function executeRun(input: {
   readonly options: ToolRunOptions;
   readonly runner: ToolProcessRunner;
 }): Promise<ToolRunReport> {
+  const args = buildToolArgs(input.id, input.context.projectRoot, input.options);
   const bin = resolveToolBin(input.id, input.context.projectRoot);
   if (!bin.ok) {
     return blockedReport({
@@ -210,7 +211,6 @@ async function executeRun(input: {
       message: `${input.definition.label} binary is unavailable: ${bin.reason}. ${input.definition.remediation}`
     });
   }
-  const args = buildToolArgs(input.id, input.context.projectRoot, input.options);
   const adapter = TOOL_ADAPTER_DEFINITIONS[input.id];
   const result = await input.runner({
     executable: process.execPath,

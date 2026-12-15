@@ -1,0 +1,12 @@
+{
+  "rid": "rid-2026-12-15-quality-dir-constraint",
+  "kind": "execution",
+  "discoveryPoint": "code-gate and quality toolchain BDD unit tests plus CLI dry-run verdicts",
+  "setpoint": {
+    "kind": "brief",
+    "path": ".peaks/_runtime/2026-12-15-session-4c95a0/prd/requests/001-rid-2026-12-15-quality-dir-constraint.md",
+    "sha256": "c0f5058d981df524d529f9259686217c03862c13aa1527b938d99c9d0ec7e6f0",
+    "declaredAt": "2026-12-15T07:31:42.524Z"
+  },
+  "setpointHistory": []
+}
