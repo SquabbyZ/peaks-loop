@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.11 — 2026-12-15
+
+**版本级别**：**patch**（重写 README 首页叙事并补齐首次上手引导：把默认入口、首胜信号与首次运行说明写清楚；不改变既有检查语义与分数）。
+
+- **README 首页重写（个人开发者视角）**：`README.md` 与 `README-en.md` 同步更新：标题改为结果导向，首屏用三个日常场景开场，再用具体示例说明“痛点 → 变化 → 可见结果”；“它是什么”改为两句白话并把 6 维审计、Karpathy 审查、变异测试等 8 个内部概念收进折叠块；“30 秒上手”改成三步（Node ≥ 24 检查与安装 → 说一句日常话 → 只回选项或一句话），保留“你不需要运行任何 `peaks` 命令”。
+- **默认入口与首胜信号写准**：把兜底入口从 `/peaks-solo` 改为默认入口 `/peaks-compose`，并在完整技能表中区分 `peaks-compose`（不知道走哪条 / 跨几条跑道）与 `peaks-solo`（只是查资料 / 一次性研究）；补充“怎么知道接住了”（开始走第一道流程或先问一个选择题；支持状态栏的工具显示 `Peaks ● <流程名> → peaks-loop`，未接住则用兜底重发）。
+- **产品侧首次上手引导**：`skills/peaks-compose/SKILL.md` 新增“首次上手”规则：在项目第一次运行（`workspace init` 返回 `projectScan.created: true` 或 `hooksInstall.action: 'first-decision'`）时，默认入口在路由前用一两句大白话说明“已接住”、下一步做什么、`.peaks/` 会放过程记录且不额外上传代码，以及（支持时）状态栏首胜信号；不新增提问、不改变分类/产物/确认次数，后续轮次不重复。
+- **测试**：compose 全部契约与规划测试、front-door census、loop-hygiene、plain-language、引用完整性与 README 结构一致性测试通过；37 个技能质量基线维持通过。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.133、peaks-loop-mut 0.1.147、peaks-loop-shared 0.0.182、peaks-loop-shared-channel 0.0.150、peaks-loop-workspace-runtime 0.0.67。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变。
+
 ## 5.1.10 — 2026-12-15
 
 **版本级别**：**patch**（补强设计资源参考与可视化配图指引：为设计跑道接入 StyleKit / Pin UI 参考目录，为需求、技术方案、报告与内容配图引入可选的可视化 skill 指引；不改变既有检查语义与分数）。
