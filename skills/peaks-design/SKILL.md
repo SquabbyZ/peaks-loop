@@ -316,6 +316,23 @@ catalog first; never ask for a slug, an id or a filesystem path.
 - **Never block:** an empty or rate-limited catalog offers a local folder or the existing default;
   the screenshot/HTML path keeps working. The whole OpenDesign surface stays optional.
 
+## Style and interaction catalogs (reference only)
+
+When the person names a style, asks what style to try, or asks for a distinctive component
+interaction, read `references/ui-design-catalogs.md`. StyleKit
+(`https://github.com/AnxForever/stylekit`, MIT) provides ten named style families with token and
+recipe seeds, 24 interactions, 84 animations and 37 page templates; Pin UI
+(`https://github.com/shadcn-labs/Pin-UI`, MIT components; name/logo/demo media excluded) provides
+35 tactile components in four groups plus Blocx page sections.
+
+- **Pick by job:** choose at most one style family and one tactile interaction per page; use the
+  catalog entry as one direction candidate or component recipe, never as default chrome.
+- **Translate, do not paste:** map catalog tokens into the project `DESIGN.md` contract and
+  declare heavy interactions in `design/motion.json` with fallback and reduced motion.
+- **Reference-only boundary:** never install an MCP server, CLI or agent skill, or run
+  `shadcn add`, without explicit human consent; never send private code; keep the MIT notice
+  when code is copied. Accessibility, the slop audit and `peaks design check` still decide.
+
 ## Per-route parallel read-only audit
 
 The audit and the fidelity check are reads, so they may fan out; the page write never does.

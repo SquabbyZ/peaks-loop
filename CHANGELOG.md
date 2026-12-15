@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.10 — 2026-12-15
+
+**版本级别**：**patch**（补强设计资源参考与可视化配图指引：为设计跑道接入 StyleKit / Pin UI 参考目录，为需求、技术方案、报告与内容配图引入可选的可视化 skill 指引；不改变既有检查语义与分数）。
+
+- **设计资源目录（StyleKit + Pin UI）**：新增 `skills/peaks-design/references/ui-design-catalogs.md`（并在 `peaks-race-design` 同目录保留逐字节一致副本），记录 StyleKit（149 个命名风格 / 10 个风格家族 / 交互 / 动画 / 模板）与 Pin UI（35 个触感组件 / 4 类 + Blocx 页面区块）的适用场景、选择流程、token 翻译规则与许可证边界；`peaks-design` 方法卡 M 与 `peaks-race-design` 快速指引同步引用。
+- **可视化解释与插图 skill 指引**：为 `peaks-code`、`peaks-race-code`、`peaks-idea`、`peaks-race-idea`、`peaks-content` 新增逐字节一致的 `references/visual-explanations.md`，记录 `diagram-design`、`smart-illustrator`、`ian-xiaohei-illustrations`、`guizang-material-illustration`（及待核实的 `concept-infographic-engine`）的选型、许可证、输出位置与 `npx -y skills@latest use <owner>/<repo>@<skill>` 临时使用方式（仅在用户明确同意后使用，不自动安装、不持久化第三方 skill、不发送私有代码/数据）。
+- **入口接入**：`peaks-code/SKILL.md`、`peaks-content/SKILL.md` 新增可选可视化章节；`peaks-idea`、`peaks-race-idea` 与 `peaks-race-code` 的既有参考文档补充对应指引；两份 `fast-lane-norm.md` 保持逐字节一致。
+- **测试**：更新 `tests/unit/skills/peaks-front-door-census.test.ts` 的 SKILL.md 允许改动集合以纳入 `peaks-content`；技能质量基线、引用完整性、plain-language、loop-hygiene 与 fast-lane-norm 单源测试全部通过。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.132、peaks-loop-mut 0.1.146、peaks-loop-shared 0.0.181、peaks-loop-shared-channel 0.0.149、peaks-loop-workspace-runtime 0.0.66。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变。
+
 ## 5.1.9 — 2026-12-15
 
 **版本级别**：**patch**（补齐 `peaks-quality` / `peaks-race-quality` 目录边界约束，并修复 Hoppscotch 单元测试的跨机隔离性；不改变既有检查语义与分数）。

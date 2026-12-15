@@ -532,6 +532,17 @@ After final validation, refresh project-local standards via `peaks standards ini
 
 3rd-party integrations (codegraph, mattpocock/skills, shadcn/ui, MCPs, Context7) follow Discovery → Reference → Side effect through Peaks CLI only. Run `peaks capabilities` for capability discovery; treat external skills as reference material only. MCP servers (Playwright / Chrome DevTools / Figma) are user-installed — check the tool list for `mcp__<server>__*` entries. Do not execute upstream installer / run upstream commands / persist sensitive examples / install upstream resources directly — funnel side effects through the Peaks CLI surface. Peaks-Loop Code gates remain authoritative. → `references/external-references.md` + `references/external-skill-invocation.md`.
 
+## Visual explanations (optional, reference only)
+
+When a requirement proposal, technical design, report or handoff reads more clearly with a
+diagram or illustration, read `references/visual-explanations.md`. It lists the optional
+visualization skills (`diagram-design`, `smart-illustrator`, `ian-xiaohei-illustrations`,
+`guizang-material-illustration`; `concept-infographic-engine` source unverified), the
+temporary `npx -y skills@latest use <owner>/<repo>@<skill>` form (only after the person
+explicitly agrees; never install or persist a skill), and where to save assets
+(`.peaks/_runtime/<sessionId>/design/visuals/<rid>/`). A visual is a communication aid; the
+artifact, evidence and Peaks gates remain authoritative.
+
 ## Codegraph orchestration context
 
 `peaks codegraph affected` is an optional project-analysis enhancement (untrusted supporting evidence) for role handoff. Code must not treat codegraph output as approval for scope, design, or QA verdict. Never mutate agent settings / hooks from codegraph; keep `.codegraph/` artifacts out of version control. RD writes `.peaks/_runtime/<sessionId>/rd/codegraph-context.md`; QA / TXT consume the same envelope. → `references/codegraph-orchestration.md`.
@@ -557,4 +568,5 @@ Three CLI primitives: `peaks sub-agent share / shared-read / await` (last-write-
 Index of every `references/` file. Read on demand. There is no separate generated index — list `references/` directly (kept outside the SKILL.md byte cap). Top-5 by usage: `runbook.md`, `sub-agent-dispatch.md`, `micro-cycle.md`, `worktree-governance.md`, `workflow-gates-and-types.md`.
 
 - Control-loop declarations and evidence (`peaks code control`): `references/control-loop.md`.
+- Optional visual explanations (diagrams and illustrations for proposals/reports): `references/visual-explanations.md`.
 - Package-and-tag procedure (bump → build → precheck → tag → registry): **gate** — confirm with the person before shipping — then follow `references/release-flow.md`.

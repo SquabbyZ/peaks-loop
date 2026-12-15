@@ -123,6 +123,15 @@ stops, low contrast, never behind body text (check contrast first), never the
 default violet-to-blue hero. Paper and calm families do not use them; the poster
 family may use one soft gradient in the hero.
 
+**M. Catalog triangulation (StyleKit + Pin UI).** When the person names a style,
+asks what style fits, or wants a distinctive component interaction, consult
+`ui-design-catalogs.md` (reference only). StyleKit supplies ten named
+style families, token/recipe seeds and page templates; Pin UI supplies tactile
+component recipes and Blocx page sections. Pick at most one style family and one
+tactile interaction, map their tokens into the project's `DESIGN.md` contract,
+and keep the motion budget, accessibility and license notice intact. Never
+install a catalog or send private code automatically.
+
 ## Sources
 
 Methods distilled (summarised, not reproduced) from articles the maintainer
@@ -131,4 +140,7 @@ reference triangulation, "why design specs fail" (rule classes, exceptions),
 "why typography affects trust", the Wallpaper* 2026 awards ("slow craft"),
 Google's stitch-skills (DESIGN.md / SITE.md), the motion-prompt series, unslop-ui
 (ordered passes, template test), and "why AI interfaces look fake". Colour and
-style references from the same collection informed the token families.
+style references from the same collection informed the token families. Later
+reference catalogs: StyleKit (`https://github.com/AnxForever/stylekit`, MIT) and
+Pin UI (`https://github.com/shadcn-labs/Pin-UI`, MIT components), reviewed
+2026-12-15 as reference-only inputs to card M.

@@ -38,3 +38,12 @@ empty, the requirement is not ready for the full lane.
 - toC: who pays, who uses, which journey step breaks, which emotion.
 - toB: four roles, which workflow, which approval, what ROI.
 - toG: which policy, which security class, who signs acceptance.
+
+## Visual explanations (optional, reference only)
+
+When a compact requirement note would be clearer with a diagram, read
+`visual-explanations.md` for the optional external visualization skills and the
+consent-gated `npx -y skills@latest use <owner>/<repo>@<skill>` temporary form. Save assets
+under `.peaks/_runtime/<sessionId>/idea/visuals/<rid>/`, never in the project root; a visual
+never replaces the note or its true/false tests and never turns an unmentioned fact into a
+requirement.

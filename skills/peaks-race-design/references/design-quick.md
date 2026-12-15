@@ -57,6 +57,24 @@ poster 0. Never use poster-contrast for tables or long reading pages.
 - The full catalog (60+ patterns, page-type selection table and audit worksheet) is in the
   peaks-design skill's motion-pattern-catalog reference.
 
+## Style and interaction catalogs (reference only)
+
+Read `ui-design-catalogs.md` when the person names a style or wants a distinctive
+component interaction.
+
+- **StyleKit** (`https://www.stylekit.top`, MIT): 149 named styles in 10 families (Modern &
+  Tech, Brutalist, Brand-Inspired, Retro & Vintage, Artistic, Japanese & Anime, Cyberpunk &
+  Sci-Fi, Layout Patterns, Cultural & Regional, Nature & Cozy), 24 interactions, 84 animations
+  and 37 page templates. Use a named style as one candidate in the three-direction pick and map
+  its tokens into the project contract.
+- **Pin UI** (`https://www.pinui.xyz`, MIT components; name/logo/demo media excluded): 35
+  tactile components in Inputs & controls, Cards & widgets, Audio & media, Lists & pickers, plus
+  Blocx page sections. Use at most one signature interaction per page; declare any heavy motion
+  in `design/motion.json` with fallback and reduced motion; keep keyboard, touch, light and dark.
+- **Reference-only boundary:** never install an MCP server, CLI or agent skill, or run
+  `shadcn add`, without explicit consent; never send private code; keep the MIT notice when code
+  is copied; re-check catalog entries before citing them (observed 2026-12-15).
+
 ## Polish loop
 
 One axis per change: hierarchy → whitespace → decoration → component consistency → real-use

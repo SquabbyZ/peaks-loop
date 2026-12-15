@@ -102,6 +102,17 @@ AI is good at repetition: merging material, reformatting, comparing two versions
 judgement: what to cut, external commitments, and the definition of a metric. The AI drafts; the
 person owns truth and acceptance. Every inferred line is a doubt with its basis.
 
+## 7. Visual explanations (optional, reference only)
+
+When a requirement brief or proposal would be easier to understand with a diagram (concept map,
+process flow, state, journey or quadrant), read `visual-explanations.md`. It lists the
+optional external visualization skills and the temporary
+`npx -y skills@latest use <owner>/<repo>@<skill>` form (only after the person explicitly agrees;
+never install or persist a skill). Save assets under
+`.peaks/_runtime/<sessionId>/idea/visuals/<rid>/`, never in the project root. A visual is a
+communication aid: the brief, its setpoint and Peaks gates remain authoritative, and a visual
+never turns an unmentioned fact into a requirement.
+
 ## Sources
 
 Distilled (summarised, not reproduced) from articles the maintainer collected on 2026-12-03:

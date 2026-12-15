@@ -48,3 +48,12 @@ list as if it decided anything on its own.
 **This list does not say what happens on a hit.** That belongs to each lane:
 peaks-code's answer is the full workflow, and peaks-race-code's answer is
 one-way escalation to peaks-code.
+
+## 3. Optional visual explanations
+
+When a short report or design note would be clearer with a diagram, the lane may consult
+`visual-explanations.md` for the optional external visualization skills and the
+consent-gated `npx -y skills@latest use <owner>/<repo>@<skill>` temporary form. Use one
+diagram only when it helps; save assets under `.peaks/_runtime/<sessionId>/race/visuals/<rid>/`,
+never in the project root, and never let a visual replace the acceptance gate or a fact in the
+source artifact.

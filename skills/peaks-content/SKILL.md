@@ -218,6 +218,20 @@ The skill orchestrates four bees. Each bee is a sub-agent dispatch; the skill is
 - `bee-content-publish` — formats + posts to the channel (gated on user pick). Consumes: the final-draft path + the user-confirmed channel. Produces: the outbound payload + the publish receipt.
 - `bee-content-archive` — moves the previous version to the archive dir. Consumes: the current-version path + the new-version path. Produces: the archived copy + a manifest update.
 
+## Visual illustrations (optional, reference only)
+
+When an article, post or newsletter would be clearer with diagrams or illustrations, read
+`references/visual-explanations.md` after the draft or outline is settled. It lists the optional
+external skills (`diagram-design`, `smart-illustrator`, `ian-xiaohei-illustrations`,
+`guizang-material-illustration`; `concept-infographic-engine` source unverified) and the
+consent-gated `npx -y skills@latest use <owner>/<repo>@<skill>` temporary form (never
+auto-install or persist a skill; never send private data; image models need explicit consent
+and a key from the environment). Pick 1-3 illustration spots for a short post (3-5 for
+long-form), QA labels and text, and save assets under
+`.peaks/_runtime/<sessionId>/peaks-content/assets/<slug>/`, never in the project root. The
+publish gate still needs the person's explicit pick; never publish images to an external
+channel without it.
+
 ## PR / artifact format
 
 The markdown file header used in `.peaks/content/drafts/<slug>.md`:

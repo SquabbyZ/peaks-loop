@@ -142,15 +142,17 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
     // `peaks-code` is named for rid-2026-12-13-dispatch-liveness, which adds the
     // liveness-before-narrating rule to the orchestrator skill. `peaks-design` is
     // named for rid-2026-12-14-quality-install-compat, which records designlang
-    // as an optional, on-demand add-on with the browser-mirror workaround. Every
-    // other skill's existing text stays pinned.
+    // as an optional, on-demand add-on with the browser-mirror workaround. `peaks-content`
+    // now documents optional visual-explanation references. Every other skill's existing
+    // text stays pinned.
     const allowed = new Set([
       'peaks-compose',
       'peaks-solo',
       'peaks-quality',
       'peaks-race-quality',
       'peaks-code',
-      'peaks-design'
+      'peaks-design',
+      'peaks-content'
     ]);
     const normalizeMarker = (text: string): string =>
       text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');
