@@ -10,6 +10,7 @@ import type { Command } from 'commander';
 import { fail, getErrorMessage, ok, type ResultEnvelope } from 'peaks-loop-shared/result';
 
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
+import { registerScreenCommand } from './quality-screen-command.js';
 import { runQualityTool } from '../../services/quality/quality-tool-adapters.js';
 import { formatDoctorLine, runToolDoctor } from '../../services/quality/quality-tool-doctor.js';
 import type {
@@ -40,7 +41,9 @@ type ToolOptions = {
 
 type DoctorOptions = { project?: string; json?: boolean };
 
-const COMMANDS: Readonly<Record<ToolAdapterId, string>> = {
+type LegacyAdapterId = Exclude<ToolAdapterId, 'clipy'>;
+
+const COMMANDS: Readonly<Record<LegacyAdapterId, string>> = {
   hoppscotch: 'quality.tool.api',
   e2e: 'quality.tool.e2e',
   midscene: 'quality.tool.ui'
@@ -50,7 +53,7 @@ function projectRoot(options: { project?: string }): string {
   return options.project ?? process.cwd();
 }
 
-function runOptions(id: ToolAdapterId, options: ToolOptions): ToolRunOptions {
+function runOptions(id: LegacyAdapterId, options: ToolOptions): ToolRunOptions {
   if (id === 'hoppscotch') {
     return {
       collection: options.collection,
@@ -80,7 +83,7 @@ function runOptions(id: ToolAdapterId, options: ToolOptions): ToolRunOptions {
   };
 }
 
-function toolEnvelope(id: ToolAdapterId, report: ToolRunReport): ResultEnvelope<ToolRunReport> {
+function toolEnvelope(id: LegacyAdapterId, report: ToolRunReport): ResultEnvelope<ToolRunReport> {
   if (report.status === 'pass') return { ...ok(COMMANDS[id], report), code: 'QUALITY_TOOL_PASS' };
   return {
     ...fail(COMMANDS[id], report.reasonCode ?? 'QUALITY_TOOL_NOT_RUN', report.message, report),
@@ -90,7 +93,7 @@ function toolEnvelope(id: ToolAdapterId, report: ToolRunReport): ResultEnvelope<
 
 async function runToolAction(
   io: ProgramIO,
-  id: ToolAdapterId,
+  id: LegacyAdapterId,
   options: ToolOptions,
   payload: { readonly files?: readonly string[]; readonly input?: string } = {}
 ): Promise<void> {
@@ -210,5 +213,6 @@ export function registerToolchainCommands(quality: Command, io: ProgramIO): void
   registerApiCommand(quality, io);
   registerE2ECommand(quality, io);
   registerUiCommand(quality, io);
+  registerScreenCommand(quality, io);
   registerDoctorCommand(quality, io);
 }

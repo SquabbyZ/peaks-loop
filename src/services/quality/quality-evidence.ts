@@ -8,7 +8,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 
 import { normalizePath } from '../../shared/path-utils.js';
 import { getSessionDir } from '../session/getSessionDir.js';
@@ -65,8 +65,8 @@ export function writeEvidence(
 /** Write one raw evidence file; returns its project-relative path. */
 export function writeQualityFile(projectRoot: string, fileName: string, content: string): string {
   const dir = qualityDir(projectRoot);
-  mkdirSync(dir, { recursive: true });
   const file = join(dir, fileName);
+  mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, content, 'utf8');
   return toProjectRelative(projectRoot, file);
 }

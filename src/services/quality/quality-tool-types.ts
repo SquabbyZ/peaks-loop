@@ -68,9 +68,31 @@ export type ToolDoctorReport = {
 
 export type ToolRunStatus = 'pass' | 'not-run' | 'blocked';
 
+/** Clipy read actions the screen-evidence wrapper may run. */
+export type ClipyScreenAction =
+  | 'list'
+  | 'search'
+  | 'show'
+  | 'context'
+  | 'summary'
+  | 'transcript'
+  | 'moments'
+  | 'diagnostics'
+  | 'interactions'
+  | 'recheck'
+  | 'memory-search'
+  | 'context-read';
+
+export type ScreenRunMeta = {
+  readonly action: string;
+  readonly subject: string | null;
+};
+
 export type ToolRunReport = {
   readonly schemaVersion: typeof QUALITY_TOOL_RUN_SCHEMA;
   readonly tool: { readonly id: QualityToolId; readonly version: string | null };
+  /** Present for the Clipy screen-evidence adapter: which read action and subject ran. */
+  readonly screen?: ScreenRunMeta;
   readonly status: ToolRunStatus;
   readonly exitCode: number | null;
   readonly reasonCode: string | null;
@@ -121,9 +143,23 @@ export type ToolRunOptions = {
   readonly reporter?: string | undefined;
   readonly allowExternal?: boolean | undefined;
   readonly reuse?: string | undefined;
+  readonly screenAction?: ClipyScreenAction | undefined;
+  readonly recording?: string | undefined;
+  readonly query?: string | undefined;
+  readonly url?: string | undefined;
+  readonly marksOnly?: boolean | undefined;
+  readonly errorsOnly?: boolean | undefined;
+  readonly consoleLogs?: boolean | undefined;
+  readonly networkOnly?: boolean | undefined;
+  readonly httpStatus?: string | undefined;
+  readonly interactionTypes?: string | undefined;
+  readonly plan?: boolean | undefined;
+  readonly noUpload?: boolean | undefined;
+  readonly limit?: number | undefined;
+  readonly bundlePath?: string | undefined;
 };
 
-export type ToolAdapterId = 'hoppscotch' | 'e2e' | 'midscene';
+export type ToolAdapterId = 'hoppscotch' | 'e2e' | 'midscene' | 'clipy';
 
 /** The recipe rows the doctor prints without probing a package. */
 export const TOOL_RECIPE_IDS: readonly QualityToolId[] = ['testsprite', 'moli'];

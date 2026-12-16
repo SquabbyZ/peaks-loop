@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 
 import { isInsidePath } from '../../shared/path-utils.js';
 import { qualityDir } from './quality-evidence.js';
+import { assertClipyScreenOptions, buildClipyScreenArgs } from './quality-screen-args.js';
 import { TOOL_ADAPTER_DEFINITIONS } from './quality-tool-registry.js';
 import { QualityInputError } from './quality-types.js';
 import type { ToolAdapterId, ToolRunOptions } from './quality-tool-types.js';
@@ -36,6 +37,7 @@ export function assertOptions(id: ToolAdapterId, options: ToolRunOptions): void 
       );
     }
   }
+  if (id === 'clipy') assertClipyScreenOptions(options);
 }
 
 function requiredOption(value: string | undefined, flag: string): string {
@@ -114,5 +116,6 @@ export function buildToolArgs(
 ): string[] {
   if (id === 'hoppscotch') return hoppscotchArgs(projectRoot, options);
   if (id === 'e2e') return e2eArgs(projectRoot, options);
+  if (id === 'clipy') return buildClipyScreenArgs(projectRoot, options);
   return midsceneArgs(projectRoot, options);
 }

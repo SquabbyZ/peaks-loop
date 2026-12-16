@@ -145,7 +145,7 @@ export type ToolAdapterDefinition = {
   readonly requiredOptions: readonly string[];
 };
 
-/** The three wrappers and the narrow option set each one accepts. */
+/** The four wrappers and the narrow option set each one accepts. */
 export const TOOL_ADAPTER_DEFINITIONS: Readonly<Record<ToolAdapterId, ToolAdapterDefinition>> = {
   hoppscotch: {
     id: 'hoppscotch',
@@ -170,5 +170,28 @@ export const TOOL_ADAPTER_DEFINITIONS: Readonly<Record<ToolAdapterId, ToolAdapte
     timeoutMs: 600000,
     allowedOptions: ['input', 'config', 'resultDir', 'reporter'],
     requiredOptions: ['input']
+  },
+  clipy: {
+    id: 'clipy',
+    label: 'Clipy screen-recording evidence',
+    external: true,
+    timeoutMs: 300000,
+    allowedOptions: [
+      'screenAction',
+      'recording',
+      'query',
+      'url',
+      'marksOnly',
+      'errorsOnly',
+      'consoleLogs',
+      'networkOnly',
+      'httpStatus',
+      'interactionTypes',
+      'plan',
+      'noUpload',
+      'limit',
+      'bundlePath'
+    ],
+    requiredOptions: ['screenAction']
   }
 };

@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.15 — 2026-12-16
+
+**版本级别**：**patch**（把已安装的 `@clipy/cli` 实际接入质量跑道的屏幕证据流程：新增内部 `peaks quality screen` 包装命令，把录屏读取结果写成独立证据文件；不改变既有检查语义与分数）。
+
+- **内部 `peaks quality screen` 屏幕证据命令**：新增 `peaks quality screen <action> [subject]`，作为质量跑道调用 Clipy 的内部原语，支持 `list`、`search`、`show`、`context`、`summary`、`transcript [--marks-only]`、`moments`、`diagnostics [--errors] [--console] [--network] [--status]`、`interactions [--types]`、`recheck <id> --url <url> [--plan] [--no-upload]`、`memory-search`、`context-read <bundle>` 共 12 个只读动作。云端动作必须显式 `--allow-external`（否则在启动前返回 `blocked` / `QUALITY_TOOL_EXTERNAL_CONSENT_REQUIRED`）；本地 bundle 读取（项目内路径）无需同意且不联网。参数逐个校验（拒绝以 `-` 开头的 recording/query、非 http(s) URL、越界路径、跨动作选项），以参数数组调用固定版本 `@clipy/cli@0.24.0`，不经过 shell。
+- **独立证据文件与失败分类**：每次运行写入 `tool-clipy-<action>-<subject>.json` / `.md` 证据文档与 `.peaks/_runtime/<session>/quality/clipy/<action>-<subject>.txt` 原始输出（有 stderr 时另存 `.stderr.txt`），`--reuse` 仍按工具版本判断新鲜度；未登录或缺少密钥映射为 `QUALITY_SCREEN_AUTH_REQUIRED`，失败摘录脱敏 `clipy_sk_…` 等密钥，原始输出不回显到报告与上下文。
+- **质量技能流程更新**：`peaks-quality` 与 `peaks-race-quality` 的 `SKILL.md` 及两份逐字节一致的 `clipy-screen-evidence.md` 改为通过 `peaks quality screen` 执行屏幕证据链（需求/缺陷读取、四字段证据挂载、`recheck` 仅作补充信号、`proof`/`record` 写命令不经包装且需明确同意、不可信内容与隐私边界、失败处理）。
+- **测试**：新增 `toolchain-clipy-screen.test.ts`（同意开关、参数安全校验、各动作 argv、独立证据文件、鉴权失败分类、版本过期、真实 Clipy 读取本地 bundle 的集成测试）、`clipy-screen-evidence-parity.test.ts`（两份参考逐字节一致与标记检查），并扩展质量工具链 CLI 测试；`.peaks/lint/gate-baseline.json` 重新生成，纳入 3 个新源码文件与 2 个新测试文件（全部 0 finding，ceiling 未升高）。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.137、peaks-loop-mut 0.1.151、peaks-loop-shared 0.0.186、peaks-loop-shared-channel 0.0.154、peaks-loop-workspace-runtime 0.0.71。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变；`peaks quality doctor` 的必需/可选工具判定不变。
+
 ## 5.1.14 — 2026-12-16
 
 **版本级别**：**patch**（质量跑道接入可选屏幕录制证据工具 Clipy；设计素材库并入 UI Layouts 组件目录与 CMF 配色参考；不改变既有检查语义与分数）。

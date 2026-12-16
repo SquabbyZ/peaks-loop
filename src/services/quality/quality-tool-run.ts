@@ -15,6 +15,13 @@ import { assertOptions, buildToolArgs } from './quality-tool-args.js';
 import { readToolEvidence, toolEvidenceFreshness } from './quality-tool-evidence.js';
 import { TOOL_ADAPTER_DEFINITIONS, toolDefinition } from './quality-tool-registry.js';
 import {
+  clipyEvidenceStem,
+  clipyRunIsLocal,
+  clipyScreenMeta,
+  toolFailureReasonCode,
+  toolOutputFileNames
+} from './quality-screen-evidence.js';
+import {
   defaultToolProbeDependencies,
   resolvePackageRoot,
   resolveToolVersion
@@ -22,6 +29,7 @@ import {
 import {
   QUALITY_TOOL_RUN_SCHEMA,
   type QualityToolDefinition,
+  type ScreenRunMeta,
   type ToolAdapterId,
   type ToolProcessRunner,
   type ToolProbeDependencies,
@@ -42,6 +50,8 @@ export type ToolRunDependencies = {
 type RunContext = {
   readonly projectRoot: string;
   readonly tool: { readonly id: ToolAdapterId; readonly version: string | null };
+  readonly evidenceStem: string;
+  readonly screen: ScreenRunMeta | null;
   readonly startedAt: string;
   readonly now: () => string;
 };
@@ -79,7 +89,8 @@ function redactSnippet(text: string): string {
   const single = text.replace(/\s+/g, ' ').trim();
   const redacted = single
     .replace(/(bearer\s+)[A-Za-z0-9._-]+/gi, `$1${REDACTED}`)
-    .replace(/((?:token|key|secret|password)=)[^&\s]+/gi, `$1${REDACTED}`);
+    .replace(/((?:token|key|secret|password)=)[^&\s]+/gi, `$1${REDACTED}`)
+    .replace(/clipy_sk_[A-Za-z0-9_-]+/gi, REDACTED);
   return redacted.length > SNIPPET_MAX ? `${redacted.slice(0, SNIPPET_MAX)}…` : redacted;
 }
 
@@ -95,6 +106,7 @@ function finish(input: FinishInput): ToolRunReport {
   const body = {
     schemaVersion: QUALITY_TOOL_RUN_SCHEMA,
     tool: input.tool,
+    ...(input.screen === null ? {} : { screen: input.screen }),
     status: input.status,
     exitCode: input.exitCode,
     reasonCode: input.reasonCode,
@@ -103,17 +115,22 @@ function finish(input: FinishInput): ToolRunReport {
     startedAt: input.startedAt,
     finishedAt: input.now()
   } as const;
+  const screenLine =
+    input.screen === null
+      ? []
+      : [`- screen: ${input.screen.action} ${input.screen.subject ?? ''}`.trimEnd()];
   const markdown = [
     `# Tool run — ${input.tool.id}`,
     '',
     `- tool: ${input.tool.id} ${input.tool.version ?? '(version unknown)'}`,
+    ...screenLine,
     `- status: ${input.status}`,
     `- exit: ${input.exitCode === null ? 'none' : String(input.exitCode)}`,
     `- output: ${input.outputPath ?? '(none)'}`,
     '',
     input.message
   ].join('\n');
-  const written = writeEvidence(input.projectRoot, `tool-${input.tool.id}`, body, markdown);
+  const written = writeEvidence(input.projectRoot, input.evidenceStem, body, markdown);
   return { ...body, evidencePath: written.jsonPath };
 }
 
@@ -218,22 +235,26 @@ async function executeRun(input: {
     cwd: resolve(input.context.projectRoot),
     timeoutMs: adapter.timeoutMs
   });
+  const names = toolOutputFileNames(input.id, input.options);
   const stdoutPath =
     result.stdout.length > 0
-      ? writeQualityFile(input.context.projectRoot, `tool-${input.id}-stdout.txt`, result.stdout)
+      ? writeQualityFile(input.context.projectRoot, names.stdout, result.stdout)
       : null;
   if (result.stderr.length > 0) {
-    writeQualityFile(input.context.projectRoot, `tool-${input.id}-stderr.txt`, result.stderr);
+    writeQualityFile(input.context.projectRoot, names.stderr, result.stderr);
   }
   const passed = result.exitCode === 0;
+  const failureCode = passed ? null : toolFailureReasonCode(input.id, result);
+  const failureMessage =
+    failureCode === 'QUALITY_SCREEN_AUTH_REQUIRED'
+      ? 'Clipy needs a signed-in session on this machine; sign in or configure its credential, then re-run'
+      : `${input.definition.label} exited ${String(result.exitCode)}: ${redactSnippet(result.stderr || result.stdout)}`;
   return finish({
     ...input.context,
     status: passed ? 'pass' : 'blocked',
     exitCode: result.exitCode,
-    reasonCode: passed ? null : 'QUALITY_TOOL_RUN_FAILED',
-    message: passed
-      ? `${input.definition.label} ran successfully`
-      : `${input.definition.label} exited ${String(result.exitCode)}: ${redactSnippet(result.stderr || result.stdout)}`,
+    reasonCode: failureCode,
+    message: passed ? `${input.definition.label} ran successfully` : failureMessage,
     outputPath: stdoutPath
   });
 }
@@ -252,14 +273,18 @@ export async function runQualityTool(input: {
   const context: RunContext = {
     projectRoot: input.projectRoot,
     tool: { id: input.id, version: version.ok ? version.version : null },
+    evidenceStem: input.id === 'clipy' ? clipyEvidenceStem(input.options) : `tool-${input.id}`,
+    screen: input.id === 'clipy' ? clipyScreenMeta(input.options) : null,
     startedAt: probe.now(),
     now: probe.now
   };
+  const requiresConsent =
+    TOOL_ADAPTER_DEFINITIONS[input.id].external && !clipyRunIsLocal(input.id, input.options);
   const authorization = authorizationReport({
     context,
     definition,
     version,
-    external: TOOL_ADAPTER_DEFINITIONS[input.id].external,
+    external: requiresConsent,
     allowExternal: input.options.allowExternal
   });
   if (authorization !== null) return authorization;

@@ -3,6 +3,9 @@
 // The internal toolchain surface is registered under `peaks quality` and maps a
 // blocked or not-run tool run to exit 2, never to a green envelope.
 
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { Command } from 'commander';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -72,5 +75,41 @@ describe('peaks quality toolchain CLI', () => {
     expect(['QUALITY_TOOL_EXTERNAL_CONSENT_REQUIRED', 'QUALITY_TOOL_MISSING']).toContain(
       parsed.code
     );
+  });
+
+  it('when the screen wrapper reads a recording without consent, should exit 2', async () => {
+    // given: a Clipy transcript read with no --allow-external
+    // when: it runs
+    // then: it exits 2 and never reports a green pass
+    const { exitCode, parsed } = await runJson(ws().path, [
+      'quality',
+      'screen',
+      'transcript',
+      'rec-1'
+    ]);
+    expect(exitCode).toBe(2);
+    expect(parsed.ok).toBe(false);
+    expect(['QUALITY_TOOL_EXTERNAL_CONSENT_REQUIRED', 'QUALITY_TOOL_MISSING']).toContain(
+      parsed.code
+    );
+  });
+
+  it('when the screen wrapper reads a local bundle, should pass and write evidence', async () => {
+    // given: a local bundle directory inside the project
+    // when: context-read runs without consent
+    // then: it exits 0 and the envelope carries the evidence and output paths
+    const root = ws().path;
+    mkdirSync(join(root, 'bundle'), { recursive: true });
+    writeFileSync(join(root, 'bundle', 'recording.arec'), '# Local bundle\n', 'utf8');
+    const { exitCode, parsed } = await runJson(root, [
+      'quality',
+      'screen',
+      'context-read',
+      'bundle',
+      '--json'
+    ]);
+    expect(exitCode).toBe(0);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.data?.status).toBe('pass');
   });
 });
