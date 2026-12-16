@@ -88,9 +88,9 @@ A 6-dimension audit, immutable handoffs, Karpathy review, security and performan
 
 3. When it reaches a point that needs your call, reply with an option or a sentence. **You never run a `peaks` command.**
 
-How to tell it was picked up: it starts the first stage of the flow, or asks you a multiple-choice question first (for example, "which of these is closest to the result you want?"); where the tool supports a statusline, it shows `Peaks ● <flow> → peaks-loop`. If it just answers like an ordinary chat and stops, nothing picked it up — send the sentence again with the fallback above.
+How to tell it was picked up: it starts the first stage of the flow, or asks you a multiple-choice question first (for example, "which of these is closest to the result you want?"); where the tool supports a statusline, it shows `Peaks ● <flow> → peaks-loop`. The first successful path ends in one of three outcomes: a small change or issue handled; the flow stops for missing evidence and offers 2–4 plain-language options; or a research question reaches a conclusion. If it just answers like an ordinary chat and stops, nothing picked it up — send the sentence again with the fallback above.
 
-The first run records this session in the background, installs the statusline where the tool supports one, and writes the process record under `.peaks/_runtime/<sessionId>/`. Plain directories and empty projects work too.
+The first run records this session in the background, installs the statusline where the tool supports one, briefly explains in plain words what happens next (once, never repeated), and writes the process record under `.peaks/_runtime/<sessionId>/`. Plain directories and empty projects work too.
 
 ---
 

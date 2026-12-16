@@ -61,6 +61,11 @@ describe('(behavior) labels and the picker', () => {
     expect(optionLabelProblem('IntentProfile first')).not.toBeNull();
     expect(optionLabelProblem('correctness first')).not.toBeNull();
     expect(optionLabelProblem('open peaks-code')).not.toBeNull();
+    expect(optionLabelProblem('finish the slice')).not.toBeNull();
+    expect(optionLabelProblem('check the rid')).not.toBeNull();
+    expect(optionLabelProblem('ask the bee')).not.toBeNull();
+    expect(optionLabelProblem('read the handoff')).not.toBeNull();
+    expect(optionLabelProblem('blocked GATE_ERROR_CODE')).not.toBeNull();
     expect(optionLabelProblem('先把最稳的路走完')).toBeNull();
   });
 

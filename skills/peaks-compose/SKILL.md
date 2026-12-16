@@ -164,7 +164,8 @@ another session's runtime or a lane's artifacts. The full red lines live in
 
 只在这个项目第一次运行时做：你这轮刚完成 `peaks workspace init`，且返回里
 `projectScan.created` 为 true，或 `hooksInstall.action` 是 `first-decision`。
-同一项目之后的会话不再重复。
+同一项目之后的会话不再重复；首次说明按“项目”维度只出现一次，去重沿用项目 `.peaks/` 工作区
+里的现有首次信号。如果首次标记写入失败或 init 返回失败，不阻塞接住与正常流程。
 
 在照常执行 Step 0 之前，先用一两句大白话告诉当事人发生了什么，不提问、不多占一轮：
 
@@ -178,6 +179,17 @@ another session's runtime or a lane's artifacts. The full red lines live in
 
 不要做：不要为了说这段话停下来等回答；不要在第一次就把一大堆技能名或内部术语倒给人；
 不要把“接住了”说成已经完成了事情。
+
+## 首胜路径（首轮收口）
+
+首轮回复必须让当事人看到“被接住”的可见行为（开始走流程并说明第一步 / 有歧义时只问一个
+白话选择题 / 直接说明下一步），不要求当事人输入命令、JSON 或表单。首胜以三种终点之一结束：
+完成一次小改动或问题处理、门禁因证据不足停下并给出 2–4 个白话选项、只读研究得到结论；
+不得以普通聊天回答结束或伪造通过。
+
+首轮用户可见文字（含选项标签）不出现未解释的内部术语；确需出现时同句给一行白话解释。
+没有自动接住时，README 的一步兜底 `/peaks-compose` 把同一句话再发一次即可进入同一接住路径。
+完整规则见 `references/first-win-path.md`。
 
 ## Step 0 — 先判断入口（默认门面）
 
@@ -376,6 +388,7 @@ Fallback：无法判断该走哪条跑道时，回退为“只问一个问题 + 
 
 - `.peaks/standards/loop-engineering-guidelines.md` — RL-1 与 RL-8 的唯一定义处。
 - `.peaks/standards/common/plain-language.md` — 判断题与选项标签的大白话规则。
+- `references/first-win-path.md` — 首胜路径（首轮接住信号、三类终点、首次说明一次、首轮白话与失败兜底）。
 - `references/lane-pool.md` — 五条跑道的做法表，计划器唯一的跑道来源；每行带一个 `methodCard` 指向该跑道的方法卡。
 - `../peaks-methodology/references/method-cards.md` — 四类方法卡、评测信号映射与自进化回路的唯一来源。
 - `lib/routing.mjs` — 入口分类（`classifyRoute`，顺序 explicit > single-lane > multi-lane > ambiguous > zero-lane）与 route 记录的校验（`validateRouteRecord`）。

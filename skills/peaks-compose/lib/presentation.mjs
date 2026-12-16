@@ -41,6 +41,11 @@ const FORBIDDEN_LABEL_PATTERNS = Object.freeze([
   { id: 'dag', pattern: /\bDAG\b/i },
   { id: 'lane', pattern: /\blane\b/i },
   { id: 'intent-profile', pattern: /IntentProfile/i },
+  { id: 'slice', pattern: /\bslice\b/i },
+  { id: 'rid', pattern: /\brid\b/i },
+  { id: 'bee', pattern: /\bbee\b/i },
+  { id: 'handoff', pattern: /\bhandoff\b/i },
+  { id: 'gate-code', pattern: /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/ },
   { id: 'skill-name', pattern: /peaks-[a-z0-9-]+/i },
   { id: 'cli-verb', pattern: /(?:^|\s)peaks\s+[a-z]/i }
 ]);
@@ -63,12 +68,18 @@ export function validateOptionLabels(labels) {
     return { ok: false, errors };
   }
   if (labels.length > PICKER_MAX_OPTIONS) {
-    errors.push({ code: 'TOO_MANY_OPTIONS', message: `the picker holds at most ${PICKER_MAX_OPTIONS} options` });
+    errors.push({
+      code: 'TOO_MANY_OPTIONS',
+      message: `the picker holds at most ${PICKER_MAX_OPTIONS} options`
+    });
   }
   for (const label of labels) {
     const problem = optionLabelProblem(label);
     if (problem !== null) {
-      errors.push({ code: 'IMPURE_LABEL', message: `option label "${String(label)}" carries ${problem}` });
+      errors.push({
+        code: 'IMPURE_LABEL',
+        message: `option label "${String(label)}" carries ${problem}`
+      });
     }
   }
   return { ok: errors.length === 0, errors };
@@ -103,10 +114,14 @@ export function renderCardLines(candidate) {
 
 /** All six cards, in the fixed dimension order. */
 export function renderCards(candidates) {
-  const byDimension = new Map((Array.isArray(candidates) ? candidates : []).map((card) => [card.dimension, card]));
+  const byDimension = new Map(
+    (Array.isArray(candidates) ? candidates : []).map((card) => [card.dimension, card])
+  );
   return DIMENSIONS.map((dimension) => {
     const card = byDimension.get(dimension) ?? {};
-    return renderCardLines({ ...card, plainLabel: `【${DIMENSION_LABELS[dimension]}】` }).join('\n');
+    return renderCardLines({ ...card, plainLabel: `【${DIMENSION_LABELS[dimension]}】` }).join(
+      '\n'
+    );
   });
 }
 
@@ -114,7 +129,10 @@ export function renderCards(candidates) {
 export function validateLabels() {
   const errors = [];
   for (const dimension of DIMENSIONS) {
-    if (typeof DIMENSION_LABELS[dimension] !== 'string' || DIMENSION_LABELS[dimension].length === 0) {
+    if (
+      typeof DIMENSION_LABELS[dimension] !== 'string' ||
+      DIMENSION_LABELS[dimension].length === 0
+    ) {
       errors.push({ code: 'MISSING_LABEL', message: `dimension ${dimension} has no plain label` });
     }
   }
@@ -180,7 +198,10 @@ export function validateKeepRevertLabels() {
   for (const label of [KEEP_CHOICE_LABEL, REVERT_CHOICE_LABEL]) {
     const problem = optionLabelProblem(label);
     if (problem !== null) {
-      errors.push({ code: 'IMPURE_LABEL', message: `keep/revert label "${label}" carries ${problem}` });
+      errors.push({
+        code: 'IMPURE_LABEL',
+        message: `keep/revert label "${label}" carries ${problem}`
+      });
     }
   }
   return { ok: errors.length === 0, errors };

@@ -213,6 +213,62 @@ describe('(render) the plan object', () => {
   });
 });
 
+describe('(integration) the MVU 1 first-win path contract', () => {
+  const firstWinReference = join(COMPOSE_DIR, 'references', 'first-win-path.md');
+
+  it('when the planner skill is read, should cite the first-win path and its three endpoints', () => {
+    // given: the shipped peaks-compose SKILL.md
+    // when: its first-win section is read
+    // then: it cites the local reference, names the three endpoints and the fallback
+    const text = readFileSync(join(COMPOSE_DIR, 'SKILL.md'), 'utf8');
+    expect(text).toContain('references/first-win-path.md');
+    expect(text).toContain('首胜路径（首轮收口）');
+    expect(text).toContain('完成一次小改动或问题处理');
+    expect(text).toContain('门禁因证据不足停下并给出 2–4 个白话选项');
+    expect(text).toContain('只读研究得到结论');
+    expect(text).toContain('/peaks-compose');
+  });
+
+  it('when the first-win reference is read, should pin catch signals, endpoints, once-only and terms', () => {
+    // given: the shipped first-win reference
+    // when: its required markers are searched
+    // then: every catch signal, endpoint, once-only rule and forbidden-term rule is present
+    const text = readFileSync(firstWinReference, 'utf8');
+    for (const marker of [
+      '接住信号',
+      '终点 A',
+      '终点 B',
+      '终点 C',
+      'projectScan.created',
+      'first-decision',
+      '只出现一次',
+      '不额外占一轮',
+      '不阻塞接住与正常流程',
+      '`slice`',
+      '`rid`',
+      '`bee`',
+      '`handoff`',
+      '门禁错误码',
+      'optionLabelProblem',
+      '2–4 个白话选项'
+    ]) {
+      expect(text, `first-win-path.md must contain ${marker}`).toContain(marker);
+    }
+  });
+
+  it('when both READMEs are read, should state the three first-win outcomes and the fallback', () => {
+    // given: README.md and README-en.md
+    // when: their onboarding paragraphs are read
+    // then: both name the three outcomes and the one-step fallback
+    const zh = readFileSync(join(REPO_ROOT, 'README.md'), 'utf8');
+    const en = readFileSync(join(REPO_ROOT, 'README-en.md'), 'utf8');
+    expect(zh).toContain('第一次走通会以三种结果之一结束');
+    expect(zh).toContain('用上面的兜底再发一次');
+    expect(en).toContain('The first successful path ends in one of three outcomes');
+    expect(en).toContain('send the sentence again with the fallback above');
+  });
+});
+
 describe('(a11y) the readiness result', () => {
   it('when the planner passes, should return an empty findings list a reader can trust', () => {
     // given: the planner's SKILL.md

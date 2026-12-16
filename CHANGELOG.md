@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.17 — 2026-12-17
+
+**版本级别**：**patch**（落地 MVU 1「首胜路径收口」：补齐默认入口的首轮接住规则、三类首胜终点、首次上手说明一次、首轮白话术语与失败兜底说明；不改变既有检查语义与门禁判定）。
+
+- **首胜路径参考**：新增 `skills/peaks-compose/references/first-win-path.md`，明确面向个人开发者的首轮收口规则——三类可见接住信号（开始走流程并说明第一步 / 有歧义时只问一个白话选择题 / 直接说明下一步）、三类首胜终点（完成一次小改动或问题处理 / 门禁因证据不足停下并给 2–4 个白话选项 / 只读研究得到结论）、首次上手说明四要素及按项目只出现一次（沿用 `workspace init` 的 `projectScan.created` / `hooksInstall.action === 'first-decision'` 现有首次信号，写入失败不阻塞）、首轮白话内部术语清单与失败／`/peaks-compose` 一步兜底。
+- **peaks-compose 技能与 README 同步**：`skills/peaks-compose/SKILL.md` 补全首次上手说明的去重/失败不阻塞规则并新增「首胜路径（首轮收口）」段；`README.md` 与 `README-en.md` 的 30 秒上手段落补充三类首胜结果与首次说明只出现一次（保持 10 个 H2 双语结构一致）。
+- **首轮白话标签校验增强**：`skills/peaks-compose/lib/presentation.mjs` 的 `FORBIDDEN_LABEL_PATTERNS` 补全 `slice`、`rid`、`bee`、`handoff` 与大写下划线门禁错误码，防止内部术语进入用户可见选项标签。
+- **测试与质量证据**：扩展 `tests/unit/skills/peaks-compose-contract.test.ts` 与 `peaks-compose-presentation.test.ts`；`tests/unit/skills` + `tests/unit/standards` 共 90 个文件、865 条测试通过；README 双语结构 parity 8 条通过；37 个技能质量基线、`pnpm format:check`、`tsc --noEmit` 通过；`peaks scan acceptance-coverage` 6/6 验收项覆盖（8 条用例）、QA `verdict-issued` 判定为 pass；RD 代码审查、独立安全/性能审计与 `peaks design check --gate`（not-adopted）证据齐全，`peaks workflow verify-pipeline` complete=true、0 violations。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.139、peaks-loop-mut 0.1.153、peaks-loop-shared 0.0.188、peaks-loop-shared-channel 0.0.156、peaks-loop-workspace-runtime 0.0.73。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变；未新增顶层技能或用户命令。
+
 ## 5.1.16 — 2026-12-16
 
 **版本级别**：**patch**（修复质量工具证据复用会覆盖原证据文档的问题；不改变既有检查种类、分数与门禁判定）。
