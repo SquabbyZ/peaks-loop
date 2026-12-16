@@ -147,6 +147,17 @@ A verdict comes from files and comparisons, never from "the model thinks it is
 fine". Model advice can explain a failure and suggest a fix; it cannot flip a
 verdict. A check that did not run is `not-run`, and the gate blocks it.
 
+## Quality health dimensions (review prompts)
+
+A green test run is not proof of quality. When reviewing a release, check these
+dimensions separately: UI interaction consistency, business-rule correctness,
+data completeness, invalid-input handling, runtime stability, and error/timeout
+handling. They are prompts for the reviewer, not a count of bugs. Record each
+finding with structured evidence (screenshot or artifact path, action, business
+checkpoint, exact error message) and re-verify the fix in the same place. Dynamic
+checks complement static scan, security, load and UX review; they do not replace
+them.
+
 ## Release scope (available now)
 
 - Read the requirement records, the bug records, `git diff base...head`, and the
@@ -319,6 +330,16 @@ verdict. A check that did not run is `not-run`, and the gate blocks it.
   configured project-relative record dir.
 - The person never types a CLI verb; the LLM runs the check and brings back the
   distribution and the reasons in plain words.
+- **Node-scoped evaluation (conceptual).** When the target is a multi-step
+  pipeline (for example retrieve → rerank → generate), record each node's input,
+  output, latency, token count and cost, and scope each rubric to the named node
+  it judges: retrieval precision on the rerank output, groundedness on the
+  generation output, relevance on the final answer. An evaluator attached to the
+  wrong node returns a confident but misleading score, so state which node an
+  evaluator reads and which input/output fields it uses. Tracing records what
+  happened; evaluation judges whether a change made it better. Select which
+  traces are scored by declared rules, not blindly over all traffic. This is a
+  method only: no Langfuse install, credential or outbound call is added.
 
 ## DB / message side effects (available now)
 
@@ -499,3 +520,7 @@ Show the person three layers, in this order:
 
 Read the JSON for the verdict and show the Markdown summary plus the evidence
 path. A not-run is always written as "未运行（按失败处理）", never as green.
+
+## References
+
+- `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-1, RL-8) this skill is bound by.

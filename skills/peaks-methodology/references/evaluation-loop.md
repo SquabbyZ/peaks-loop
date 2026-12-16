@@ -99,6 +99,7 @@ same 1–5 anchors and a weights-sum-100 table:
 ## Evidence rules
 
 - Every score cites one visible observation or one measured fact.
+- For a multi-step generative pipeline, cite the node the observation came from (input, output, latency, tokens, cost); a comparator attached to the wrong node reports a misleading score. Tracing records what happened; evaluation judges whether a change improved it.
 - A dimension that cannot be judged from the available evidence goes into
   `limitations`; it does not get an invented score.
 - The person picks the direction; the LLM never picks for them.

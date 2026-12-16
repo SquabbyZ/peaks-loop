@@ -125,9 +125,17 @@ That is a routing decision, not a failure.
    not say is marked unmentioned, and every inference is listed as a doubt.
 3. **True or false.** A pseudo-requirement is one that does not help the goal, has no common
    need, already has a solution, or the person does not actually want to solve. The output is
-   the verdict line plus the name of the test that failed and why.
-4. **Value in one sentence + a route.** Name the value for the user and the business in one
-   sentence, then write the route into the note and pick it:
+   the verdict line plus the name of the test that failed and why. Receiving the request is
+   not proof of value: a request without its evidence chain (who, scenario, frequency,
+   current workaround, loss, result metric) is **to be verified**, not confirmed. A claimed
+   pain lacking a concrete role, scenario, most recent occurrence, workaround or loss is
+   layer 1 unverified — check it with the pairs in `references/requirement-examples.md`.
+4. **Value in one sentence + a route.** Run the three-layer value judgment in
+   `references/value-judgment.md` first: real pain → perceptible result → input/output
+   matching this stage. When the request would be routed as "must do", run the
+   seven-dimension score; a fatal line or a missing evidence chain routes to **not now**
+   or **to be verified** with the reason, never to `direct`. Then name the value for the
+   user and the business in one sentence, and write the route into the note and pick it:
    - **full** — worth a discovery run → hand to `peaks-idea` with the compact table;
    - **direct** — clear enough to write → hand to `peaks-prd`;
    - **not now** — say what would change the answer.
@@ -206,4 +214,6 @@ STOP — the lane is read-only; confirm with the person before any outward actio
 ## Reference
 
 - `references/quick.md` — the compact table, the true/false tests and the route matrix.
+- `references/value-judgment.md` — evidence chain, three-layer value judgment and the seven-dimension score.
+- `references/requirement-examples.md` — weak/strong pairs calibrating the judgement calls.
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this lane follows.

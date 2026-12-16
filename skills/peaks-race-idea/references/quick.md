@@ -19,6 +19,33 @@ Ask all four; a "no" to any is a reason, not a veto — say which one failed.
 3. **Existing solution** — is there already a way to solve it (including "do nothing")?
 4. **Willingness** — does the person actually want to solve it, or only to be heard?
 
+## Evidence chain (before any verdict)
+
+A request is not proof of value. It is **to be verified** until it has: who is affected and
+in which scenario; how often (ideally the most recent time); the current workaround and why
+it is not enough; the loss if unsolved; the result metric that must improve.
+
+## Three-layer value judgment (compact)
+
+Full rubric: `value-judgment.md`.
+
+1. **Real pain** — role + scenario + recent/repeated occurrence + workaround + loss. Missing
+   elements → unverified, not confirmed. Ask about the current state and the most recent
+   event; avoid "would this help?".
+2. **Perceptible result** — observable + subject + context + baseline. Shape: in `<context>`,
+   `<object>` changes `<measure>` in `<direction>`. "More reasonable" is not a result.
+3. **Input/output matches this stage** — one-time + rollout + ongoing cost against the return
+   and its payback window; plus opportunity cost. Two of the three questions unclear → do
+   not promise must-do.
+
+Seven-dimension score when the request would be routed as "must do": market opportunity,
+competition, feasibility, moat, total cost, profit and return, strategic fit (1–5 each, with
+evidence). Any fatal line → not do (or verify only). No fatal line + at least two dimensions
+≥ 4 + cost and profit ≥ 3 → worth doing. Otherwise conditional, with the evidence to gather
+and a review date. Never average away a fatal line or "profit = 1".
+
+Calibration pairs: `requirement-examples.md`.
+
 ## Value sentence
 
 One sentence, two halves: what the user gets, and what the business gets. If either half is
@@ -30,7 +57,7 @@ empty, the requirement is not ready for the full lane.
 |---|---|
 | Worth discovery (modeling, MVU, priority needed) | `peaks-idea` |
 | Clear enough to write; scope and acceptance confirmed | `peaks-prd` |
-| Pseudo-requirement, or the cost outweighs the value | not now, with the condition that would change it |
+| Pseudo-requirement, fatal-line hit, missing evidence chain, or the cost outweighs the value | not now (or to be verified), with the condition that would change it |
 | More than one requirement, or a portfolio decision | `peaks-idea` (it owns the list and the roadmap) |
 
 ## Mode in one line

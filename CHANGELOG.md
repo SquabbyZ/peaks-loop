@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.1.12 — 2026-12-16
+
+**版本级别**：**patch**（补强需求判断与测试质量的方法与正反例：为需求发现与快速判断补上价值判断尺子、正反例库和六维检查表，为测试质量补上失败分诊、结构化证据与分节点评估；不改变既有检查语义与分数）。
+
+- **需求价值判断尺子**：`skills/peaks-idea/references/value-judgment.md` 记录证据链、三层判断（痛点是否真实 → 结果能否被感知 → 投入产出是否匹配当前阶段）、七维打分与致命线、AI 与人的分工和一条打分样例；`skills/peaks-race-idea/references/` 保留一份逐字节一致的副本。
+- **需求正反例库**：`skills/peaks-idea/references/requirement-examples.md` 收录 6 组“坏写法 / 好写法 / 差在哪”对照（痛点、结果、验收条件、明确不做、口头需求边界、用例写法），`skills/peaks-race-idea/references/` 保留一份逐字节一致的副本；明确例子只用于校准判断、不能照抄。
+- **六维完整度检查**：新增 `skills/peaks-idea/references/readiness-checklist.md`（业务目标 / 业务场景 / 业务对象 / 业务规则 / 系统协作 / 验收标准；每项只标已确认 / 待确认 / 不适用），接入 `peaks-idea` 的确认步骤与简报模板；模糊需求按“当场复述 → 画边界补反例 → 三行书面确认”钉住边界。
+- **接入需求跑道**：`peaks-idea` 在确认与切片排序阶段引用价值判断、检查表与正反例；`peaks-race-idea` 在给出路线前先走证据链、三层判断与七维打分（致命线或缺少证据链 → 不做或待验证）；`quick.md` 同步精简版规则与路线表。
+- **验收与用例正反例**：`skills/bee/peaks-prd/references/artifact-per-request.md` 补充验收条件与非目标的好/坏写法；`skills/bee/peaks-qa/references/test-case-generation.md` 补充边界与反例用例的对照写法，要求每条用例指向已确认的验收项或边界。
+- **测试质量补充**：三份逐字节一致的 `browser-evidence.md` 新增“脚本生成与修复”（规划、生成、修复三个角色；失败可能是真 Bug，不能靠放宽或删除断言修成通过；失败时保留脱敏的 trace/截图/视频）；`browser-validation-contracts.md` 新增失败分诊说明；`test-report-output.md` 要求每条问题记录“截图/产物、操作、业务检查点、报错信息”四件证据并在修复后复验；`peaks-quality/SKILL.md` 新增质量健康维度与“分节点评估”说明；`peaks-methodology/references/evaluation-loop.md` 补充多步链路需标明证据来自哪个节点。
+- **测试**：新增 `tests/unit/skills/idea-requirement-references-parity.test.ts`（两份共享参考逐字节一致、两条技能都引用各自本地的副本）；更新 `peaks-front-door-census.test.ts` 的允许改动集合以纳入 `peaks-idea` 与 `peaks-race-idea`；`tests/unit/skills` 与 `tests/unit/standards` 共 88 个文件、852 条测试通过；37 个技能质量基线、引用完整性与 plain-language 检查通过。
+- **Dogfood 脚本修复**：`scripts/dogfood-sediment-cycle.sh` 调用已构建 CLI 时多传了字面量 `peaks`，且只覆盖 `HOME`（Windows 下 `peaksHome()` 不读它），导致沉淀全流程在第一条命令就失败；现已去掉多余前缀并导出 `PEAKS_HOME`，沉淀全流程端到端通过。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.134、peaks-loop-mut 0.1.148、peaks-loop-shared 0.0.183、peaks-loop-shared-channel 0.0.151、peaks-loop-workspace-runtime 0.0.68。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变。
+
 ## 5.1.11 — 2026-12-15
 
 **版本级别**：**patch**（重写 README 首页叙事并补齐首次上手引导：把默认入口、首胜信号与首次运行说明写清楚；不改变既有检查语义与分数）。

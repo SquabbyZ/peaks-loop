@@ -143,8 +143,10 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
     // liveness-before-narrating rule to the orchestrator skill. `peaks-design` is
     // named for rid-2026-12-14-quality-install-compat, which records designlang
     // as an optional, on-demand add-on with the browser-mirror workaround. `peaks-content`
-    // now documents optional visual-explanation references. Every other skill's existing
-    // text stays pinned.
+    // now documents optional visual-explanation references. `peaks-idea` and
+    // `peaks-race-idea` now carry the requirement value judgment, the six-dimension
+    // readiness check and the positive/negative example bank. Every other skill's
+    // existing text stays pinned.
     const allowed = new Set([
       'peaks-compose',
       'peaks-solo',
@@ -152,7 +154,9 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
       'peaks-race-quality',
       'peaks-code',
       'peaks-design',
-      'peaks-content'
+      'peaks-content',
+      'peaks-idea',
+      'peaks-race-idea'
     ]);
     const normalizeMarker = (text: string): string =>
       text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');

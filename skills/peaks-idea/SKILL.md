@@ -131,14 +131,23 @@ the requirement clear enough that those steps have something true to work from.
    step failed rather than pretending the document was read.
 3. **Confirm the requirement.** Fill the five-field table in `brief-<rid>.md`: who raised it (requester and business
    owner), the verbatim words, one concrete scenario (who, when, stuck where), a measurable
-   acceptance condition, and what this version will **not** do. The person confirms the
-   acceptance column and the not-doing column before anything else moves.
+   acceptance condition, and what this version will **not** do. Pin a vague request before
+   confirming: replay it back on the spot, let the requester draw "changes / does not
+   change", add the counter-examples, and write the three lines down (what changes, what
+   does not, when it takes effect) for a yes. Then run the six-dimension readiness check
+   (`references/readiness-checklist.md`) beside the five-field table and calibrate the
+   acceptance and not-doing wording with the pairs in `references/requirement-examples.md`.
+   The person confirms the acceptance column and the not-doing column before anything else moves.
 4. **Model.** Write `model-<rid>.md`: three perspectives first — process, data, role — then the entities (at most 15;
    every requirement hangs on exactly one), each entity's state machine with the three abnormal
    paths (cancelled, stuck, returned), the data-flow impact (mark every box a change touches;
    more than two boxes means it is not a small requirement), and the four rule classes
    (validation, flow, business logic, exception).
-5. **Slice and rank.** Cut **at least one** minimum value unit (independently shippable + a
+5. **Slice and rank.** First run the value judgment in `references/value-judgment.md`: the
+   evidence chain and the three layers (real pain → perceptible result → input/output
+   matching this stage), plus the seven-dimension score when a review needs one ruler. A
+   request that hits a fatal line or lacks its evidence chain is recorded as **not now** or
+   **to be verified** with the reason; it is not sliced. Cut **at least one** minimum value unit (independently shippable + a
    complete value experience + the smallest feature set) and record each unit in
    `mvu-<rid>.md`; a requirement that claims to be
    unsplittable is recorded as a risk with the reason, never silently shipped whole. Score
@@ -227,6 +236,9 @@ never fill a field the LLM could read from the material itself.
   LLM proposes and explains.
 - **The five-field table is the entry gate.** Missing acceptance or missing not-doing means the
   requirement is not ready — say so, do not proceed.
+- **Receiving a request is not proof of value.** A request without its evidence chain stays
+  **to be verified**; the value verdict and the seven-dimension score are recommendations
+  the person confirms, never decisions the LLM makes alone.
 - **No PRD here.** When the brief is ready, hand off; do not start writing the PRD in this skill.
 - **No page design here.** The five-state list is a requirement, not a visual direction.
 - **Mode is evidence-based.** A guess without evidence is a question, not a mode.
@@ -240,3 +252,6 @@ never fill a field the LLM could read from the material itself.
 - `references/methods.md` — the method cards behind each step (intake, confirmation, modeling,
   MVU, ranking, change control, research).
 - `references/artifacts.md` — the three artifact templates and the handoff shape.
+- `references/value-judgment.md` — evidence chain, three-layer value judgment and the seven-dimension score.
+- `references/readiness-checklist.md` — the six-dimension readiness check before a requirement is confirmed.
+- `references/requirement-examples.md` — weak/strong pairs calibrating pain, result, acceptance, not-doing, boundary and test cases.

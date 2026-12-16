@@ -60,6 +60,17 @@ Every PRD invocation must leave one durable artifact under the workflow-local wo
 
 ## Rules
 
+- Acceptance criteria are pass/fail conditions another person can run. Weak: "the system can
+  automatically close the exception ticket." Strong: "when the owner has completed handling,
+  quality staff have approved, and the required effectiveness check has passed, the system
+  allows the ticket to be closed." Name the triggering conditions, not the capability.
+- Non-goals are checkable exclusions, not moods. Weak: "only a basic version for now."
+  Strong: "this version does not send notifications automatically; that stays out of scope
+  until separately authorised."
+- When the request arrived verbally or is vague, replay it back, let the requester draw
+  "changes / does not change", add counter-examples, and write the three lines down (what
+  changes, what does not, when it takes effect) before freezing the criteria. Acceptance
+  criteria and non-goals that contradict a confirmed boundary are not ready.
 - Do not skip the artifact even for "small" or "obvious" requests. The trace is the value.
 - Sanitize before writing: no login URLs, cookies, tokens, headers, storage state, browser traces, or screenshots/logs containing PII or SSO/MFA material.
 - Do not commit the artifact unless the user or active profile explicitly authorizes durable retention.

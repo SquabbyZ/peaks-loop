@@ -12,3 +12,14 @@
 6. **Performance findings** — baseline vs after numbers (build size, Lighthouse, etc. as applicable)
 7. **Residual risks** — known issues not fixed, why, mitigation
 8. **Red-line boundary check** — pass/fail against the approved scope
+
+## Structured finding evidence
+
+Every reported finding carries four fields so another person can reproduce it:
+
+- **Screenshot / artifact:** the path under the session runtime
+- **Action:** the step performed when the failure appeared
+- **Business checkpoint:** the rule or expected result that was violated
+- **Error message:** the exact error or console/network message (sanitised)
+
+A finding returned to RD is re-verified after the fix and then recorded as a reusable rule or regression case, so the same class of issue is caught next time.

@@ -27,6 +27,22 @@ and design artifacts come later.
 | Acceptance | one checkable condition |
 | Not doing | what this version excludes |
 
+## Readiness (six dimensions)
+| Dimension | Status | Note |
+|---|---|---|
+| business goal | confirmed / to confirm / not applicable | ... |
+| business scenario | confirmed / to confirm / not applicable | ... |
+| business object | confirmed / to confirm / not applicable | ... |
+| business rules | confirmed / to confirm / not applicable | ... |
+| system collaboration | confirmed / to confirm / not applicable | ... |
+| acceptance criteria | confirmed / to confirm / not applicable | ... |
+
+## Value judgment
+- evidence chain: who / scenario / frequency / workaround / loss / result metric
+- layers: pain (confirmed / unverified / false) · result (perceptible / not yet) · stage (matches / conditional / not now)
+- score (when used): seven dimensions with evidence, or "not used"
+- verdict: do now / conditional / not now / to be verified — with the reason
+
 ## Handoff to peaks-prd
 - one paragraph: the problem, the confirmed scope, the acceptance
 - five-state page list: empty / loading / error / no permission / over-limit

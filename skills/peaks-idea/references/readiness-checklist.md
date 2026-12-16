@@ -1,0 +1,65 @@
+# Requirement readiness checklist — six dimensions before development
+
+Use before confirming that a requirement is clear enough to build (step 3 of the idea
+flow, and the `full` route of the fast lane). It is not a document-completeness contest;
+it is a quick check for omissions that change system behaviour.
+
+## Why a complete document is not the same as a clear requirement
+
+A written document, a drawn flow and a signed prototype prove that analysis produced
+deliverables. They do not prove that the rules under different business conditions were
+confirmed. "The system closes the exception ticket automatically" leaves open: what
+counts as handled, whether a quality approval or an effectiveness check is needed, what
+happens when verification fails, and whether a closed item can reopen. Without answers,
+development fills the gaps with guesses.
+
+## The six dimensions
+
+| Dimension | Core question |
+|---|---|
+| Business goal | Is the problem to solve and the expected result clear? How do we know the goal was reached? |
+| Business scenario | Are the normal, special and abnormal scenarios identified? |
+| Business object | Are the core objects, their relations and their states clear? |
+| Business rules | Are trigger conditions, decision logic, limits and rule conflicts clear? |
+| System collaboration | Are system responsibilities, data ownership, exchanged information, failure handling and impact on existing behaviour clear? |
+| Acceptance criteria | Is there a verifiable expected result for each key scenario? |
+
+## Status per dimension — only three values
+
+- **Confirmed** — an explicit conclusion, agreed with the owner.
+- **To confirm** — the problem is found, the answer is not yet given.
+- **Not applicable** — analysed and genuinely not involved in this requirement.
+
+Never mark an unclear rule as confirmed to make the table look complete. When any row is
+**to confirm**, decide whether it affects the current design or development: a key rule
+blocks confirmation; a detail that does not affect current work may continue with a named
+owner and a confirmation date.
+
+## Depth matches complexity and risk
+
+A page that only displays data does not need cross-system analysis. A requirement that
+changes state, makes approval decisions, deducts stock or moves data across systems gets
+the deeper pass. The judgement of when to go deep and when to stay simple is the point.
+
+## Questions that usually expose a missing answer
+
+- What counts as "done" for a state change, and who confirms it?
+- Which fields change — display only, or the stored data and keys too?
+- Do history records keep the old value?
+- Who is allowed to do it, and is the permission the same for every role?
+- What happens on failure, and can it be rolled back?
+- Which system owns the data, who executes the rule, and what happens when a call fails or
+  data is out of sync?
+
+## How it connects to the rest of this skill
+
+- The readiness table sits beside the five-field confirmation table in `brief-<rid>.md`:
+  the five fields say what the requirement is; this table says whether the rules behind it
+  are settled.
+- An unresolved row becomes a **doubt** with its basis, never a silently filled fact.
+- The acceptance row uses the calibration pairs in the requirement-examples reference beside this file.
+
+## Sources
+
+Distilled from the maintainer's collected articles (2026-12-16): 需求已经说清楚了吗？我会用这张检查表再确认一次,
+口头需求 vs 书面需求.

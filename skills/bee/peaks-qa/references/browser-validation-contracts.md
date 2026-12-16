@@ -49,3 +49,7 @@ AskUserQuestion({
 Do **not** infer login completion from DOM state (presence of an avatar, a user-name span, etc.) — only the user's explicit confirmation counts. Do **not** route through Chrome DevTools MCP as a substitute for the headed browser; it does not launch a browser and cannot simulate user interaction.
 
 This is the hard-block replacement for the previous "wait for the user" prose. Without an explicit decision from the user, QA does not advance past the wall.
+
+## Healer failure triage
+
+When a browser check fails during script healing, separate a real product bug from a broken selector or wait. A failure may be a true business bug: do not make it pass by loosening, skipping or deleting an assertion. Record a deterministic failure as a QA finding with the evidence (screenshot, action, business checkpoint, error message); a failure is `blocked` only for a named environment reason, never silently downgraded.

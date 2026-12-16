@@ -26,4 +26,12 @@
 
 **Acceptance linkage (MANDATORY)** — every test case MUST have an `**Acceptance:**` field that references one or more acceptance items from the PRD by their position-based IDs (A1 = first bullet, A2 = second, …). The `peaks scan acceptance-coverage --rid <rid> --project <repo>` command parses both the PRD and this file, builds the coverage map, and fails the QA `verdict-issued` gate if any acceptance item has zero linked test cases. Test cases that genuinely have no acceptance owner (e.g. defense-in-depth regressions) should still include `- **Acceptance:** —` and explain in the **Evidence** field; the coverage report flags these as `unlinkedTestCases` for review without auto-blocking.
 
+**Boundary and negative cases (not just the happy path):**
+
+- **Weak:** "Verify that after an enterprise renames, related information syncs and updates." The executor guesses the scope.
+- **Strong:** list each confirmed boundary as its own case — new records change, history keeps the old name, the downstream system syncs within the confirmed time bound, a failed rename rolls back, and the edges (rename again immediately, duplicate name, special characters).
+- **Weak:** "Verify the export works."
+- **Strong:** "With filter = open and three pages of results, the downloaded file contains only the filtered rows from all pages, no rows from another merchant, and no file is created for an empty result."
+- Every case points to its confirmed acceptance item or boundary; when it cannot, the requirement is not settled yet — record it as an open question instead of guessing the expected result.
+
 **Test-case execution**: Run the project's test command and record results against each generated test case. If the project uses Jest, run `npx jest --coverage` and link the coverage report. If the project uses Vitest, run `npx vitest run --changed --coverage` by default; use the full suite `npx vitest run --coverage` only when the slice warrants a deeper regression check. Record the coverage percentage for changed files in the test report.

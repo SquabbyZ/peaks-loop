@@ -64,6 +64,24 @@ under:
 - A capture that would require any of the above is `blocked` with the sanitized
   reason, never silently downgraded to a text fetch or a manual transcription.
 
+## Script generation and healing
+
+- A long regression follows three separate roles, never one blended step. **Planner**
+  explores the app and writes the test plan (scenarios and steps). **Generator** turns the
+  plan into maintainable `@playwright/test` TypeScript in the project's own suite; one case
+  per file is a starting shape, and every planned case must be accounted for. **Healer**
+  diagnoses a failed run and fixes the script or reports the cause.
+- A failure may be a real business bug. Healer separates "the product is wrong" from "the
+  selector or wait is wrong". Never resolve a failure by loosening, skipping or deleting an
+  assertion to make the run green; a deterministic failure stays a finding and goes to the
+  QA report.
+- Capture trace, screenshot and video on failure only (`trace: 'retain-on-failure'`,
+  `screenshot: 'only-on-failure'`, `video: 'retain-on-failure'`), sanitised and stored under
+  `.peaks/_runtime/<sessionId>/quality/browser/` (or the QA screenshots directory for QA
+  runs). Never commit them.
+- The three roles are a way to organise the work; they add no runtime dependency and no CLI
+  verb.
+
 ## Measure the cost of the exploration
 
 - Before and after a browser task, the LLM runs `peaks code context-audit` on the
