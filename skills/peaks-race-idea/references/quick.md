@@ -25,6 +25,12 @@ A request is not proof of value. It is **to be verified** until it has: who is a
 in which scenario; how often (ideally the most recent time); the current workaround and why
 it is not enough; the loss if unsolved; the result metric that must improve.
 
+Evidence strength: L1 fact (order, payment) > L2 behaviour (trial, lead, pilot, an observed
+past event) > L3 attitude ("interested") > L4 assumption. "Interested" is L3 attitude, not
+validated demand. Keep raw signals separate from weights; a weight from interviews is an L3
+hypothesis with its invalidation condition. Ask what happens today, which step costs most,
+and what must happen at the promised date (demo, promise, or real delivery).
+
 ## Three-layer value judgment (compact)
 
 Full rubric: `value-judgment.md`.

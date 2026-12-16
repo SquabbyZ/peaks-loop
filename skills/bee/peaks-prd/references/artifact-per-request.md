@@ -71,6 +71,14 @@ Every PRD invocation must leave one durable artifact under the workflow-local wo
   "changes / does not change", add counter-examples, and write the three lines down (what
   changes, what does not, when it takes effect) before freezing the criteria. Acceptance
   criteria and non-goals that contradict a confirmed boundary are not ready.
+- Each requirement item carries four fields: **problem** (scenario and cost), **trace**
+  (which stated need it backs; number needs R1… and technical items T1…, with each T pointing
+  to its R), **criteria** (how a pass is judged), **boundary** (when it holds and what this
+  version excludes). A field nobody has acted on is cut.
+- Three acceptance lines before development: **completeness** (no empty field; a to-confirm
+  value names an owner and a closing date), **consistency** (product, development and test
+  describe the same thing), **traceability** (every T links to an R and every R has at least
+  one T backing it).
 - Do not skip the artifact even for "small" or "obvious" requests. The trace is the value.
 - Sanitize before writing: no login URLs, cookies, tokens, headers, storage state, browser traces, or screenshots/logs containing PII or SSO/MFA material.
 - Do not commit the artifact unless the user or active profile explicitly authorizes durable retention.

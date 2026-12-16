@@ -31,6 +31,20 @@ A guess without evidence is a question, not a mode.
 
 - **Who.** Four roles: decision maker, purchaser, operator, administrator. Interview each; the
   operator's day is where the real requirements are. The decision chain decides adoption.
+- **Four-step B-side research.** Business study (strategy, core flow, success metric) → role
+  study (decision maker wants return and strategic value; manager wants flow efficiency and
+  team control; operator wants simplicity and less work) → scenario study (observe on site,
+  shadow the operator through one full flow — what people say and what they do differ) →
+  alignment workshop (value/impact matrix + dot voting). Output: role map, requirement
+  list, conflict list, agreed priority.
+- **Balancing conflicts.** Decision maker vs operator: satisfy the wider-impact need first;
+  short term vs long term: ship the quick result first and stage the long one; standard vs
+  custom: standardise first, assess custom separately; function vs performance: core-flow
+  function first, optimise performance in later iterations. Judge against business value
+  (cost, efficiency, risk control, compliance), not a satisfaction score.
+- **Self-check.** Do we understand the business model, core flow and success metric; cover
+  decision maker, manager and operator; observe real work on site; name the conflicts; agree
+  priority in a workshop; evaluate against business value?
 - **What to ask.** Which workflow, which handoffs, which approval, which exception; who is
   accountable when it fails; what the current workaround costs; what ROI the buyer expects;
   which systems must integrate; what SLA is promised.

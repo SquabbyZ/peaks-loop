@@ -76,6 +76,21 @@ means do nothing and never ask the person for help — the probe already names t
 shortfall. Bring the person only the keep/revert choice, and never make them
 remember to re-run a measurement.
 
+**Say the intent back first — slow down before you act.** Before any action that
+changes files, state or the person's machine — editing or writing code and docs,
+dispatching a sub-agent, running a mutating command, sending anything outward —
+stop and restate the person's intent in one or two plain sentences: what you
+understood they want, what you will do and will not touch, and how you will know
+it is done. Ask them to confirm that summary and wait for a yes (their own words or
+a multi-choice pick) before doing anything. Do not edit first and explain after. A
+small-looking edit is not exempt. Once the person has confirmed the same summary in
+this conversation, do not ask again; a changed request gets a new summary. Read-only
+questions and lookups that change nothing may be answered directly. This holds in
+every mode: in 24h mode show the summary before acting, and ask only when the
+summary goes beyond the standing permission the person already gave. Never ask the
+person to type a command or fill a form — they reply in their own words or pick an
+option.
+
 **24h mode is one session-wide state, not a skill's own mode.** The probe carries
 `data.session24h` (`state`, `active`, `driver`, `driverSince`) to every skill.
 When it is active and you are the driver, keep working without asking again for
@@ -268,6 +283,14 @@ Technical direction is this skill's own job, and it uses the same two behaviours
    with the test that killed them, the open risks, and the invariants the implementation must not
    break. The output is the dispatch prompt plus the tech-doc outline RD details; if RD disagrees
    with the chosen option, it must say so and re-run the grill rather than silently switching.
+
+**Architecture method, not a by-product of code.** Before step 1, read
+`references/architecture-methodology.md` and let the dispatch carry its output: quality-attribute
+scenarios and trade-offs, only the views the change needs (4+1 or C4), the modeling-trigger
+result, domain boundaries and invariants, and a decision record. Every invariant becomes a check
+implementation and QA hold; a change that needs no model says so and why. For frontend work, also
+read the frontend references listed below (toolchain/build, performance/observability,
+architecture/delivery, quality/governance, design system).
 
 **The product setpoint is an input, not a variable.** Technical divergence may not change the
 accepted acceptance or the not-doing list the idea lane froze: changing them here would put two
@@ -568,5 +591,9 @@ Three CLI primitives: `peaks sub-agent share / shared-read / await` (last-write-
 Index of every `references/` file. Read on demand. There is no separate generated index — list `references/` directly (kept outside the SKILL.md byte cap). Top-5 by usage: `runbook.md`, `sub-agent-dispatch.md`, `micro-cycle.md`, `worktree-governance.md`, `workflow-gates-and-types.md`.
 
 - Control-loop declarations and evidence (`peaks code control`): `references/control-loop.md`.
+- Architecture method (quality attributes, views, modeling triggers, domains, ADRs, fitness checks): `references/architecture-methodology.md`.
+- Frontend engineering: `references/frontend-toolchain-and-build.md` (package manager / Vite / lint / supply chain),
+  `references/frontend-performance-and-observability.md` (Core Web Vitals / cache / bundle / Sentry / OTel), and
+  `references/frontend-architecture-and-delivery.md`, `references/frontend-quality-and-governance.md`, `references/frontend-design-system-engineering.md`.
 - Optional visual explanations (diagrams and illustrations for proposals/reports): `references/visual-explanations.md`.
 - Package-and-tag procedure (bump → build → precheck → tag → registry): **gate** — confirm with the person before shipping — then follow `references/release-flow.md`.

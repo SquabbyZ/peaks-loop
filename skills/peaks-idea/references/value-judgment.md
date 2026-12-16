@@ -18,6 +18,40 @@ only when its evidence chain exists.
 
 Missing items → status **to be verified**; do not enter proposal design yet.
 
+### Evidence strength: L1 to L4
+
+Label every piece of evidence so a review can see how strong it is:
+
+- **L1 — fact:** an order, contract, payment, completed transaction.
+- **L2 — behaviour:** a trial, a lead left, a deep price inquiry, a pilot commitment, or an
+  observed past event (the workaround the person actually used last week).
+- **L3 — attitude:** an interview says "interested", "sounds good", "would try", or
+  "I think it is important".
+- **L4 — assumption:** desk research, team judgement, a report estimate.
+
+Rules:
+
+- "Interested" is **L3 attitude**, not validated demand. Moving from L3 to L2 needs a
+  concrete action or a recorded past event.
+- Keep raw signals (a lead list, unsorted, each with its source and evidence level) separate
+  from judgement (a weighted gap table). Never write weights into the raw list.
+- Any weight or score that comes from interviews or questionnaires is an **L3 hypothesis**:
+  label it as a hypothesis, attach the condition that would invalidate it and who updates
+  it.
+- The core need and channel reachability should not rest only on L3/L4. When they do, list
+  them as to-verify items before the review.
+- Optional buying lens: $APPEALS (IBM/IPD) groups evidence under price, availability,
+  packaging and appearance, performance, ease of use, assurance and reliability,
+  life-cycle cost, social acceptance. It groups evidence; it is not a second score.
+
+Five questions a review will ask:
+
+1. "They are interested" — which evidence level is that, and did it reach a behaviour?
+2. Are raw signals and judgement kept separate?
+3. Are weights marked as hypotheses, with invalidation conditions and an update source?
+4. Did the question ask about the most recent real event, or about a wished-for feature?
+5. Did we deliver evidence and a decision we can defend, rather than invent facts?
+
 ## Layer 1 — is the pain real?
 
 Four elements, present together when possible: a concrete role (not "users" or

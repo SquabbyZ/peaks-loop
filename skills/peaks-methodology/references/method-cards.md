@@ -31,7 +31,7 @@ reader and is not read by any parser.
 |---|---|---|---|---|---|---|---|---|
 | role-method:peaks-idea | role-method | 1 | peaks-idea | 先把要解决的问题和验收标准问清楚，再往下走 | 先问清谁遇到什么问题；列出这次必须做到和明确不做的；把想法切成能独立交付的小块；每一块写下验收办法 | none | 当一次发现少了验收标准，就在下一次追问里补上这一项 | peaks-idea/references/methods.md |
 | role-method:peaks-design | role-method | 1 | peaks-design | 先定好要什么视觉方向，再按同一套标准检查做出来的页面 | 先读现有设计约定；定一个方向；按固定维度打分；把差距写成可改的几条；改完再对比一次 | none | 当页面反复返工，就把最容易出错的那一维提前写进约定 | peaks-design/references/design-critique.md |
-| role-method:peaks-code | role-method | 1 | peaks-code | 先写清楚要做什么，再实现，最后独立验证 | 先写需求说明；再拆实现步骤；测试先于实现；独立复核；把证据留在这次需求里 | none | 当返工集中在一个环节，就把那一步的检查提前 | peaks-code/references/workflow.md |
+| role-method:peaks-code | role-method | 2 | peaks-code | 先定架构和边界，再写清楚要做什么，最后独立验证 | 先看质量属性和风险，定架构视图、边界与不变量并记下决策；再写需求说明；拆实现步骤；测试先于实现；独立复核；把证据留在这次需求里 | none | 当返工集中在一个环节，就把那一步的检查提前 | peaks-code/references/workflow.md |
 | role-method:peaks-content | role-method | 1 | peaks-content | 先定好语气和渠道，写完后逐项检查再发布 | 先问清渠道、语气和长度；写草稿；逐项检查语气、事实、长度和个人信息；人确认后才发布；旧版本归档 | none | 当发布后被退回，就把那一条检查写进发布前的固定清单 | peaks-content/SKILL.md |
 | role-method:peaks-ops | role-method | 1 | peaks-ops | 先把服务和回滚方案定好，再上线 | 先定服务目标和观测办法；写回滚方案；小步上线；看指标；出事就按预案回滚 | none | 当一次故障恢复变慢，就把缺的那一步补进运行手册 | peaks-ops/references/operating-model.md |
 | control-loop | control-loop | 1 | * | 每一步都问四个问题：反馈从哪来、会不会稳、看不看得见、改不改得动 | 反馈从哪里来；结果会不会越走越偏（稳定性）；内部状态看不看得见（可观测性）；给定输入能不能把结果带到目标（可控性） | gate.detail.outcome | 当一次检查被绕过，就当一次控制偏差记下来，并补上对应的反馈 | external:Qian Xuesen, Engineering Cybernetics (1954) |

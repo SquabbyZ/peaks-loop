@@ -86,6 +86,21 @@ means do nothing and never ask the person for help — the probe already names t
 shortfall. Bring the person only the keep/revert choice, and never make them
 remember to re-run a measurement.
 
+**Say the intent back first — slow down before you act.** Before any action that
+changes files, state or the person's machine — editing or writing code and docs,
+dispatching a sub-agent, running a mutating command, sending anything outward —
+stop and restate the person's intent in one or two plain sentences: what you
+understood they want, what you will do and will not touch, and how you will know
+it is done. Ask them to confirm that summary and wait for a yes (their own words or
+a multi-choice pick) before doing anything. Do not edit first and explain after. A
+small-looking edit is not exempt. Once the person has confirmed the same summary in
+this conversation, do not ask again; a changed request gets a new summary. Read-only
+questions and lookups that change nothing may be answered directly. This holds in
+every mode: in 24h mode show the summary before acting, and ask only when the
+summary goes beyond the standing permission the person already gave. Never ask the
+person to type a command or fill a form — they reply in their own words or pick an
+option.
+
 **24h mode is one session-wide state, not a skill's own mode.** The probe carries
 `data.session24h` (`state`, `active`, `driver`, `driverSince`) to every skill.
 When it is active and you are the driver, keep working without asking again for

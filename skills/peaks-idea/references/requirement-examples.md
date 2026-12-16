@@ -91,6 +91,27 @@ three lines down and get a "yes" (a chat reply counts).
 Every test case points to its confirmed acceptance or boundary. When it cannot, the
 requirement is not settled yet.
 
+## 7. Evidence: attitude is not behaviour
+
+- **Weak:** "The customer said the idea is good and they would like to try it." (L3
+  attitude)
+- **Strong:** "The customer agreed to place one pilot device in the store for a one-month
+  trial." / "The customer reports that the last breakdown took two days to notice, costing
+  about two days of revenue." (L2 behaviour or a recorded event)
+- **Delta:** the weak line reports an attitude; the strong line names an action or event
+  someone can check. "Interested" is not "will buy".
+
+## 8. Requirement template: weak vs strong
+
+- **Weak:** "Add a remote monitoring feature; priority high."
+- **Strong:** "Problem: in the unattended night shift an alarm was discovered two hours late,
+  losing about four hours of output. Trace: backs stated need R1 (alarm response time).
+  Criteria: the device pushes the anomaly to the duty phone within 10 minutes; acceptance
+  by push delay ≤ 10 minutes. Boundary: this version does not include automatic shutdown."
+- **Delta:** the weak line has no problem, no link to a need, no measurable criterion and no
+  boundary. Each of the four fields lets a different reader act: record, trace, accept,
+  limit.
+
 ## Rules of use
 
 - One pair calibrates one judgement point; do not merge pairs.
@@ -102,4 +123,5 @@ requirement is not settled yet.
 ## Sources
 
 Distilled from the maintainer's collected articles (2026-12-16): 需求价值三层判断・第一层/第二层,
-需求已经说清楚了吗？我会用这张检查表再确认一次, 口头需求 vs 书面需求, 和 AI 改了五轮需求.
+需求已经说清楚了吗？我会用这张检查表再确认一次, 口头需求 vs 书面需求, 和 AI 改了五轮需求;
+extended the same day with 需求与概念验证：别把感兴趣当成会买 and 需求模板怎么设计，才不沦为形式.

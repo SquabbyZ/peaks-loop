@@ -82,6 +82,21 @@ means do nothing and never ask the person for help — the probe already names t
 shortfall. Bring the person only the keep/revert choice, and never make them
 remember to re-run a measurement.
 
+**Say the intent back first — slow down before you act.** Before any action that
+changes files, state or the person's machine — editing or writing code and docs,
+dispatching a sub-agent, running a mutating command, sending anything outward —
+stop and restate the person's intent in one or two plain sentences: what you
+understood they want, what you will do and will not touch, and how you will know
+it is done. Ask them to confirm that summary and wait for a yes (their own words or
+a multi-choice pick) before doing anything. Do not edit first and explain after. A
+small-looking edit is not exempt. Once the person has confirmed the same summary in
+this conversation, do not ask again; a changed request gets a new summary. Read-only
+questions and lookups that change nothing may be answered directly. This holds in
+every mode: in 24h mode show the summary before acting, and ask only when the
+summary goes beyond the standing permission the person already gave. Never ask the
+person to type a command or fill a form — they reply in their own words or pick an
+option.
+
 **24h mode is one session-wide state, not a skill's own mode.** The probe carries
 `data.session24h` (`state`, `active`, `driver`, `driverSince`) to every skill.
 When it is active and you are the driver, keep working without asking again for
@@ -230,6 +245,10 @@ Before every code or mock change, RD must write and then enforce a red-line scop
 ## Mandatory planning artifact (RD-side)
 
 **BLOCKING — Do not hand off to QA without the per-request planning record.** Every RD invocation MUST write `.peaks/_runtime/<sessionId>/rd/requests/<rid>.md` (feature, refactor, bugfix, config, docs and chore alike). The per-session source of truth is the immutable peaks-prd handoff at `.peaks/_runtime/<sessionId>/prd/handoff-<rid>.md` (sha256-hashed, schemaVersion: 2); there is no `rd/tech-doc.md` artifact. See `references/artifact-per-request.md` for the canonical RD artefact contract.
+
+## Architecture method (RD-side)
+
+When a slice implements or extends a structure carried by the architecture note, read `references/architecture-methodology.md`. Keep the declared boundaries, invariants and dependency direction; raise a question instead of silently changing an option or an accepted setpoint, and record an invariant violation as a finding rather than letting a green test hide it.
 
 ## Mandatory perf-baseline output (RD-side perf gate)
 
@@ -441,6 +460,7 @@ Index of every `references/` file in this skill. Read on demand.
 
 | File | Coverage |
 |---|---|
+| `references/architecture-methodology.md` | Architecture method: quality attributes, views, modeling triggers, domains, ADRs, fitness checks. |
 | `references/artifact-and-standards-output.md` | Artifact + standards output contract. |
 | `references/artifact-contracts.md` | Sub-agent handoff artifact contracts. |
 | `references/artifact-per-request.md` | RD per-request artifact + per-slice vs per-session scope. |

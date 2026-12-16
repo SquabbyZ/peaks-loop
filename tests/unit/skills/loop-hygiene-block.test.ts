@@ -89,6 +89,10 @@ describe('loop-hygiene block in every SKILL.md', () => {
     expect(block).toContain('every');
     // The header must be every-turn, not first-turn-only.
     expect(block).toContain('Peaks-Loop Skill');
+    // The intent-confirmation rule: restate the person's intent, wait for a yes,
+    // and never edit first and explain afterwards.
+    expect(block).toContain('Say the intent back first');
+    expect(block).toContain('wait for a yes');
   });
 
   it('the marker describes what actually maintains this block (no generator exists)', () => {

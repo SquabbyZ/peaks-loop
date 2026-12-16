@@ -26,6 +26,62 @@ appears. Treat yourself as the beginner during collection, never pre-assume.
 (insight resets after each project). Answer them with source coverage, a verification gate, asset
 sedimentation and a sustaining routine — in that order, one at a time.
 
+### Research levels, failure modes and the golden triangle
+
+- **Three levels.** Collect what users say → understand why they say it (motive, behaviour,
+  scenario) → decide what we should do (analyse, prioritise, weigh feasibility). Most teams
+  stop at level 1 and call a feedback list "research".
+- **Four failure scenarios.** Wrong respondents (asked the boss, not the operator); leading
+  questions ("do you find the new feature efficient?"); collected without analysis (a
+  feedback list treated as a requirement list); conclusions never turned into a do /
+  don't-do decision.
+- **Golden triangle.** A study covers user (who, goal, pain, scenario), business (goals, key
+  flow, success metric) and technology (current capability, constraints, integration cost)
+  together. Missing one gives a product users like but the business will not buy, or a
+  boss's system nobody uses.
+- **Before scheduling a request.** A request rarely arrives as a problem; it arrives as a
+  proposed solution. Ask how the work is done now, which step costs the most, and what
+  happens if nothing is done this month. When someone says "by Friday", ask what must
+  happen at that moment — a demo, a promise, or real production delivery — because the
+  three change the scope. Clarification is not a fixed interrogation: match its depth to
+  risk (several people, an existing flow changed, an expensive mistake); a small, clear
+  edit stays light.
+- **Write the judgement before the solution.** A few plain lines before the design: who is
+  blocked in which part of the work, how they get round it today, which step this change
+  improves, and what is still unconfirmed.
+
+### 5 Whys, scenario walk-through, prototype confirmation
+
+- **5 Whys.** Keep asking why until the answer stops being about the task and becomes about
+  motive or context; do not ask mechanically five times. Example: "add report export" →
+  "the leader wants regional progress weekly" → "he doesn't like logging into the system"
+  → "he reads it in chat" → the real need is a weekly progress chart pushed to his chat.
+- **Scenario walk-through.** Walk the whole flow with the requester, from the first trigger
+  to closure, recording the normal path plus at least three abnormal paths (cancelled,
+  stuck, returned), implicit rules ("this kind needs special approval") and cross-role
+  handoffs where each side assumes the other owns it.
+- **Prototype confirmation.** Show a low-fidelity sketch and ask which concrete option is
+  meant ("dropdown or keyword search?"), not "is this OK?". Ask the requester to reply or
+  sign on the annotated page and keep that confirmation as the scope evidence.
+- **Requirement list fields.** id, description, source (who raised it and why), priority,
+  status (to confirm / confirmed).
+
+### Requirement template: four fields and three acceptance lines
+
+- **Four fields — problem, trace, criteria, boundary.** Problem: the scenario and its cost.
+  Trace: which stated need this item backs (number needs R1… and technical items T1…, with
+  each T pointing to its R). Criteria: how a pass is judged. Boundary: when it holds and
+  what this version will not do. A field earns its place only if filling it changes
+  someone's decision; cut fields nobody has acted on.
+- **Three acceptance lines.** Completeness: no empty field, and a to-confirm value names an
+  owner and a closing date. Consistency: product, development and test describe the same
+  thing without contradiction. Traceability: every technical item points back to at least
+  one stated need, and every stated need has at least one item backing it.
+- **Contrast.** Weak: "add remote monitoring, priority high." Strong: "in an unattended
+  night shift an alarm is found two hours later, losing about four hours of output; the
+  device must push to the on-duty phone within 10 minutes of the anomaly; acceptance by
+  push delay ≤ 10 minutes."
+
 ## 2. Confirmation table
 
 | Field | What goes in it |
@@ -119,3 +175,7 @@ Distilled (summarised, not reproduced) from articles the maintainer collected on
 六步需求分析, 三视角四步闭环, 需求池工作流, 237 条需求归一, 需求确认表, 痛点爽点痒点,
 产品经理工作流, 需求洞察机制, 需求管理全景, 需求分析超全版, PMBOK 六工具, AI 工作流,
 需求调研五法, 需求管理全攻略, 大结果理论.
+
+Extended 2026-12-16 from: 需求调研，为什么是产品/项目的“生死线”？, 新需求进来，先别急着问多久能做完,
+需求调研实操：怎么问才能问到真需求, B端需求调研实战, 需求模板怎么设计，才不沦为形式,
+需求与概念验证：别把感兴趣当成会买.

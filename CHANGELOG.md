@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.1.13 — 2026-12-16
+
+**版本级别**：**patch**（为技能补上“先复述意图再动手”的通用规则，补强需求调研、测试质量、设计与前端工程方法论，并为 `peaks-code` 增加架构方法论、前端工程参考文档和知识治理约定；不改变既有检查语义与分数）。
+
+- **跨技能意图确认规则**：全部 37 个技能共用的 loop-hygiene 块新增“Say the intent back first”：任何会改文件、改状态、派子任务或向外发送的动作前，先用大白话复述理解到的意图、准备做什么与不碰什么、怎样算做完，等用户确认后再动手；同一段对话确认过的不重复问，只读查询可直接回答；24 小时模式也先给摘要。`loop-hygiene-block.test.ts` 增加对应断言。
+- **需求调研与证据分级**：`peaks-idea/references/methods.md` 补三层调研、四种失败场景、黄金三角、5 Why、场景走查、原型确认、四字段需求模板与三条验收线；`modes.md` 补 B 端多角色四步法与冲突平衡；`value-judgment.md`（两条需求跑道各一份一致副本）增加 L1–L4 证据分级、“感兴趣不是会买”、权重按假设标注、$APPEALS 视角与评审五问；`requirement-examples.md` 增加两组正反例；`quick.md` 与 `peaks-prd` 的 `artifact-per-request.md` 同步精简规则。
+- **测试与质量**：新增 `skills/peaks-quality/references/test-confidence-metrics.md`（执行/系统成功率、使用率、结果置信度、可执行口径、伪成功/伪失败、自愈边界、Mock/UI Diff 边界）；三份 `browser-evidence.md` 补充修复依据与原意图复核、证据不足标“不确定”；`test-case-generation.md` 增加优先级 P1–P3 与好用例五要素；新增 `skills/bee/peaks-qa/references/ai-api-testing.md`（断言好/坏实践、双角色、PBT、真实造数）；`evaluation-loop.md` 补充通过率与置信度分离。
+- **设计与动效**：新增 `skills/peaks-design/references/design-system-methodology.md`（四层变量/组件/模板、组件文档五段与治理）与 `motion-vocabulary.md`（动作命名、词典结构、迁移时可变/必须保留的约定），并在 `peaks-design` 技能说明中引用。
+- **`peaks-code` 架构能力与方法论**：新增 `skills/peaks-code/references/architecture-methodology.md` 与 `skills/bee/peaks-rd/references/architecture-methodology.md`（逐字节一致副本），涵盖质量属性场景与 ATAM 式权衡、风险驱动、4+1/C4/ISO 42010 视图、建模触发条件、DDD 与规格驱动、ADR、fitness function、arc42 提纲和反模式；接入 `peaks-code` 的 Technical design 段、`workflow.md`、`peaks-rd` 的规划记录，`role-method:peaks-code` 方法卡升至 version 2。新增 `architecture-methodology-parity.test.ts` 守护两份副本与引用。
+- **`peaks-code` 前端工程系列**：新增 `frontend-toolchain-and-build.md`、`frontend-performance-and-observability.md`、`frontend-architecture-and-delivery.md`、`frontend-quality-and-governance.md`，与 `frontend-design-system-engineering.md` 一起覆盖「小楠编程 · Web 前端工程化」18 篇文章的包管理器/构建、质量工具链、供应链安全、Core Web Vitals、缓存、Bundle、Sentry、OTel、Monorepo、CI/CD、微前端、渲染策略、灰度/A-B、测试金字塔、ADR、技术债与设计系统；`peaks-code/SKILL.md` 参考列表已引用。
+- **知识治理约定**：新增 `skills/peaks-methodology/references/knowledge-governance.md`（v1.0：三层存放、四道入库闸、整理角色 `peaks-methodology`、预算上限、防“只看最新”的检索排序、反馈记录字段、问题分类与定位闭环、评测集与指标），并在 `peaks-methodology` 技能说明中引用。
+- **测试**：`tests/unit/skills` 与 `tests/unit/standards` 共 89 个文件、857 条测试通过；完整单元套件 1131 个文件、11765 条通过、8 条跳过；37 个技能质量基线、引用完整性、plain-language、loop-hygiene 与格式检查通过；`.peaks/lint/gate-baseline.json` 的 shadow 计数更新为 1534 以纳入新的测试文件。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.135、peaks-loop-mut 0.1.149、peaks-loop-shared 0.0.184、peaks-loop-shared-channel 0.0.152、peaks-loop-workspace-runtime 0.0.69。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变；未新增 CLI 命令。
+
 ## 5.1.12 — 2026-12-16
 
 **版本级别**：**patch**（补强需求判断与测试质量的方法与正反例：为需求发现与快速判断补上价值判断尺子、正反例库和六维检查表，为测试质量补上失败分诊、结构化证据与分节点评估；不改变既有检查语义与分数）。

@@ -74,7 +74,9 @@ under:
 - A failure may be a real business bug. Healer separates "the product is wrong" from "the
   selector or wait is wrong". Never resolve a failure by loosening, skipping or deleting an
   assertion to make the run green; a deterministic failure stays a finding and goes to the
-  QA report.
+  QA report. Every repair names its basis (locator, wait, step wording or Mock config) and
+  is re-checked against the original business intent; when evidence is insufficient, mark
+  the result uncertain instead of forcing pass or fail.
 - Capture trace, screenshot and video on failure only (`trace: 'retain-on-failure'`,
   `screenshot: 'only-on-failure'`, `video: 'retain-on-failure'`), sanitised and stored under
   `.peaks/_runtime/<sessionId>/quality/browser/` (or the QA screenshots directory for QA

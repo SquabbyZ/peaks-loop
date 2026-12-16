@@ -15,6 +15,7 @@
 ```markdown
 ## Test Case: <title>
 - **Category:** unit | integration | ui-regression
+- **Priority:** P1 | P2 | P3
 - **Target:** <file-or-route>
 - **Acceptance:** A1, A2  (comma-separated IDs from PRD `## Acceptance criteria`; see "Acceptance linkage" below)
 - **Preconditions:** <state-before>
@@ -23,6 +24,14 @@
 - **Status:** pass | fail | blocked | skipped
 - **Evidence:** <link-or-observation>
 ```
+
+**Five elements of a good case (all required):**
+
+- **Preconditions:** the system state before step 1, so the executor knows where to start and does not rebuild it.
+- **Steps:** numbered, one action each, in order — another person can reproduce the case without the author's context.
+- **Expected result:** observable and judgeable after each key step; "the feature works" is not a result.
+- **Priority:** P1 core flow, must test; P2 important, should test; P3 supplemental, test when time allows. The priority lets an executor cut safely under time pressure.
+- **Related information:** the source requirement (the `**Acceptance:**` link), the module, and the environment or tools needed — so a failure traces back to the requirement.
 
 **Acceptance linkage (MANDATORY)** — every test case MUST have an `**Acceptance:**` field that references one or more acceptance items from the PRD by their position-based IDs (A1 = first bullet, A2 = second, …). The `peaks scan acceptance-coverage --rid <rid> --project <repo>` command parses both the PRD and this file, builds the coverage map, and fails the QA `verdict-issued` gate if any acceptance item has zero linked test cases. Test cases that genuinely have no acceptance owner (e.g. defense-in-depth regressions) should still include `- **Acceptance:** —` and explain in the **Evidence** field; the coverage report flags these as `unlinkedTestCases` for review without auto-blocking.
 

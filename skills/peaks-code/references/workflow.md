@@ -2,6 +2,8 @@
 
 Peaks Code is a facade over role skills. It keeps the workflow moving without absorbing role-specific responsibility.
 
+Architecture is part of the method, not a by-product of code: before implementation planning, use the architecture methodology (quality-attribute scenarios, the views a change needs, domain boundaries and invariants, a decision record, and fitness checks) and carry its output in the dispatch brief.
+
 ## Modes
 
 - Code: default, single controller with soft gates.

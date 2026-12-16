@@ -55,6 +55,16 @@ function skillNamesOnDisk(): string[] {
   return names.sort();
 }
 
+/** Remove the shared loop-hygiene block; its byte-identity test governs that text. */
+function withoutHygieneBlock(text: string): string {
+  const start = text.indexOf('<!-- peaks:loop-hygiene');
+  if (start === -1) return text;
+  const endMarker = '<!-- /peaks:loop-hygiene -->';
+  const end = text.indexOf(endMarker, start);
+  if (end === -1) return text;
+  return text.slice(0, start) + text.slice(end + endMarker.length);
+}
+
 /** The description a SKILL.md declares. */
 function descriptionOf(file: string): string {
   const text = readFileSync(file, 'utf8');
@@ -144,9 +154,11 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
     // named for rid-2026-12-14-quality-install-compat, which records designlang
     // as an optional, on-demand add-on with the browser-mirror workaround. `peaks-content`
     // now documents optional visual-explanation references. `peaks-idea` and
-    // `peaks-race-idea` now carry the requirement value judgment, the six-dimension
-    // readiness check and the positive/negative example bank. Every other skill's
-    // existing text stays pinned.
+    // `peaks-race-idea` carry the requirement value judgment, the six-dimension
+    // readiness check and the positive/negative example bank. `peaks-rd` now carries
+    // the architecture methodology alongside `peaks-code`; `peaks-qa` carries the
+    // AI-assisted API testing reference; `peaks-methodology` links the knowledge-governance
+    // reference. Every other skill's existing text stays pinned.
     const allowed = new Set([
       'peaks-compose',
       'peaks-solo',
@@ -156,7 +168,10 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
       'peaks-design',
       'peaks-content',
       'peaks-idea',
-      'peaks-race-idea'
+      'peaks-race-idea',
+      'peaks-rd',
+      'peaks-qa',
+      'peaks-methodology'
     ]);
     const normalizeMarker = (text: string): string =>
       text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');
@@ -169,7 +184,11 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
         windowsHide: true
       });
       const after = readFileSync(join(REPO_ROOT, path), 'utf8');
-      return normalizeMarker(before) !== normalizeMarker(after);
+      // The shared loop-hygiene block is byte-identical across every skill and is
+      // governed by its own guard test; the census pins each skill's own text.
+      return (
+        normalizeMarker(withoutHygieneBlock(before)) !== normalizeMarker(withoutHygieneBlock(after))
+      );
     });
     expect(unexpected).toEqual([]);
   });
