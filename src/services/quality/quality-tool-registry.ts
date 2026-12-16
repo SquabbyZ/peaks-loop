@@ -75,6 +75,17 @@ const OPTIONAL_TOOLS: readonly QualityToolDefinition[] = [
     remediation: `Hoppscotch CLI is an optional add-on and is not installed; ${CONSENT}: pnpm add -w -E @hoppscotch/cli@0.31.4. It is installed on demand and needs Xcode/CLT only when it is compiled from source`
   },
   {
+    id: 'clipy',
+    label: 'Clipy CLI (screen recordings)',
+    kind: 'optional',
+    external: true,
+    packageName: '@clipy/cli',
+    bin: 'dist/index.js',
+    installPackage: '@clipy/cli',
+    installVersion: '0.24.0',
+    remediation: `Clipy CLI is an optional screen-evidence add-on and is not installed; ${CONSENT}: pnpm add -w -E @clipy/cli@0.24.0 (Node >= 18). Local mode needs no account; cloud library commands need a Clipy key`
+  },
+  {
     id: 'jmeter',
     label: 'Apache JMeter',
     kind: 'optional',

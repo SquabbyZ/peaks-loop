@@ -82,9 +82,47 @@ contract.
   not stack it with an existing scroll pattern, and always provide a reduced-motion state and
   keyboard/touch path.
 
+## UI Layouts
+
+- Site: `https://www.ui-layouts.com` · repository: `https://github.com/ui-layouts/uilayouts`
+  (MIT components and blocks; Pro blocks are paid). Checked 2026-12-16.
+- Scope: 75 free open-source components in 12 categories — creative motion-led pieces such as
+  Mac Genie (a macOS window sucked into the dock), liquid glass (the edge bends the background
+  and the blob can be dragged), mouse image trails (seven effects), 3D globe, liquid ball,
+  spotlight card, typewriter and terminal — plus 74 free page blocks in 10 categories (hero,
+  features, pricing, FAQ, footer, …). React + Tailwind + Motion.
+- Distribution: `npx uilayouts@latest add <component>`, a shadcn registry and an MCP server.
+  Reference only: never run the installer or connect the MCP without explicit human consent;
+  read the public source and adapt it to the project's tokens.
+- Use it when the person asks for a distinctive creative interaction or a landing-page block.
+  Pick at most one signature component or block per page; the slop audit, motion budget,
+  fallback and reduced-motion rules still apply. Pro blocks are out of scope unless the
+  person already has access.
+
+## CMF palette reference cards
+
+Source: image-only article 设计素材 | CMF 配色参考 (2026-12-16):
+`https://mp.weixin.qq.com/s/wzJfvnuGbE_Afc4BennCIQ`. Each card gives a name, four circular
+swatches, a hex row and a gradient strip. Treat them as colour-material-finish starting
+points, not token standards: translate into the project's `DESIGN.md` tokens and check
+contrast in light and dark.
+
+| Palette | Swatches (sampled from the image) | Fits |
+|---|---|---|
+| Cove | `#006BBB`, `#30A0E1`, `#FFC972`, `#FFE3B4` | cool blue to warm cream: calm product hero, blue data with warm highlight |
+| Viola | `#741F95`, `#CB59B8`, `#FFC970`, `#FFE3B4` | violet/magenta accent with golden highlight; expressive brand |
+| Marple | `#CA2851`, `#FF6766`, `#FFB173`, `#FFE3B3` | red-coral-orange warm ramp; bold call to action or editorial |
+| Luigi | `#FFE3B3`, `#C2DD6C`, `#79CE67`, `#30B155` | cream-to-green ramp; natural, health, fresh |
+| Sunset | `#EA6113`, `#F88F22`, `#FBB931`, `#FFE3B3` | orange-to-gold sunset; energetic hero |
+| Violet Dusk | `#502D55`, `#935073`, `#F6DBC0`, `#F8F4E9` | dark plum to warm cream; moody editorial / dusk |
+
+The source images have label errors: the Viola card's printed hex row repeats Luigi's green
+codes, and Cove's last label disagrees with its cream swatch. The values above were sampled
+from the swatches; when text and colour disagree, trust the swatch and re-check contrast.
+
 ## Sources and freshness
 
-Catalog facts were checked on 2026-12-15 from the public sites and repositories. Counts and
-component names may change; re-check the source before citing a specific entry. These are
-reference links only: no catalog dependency, MCP server or installer is bundled with
-peaks-loop.
+Catalog facts were checked on 2026-12-15 from the public sites and repositories; UI Layouts
+and the CMF palette cards were checked on 2026-12-16. Counts and component names may change;
+re-check the source before citing a specific entry. These are reference links only: no
+catalog dependency, MCP server or installer is bundled with peaks-loop.

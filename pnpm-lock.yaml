@@ -89,6 +89,9 @@ importers:
       '@changesets/cli':
         specifier: 3.1.0
         version: 3.1.0
+      '@clipy/cli':
+        specifier: 0.24.0
+        version: 0.24.0
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0)
@@ -545,6 +548,11 @@ packages:
   '@clack/prompts@1.9.0':
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
+
+  '@clipy/cli@0.24.0':
+    resolution: {integrity: sha512-pyUmo0HjzIJWlkYCAXEEes3xwXrYjzwxt/NMY+GNWpVobJjRvzxtErC19v0fSeeN1yXHIim6yWjZLzydTjZU0w==}
+    engines: {node: '>=18.17'}
+    hasBin: true
 
   '@colbymchenry/codegraph-darwin-arm64@1.6.7':
     resolution: {integrity: sha512-hWWj5/pz5pmU2VAlGHIpYFU3AHnVWDDalAs4kmakm6whvtn/LtwKp8W2Oa3LewyCTakcywaYN944dgqF6KglqA==}
@@ -2418,6 +2426,10 @@ packages:
     resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
     engines: {node: '>=22.12.0'}
 
+  commander@6.2.1:
+    resolution: {integrity: sha512-U7VdrJFnJgo4xjrHpTzu0yrHPGImdsmD95ZlgYSEajAn2JKzDhDTPG9kBTefmObL2w/ngeZnilk+OV9CG3d7UA==}
+    engines: {node: '>= 6'}
+
   configstore@8.0.0:
     resolution: {integrity: sha512-U51WPZg+o6FDFhBCV6yYFEspGMCoHvCgJSGFw9AwsW2u75gYBPoDlYca5XfDs4TdMUu3/y0R6FFdvvgyH31mKQ==}
     engines: {node: '>=20'}
@@ -3730,6 +3742,10 @@ packages:
   secure-compare@3.0.1:
     resolution: {integrity: sha512-AckIIV90rPDcBcglUwXPF3kg0P0qmPsPXAj6BBEENQE1p5yA1xfmDJzfi1Tappj37Pv2mVbKpL3Z1T+Nn7k1Qw==}
 
+  seek-bzip@2.0.0:
+    resolution: {integrity: sha512-SMguiTnYrhpLdk3PwfzHeotrcwi8bNV4iemL9tx9poR/yeaMYwB9VzR1w7b57DuWpuqR8n6oZboi0hj3AxZxQg==}
+    hasBin: true
+
   semver@7.8.0:
     resolution: {integrity: sha512-AcM7dV/5ul4EekoQ29Agm5vri8JNqRyj39o0qpX6vDF2GZrtutZl5RwgD1XnZjiTAfncsJhMI48QQH3sN87YNA==}
     engines: {node: '>=10'}
@@ -4670,6 +4686,11 @@ snapshots:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.2
       sisteransi: 2.0.1
+
+  '@clipy/cli@0.24.0':
+    dependencies:
+      seek-bzip: 2.0.0
+      zod: 4.6.7
 
   '@colbymchenry/codegraph-darwin-arm64@1.6.7':
     optional: true
@@ -6312,6 +6333,8 @@ snapshots:
 
   commander@15.1.0: {}
 
+  commander@6.2.1: {}
+
   configstore@8.0.0:
     dependencies:
       atomically: 2.1.1
@@ -7742,6 +7765,10 @@ snapshots:
   safer-buffer@2.1.2: {}
 
   secure-compare@3.0.1: {}
+
+  seek-bzip@2.0.0:
+    dependencies:
+      commander: 6.2.1
 
   semver@7.8.0: {}
 

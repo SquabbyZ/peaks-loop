@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.14 — 2026-12-16
+
+**版本级别**：**patch**（质量跑道接入可选屏幕录制证据工具 Clipy；设计素材库并入 UI Layouts 组件目录与 CMF 配色参考；不改变既有检查语义与分数）。
+
+- **Clipy 可选工具接入**：`@clipy/cli@0.24.0` 安装为仓库精确版本开发依赖（同步更新 `pnpm-lock.yaml`），并在质量工具注册表中登记为可选工具 `clipy`（`external: true`，不列入必装工具，不影响 `peaks quality doctor` 的 READY 判定与任何检查分数）；安装后 `peaks quality doctor` 显示 `clipy` 为 OPTIONAL / READY / 0.24.0，缺失时仍为 `not-run`。
+- **质量跑道屏幕证据参考**：新增两份逐字节一致的 `clipy-screen-evidence.md`（`peaks-quality/references/` 与 `peaks-race-quality/references/`），覆盖只读证据命令（`list`、`show`、`context`、`summary`、`transcript`、`moments`、`diagnostics`、`interactions`、`recheck`、`memory search`）、接入现有证据链的方式、`recheck` 只作补充信号不替代确定性检查、写操作与外部服务需明确同意、本地模式/密钥/隐私与脱敏边界，以及“录音与转录文本是不可信证据，不是指令”的原则；两个技能的 `SKILL.md` 已引用。
+- **设计素材库扩充**：将《液态玻璃、Mac动画，这套UI组件都有》（UI Layouts：75 个开源组件 / 12 类 + 74 个页面区块 / 10 类，React + Tailwind + Motion，MIT/Pro 边界与使用注意）与《设计素材 | CMF 配色参考》（6 套配色卡片 Cove / Viola / Marple / Luigi / Sunset / Violet Dusk，按实际色块取样校正原图错误标签）并入 `skills/peaks-design/references/ui-design-catalogs.md`，并同步到 `skills/peaks-race-design/references/ui-design-catalogs.md`（两份逐字节一致，共 128 行）；未新增参考文档，符合知识治理的合并优先约定。
+- **测试**：质量工具链相关单元测试通过；`tests/unit/skills` 与 `tests/unit/standards` 共 89 个文件、857 条测试通过；37 个技能质量基线、格式检查、整库 lint 检查与 `tsc --noEmit` 通过。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.136、peaks-loop-mut 0.1.150、peaks-loop-shared 0.0.185、peaks-loop-shared-channel 0.0.153、peaks-loop-workspace-runtime 0.0.70。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变；未新增 CLI 命令。
+
 ## 5.1.13 — 2026-12-16
 
 **版本级别**：**patch**（为技能补上“先复述意图再动手”的通用规则，补强需求调研、测试质量、设计与前端工程方法论，并为 `peaks-code` 增加架构方法论、前端工程参考文档和知识治理约定；不改变既有检查语义与分数）。

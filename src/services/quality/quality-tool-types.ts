@@ -15,6 +15,7 @@ export type QualityToolId =
   | 'hoppscotch'
   | 'e2e'
   | 'midscene'
+  | 'clipy'
   | 'jmeter'
   | 'locust'
   | 'testsprite'

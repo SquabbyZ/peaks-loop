@@ -441,6 +441,10 @@ them.
 - The internal adapters `peaks quality api` (Hoppscotch), `peaks quality e2e`
   and `peaks quality ui` (Midscene) are supplemental: they never change a check
   score or the release verdict. External model or cloud calls stay opt-in.
+- `clipy` (`@clipy/cli`) is an optional screen-recording evidence add-on, not a
+  check. Read `references/clipy-screen-evidence.md` for its read-only
+  evidence commands, consent and privacy rules; it is installed on demand after
+  the person agrees and never changes a check score or gate.
 
 ## Issue export (available now)
 
@@ -541,3 +545,4 @@ path. A not-run is always written as "未运行（按失败处理）", never as 
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-1, RL-8) this skill is bound by.
 - `references/test-confidence-metrics.md` — execution vs system success, usage, result confidence; executable scope; pseudo-success and self-heal boundaries.
 - `references/browser-evidence.md` — the Playwright MCP evidence policy shared with the fast lane and peaks-code.
+- `references/clipy-screen-evidence.md` — optional Clipy screen-recording evidence: read-only commands, recheck as a supplemental signal, consent and privacy boundaries.

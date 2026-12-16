@@ -1,6 +1,6 @@
 {
   "name": "peaks-loop",
-  "version": "5.1.13",
+  "version": "5.1.14",
   "description": "Loop Engineering CLI — workflow primitive / loop guards / evaluators / slice orchestration",
   "author": "SquabbyZ",
   "keywords": [
@@ -203,6 +203,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",
+    "@clipy/cli": "0.24.0",
     "@eslint/js": "^10.0.1",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@stryker-mutator/core": "^10.1.1",
