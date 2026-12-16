@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.16 — 2026-12-16
+
+**版本级别**：**patch**（修复质量工具证据复用会覆盖原证据文档的问题；不改变既有检查种类、分数与门禁判定）。
+
+- **修复 `--reuse` 覆盖自身证据文档**：当 `--reuse` 指向本次运行将要写入的同一份证据文档、且工具版本仍然新鲜时，质量工具适配器现在直接返回复用结果（`pass`、`existing evidence is current for <tool>@<version>`），不再重写原证据文件，原文档的 `exitCode`、`outputPath` 等字段保持不变；复用其他证据文件的行为不变。修复位于共享的 `quality-tool-evidence.ts` / `quality-tool-run.ts`，Clipy 屏幕证据及既有质量工具适配器都受益。
+- **内部整理**：把失败信息脱敏函数 `redactToolSnippet` 移到 `quality-tool-evidence.ts`，并新增 `isOwnToolEvidence` 判断复用路径是否为本次证据文档。
+- **测试**：新增用例覆盖“复用自身新鲜证据后不启动工具、原证据文档字节不变、保留 `status: pass` / `exitCode: 0` / 原 `outputPath`”；质量工具链相关 4 个测试文件共 45 条通过，`tsc --noEmit`、eslint（改动文件 0 finding）与 `format:check` 通过。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.138、peaks-loop-mut 0.1.152、peaks-loop-shared 0.0.187、peaks-loop-shared-channel 0.0.155、peaks-loop-workspace-runtime 0.0.72。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变。
+
 ## 5.1.15 — 2026-12-16
 
 **版本级别**：**patch**（把已安装的 `@clipy/cli` 实际接入质量跑道的屏幕证据流程：新增内部 `peaks quality screen` 包装命令，把录屏读取结果写成独立证据文件；不改变既有检查语义与分数）。

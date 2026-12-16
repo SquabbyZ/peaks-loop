@@ -12,7 +12,12 @@ import { join, resolve } from 'node:path';
 
 import { writeEvidence, writeQualityFile } from './quality-evidence.js';
 import { assertOptions, buildToolArgs } from './quality-tool-args.js';
-import { readToolEvidence, toolEvidenceFreshness } from './quality-tool-evidence.js';
+import {
+  isOwnToolEvidence,
+  readToolEvidence,
+  redactToolSnippet,
+  toolEvidenceFreshness
+} from './quality-tool-evidence.js';
 import { TOOL_ADAPTER_DEFINITIONS, toolDefinition } from './quality-tool-registry.js';
 import {
   clipyEvidenceStem,
@@ -38,9 +43,6 @@ import {
   type ToolRunReport,
   type ToolRunStatus
 } from './quality-tool-types.js';
-
-const SNIPPET_MAX = 300;
-const REDACTED = '[redacted]';
 
 export type ToolRunDependencies = {
   readonly probe?: ToolProbeDependencies;
@@ -85,21 +87,13 @@ export function resolveToolBin(id: ToolAdapterId, projectRoot?: string): BinReso
   return { ok: true, path: join(root.dir, definition.bin) };
 }
 
-function redactSnippet(text: string): string {
-  const single = text.replace(/\s+/g, ' ').trim();
-  const redacted = single
-    .replace(/(bearer\s+)[A-Za-z0-9._-]+/gi, `$1${REDACTED}`)
-    .replace(/((?:token|key|secret|password)=)[^&\s]+/gi, `$1${REDACTED}`)
-    .replace(/clipy_sk_[A-Za-z0-9_-]+/gi, REDACTED);
-  return redacted.length > SNIPPET_MAX ? `${redacted.slice(0, SNIPPET_MAX)}…` : redacted;
-}
-
 type FinishInput = RunContext & {
   readonly status: ToolRunStatus;
   readonly exitCode: number | null;
   readonly reasonCode: string | null;
   readonly message: string;
   readonly outputPath: string | null;
+  readonly persist?: boolean;
 };
 
 function finish(input: FinishInput): ToolRunReport {
@@ -130,6 +124,7 @@ function finish(input: FinishInput): ToolRunReport {
     '',
     input.message
   ].join('\n');
+  if (input.persist === false) return { ...body, evidencePath: input.outputPath ?? '' };
   const written = writeEvidence(input.projectRoot, input.evidenceStem, body, markdown);
   return { ...body, evidencePath: written.jsonPath };
 }
@@ -140,6 +135,7 @@ function blockedReport(input: {
   readonly reasonCode: string | null;
   readonly message: string;
   readonly outputPath?: string | null;
+  readonly persist?: boolean;
 }): ToolRunReport {
   return finish({
     ...input.context,
@@ -147,7 +143,8 @@ function blockedReport(input: {
     exitCode: null,
     reasonCode: input.reasonCode,
     message: input.message,
-    outputPath: input.outputPath ?? null
+    outputPath: input.outputPath ?? null,
+    ...(input.persist === undefined ? {} : { persist: input.persist })
   });
 }
 
@@ -190,12 +187,15 @@ function reuseReport(context: RunContext, reuse: string): ToolRunReport {
   }
   const freshness = toolEvidenceFreshness(stored.tool, context.tool);
   if (freshness === 'fresh') {
+    const message = `existing evidence is current for ${context.tool.id}@${context.tool.version ?? 'unknown'}`;
+    const own = isOwnToolEvidence(context.projectRoot, context.evidenceStem, reuse);
     return blockedReport({
       context,
       status: 'pass',
       reasonCode: null,
-      message: `existing evidence is current for ${context.tool.id}@${context.tool.version ?? 'unknown'}`,
-      outputPath: reuse
+      message,
+      outputPath: reuse,
+      persist: !own
     });
   }
   const message =
@@ -248,7 +248,7 @@ async function executeRun(input: {
   const failureMessage =
     failureCode === 'QUALITY_SCREEN_AUTH_REQUIRED'
       ? 'Clipy needs a signed-in session on this machine; sign in or configure its credential, then re-run'
-      : `${input.definition.label} exited ${String(result.exitCode)}: ${redactSnippet(result.stderr || result.stdout)}`;
+      : `${input.definition.label} exited ${String(result.exitCode)}: ${redactToolSnippet(result.stderr || result.stdout)}`;
   return finish({
     ...input.context,
     status: passed ? 'pass' : 'blocked',

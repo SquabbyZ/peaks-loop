@@ -6,8 +6,32 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
+import { qualityDir } from './quality-evidence.js';
 import { projectPath } from './quality-tool-args.js';
+
+const SNIPPET_MAX = 300;
+const REDACTED = '[redacted]';
+
+/** Flatten a tool failure message to one bounded line and redact credential shapes. */
+export function redactToolSnippet(text: string): string {
+  const single = text.replace(/\s+/g, ' ').trim();
+  const redacted = single
+    .replace(/(bearer\s+)[A-Za-z0-9._-]+/gi, `$1${REDACTED}`)
+    .replace(/((?:token|key|secret|password)=)[^&\s]+/gi, `$1${REDACTED}`)
+    .replace(/clipy_sk_[A-Za-z0-9_-]+/gi, REDACTED);
+  return redacted.length > SNIPPET_MAX ? `${redacted.slice(0, SNIPPET_MAX)}…` : redacted;
+}
+
+/** True when `reuse` is the evidence document this run would write itself. */
+export function isOwnToolEvidence(
+  projectRoot: string,
+  evidenceStem: string,
+  reuse: string
+): boolean {
+  return resolve(projectRoot, reuse) === resolve(qualityDir(projectRoot), `${evidenceStem}.json`);
+}
 
 export type StoredToolEvidence =
   | { readonly ok: true; readonly tool: { readonly id?: unknown; readonly version?: unknown } }

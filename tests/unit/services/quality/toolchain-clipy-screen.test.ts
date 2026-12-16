@@ -387,6 +387,44 @@ describe('(render) every screen action builds a narrow argument array', () => {
   });
 });
 
+describe('(behavior) fresh reuse never overwrites its own evidence document', () => {
+  it('when clipy reuses its own fresh evidence, should leave the original document intact', async () => {
+    // given: a Clipy run that wrote its own evidence document and raw output path
+    // when: the same action is asked to reuse that evidence document
+    // then: it passes without spawning, and the original document bytes are unchanged
+    const first = runnerOf({ exitCode: 0, stdout: '{"summary":"ok"}' });
+    const created = await runQualityTool({
+      id: 'clipy',
+      projectRoot: root(),
+      options: { screenAction: 'summary', recording: 'rec-own', allowExternal: true },
+      dependencies: { probe: probes(), runner: first.runner }
+    });
+    const evidencePath = created.evidencePath ?? '';
+    const evidenceFile = join(root(), evidencePath);
+    const before = readFileSync(evidenceFile, 'utf8');
+    const second = runnerOf({ exitCode: 0 });
+    const report = await runQualityTool({
+      id: 'clipy',
+      projectRoot: root(),
+      options: {
+        screenAction: 'summary',
+        recording: 'rec-own',
+        allowExternal: true,
+        reuse: evidencePath
+      },
+      dependencies: { probe: probes(), runner: second.runner }
+    });
+    expect(report.status).toBe('pass');
+    expect(second.calls).toEqual([]);
+    expect(readFileSync(evidenceFile, 'utf8')).toBe(before);
+    expect(JSON.parse(before)).toMatchObject({
+      status: 'pass',
+      exitCode: 0,
+      outputPath: created.outputPath
+    });
+  });
+});
+
 describe('(integration) the installed Clipy CLI reads a local bundle end to end', () => {
   it('when context-read points at a real local bundle, should pass and save its output', async () => {
     // given: a local AREC bundle file in the project
