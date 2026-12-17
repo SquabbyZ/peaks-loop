@@ -22,6 +22,19 @@ A guess without evidence is a question, not a mode.
   which emotion is at stake; where the journey breaks (first screen, price, payment, return).
 - **Metrics.** Activation, retention, conversion, frequency; the funnel step the requirement
   moves and the guard metric it must not hurt.
+- **Growth diagnosis (five steps).** 1) Name one specific measurable goal, not "grow users"
+  (for example "raise first core-feature use among new sign-ups"). 2) Check the six stages —
+  acquisition, activation, retention, activity, monetisation, referral — to find the abnormal
+  one. 3) Decompose: funnel (count and step conversion, find where most drop), retention
+  (next-day / 7-day / 30-day, compare monthly cohorts), and cohorts (by channel, new vs
+  returning, used core feature or not). 4) Explain the cause across four classes — product
+  experience (entry, steps, onboarding), user-need fit (value vs expectation), acquisition
+  channel (message fit, precision), operations guidance (onboarding, follow-up, reason to
+  return) — data says *where*, not *why*; verify with user feedback, behaviour records and
+  interviews before choosing a fix. 5) Pick the lever for that stage (channels for
+  acquisition; onboarding and lower barrier after sign-up; entry and flow for core-feature
+  use; value and experience for retention; value display and payment path for conversion),
+  ship it, and compare the same metric before and after; if unchanged, revisit the cause.
 - **Design weight.** Emotional appeal and memorability matter; a single awkward step can lose
   the user. Accessibility and reduced motion are part of the requirement.
 - **Risks.** Sample bias (interview across segments), louder voices (receipts for feedback),
@@ -85,3 +98,6 @@ A guess without evidence is a question, not a mode.
 Present the guess, the evidence, and what changes if the other mode is chosen (question set,
 compliance gate, metric emphasis). Ask the person to pick one. If a project contract already
 records the mode, reuse it and say so.
+
+Source: toC growth diagnosis distilled from 产品进化论Lab, 产品经理用户增长系列 03 如何分析用户增长问题？
+(2026-12-16) https://mp.weixin.qq.com/s/UvDebl3u7lOKg068giUVpA.

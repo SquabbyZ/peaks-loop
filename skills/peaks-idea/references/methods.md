@@ -221,6 +221,9 @@ never install or persist a skill). Save assets under
 `.peaks/_runtime/<sessionId>/idea/visuals/<rid>/`, never in the project root. A visual is a
 communication aid: the brief, its setpoint and Peaks gates remain authoritative, and a visual
 never turns an unmentioned fact into a requirement.
+Explain a complex product concept in six beats — scenario → conflict → definition → mechanism →
+evidence → boundary — define it in one sentence (for whom, in what scenario, by what means, solving
+what problem), and test whether the listener can retell it in one sentence to a third person.
 
 ## Sources
 
@@ -242,3 +245,6 @@ B端产品经理能力模型 (https://mp.weixin.qq.com/s/4Gt8d75YuL2xkC8XCEwcXw)
 the five capability layers, B-side pitfalls and permission/state modeling are folded in here and
 in `modes.md`; the career roadmap and résumé-rewrite articles stay as material-layer notes only
 (job-search advice, not a product or architecture method).
+
+Extended 2026-12-17 from: 产品经理，如何把复杂产品概念讲明白 (https://mp.weixin.qq.com/s/Uzxvkc7Te7hZU9MpDJUR9w)
+— six-beat concept explanation and the one-sentence retell test (full beats in `visual-explanations.md`).

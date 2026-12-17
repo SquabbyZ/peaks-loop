@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.1.19 — 2026-12-17
+
+**版本级别**：**patch**（并入一批架构/产品/可视化/安全方法与外部技能参考文章：架构底层能力与分层/五架构/Lambda-Kappa、外部 AI 技能三张 TOP 10 目录、复杂产品概念讲述、stack-diagram、用户增长问题诊断；不改变检查语义与门禁判定）。
+
+- **架构方法论扩展**：`skills/peaks-code/references/architecture-methodology.md` 与 `skills/bee/peaks-rd/references/architecture-methodology.md` 逐字节一致副本（168 → 189 行）新增：架构与架构描述的区分（ISO/IEC/IEEE 42010，地图不是疆域）、“聚焦与抽象优先”（三条红线、二十个指标等于没有指标、约束是设计输入）、五架构协同（业务/应用/数据/技术/安全，含 N×(N−1) 点对点连接、数据口径与治理、安全五方面）、“有意识地使用分层风格”（单向依赖、严格/松散分层、逻辑视图不是部署单元、避免 layercake）、“按变化分解并划四条边界”（Parnas 信息隐藏、模块/职责/数据/系统边界、契约四要素与隐式契约）、“批处理还是流处理”（Lambda 三层/幺半群/Lambda 税、Kappa 重放与 Exactly-once、Kappa+）、“演化测试”（新需求改几处）；同步 `architecture-methodology-parity.test.ts` 新增 6 个标记断言，并补入 Leo聊系统思维、细说软考高级架构、Data实战笔记、黎明信使、乐说有理等来源。
+- **外部 AI 技能参考目录（均标注 reference-only、文档调研未逐项实测、不自动安装/执行）**：`skills/peaks-code/references/external-skill-invocation.md` 新增「架构设计 TOP 10 Skill」按设计阶段（概念→整体→详细→接口/数据库→权限/事务→部署/监控→贯穿评审）的目录与使用边界；新增 `skills/peaks-idea/references/external-skill-catalog.md`（需求分析 TOP 10 Skill、五种情况对应技能、开工前四件事）并在 `skills/peaks-idea/SKILL.md` 引用；`skills/bee/peaks-security-audit/references/audit-protocol.md` 新增「安全评估 TOP 10 Skill」（先定风险范围，再查应用代码/Agent 与工具接口/依赖插件/凭据与自动化四路，确认后同类追查）。
+- **可视化与产品表达**：7 份逐字节一致的 `visual-explanations.md`（130 → 144 行）新增复杂产品概念六拍讲述法（场景→矛盾→定义→机制→证据→边界、一句话复述测试）与 `stack-diagram` 条目（MIT、官方图标、安装与公开画廊发布的同意边界）；`skills/peaks-idea/references/methods.md`（保持 250 行）补入六拍提炼与来源；`skills/peaks-race-idea/references/quick.md` 补入概念讲述与增长判断。
+- **用户增长问题诊断**：`skills/peaks-idea/references/modes.md` 的 toC 部分新增五步诊断（具体目标 → 六环节找异常 → 漏斗/留存/分群拆解 → 产品体验/需求匹配/获客渠道/运营引导四类找原因并用反馈行为访谈验证 → 选杠杆并前后对比；数据只说明哪里异常不说明为什么），`skills/peaks-race-idea/references/quick.md` 增加增长类需求的快速检查，并补入来源。
+- **测试**：定向回归（架构/需求参考 parity、front-door census、技能质量基线、仓库引用完整性）与 `pnpm format:check` 通过；完整单测、集成与发布门禁按本次发布流程执行。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.141、peaks-loop-mut 0.1.155、peaks-loop-shared 0.0.190、peaks-loop-shared-channel 0.0.158、peaks-loop-workspace-runtime 0.0.75。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变。
+
 ## 5.1.18 — 2026-12-17
 
 **版本级别**：**patch**（并入一批方法/素材文章：业务架构方法、架构图选型与场景证明、反过度设计与代码解耦、B 端产品能力/权限/选型边界进入需求与架构参考；Bklit UI 图表组件进入设计素材库；VisualLearning.Skill 与 peaks-eli5/可视化讲解组合进需求文档、技术文档与内容写作；不改变检查语义与门禁判定）。

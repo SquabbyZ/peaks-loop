@@ -270,3 +270,4 @@ never fill a field the LLM could read from the material itself.
 - `references/value-judgment.md` — evidence chain, three-layer value judgment and the seven-dimension score.
 - `references/readiness-checklist.md` — the six-dimension readiness check before a requirement is confirmed.
 - `references/requirement-examples.md` — weak/strong pairs calibrating pain, result, acceptance, not-doing, boundary and test cases.
+- `references/external-skill-catalog.md` — reference-only catalog of external requirement-analysis AI skills (five situations → which skill to look at; four things to settle before starting).

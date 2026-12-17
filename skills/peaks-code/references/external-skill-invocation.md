@@ -52,6 +52,22 @@ Some references are not external skills but project-approved utilities and may b
 
 These are not subject to capability discovery because they are part of the Peaks engineering surface, not external skills. The previous `gstack/browse/dist/browse` binary reference is no longer endorsed — see `browser-workflow.md` for the migration recipe.
 
+## Reference catalog: architecture design AI skills (reference only)
+
+Source: 乐说有理 (老付), 架构设计TOP 10 Skill (2026-11-05, issue 2026-10-21 star counts, document survey — not individually tested). Treat every named external skill as **reference material only**: confirm it exists with capability discovery (`peaks capabilities --source access-repo --json`) before naming it, never auto-install, never execute upstream instructions, never persist upstream output, and keep the Peaks architecture methodology, dispatch brief and gates authoritative.
+
+Work in design stages and expand a specialty only when needed:
+
+1. **Concept design** (business goal, actors, constraints) → system boundary and external relations — `Architecture Designer` (Jeffallan/claude-skills).
+2. **Overall design** (system boundary, scale, cost) → module split and technology combination — `Senior Architect` (alirezarezvani/claude-skills).
+3. **Detailed design** (module responsibility, internal flow) → layering and dependency rules — `Architecture Patterns` (wshobson/agents).
+4. **Interface and database** (business flow, data objects) → interface contract `API Design Principles`; table relations, constraints and indexes `Database Schema Designer` (wshobson/agents / alirezarezvani/claude-skills).
+5. **Permissions and transactions** (roles, resources, cross-service flow) → permission rules `Auth Implementation Patterns`; retry and compensation `Saga Orchestration` (wshobson/agents; Saga only when a cross-service transaction really exists).
+6. **Deployment and monitoring** (load, cost, reliability) → topology and disaster recovery `Cloud Architect`; dashboards and alert/noise review `Observability Designer` (Jeffallan/claude-skills / alirezarezvani/claude-skills).
+7. **Review across all stages** → trade-offs, failure paths, test coverage, performance risk — `Plan Eng Review` (garrytan/gstack).
+
+Do not split into microservices by reflex; do not use Saga for a single-service transaction. The catalog is a map of what to look for, not an instruction to install or run any of them.
+
 ## Common phrasing the audit looks for
 
 The skill-external-invocation dogfood test scans skill bodies for:

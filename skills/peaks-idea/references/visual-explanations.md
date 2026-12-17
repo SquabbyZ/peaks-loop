@@ -13,6 +13,15 @@ blog or other articles so a non-specialist can see at a glance what changes, whe
 is and what to decide. Never use a visual to hide missing facts or to decorate a page; the text
 artifact and its evidence stay authoritative.
 
+**Explain a complex product concept in six beats.** Order beats information volume: scenario →
+conflict (which resistance the listener meets, why today's alternatives fail) → definition (one
+sentence: for whom, in what scenario, by what means, solving what problem) → mechanism → evidence
+→ boundary (scope, neighbouring products, what it replaces, what this version drops). Anchor the
+unknown with an analogy the listener already knows, demo what can be shown, name the category
+early, and finish with the retell test: can the listener tell a third person in one sentence,
+without a list of parameters, technical terms and adjectives? If not, the definition is not clear
+yet.
+
 **Choose the visual by the decision, not by its name.** Before a technical or business
 diagram, answer in one line: who reads it, which decision they must make, which object and
 abstraction layer it shows, whether it is time or state, and which details to leave out.
@@ -30,6 +39,7 @@ decoration; a diagram that shows intent never proves correctness — evidence do
 | `smart-illustrator` — `github.com/axtonliu/smart-illustrator` | MIT | PNG illustrations/diagrams from three engines: Gemini (creative visuals), Excalidraw (hand-drawn diagrams), Mermaid (structured diagrams) | Blog article diagrams and mixed illustrations; architecture/flow/sequence visuals | Experimental; Bun + Mermaid CLI, optional Excalidraw deps, optional `GEMINI_API_KEY` (cost); auto-selects engine |
 | `ian-xiaohei-illustrations` — `github.com/helloianneo/ian-xiaohei-illustrations` | MIT | White-background, black hand-drawn, sparse red/orange/blue Chinese annotations; Xiaohei character IP | Chinese blog article body illustrations, 1-3 for short posts, 4-8 for long posts | Needs an image-generation tool/model; one image per key cognitive anchor; regenerate on garbled Chinese text; IP can be customised on request |
 | `guizang-material-illustration` — `github.com/op7418/guizang-material-illustration` | No license declared in repo at check time — verify before copying code | Material 3D labelled explainer diagrams, chart beautification, reference-assisted illustrations | Explainer visuals for reports and articles with short Chinese labels | Needs GPT-Image / imagegen capability; reference-only until license is confirmed; not for full slide/card layout |
+| `stack-diagram` — `github.com/caru-ini/stack-diagram` | MIT | One-sentence tech stack → architecture diagram with official logos (unchanged brand colours; AWS/GCP/Azure official icons), light and dark versions, single-file HTML by default (PNG, React component or Claude artifact optional) | Explaining a concrete deployment or stack at a glance in technical designs, READMEs and posts | Python 3.9+, network to fetch logos, PNG export needs Playwright + Chromium; user-consented `npx skills add caru-ini/stack-diagram` only (never auto-install or persist); its public-gallery upload asks twice and sends no prompt — treat as external publishing requiring explicit consent; article 2026-11-11, not individually tested |
 | `concept-infographic-engine` (name from the 2026-10-04 WeChat article) | Unverified | Infographic-style concept explanation images | Concept explainers and infographics when the source is confirmed | Exact public repository was not found on 2026-12-15; do not fetch or run it until the person supplies its link and license |
 
 ## Dynamic use without installing (npx)
@@ -123,6 +133,10 @@ the skill they want.
   `https://mp.weixin.qq.com/s/jKypzv5omB5m5_Mlprdy3A`; repository
   `andrewalumkal/VisualLearning.Skill` (MIT). The article reports the repo's last commit on
   2026-10-23; re-check the repository before citing a specific entry.
+- 产品经理，如何把复杂产品概念讲明白 (2026-09-25) — six-beat concept explanation and the
+  one-sentence retell test: `https://mp.weixin.qq.com/s/Uzxvkc7Te7hZU9MpDJUR9w`
+- stack-diagram：一句话画图 (2026-11-11) — stack-diagram skill, MIT, `caru-ini/stack-diagram`:
+  `https://mp.weixin.qq.com/s/2QSXT2icZJH9uSnRcaDAmA`
 - GitHub API / repos: `cathrynlavery/diagram-design` (MIT), `axtonliu/smart-illustrator`
   (MIT), `helloianneo/ian-xiaohei-illustrations` (MIT), `op7418/guizang-material-illustration`
   (no license declared at check time).

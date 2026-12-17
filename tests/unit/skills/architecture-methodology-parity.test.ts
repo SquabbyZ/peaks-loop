@@ -61,7 +61,13 @@ const MARKERS = [
   'Prove the architecture with scenarios, not with the picture',
   'Fact ownership',
   'Arrow contract',
-  'payment architecture/flow diagrams'
+  'payment architecture/flow diagrams',
+  'Five architectures cooperate',
+  'Focus and abstraction first',
+  'Layered styles, used deliberately',
+  'Decompose by what will change',
+  'Batch or stream',
+  'Evolution test'
 ] as const;
 
 function read(path: string): string {

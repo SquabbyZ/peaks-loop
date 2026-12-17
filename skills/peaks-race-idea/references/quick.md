@@ -68,7 +68,10 @@ empty, the requirement is not ready for the full lane.
 
 ## Mode in one line
 
-- toC: who pays, who uses, which journey step breaks, which emotion.
+- toC: who pays, who uses, which journey step breaks, which emotion. For a growth claim,
+  name the specific goal, locate the abnormal stage (acquisition / activation / retention /
+  activity / monetisation / referral), decompose by funnel, retention or cohort, and check the
+  cause with feedback or behaviour data before accepting a fix — data says where, not why.
 - toB: four roles, which workflow, which approval, what ROI.
 - toG: which policy, which security class, who signs acceptance.
 
@@ -97,4 +100,7 @@ over time, an interactive exploration for interacting objects, or a static diagr
 structure. It lists the consent-gated `npx -y skills@latest use <owner>/<repo>@<skill>`
 temporary form. Save assets under `.peaks/_runtime/<sessionId>/idea/visuals/<rid>/`, never in
 the project root; a visual never replaces the note or its true/false tests and never turns an
-unmentioned fact into a requirement.
+unmentioned fact into a requirement. To explain a product concept in one short note, order it
+scenario → conflict → definition (for whom, in what scenario, by what means, solving what
+problem) → mechanism → evidence → boundary, and check that a listener can retell it in one
+sentence.
