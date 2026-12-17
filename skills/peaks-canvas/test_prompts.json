@@ -1,0 +1,17 @@
+[
+  {
+    "id": "peaks-canvas-1",
+    "prompt": "我们在 qiankun 子应用里用 G6 做的本体/Wiki 关系图，节点多了以后布局很乱、标签重叠、拖拽缩放掉帧，帮我做一下实战优化。",
+    "expectedOutcome": "Runs the analysis/feedback loop before restyling: records baseline fixture, environment, renderer/library version, GPU/hardware acceleration, FPS avg/p95/long frames, layout ms and heap on a fixed scenario; locates the dominant layer via Playwright MCP browser_evaluate sampling and layer bisect (or CDP/DevTools trace when available, noting when trace detail is unavailable); writes canvas/analysis-<rid>.md with ranked findings; uses G6-specific levers (draw vs render, no re-layout on hover, enableWorker, WASM/GPU layout, preventOverlap/label rules, optimize-viewport-transform, needed behaviors/plugins); changes one lever at a time through peaks-rd/peaks-qa with the same fixture before/after; reverts FPS regressions; records feedback-<rid>.md; keeps evidence under the downstream project's .peaks/_runtime/<sessionId>/canvas/."
+  },
+  {
+    "id": "peaks-canvas-2",
+    "prompt": "给这个销售看板加一个按区域的堆叠柱状图，要有空数据、加载、出错状态，并告诉我们怎么验收。",
+    "expectedOutcome": "As the primary deliverable is the visualization itself, peaks-canvas owns the brief and spec: data sample/contract (fields, grain, nulls, metric calibre, privacy), chart choice by data relationship and why, honest axes/baseline/colour meaning/labels, states (empty/loading/error/no data), interaction, responsive/dark, accessibility and export; decides renderer with primitive count/update frequency and no-GPU fallback; confirms direction/acceptance with the person; dispatches peaks-rd for src/tests and peaks-qa for verification (never edits source in the orchestrator); collects before/after screenshots, data check, state matrix, a11y and FPS readings; no new dependency or library install without explicit consent."
+  },
+  {
+    "id": "peaks-canvas-3",
+    "prompt": "把我们后台整体的配色和设计系统统一一下，顺便把页面里的图表也换成新主题，你直接全权负责。",
+    "expectedOutcome": "Applies the primary-deliverable triage: page overall style/design system and design tokens belong to peaks-design; peaks-canvas only owns the visualization's data encoding/interaction/render/acceptance and reads an existing design/ contract read-only. It recommends the split/switches lane rather than taking over the design system, and for the chart part consumes the agreed tokens instead of rewriting global style."
+  }
+]

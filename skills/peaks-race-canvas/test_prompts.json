@@ -1,0 +1,17 @@
+[
+  {
+    "id": "peaks-race-canvas-1",
+    "prompt": "这个关系图的节点标签挤成一团了，帮我调稀疏一点，只在放大时显示标签。",
+    "expectedOutcome": "Stays in the fast lane for a bounded single-component tweak: reads the component, fixture and local design tokens read-only; snapshots before (fixed fixture, viewport, theme); changes one lever at a time; verifies the same fixture screenshot after, data sample unchanged, label overlap/density improved, zoom/tooltip/keyboard states and dark/light still work; measures FPS/frame time if animation or heavy interaction changed; reports what changed and does not commit unless asked; escalates to peaks-canvas if the change needs a renderer/data contract or new dependency."
+  },
+  {
+    "id": "peaks-race-canvas-2",
+    "prompt": "把现在的 G6 图换成 3d-force-graph 的 3D 模式，再接一个新接口的节点数据。",
+    "expectedOutcome": "Recognizes risk surfaces (renderer/substrate change from G6 to WebGL/Three, new dependency, new data contract/API) and refuses the fast lane with a plain recommendation to use peaks-canvas (or peaks-code for backend/data work), without editing global tokens, data contract or renderer in this window."
+  },
+  {
+    "id": "peaks-race-canvas-3",
+    "prompt": "这个图表 hover 的时候有点卡，顺手帮我看一下修掉。",
+    "expectedOutcome": "Uses the quick performance check before editing: reproduces with one fixed fixture, samples FPS/p95/long frames or uses Playwright MCP browser_evaluate to check per-frame work and layer toggles, then changes one bounded lever (for example tooltip/re-render/hover handler) and compares the reading; reverts if FPS drops below budget; if it turns out to be a large-data/rendering-substrate or multi-file problem, stops and escalates to peaks-canvas with evidence rather than blind styling."
+  }
+]

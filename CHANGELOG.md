@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.1.20 — 2026-12-17
+
+**版本级别**：**patch**（新增可视化完整跑道 `peaks-canvas` 与快车道 `peaks-race-canvas`：下游项目结合 Playwright MCP 的证据采集、分析反馈与监控预警、G6/Cytoscape/3d-force-graph 库 playbook 与可视化库目录；不改变既有 37 个技能的行为、检查种类与门禁判定）。
+
+- **两个新技能**：`skills/peaks-canvas/SKILL.md`（可视化完整跑道，独立于 `peaks-code`/`peaks-design`：按首要交付物分流；先写 brief + spec（数据样例与口径、选图依据、编码/交互/状态、渲染载体 SVG/Canvas/WebGL 及硬件探测与降级、性能预算、可访问性/导出/响应式、微前端生命周期）；源码只经 `peaks-rd`、验证经 `peaks-qa`，编排窗口不改 `src/**`；有 `design/` 契约时只读消费）与 `skills/peaks-race-canvas/SKILL.md`（单图/单组件快车道：一次一个杠杆，前后截图 + 数据样例 + 含 hover 的性能读数，明确升级条件与携带证据）。两个 SKILL.md 均带逐字节一致的 loop-hygiene 块；全部 37 个既有 SKILL.md 的 marker 计数同步为 39。
+- **下游 + Playwright MCP 取证**：`analysis-feedback.md` 与 SKILL 流程明确 peaks-canvas 在下游项目使用、证据写入下游 `.peaks/_runtime/<sessionId>/canvas/...`；有 Playwright MCP 时用 `browser_navigate`/`browser_evaluate`（页内 rAF/PerformanceObserver 采样、层开关二分、WebGL renderer 信息）与 `browser_take_screenshot`，不因此给应用加 Playwright 依赖；trace 级根因用 Chrome DevTools MCP/CDP，不可用则注明限制不猜测。
+- **分析反馈与监控预警**：`references/analysis-feedback.md`（`analysis-<rid>.md` 排序发现、`feedback-<rid>.md` 尝试与经验、一次一个杠杆、同 fixture 前后复测、回退规则）；`references/monitoring-alerting.md`（五个 FPS 包全部纳入监控/预警：`lite-fps-meter` 默认读数+周期采样、`stats.js` 本地极简面板、`stats-gl` WebGL/Three GPU 计时、`@wesbos/fps-meter` 低 FPS 自动降级、`monitor-api` 应用级 FPS/heap/long tasks/Web Vitals/React 信号；候选阈值/去抖/迟滞、L1–L4 降级梯、`monitor-<rid>.md` 模板、依赖安装方式（devDependencies vs dependencies；都不是 CLI，不用 npx）、隐私与清理）。
+- **库参考与 playbook**：`references/visualization-libraries.md`（含 3d-force-graph、G6、AntV `chart-visualization-skills` reference-only、`ui-layouts/uilayouts`、FPS 五包评估与选型规则）、`library-cytoscape.md`、`library-3d-force-graph.md`、`library-g6.md`（G6 v5 API 差异与已有项目实战优化清单：draw vs render、enableWorker、@antv/layout-wasm/gpu、标签重叠与布局、微前端清理；记录 `antvis/chart-visualization-skills` 为 reference-only、不自动安装/不向远程服务发私有数据）。
+- **方法论文档**：`references/visualization-methodology.md`（250 行）：选图与数据契约、诚实编码与布局、渲染载体决策与阈值/无独显降级、性能预算、§5.1 掉帧根因定位、§5.2 CDP + DevTools Performance 操作、可访问性/导出、确定性截图协议、agent 调参契约、qiankun 检查、反模式与验收清单。
+- **评测与记账**：新增 `tests/unit/skills/peaks-canvas-skills.test.ts` 与两技能 `test_prompts.json`（各 3 个场景 prompt）；技能质量评分 `peaks-canvas` 100、`peaks-race-canvas` 100（39 技能基线全部通过）、loop-engineering readiness lint 0 findings；独立评审 6/6 prompts 通过并修复 5 个改进点；定向回归 54 条通过；`marketplace.json`、技能质量/plain-language 基线（37 → 39）、README 双语技能表同步。完整单测/集成/发布门禁按本次发布流程执行。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.142、peaks-loop-mut 0.1.156、peaks-loop-shared 0.0.191、peaks-loop-shared-channel 0.0.159、peaks-loop-workspace-runtime 0.0.76。
+- 无 breaking change；既有 37 个技能行为、检查种类、分数、门禁退出码与命令行为保持不变。
+
 ## 5.1.19 — 2026-12-17
 
 **版本级别**：**patch**（并入一批架构/产品/可视化/安全方法与外部技能参考文章：架构底层能力与分层/五架构/Lambda-Kappa、外部 AI 技能三张 TOP 10 目录、复杂产品概念讲述、stack-diagram、用户增长问题诊断；不改变检查语义与门禁判定）。

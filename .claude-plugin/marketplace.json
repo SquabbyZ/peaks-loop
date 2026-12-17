@@ -1,13 +1,13 @@
 {
   "metadata": {
     "pluginRoot": ".",
-    "version": "5.1.19"
+    "version": "5.1.20"
   },
   "plugins": [
     {
       "name": "peaks-loop",
       "description": "Loop Engineering CLI — workflow primitive / loop guards / evaluators / slice orchestration",
-      "version": "5.1.19",
+      "version": "5.1.20",
       "author": {
         "name": "SquabbyZ"
       },
@@ -69,6 +69,11 @@
           "name": "peaks-audit",
           "path": "./skills/peaks-audit",
           "description": "Gate autonomous LLM work on a 6-dimension audit + user-accepted goal. Use when a need is first expressed, or when an earlier audit was rejected or has drifted — run IMMEDIATELY, BEFORE any PRD/RD/QA work starts."
+        },
+        {
+          "name": "peaks-canvas",
+          "path": "./skills/peaks-canvas",
+          "description": "Visualization orchestrator for the Peaks-Loop skill family. Use when the primary deliverable is a data visualization itself — a knowledge graph or ontology/Wiki relationship view, a node-link or flow diagram, a dashboard, a chart, or a 2D/3D canvas scene (可视化 / 图表 / 看板 / 关系图 / 知识图谱 / 本体 / Wiki 可视化 / 画布 / 节点图). Independent sibling lane to peaks-code and peaks-design that owns the data and visual encoding spec, renderer choice (SVG/Canvas/WebGL), interaction, performance budget, accessibility and visual evidence; source changes go through peaks-rd and verification through peaks-qa. Not for page-level design systems or style-only work (use peaks-design), not for ordinary feature development with an incidental chart (use peaks-code), and not for quick single-chart tweaks (use peaks-race-canvas). Triggers on /peaks-canvas, \"peaks canvas\", 可视化, 图表, 看板, 关系图, 知识图谱, 图谱可视化, 本体可视化, 画布, 节点图."
         },
         {
           "name": "peaks-code",
@@ -169,6 +174,11 @@
           "name": "peaks-quality",
           "path": "./skills/peaks-quality",
           "description": "Full quality lane for a release. Use when the person asks for a pre-release quality check, or when a release needs route, style, test-case, latency or frontend-performance evidence before it ships. The person only speaks or picks; the LLM runs the internal peaks quality primitives on their behalf. Triggers on \"帮我做发布前质量检查\", \"质量跑道\", \"发布前检查\", \"quality gate\"."
+        },
+        {
+          "name": "peaks-race-canvas",
+          "path": "./skills/peaks-race-canvas",
+          "description": "Fast lane for single-visualization work — this window edits one chart, graph or visual component directly, with no sub-agents and no paperwork. Use when one existing visualization needs a bounded tweak you can hold in your head and check with a before/after screenshot, one data sample and a quick performance reading (a label layout, colour or style token, tooltip, small interaction, data mapping, state fix, or layout/force tweak). Not for a new data contract or API, a renderer switch or new library, shared design tokens or components, multi-file logic, performance-sensitive large-data work, export/public sharing, or a full new visualization — those belong to peaks-canvas or peaks-code; page style belongs to peaks-race-design. Triggers on /peaks-race-canvas, \"peaks race canvas\", 快速改可视化, 改这张图, 调一下关系图, 调一下图表, 修一下画布."
         },
         {
           "name": "peaks-race-code",

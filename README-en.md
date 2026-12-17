@@ -140,6 +140,7 @@ Most of the time, just say what you want and the entry point chooses for you. If
 | Small change, fast lane | `peaks-race-code` |
 | Product discovery | `peaks-idea` / `peaks-race-idea` |
 | Design governance | `peaks-design` / `peaks-race-design` |
+| Visualization (charts / dashboards / knowledge graphs / 3D canvas) | `peaks-canvas` / `peaks-race-canvas` |
 | Methodology / evaluation | `peaks-methodology` |
 | Production operations / SLO | `peaks-ops` |
 | Go-to-market / selling | `peaks-sell` |

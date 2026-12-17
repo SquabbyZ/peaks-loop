@@ -140,6 +140,7 @@ flowchart LR
 | 小改动快车道 | `peaks-race-code` |
 | 产品发现 | `peaks-idea` / `peaks-race-idea` |
 | 设计治理 | `peaks-design` / `peaks-race-design` |
+| 可视化（图表 / 看板 / 知识图谱 / 3D 画布） | `peaks-canvas` / `peaks-race-canvas` |
 | 方法论 / 评测 | `peaks-methodology` |
 | 生产运维 / SLO | `peaks-ops` |
 | 商业化 / 售卖 | `peaks-sell` |

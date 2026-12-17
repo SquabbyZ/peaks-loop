@@ -3,7 +3,7 @@
 // The census of the default-front-door change, held to the real tree: the two
 // front-door descriptions move (peaks-compose and peaks-solo), the two quality
 // lanes are the only later additions, the plugin manifest re-renders from those
-// descriptions, both lint baselines keep their 37-skill population, and the
+// descriptions, both lint baselines keep their 39-skill population, and the
 // routing modules are named by the scan-coverage declaration that ratchets the
 // shipped skill tree.
 //
@@ -75,11 +75,11 @@ function descriptionOf(file: string): string {
 }
 
 describe('(integration) the shipped tree keeps its population', () => {
-  it('when the skills tree is walked, should still hold 37 skills', () => {
+  it('when the skills tree is walked, should still hold 39 skills', () => {
     // given: the shipped skills tree
     // when: every SKILL.md is counted
     // then: the two quality lanes are the only additions
-    expect(skillNamesOnDisk()).toHaveLength(37);
+    expect(skillNamesOnDisk()).toHaveLength(39);
   });
 
   it('when the two routing modules are looked for, should both ship', () => {
@@ -89,22 +89,22 @@ describe('(integration) the shipped tree keeps its population', () => {
     for (const path of ROUTING_MODULES) expect(existsSync(path)).toBe(true);
   });
 
-  it('when the plugin manifest is read, should carry 37 skills with the shipped descriptions', () => {
+  it('when the plugin manifest is read, should carry 39 skills with the shipped descriptions', () => {
     // given: the rendered plugin manifest
     // when: its skill entries and the two moved descriptions are read
-    // then: the count is 37 and each entry matches its SKILL.md
+    // then: the count is 39 and each entry matches its SKILL.md
     const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as {
       plugins: Array<{ skills: Array<{ name: string; description: string }> }>;
     };
     const skills = manifest.plugins[0]?.skills ?? [];
-    expect(skills).toHaveLength(37);
+    expect(skills).toHaveLength(39);
     for (const name of ['peaks-compose', 'peaks-solo']) {
       const entry = skills.find((skill) => skill.name === name);
       expect(entry?.description).toBe(descriptionOf(join(SKILLS_ROOT, name, 'SKILL.md')).trimEnd());
     }
   });
 
-  it('when both lint baselines are read, should keep the 37-skill population', () => {
+  it('when both lint baselines are read, should keep the 39-skill population', () => {
     // given: the skill-quality and plain-language baselines
     // when: their populations are counted
     // then: neither moved and neither gained a front-door finding
@@ -115,8 +115,8 @@ describe('(integration) the shipped tree keeps its population', () => {
       scannedFiles: number;
       findings: Array<{ file: string }>;
     };
-    expect(Object.keys(quality.skills)).toHaveLength(37);
-    expect(plain.scannedFiles).toBe(37);
+    expect(Object.keys(quality.skills)).toHaveLength(39);
+    expect(plain.scannedFiles).toBe(39);
     expect(
       plain.findings.filter((finding) => /peaks-(compose|solo)\/SKILL\.md$/.test(finding.file))
     ).toEqual([]);
@@ -173,7 +173,9 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
       'peaks-rd',
       'peaks-qa',
       'peaks-methodology',
-      'peaks-eli5'
+      'peaks-eli5',
+      'peaks-canvas',
+      'peaks-race-canvas'
     ]);
     const normalizeMarker = (text: string): string =>
       text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');

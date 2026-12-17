@@ -30,6 +30,12 @@ export const ORCHESTRATOR_ROLE_SKILLS: readonly string[] = [
   // The design-governance sibling lane: a user-facing entry that is never
   // dispatched by peaks-code.
   'peaks-design',
+  // The visualization full lane: user-facing, independent sibling of
+  // peaks-code / peaks-design; never dispatched by peaks-code.
+  'peaks-canvas',
+  // The visualization fast lane: single-chart tweaks, user-facing, never
+  // dispatched by peaks-code.
+  'peaks-race-canvas',
   'peaks-doctor',
   'peaks-issue-fix-orchestrator',
   'peaks-solo',
