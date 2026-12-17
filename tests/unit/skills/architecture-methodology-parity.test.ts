@@ -43,6 +43,9 @@ const SKILLS = [
 ] as const;
 
 const MARKERS = [
+  '## 0. Translate the business architecture',
+  'business model (how money is made)',
+  'information, goods and money',
   '## 1. Start from quality attributes',
   '## 2. Describe with only the views',
   '## 3. Model when one of three symptoms appears',
@@ -51,7 +54,14 @@ const MARKERS = [
   '## 6. Invariants become checks',
   'ISO/IEC/IEEE 42010',
   'fitness function',
-  'arc42'
+  'arc42',
+  'Know when not to design',
+  'Choose the diagram by the decision, not by its name',
+  'Modules on a diagram are not decoupled code',
+  'Prove the architecture with scenarios, not with the picture',
+  'Fact ownership',
+  'Arrow contract',
+  'payment architecture/flow diagrams'
 ] as const;
 
 function read(path: string): string {

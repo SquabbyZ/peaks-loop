@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.1.18 — 2026-12-17
+
+**版本级别**：**patch**（并入一批方法/素材文章：业务架构方法、架构图选型与场景证明、反过度设计与代码解耦、B 端产品能力/权限/选型边界进入需求与架构参考；Bklit UI 图表组件进入设计素材库；VisualLearning.Skill 与 peaks-eli5/可视化讲解组合进需求文档、技术文档与内容写作；不改变检查语义与门禁判定）。
+
+- **业务架构方法**：`skills/peaks-idea/references/methods.md` 新增“业务架构先于实体建模”（商业模式 → 业务架构 → 功能架构 → 技术架构；主干流程与信息/实物流/资金流；角色/触点/MECE 核心业务域/基础支撑/外部集成五层；四个常见坑；需求简报三问）；`skills/peaks-race-idea/references/quick.md` 增加精简业务架构检查；`skills/peaks-code/references/architecture-methodology.md` 与 `skills/bee/peaks-rd/references/architecture-methodology.md` 两份逐字节一致副本新增 `## 0. Translate the business architecture before the software structure`，并扩展 `architecture-methodology-parity.test.ts` 标记断言。
+- **架构方向补强（老王随想“架构图别再乱画”系列 + 金陵村舍布衣）**：`architecture-methodology.md` 两份一致副本新增：按决策选图（八类架构图各自回答的问题、画前九问卡、六组视图、跨图走查一条真实路径，图名不是起点）；“什么时候不该设计”（复杂度随真实业务需求而非技术热情增长、抽象来自已发生的变化、先量根因再选技术、总成本含部署/运维/排障/学习/维护、团队规模决定答案、“目前不值得用这么复杂的方式解决”需记录改变条件）；用场景而非图证明架构（场景卡、五问、事实所有权表、箭头契约、未知结果恢复表、逻辑模块 vs 部署单元与 Outbox 比较、变更场景、四段质量场景与评审/验收清单）；“图上分模块不等于代码解耦”（两个事实两个入口、本地事务提交业务状态与待投递通知/Outbox、网络调用移出事务、稳定事件 ID 去重、账本仅经 Reserve/Capture/Release、渠道码归一、七项代码检查）；“商户应结 98 元”跨层推演样例（五段价值流、平台解释/机构执行、分配 vs 预占、计时分离、业务决策→应用责任→数据约束→技术验收对照）；同步 `architecture-methodology-parity.test.ts` 新增 7 个标记断言。陈天宇宙“100 多张经典支付架构图”作为 reference-only 来源登记（按主题分类索引，图在原文，转载需标注“已经获得陈天宇宙授权”，不复制图片入库）。
+- **B 端产品方法与选型边界（大皮不皮专辑）**：`skills/peaks-idea/references/methods.md` 新增 B 端五层能力自检（业务理解与需求分析、领域建模、交付与运营、商业意识、影响力与沉淀）、B 端需求早筛与 KANO 基本/期望/兴奋、业务流程设计顺序（流程图→任务流→信息架构→含空/加载/失败/无权限态原型→PRD）、RBAC+ABAC 与数据权限/行为权限分离、状态机与唯一事实来源；`skills/peaks-idea/references/modes.md` 新增 toB 自建 vs 采购边界（SaaS/PaaS/IaaS/IDaaS/aPaaS/iPaaS、IDaaS 只答“你是谁”、导出/API/webhook、SLA、数据驻留、多租户隔离）；`skills/peaks-race-idea/references/quick.md` 增加 B 端权限/状态/事实自检及“先问解决什么问题与总成本再采用新技术”。职业路线与简历改写两篇仅作为素材层来源记录，不进入按需方法。
+- **遗留 B 端后台重构**：架构方法论 `Existing systems` 补入四张底牌（角色—权限—入口矩阵、数据模型、状态机、接口/定时任务）、按核心流程影响/数据准确度/使用频率评分分批（数据准确优先、高频核心其次、低频合并下线）、30 天无日志为下线候选且 60 天进下线评审、先堵数据漏洞→修状态流转→收敛权限、灰度与回滚写入权。
+- **Bklit UI 图表组件**：并入 `skills/peaks-design/references/ui-design-catalogs.md` 与 `skills/peaks-race-design/references/ui-design-catalogs.md`（逐字节一致），新增 Bklit UI 章节（shadcn registry 源码复制、23 种图表 / 20 个可组合部件 / 268 示例 / 54 Recipes / 6 套调色板、MIT、React Native Beta、Agent Skills、性能对比不作结论及适用边界）。
+- **VisualLearning.Skill 与白话讲解组合**：`visual-explanations.md` 同步为 7 份逐字节一致副本（`peaks-code`、`peaks-race-code`、`peaks-idea`、`peaks-race-idea`、`peaks-content`、`peaks-eli5`、`bee/peaks-prd`），新增“先用 peaks-eli5 白话讲清结果与决策，再配一个匹配视觉”（引导式动画走查 / 交互式探索 / 静态图），并明确用于需求文档、技术设计、博客与文章；`skills/peaks-eli5/SKILL.md` 新增“Plain words first, visual second”指引；`skills/bee/peaks-prd/references/artifact-per-request.md` 要求 PRD 先写白话摘要并按需附视觉；7 份副本另补“按决策选视觉而非按图名”与“图只表达意图、不能证明正确性”，并在 Sources 登记老王随想“架构图别再乱画”系列与陈天宇宙支付架构图参考目录。
+- **测试**：补充后 `pnpm test:unit` 全量 1133 个文件、11791 条通过（8 skipped），其中 `tests/unit/skills` + `tests/unit/standards` 90 个文件、865 条通过；定向回归（架构/需求参考 parity、仓库引用完整性、front-door census、技能质量基线）通过；README 双语结构 parity 8 条通过；37 个技能质量基线、`pnpm format:check` 通过；`peaks-front-door-census.test.ts` 允许 `peaks-eli5` 的 SKILL.md 更新。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.140、peaks-loop-mut 0.1.154、peaks-loop-shared 0.0.189、peaks-loop-shared-channel 0.0.157、peaks-loop-workspace-runtime 0.0.74。
+- 无 breaking change；既有检查种类、分数、门禁退出码与命令行为保持不变。
+
 ## 5.1.17 — 2026-12-17
 
 **版本级别**：**patch**（落地 MVU 1「首胜路径收口」：补齐默认入口的首轮接住规则、三类首胜终点、首次上手说明一次、首轮白话术语与失败兜底说明；不改变既有检查语义与门禁判定）。

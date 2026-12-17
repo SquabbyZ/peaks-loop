@@ -84,6 +84,13 @@ Every PRD invocation must leave one durable artifact under the workflow-local wo
 - Do not commit the artifact unless the user or active profile explicitly authorizes durable retention.
 - One artifact per request id. Updates append a new dated section or append-only block; do not silently rewrite earlier confirmed content.
 - Handoff is blocked if the artifact is missing or its state is `draft`.
+- Lead with a plain-language summary (outcome, listener, next decision; one idea per sentence,
+  no unexplained jargon — the `peaks-eli5` style) so a non-specialist can judge the request and
+  spot gaps. When a process or interaction is easier to see, add one matching visual from the
+  local `visual-explanations.md` (guided walkthrough for a sequence, interactive exploration
+  for interacting parts, static diagram for a structure). The visual is a communication aid:
+  the text, acceptance criteria and evidence stay authoritative. Never send private data to an
+  external service without the person's consent.
 
 ## Bug-specific notes
 

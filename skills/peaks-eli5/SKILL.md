@@ -199,6 +199,17 @@ Plain prose with the four parts above, nothing else. A worked example:
 > machine. Concretely: the workflow stops, shows what it found, and offers two or three plain
 > choices. So what: you decide at the door, and nothing moves until you do.
 
+## Plain words first, visual second (optional)
+
+Plain words stay the default. When the listener must judge a process that unfolds over time
+or several interacting parts and words still leave the order or connection unclear, offer
+one matching visual from `references/visual-explanations.md`: a guided animated walkthrough
+(`VisualLearning.Skill`) for a sequence, an interactive exploration for interacting objects,
+or a static diagram for one structure. Write the plain-language explanation first, keep it
+authoritative, disclose every simplification, and get the person's explicit consent before
+any external tool or install. Never force a visual for a simple definition and never send
+private source code, customer data or secrets to an external service.
+
 ## Hard rules — what this skill must not do
 
 - Never talk down to the listener; a simple explanation is a courtesy, not a verdict on them.
@@ -212,3 +223,5 @@ Plain prose with the four parts above, nothing else. A worked example:
 - `.peaks/standards/common/plain-language.md` — the term map, the gloss rule and the exception
   workflow this skill explains.
 - `.peaks/standards/loop-engineering-guidelines.md` — the red lines this skill inherits.
+- `references/visual-explanations.md` — optional visual explanations that pair with plain
+  words (guided animated walkthroughs, interactive exploration, static diagrams).

@@ -52,6 +52,18 @@ A guess without evidence is a question, not a mode.
   ROI is the buyer's metric, not a slogan.
 - **Design weight.** Permissions and roles, workflow closure, batch operations, import/export,
   audit trail. Elegance is secondary to not breaking the workflow.
+- **Build vs buy boundaries.** IaaS is bare infrastructure, PaaS a managed platform, SaaS a
+  finished application, IDaaS identity as a service (OIDC/SAML/OAuth2 SSO, MFA, SCIM
+  provisioning, audit logs) — IDaaS answers "who are you", not "which row may you touch"
+  (that is the permission model). aPaaS configures a business platform; iPaaS connects
+  systems. Pick by sensitivity and core-link depth: sensitive or compliant data → IaaS or
+  private; fast launch → SaaS; heavy second development or a core chain → PaaS/aPaaS;
+  long-term high frequency → self-build on PaaS. Check export/open API and webhooks, SLA
+  (99.9 vs 99.99), data residency, and multi-tenant isolation. Existing identity can move
+  from days of account setup to minutes with SSO and cut password tickets; keep billing or
+  the core calculation in-house even when the TMS/WMS is rented.
+- **Permission depth.** RBAC roles plus ABAC attributes; separate data scope (which rows)
+  from action scope (which commands); prefer multi-tenant configuration over one-off forks.
 - **Compliance.** Data residency, access control, retention, and the buyer's procurement rules.
 
 ## toG — government / public sector

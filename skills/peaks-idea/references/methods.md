@@ -66,6 +66,20 @@ sedimentation and a sustaining routine — in that order, one at a time.
 - **Requirement list fields.** id, description, source (who raised it and why), priority,
   status (to confirm / confirmed).
 
+### B-side intake depth (five layers)
+
+When the request is for a business product, check the five layers a B-side product person must hold, and name the weak layer in the brief:
+
+- **Business understanding and requirement analysis (L1):** explain the role's closed loop (trigger, steps, exception, result) without reading a prototype; name who is affected and what they do today.
+- **Domain modeling (L2):** entities and relations (a waybill has many orders; a waybill has many goods), permissions (RBAC plus ABAC; data scope vs action scope), configurable process and rule tables (approval branches by amount, type, department and budget balance), and multi-tenant configuration.
+- **Delivery and operations (L3):** funnel, reconciliation variance, approval rejection rate, exception-order share; milestones, change review, and a decision log.
+- **Commercial sense (L4):** pricing, renewal, lifetime value and delivery cost; industry knowledge, competitor teardown, expert interviews.
+- **Influence and reuse (L5):** cross-team review, agreed priority, and sedimented checklists, PRD templates and retrospectives.
+
+Missing L1–L2 means the requirement is still a screen list; missing L3 means no one can tell whether the change worked.
+
+**B-side intake pitfalls to catch early.** A request arrives as a solution — take the problem, not the fix; ask who, when, how often, the current workaround and the impact before accepting the proposed feature. Do not prototype before the flow is clear; do not make the first release cover every role and scenario; do not leave fields, validation, exceptions, permissions and non-functional needs vague in the PRD. After launch read usage, completion rate, error rate and duration, review about two weeks later, and decide keep / adjust / stop. Use a KANO split — basic expectations, performance improvement, delight — basic gaps only stop complaints; performance and delight earn adoption.
+
 ### Requirement template: four fields and three acceptance lines
 
 - **Four fields — problem, trace, criteria, boundary.** Problem: the scenario and its cost.
@@ -119,10 +133,45 @@ what you do not understand yet.
 
 **State machines.** For each entity: how it enters a state, how it leaves, and what happens when
 it is stuck. The third question is the one everyone skips. Draw the normal path, then force three
-abnormal paths: cancelled, stuck, returned.
+abnormal paths: cancelled, stuck, returned. Name the real states (for example draft → submitted
+→ reviewed → stocked → closed); a reversal is a new adjustment record, never an edit of history.
+Hunt duplicate fields and pick one authority per fact.
+
+**Design order for a business flow.** Business process → task flow → information architecture
+→ prototype (include empty, loading, failure and no-permission states) → PRD (background,
+goal, scope, function, exceptions, tracking, acceptance). A prototype review asks a concrete
+choice question, not "is this OK?".
+
+**Permission model.** Write the role–permission–entry matrix first; RBAC supplies roles and
+ABAC adds attribute rules; separate data scope (which rows) from action scope (which
+commands). A role that sees unrelated menus is a permission bug.
 
 **Data flow.** Mark which boxes a change touches. More than two boxes means re-estimate the work
 and rewrite the tests; it is not a small requirement.
+
+### Business architecture before entities (for business systems)
+
+When a requirement changes how a business runs, map four layers before the entity model:
+business model (how money is made) → business architecture (which value blocks exist, who does
+what, how they cooperate) → functional architecture (which tools support them) → technical
+architecture (how the tools are built). A copy of the menu tree is not a business architecture.
+
+- **Main flow and three flows.** Walk one concrete transaction end to end (sales order → plan
+  and material check via BOM/MRP → purchase missing material → production → shipping and
+  settlement). Trace information, goods and money; every stock movement passes inventory and
+  every confirmed document reaches finance. Skipping this loop is how a local change breaks a
+  far end (for example sales ships while finance cannot reconcile).
+- **Layer and split domains.** Roles → touchpoints → core business domains (MECE: for example
+  sales, planning/production, procurement, inventory, finance) → shared foundation (master
+  data, permissions, approval flow, BI) → external integrations. Same-layer blocks carry
+  comparable weight; an independent domain such as inventory serves several others. One
+  concept needs one master-data name across departments.
+- **Draw flows, not a feature list.** Use 2–3 core arrows to show how documents and goods
+  connect; write business capabilities, never list pages, filters or buttons.
+- **Four traps to reject:** copying menus as architecture; uneven block granularity; boxes
+  with no flow arrows; jargon that keeps business and engineering from agreeing.
+- **Three questions for the brief:** where does the money come from; how do goods, money and
+  information move between roles; which core capabilities must the system hold.
 
 ## 4. Slicing and ranking
 
@@ -161,8 +210,12 @@ person owns truth and acceptance. Every inferred line is a doubt with its basis.
 ## 7. Visual explanations (optional, reference only)
 
 When a requirement brief or proposal would be easier to understand with a diagram (concept map,
-process flow, state, journey or quadrant), read `visual-explanations.md`. It lists the
-optional external visualization skills and the temporary
+process flow, state, journey or quadrant), read `visual-explanations.md`. Pair it with plain
+words first (`peaks-eli5`): say the outcome and the decision in everyday language, then add one
+matching visual — a guided animated walkthrough (VisualLearning.Skill) for a process that
+unfolds over time, an interactive exploration for interacting objects, or a static diagram for
+one structure — so the reader can judge and spot gaps at a glance rather than decode jargon.
+It lists the optional external visualization skills and the temporary
 `npx -y skills@latest use <owner>/<repo>@<skill>` form (only after the person explicitly agrees;
 never install or persist a skill). Save assets under
 `.peaks/_runtime/<sessionId>/idea/visuals/<rid>/`, never in the project root. A visual is a
@@ -179,3 +232,13 @@ Distilled (summarised, not reproduced) from articles the maintainer collected on
 Extended 2026-12-16 from: 需求调研，为什么是产品/项目的“生死线”？, 新需求进来，先别急着问多久能做完,
 需求调研实操：怎么问才能问到真需求, B端需求调研实战, 需求模板怎么设计，才不沦为形式,
 需求与概念验证：别把感兴趣当成会买.
+
+Extended 2026-12-17 from: 什么是业务架构？一文给你讲透
+(https://mp.weixin.qq.com/s/n4HCI8ba-elxIodLMGSKcQ).
+
+Extended 2026-12-17 from 大皮不皮 (王大皮产品分享) 产品经理入门 album (7 articles):
+B端产品经理能力模型 (https://mp.weixin.qq.com/s/4Gt8d75YuL2xkC8XCEwcXw), 产品经理入门能力清单,
+产品新人避坑指南, B端后台重构3天指南, B端产品经理必懂的SaaS/PaaS/IaaS/IDaaS选型账与边界划分指南 —
+the five capability layers, B-side pitfalls and permission/state modeling are folded in here and
+in `modes.md`; the career roadmap and résumé-rewrite articles stay as material-layer notes only
+(job-search advice, not a product or architecture method).

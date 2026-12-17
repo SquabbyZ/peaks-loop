@@ -1,7 +1,9 @@
 # UI style and interaction catalogs (reference only)
 
-Two external catalogs that widen the design vocabulary: **StyleKit** (named styles, tokens,
-interactions, animations, templates) and **Pin UI** (tactile components and page sections).
+External catalogs that widen the design vocabulary: **StyleKit** (named styles, tokens,
+interactions, animations, templates), **Pin UI** (tactile components and page sections),
+**UI Layouts** (creative components and page blocks), **Bklit UI** (chart components) and the
+CMF palette cards.
 Use them as reference material, the same way the motion catalog and the slop-audit references
 are used — never as an installer, a runtime dependency or a replacement for the project
 contract.
@@ -99,6 +101,36 @@ contract.
   fallback and reduced-motion rules still apply. Pro blocks are out of scope unless the
   person already has access.
 
+## Bklit UI — chart and data-visualization components
+
+- Site: `https://bklit.com` · repository: `https://github.com/bklit/bklit-ui.git` (MIT for all
+  components; free for personal and commercial use, no paid tier or watermark). Checked
+  2026-12-17 from the WeChat article 做后台的时候，图表往往是最容易返工的一步
+  (`https://mp.weixin.qq.com/s/D14uR-XPFsyh3cnn5Rzt0w`).
+- Form: chart components distributed through the shadcn/ui registry, so the source is copied
+  into the project and edited directly instead of installed as a long-lived chart package:
+  `pnpm dlx shadcn@latest add @bklit/area-chart` (reference only — never run it or connect
+  its MCP/Agent Skills without explicit human consent).
+- Scope: 23 chart types, including area, bar, box plot, candlestick, composed, funnel, gantt,
+  gauge, heatmap, line, pie, radar, radial, ring, scatter, sankey, sparkline, sunburst and
+  waterfall (the article names 19 of the 23) built from 20 composable parts (grid, axes,
+  tooltip, brush, reference areas, trend line, …). Rendering uses d3 to produce SVG, animation
+  uses Motion, styling uses Tailwind CSS. The gallery lists 268 examples and 54 recipes; the
+  palette layer uses CSS variables with light/dark values and 6 switchable palettes.
+- Also offered: a React Native Beta with the same component names and props on Skia and
+  Reanimated (site marks iOS tested, Android untested), four public Agent Skills for reading
+  project charts and migrating from Recharts/Chart.js, and a self-run performance comparison
+  against Recharts and TanStack Charts. The site publishes no performance conclusion — treat
+  speed claims as unverified until measured on the project's own data.
+- Use it when the project already uses shadcn/ui, or the screen needs sankey/gantt/sunburst/
+  waterfall charts and the team wants to own the chart source. It is probably too heavy for
+  projects outside shadcn/ui or for one simple line chart. Pick chart types by the job
+  (trend → line/area, comparison → bar, flow → sankey, schedule → gantt, distribution →
+  histogram/box/scatter), keep at most one interactive emphasis per screen, and check
+  keyboard/touch access, light/dark contrast, reduced motion and the project's design tokens
+  before adapting the copied source. Keep the MIT notice when code is copied; do not use the
+  brand name or demo assets as the project's own.
+
 ## CMF palette reference cards
 
 Source: image-only article 设计素材 | CMF 配色参考 (2026-12-16):
@@ -123,6 +155,7 @@ from the swatches; when text and colour disagree, trust the swatch and re-check 
 ## Sources and freshness
 
 Catalog facts were checked on 2026-12-15 from the public sites and repositories; UI Layouts
-and the CMF palette cards were checked on 2026-12-16. Counts and component names may change;
-re-check the source before citing a specific entry. These are reference links only: no
-catalog dependency, MCP server or installer is bundled with peaks-loop.
+and the CMF palette cards were checked on 2026-12-16; Bklit UI was checked on 2026-12-17 from
+the linked WeChat article and repository. Counts and component names may change; re-check the
+source before citing a specific entry. These are reference links only: no catalog dependency,
+MCP server or installer is bundled with peaks-loop.

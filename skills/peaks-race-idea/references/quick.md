@@ -72,11 +72,29 @@ empty, the requirement is not ready for the full lane.
 - toB: four roles, which workflow, which approval, what ROI.
 - toG: which policy, which security class, who signs acceptance.
 
+## Business architecture check (for business systems)
+
+When a requirement changes how a business runs, check it against a quick business map before
+modeling: name the value blocks and one concrete end-to-end transaction (order → plan/material
+check → buy → make → ship/settle), then trace information, goods and money. Note the MECE core
+domains and the shared master data. Reject a requirement that only lists menus or pages without
+saying which business flow, role and document it moves; a local screen change that breaks a far
+end (for example shipping without finance reconciliation) is not a small requirement.
+
+For a B-side request, also check the role–permission–entry matrix (who may see and do what;
+separate which rows from which commands), the normal and stuck states of the core entity, and
+one authority per fact (no duplicate fields). When the request proposes new technology or
+buy-vs-build (SaaS/PaaS/IaaS/IDaaS), ask what problem it solves, what it adds in total cost,
+and whether the need is observed today — "not yet worth it" is a valid route with the
+condition that would change it.
+
 ## Visual explanations (optional, reference only)
 
-When a compact requirement note would be clearer with a diagram, read
-`visual-explanations.md` for the optional external visualization skills and the
-consent-gated `npx -y skills@latest use <owner>/<repo>@<skill>` temporary form. Save assets
-under `.peaks/_runtime/<sessionId>/idea/visuals/<rid>/`, never in the project root; a visual
-never replaces the note or its true/false tests and never turns an unmentioned fact into a
-requirement.
+When a compact requirement note would be clearer with a diagram, pair plain words first
+(`peaks-eli5`: outcome, audience, next decision) with one matching visual from
+`visual-explanations.md`: a guided animated walkthrough (VisualLearning.Skill) for a process
+over time, an interactive exploration for interacting objects, or a static diagram for one
+structure. It lists the consent-gated `npx -y skills@latest use <owner>/<repo>@<skill>`
+temporary form. Save assets under `.peaks/_runtime/<sessionId>/idea/visuals/<rid>/`, never in
+the project root; a visual never replaces the note or its true/false tests and never turns an
+unmentioned fact into a requirement.

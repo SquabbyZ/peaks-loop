@@ -158,7 +158,8 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
     // readiness check and the positive/negative example bank. `peaks-rd` now carries
     // the architecture methodology alongside `peaks-code`; `peaks-qa` carries the
     // AI-assisted API testing reference; `peaks-methodology` links the knowledge-governance
-    // reference. Every other skill's existing text stays pinned.
+    // reference; `peaks-eli5` pairs plain words with the optional visual explanations.
+    // Every other skill's existing text stays pinned.
     const allowed = new Set([
       'peaks-compose',
       'peaks-solo',
@@ -171,7 +172,8 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
       'peaks-race-idea',
       'peaks-rd',
       'peaks-qa',
-      'peaks-methodology'
+      'peaks-methodology',
+      'peaks-eli5'
     ]);
     const normalizeMarker = (text: string): string =>
       text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');
