@@ -18,9 +18,9 @@
  *        {`running`, `preparing`} — a lease that already reached its end
  *        state is never reported as driving the work.
  *      - stale: `now - lastHeartbeat` is past the lease's OWN window
- *        (`staleThresholdMs`). Nothing refreshes a lease heartbeat on a
- *        cadence, so a lease left behind by a finished session would
- *        otherwise keep reporting "active" forever.
+ *        (`staleThresholdMs`). A live skill refreshes its heartbeat through
+ *        the per-turn presence read; a lease left behind by a finished
+ *        session stops being refreshed and expires after its window.
  *
  *   2. SCOPE. When the BOUND tree (the tree the caller is bound to) holds
  *      at least one eligible lease, only bound-tree leases are selectable:

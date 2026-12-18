@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.24 — 2026-12-18
+
+**版本级别**：**patch**（修复 skill presence 心跳失活导致状态头/状态栏异常的运行时缺陷：活跃会话每轮读取 `peaks skill presence --json` 现在会持久刷新所选租约的 `lastHeartbeat`，`skill heartbeat:touch` 真正落盘，已过期租约仍保持失活并走重新锚定；同时修复 statusline 在缺省 `caller_id` 时对 `stdin.session_id` 的解析，以及 `presence:set --mode standard` 被误拒与 race-code 占位符 `--mode <mode>` 的指令缺陷；不改变既有命令语义、检查种类与门禁退出码）。
+
+- **心跳持久化（根因修复）**：此前 `lastHeartbeat` 只在 `presence:set` 时写入，任何路径都不会刷新磁盘租约；1 小时后 `peaks skill presence --json` 按 1h 窗口将租约判为 `all-stale` 并返回 `active:false / anchorRequired:true`，导致模型不再输出 `Peaks-Loop Skill: ...` 状态头，而跨 session 轮换/重新初始化后新 session 树没有租约时 statusline 显示 `empty`。新增 `src/services/skills/presence-heartbeat.ts`（`refreshActivePresenceHeartbeat`）与 `presence-lease-service.ts` 的 `touchPresenceLeaseHeartbeat`：每轮活跃 `peaks skill presence --json` 读取选中租约并把 `lastHeartbeat` 原子写回（保留 `startedAt`/`status`/`mode`/`gate`，不复活已过期或已终止租约，写失败回退为只读结果）；`skill heartbeat:touch` 不再只改内存副本，而是返回并持久化新心跳。`presence-lease-selection.ts` 的 1h 过期窗口语义保持不变（无活跃调用的死后会话仍会在窗口后失效并被重新锚定）。
+- **Statusline 解析修复**：`resolveCallerId` 在 `stdin.caller_id` 缺失时优先使用 `stdin.session_id`（与 presence 写入使用的 callerId 同一会话标识），`CLAUDE_CODE_SESSION_ID` 仅作兜底；修复 statusline 子进程未继承环境变量或多窗口共享 session 时读不到当前 caller 租约而显示 `empty`/错误技能的问题；调用方隔离与无 callerId 的既有回退分支保持不变。
+- **模式与技能指令修复**：`LEGACY_SKILL_PRESENCE_MODE_ALIASES` 增加 `standard -> full-auto`（`context.mode` 与 loop-hygiene 对非 24h 模式使用的标签），`presence:set` 在校验前归一化并写入规范模式；`--mode bogus` 仍以 `INVALID_MODE` fail-closed 拒绝；`skills/peaks-race-code/SKILL.md` 的驱动设置改为 `peaks skill presence:set peaks-race-code --project . --gate startup`（去掉无定义的 `--mode <mode>` 占位符），`skills/peaks-code/references/mode-selection.md` 修正“接受任意字符串”的错误说明为四个合法值及 legacy 别名。
+- **测试与验证**：新增 `tests/unit/skills/presence-heartbeat.test.ts`（6 条：50 分钟租约读取后落盘刷新、已过期租约不复活、`heartbeat:touch` 落盘、statusline 使用 `stdin.session_id`、`standard` 归一化、未知模式仍拒绝）；presence/statusline/mode/skills 相关套件共 84 个文件、777 条测试通过；真实 CLI 冒烟验证 `presence:set --mode standard` → statusline 显示 `peaks-race-code [full-auto]` → 50 分钟旧租约经 `presence --json` 刷新为当前时间；`tsc --noEmit`、`pnpm format:check` 通过；触及技能复评 `peaks-race-code` 98.4、`peaks-code` 100（均无 hard findings，readiness lint 0 findings），技能质量基线已刷新。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.146、peaks-loop-mut 0.1.160、peaks-loop-shared 0.0.195、peaks-loop-shared-channel 0.0.163、peaks-loop-workspace-runtime 0.0.80。
+- 无 breaking change；既有命令、检查种类、分数与门禁退出码保持不变。
+
 ## 5.1.23 — 2026-12-18
 
 **版本级别**：**patch**（将 P1/P4/P5 从文档指引升级为确定性 CLI 校验/清单命令；清理 `peaks-design` 参考文档预算并合并重复文档；Windows CI 重跑转绿；不改变既有命令行为与门禁判定）。

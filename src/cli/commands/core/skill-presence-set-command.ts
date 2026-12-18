@@ -8,7 +8,7 @@
 import type { Command } from 'commander';
 import {
   setSkillPresence,
-  isSkillPresenceMode,
+  normalizeSkillPresenceMode,
   type SkillPresence
 } from '../../../services/skills/skill-presence-service.js';
 import { resolvePresenceCallerId } from '../../../services/skills/presence-caller-id.js';
@@ -62,9 +62,9 @@ function printInvalidMode(io: ProgramIO, options: PresenceSetOptions, name: stri
     fail(
       'skill.presence:set',
       'INVALID_MODE',
-      `Invalid mode: ${options.mode} (expected one of: full-auto, assisted, strict, 24h)`,
+      `Invalid mode: ${options.mode} (expected one of: full-auto, assisted, strict, 24h; legacy aliases: standard, swarm)`,
       { name, mode: options.mode },
-      ['Use a valid mode: full-auto, assisted, strict, or 24h']
+      ['Use a valid mode: full-auto, assisted, strict, or 24h (standard maps to full-auto)']
     ),
     options.json
   );
@@ -140,25 +140,31 @@ function printCallerFailure(
 }
 
 /**
- * The mode and the gate are checked BEFORE any write. The gate is persisted
- * with the lease (it is the middle cell of the status header); unknown but
- * well-formed gate values are accepted on purpose — the gate vocabulary is
- * open (see `presence-gate.ts`).
+ * The mode and gate are checked BEFORE any write; well-formed gate values are
+ * open (see `presence-gate.ts`). Invalid legacy aliases normalize first.
  */
-function validateSetFields(io: ProgramIO, options: PresenceSetOptions, name: string): boolean {
-  if (options.mode !== undefined && !isSkillPresenceMode(options.mode)) {
+type SetFieldsCheck =
+  { readonly ok: true; readonly mode: string | undefined } | { readonly ok: false };
+
+function validateSetFields(
+  io: ProgramIO,
+  options: PresenceSetOptions,
+  name: string
+): SetFieldsCheck {
+  const mode = options.mode === undefined ? undefined : normalizeSkillPresenceMode(options.mode);
+  if (options.mode !== undefined && mode === undefined) {
     printInvalidMode(io, options, name);
-    return false;
+    return { ok: false };
   }
   if (options.gate !== undefined) {
     try {
       normalizePresenceGate(options.gate);
     } catch {
       printInvalidGate(io, options, name);
-      return false;
+      return { ok: false };
     }
   }
-  return true;
+  return { ok: true, mode };
 }
 
 /**
@@ -181,28 +187,13 @@ function resolveSetCallerId(
   return null;
 }
 
-/**
- * The error code a failed canonical write is reported under. A typed
- * `PEAKS_*` code the service already raised is kept, so a graph lock
- * (`PEAKS_GRAPH_LOCK_HELD`) does not read as a generic write failure; a raw
- * filesystem error is reported as the write failure it is.
- */
+/** Keep a typed `PEAKS_*` write code; wrap a raw filesystem error as the write failure. */
 function presenceWriteFailureCode(error: unknown): string {
   const code = (error as { code?: unknown }).code;
   return typeof code === 'string' && code.startsWith('PEAKS_') ? code : PRESENCE_WRITE_FAILED_CODE;
 }
 
-/**
- * The canonical write FAILED — the graph the lease names could not be
- * built, or the lease itself could not be written. The command FAILS here:
- * a presence that was not written is not a presence that was set, and
- * reporting success would leave the operator believing the skill is active
- * when no lease exists.
- *
- * This branch is distinct from the two refusals above it: those are
- * "nothing was even attempted" (no session bound, no caller id), this one
- * is "the write was attempted and failed". The codes say which.
- */
+/** The write was attempted and failed — fail the command, never report a fake success. */
 function printWriteFailure(
   io: ProgramIO,
   options: PresenceSetOptions,
@@ -232,7 +223,8 @@ export async function runSkillPresenceSet(
 ): Promise<void> {
   const projectOption = canonicalizeProjectOption(options.project);
   const projectRoot = projectOption ?? findProjectRoot(process.cwd()) ?? process.cwd();
-  if (!validateSetFields(io, options, name)) return;
+  const fields = validateSetFields(io, options, name);
+  if (!fields.ok) return;
   // `presence:set` is fail-closed. We refuse any write when (a) no peaks
   // session is bound, or (b) no callerId could be resolved — both BEFORE
   // any filesystem write. The escape hatch for (b) is vendor-neutral:
@@ -250,7 +242,7 @@ export async function runSkillPresenceSet(
   // success. A failure here is reported as a failure.
   let presence: SkillPresence;
   try {
-    presence = await setSkillPresence(name, options.mode, options.gate, {
+    presence = await setSkillPresence(name, fields.mode, options.gate, {
       projectRootOverride: projectOption,
       callerIdOverride: callerId,
       viaPlanPath: options.viaPlan,
@@ -267,7 +259,7 @@ export async function runSkillPresenceSet(
   if (boundSessionId !== null) {
     setSessionMeta(projectRoot, boundSessionId, {
       skill: name,
-      ...(options.mode ? { mode: options.mode } : {}),
+      ...(fields.mode ? { mode: fields.mode } : {}),
       ...(options.gate ? { gate: options.gate } : {}),
       outerSessionId: callerId
     });

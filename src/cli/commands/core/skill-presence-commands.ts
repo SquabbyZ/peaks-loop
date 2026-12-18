@@ -5,8 +5,10 @@
 import type { Command } from 'commander';
 import {
   getSkillPresence,
-  checkStalePresence
+  checkStalePresence,
+  type SkillPresence
 } from '../../../services/skills/skill-presence-service.js';
+import { refreshActivePresenceHeartbeat } from '../../../services/skills/presence-heartbeat.js';
 import {
   diagnosePresence,
   resolveProjectRoot
@@ -157,12 +159,27 @@ function session24hField(projectRoot: string, sessionId: unknown): Record<string
   }
 }
 
+/**
+ * Refresh the selected lease's heartbeat before serving the active read. The
+ * per-turn probe is the liveness signal that keeps a live lease inside the 1h
+ * window. A failed write must not fail the probe: the read falls back to the
+ * stored presence as-is.
+ */
+function refreshPresenceBestEffort(projectOption: string | undefined): SkillPresence | null {
+  try {
+    return refreshActivePresenceHeartbeat(projectOption);
+  } catch (err) {
+    void err;
+    return null;
+  }
+}
+
 function runSkillPresence(options: PresenceOptions, io: ProgramIO): void {
   const projectOption = canonicalizeProjectOption(options.project);
   const verdictRoot = projectOption ?? process.cwd();
   const projectRoot = projectOption ?? findProjectRoot(process.cwd()) ?? process.cwd();
   const generatedConfig = generatedConfigNotice(projectRoot);
-  const presence = getSkillPresence(projectOption);
+  const presence = refreshPresenceBestEffort(projectOption) ?? getSkillPresence(projectOption);
   if (presence === null) {
     // Inactive is a diagnostic, not an optimistic default: the anchor fields
     // always ride the envelope, and the context rides it only when computable.

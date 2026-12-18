@@ -36,7 +36,8 @@ import { gcStalePresenceLeases, listPresenceLeases } from './presence-lease-gc.j
 import type {
   ReadPresenceLeaseInput,
   SetPresenceLeaseInput,
-  SetPresenceLeaseResult
+  SetPresenceLeaseResult,
+  TouchPresenceLeaseHeartbeatInput
 } from './presence-lease-inputs.js';
 
 // The path helpers and the atomic IO primitives live in
@@ -52,7 +53,8 @@ export type {
   MarkPresenceLostInput,
   ReadPresenceLeaseInput,
   SetPresenceLeaseInput,
-  SetPresenceLeaseResult
+  SetPresenceLeaseResult,
+  TouchPresenceLeaseHeartbeatInput
 } from './presence-lease-inputs.js';
 export {
   gcStalePresenceLeases,
@@ -261,6 +263,33 @@ export function readPresenceLease(input: ReadPresenceLeaseInput): PresenceProjec
     setAt: lease.startedAt,
     lastHeartbeat: lease.lastHeartbeat
   } as PresenceProjection & SkillPresenceLease;
+}
+
+/**
+ * Refresh `lastHeartbeat` on one in-flight lease, in place.
+ *
+ * This is the persistence half of the per-turn presence read and
+ * `skill heartbeat:touch`. A terminal or missing lease is left alone and
+ * returns `null` — a read must not revive a lease that already ended. The rest
+ * of the record (`startedAt`, `status`, `mode`, `gate`) is preserved so a
+ * heartbeat is a liveness signal, never a re-anchor.
+ */
+export function touchPresenceLeaseHeartbeat(
+  input: TouchPresenceLeaseHeartbeatInput
+): string | null {
+  const sessionId = validateSessionId(input.sessionId ?? null);
+  const callerId = validateCallerId(input.callerId);
+  const workflowId = validateWorkflowId(input.workflowId);
+  const leasePath = leaseFilePath(input.projectRoot, sessionId, callerId, workflowId);
+  if (!existsSync(leasePath)) return null;
+  const lease = readJsonStrict<SkillPresenceLease>(leasePath, PEAKS_GRAPH_REF_BROKEN);
+  const terminated =
+    (typeof lease.terminalAt === 'string' && lease.terminalAt.length > 0) ||
+    (lease.status !== 'preparing' && lease.status !== 'running');
+  if (terminated) return null;
+  const now = input.now ?? new Date().toISOString();
+  writeAtomic(leasePath, JSON.stringify({ ...lease, lastHeartbeat: now }, null, 2));
+  return now;
 }
 
 export { markPresenceLost } from './presence-lease-terminal.js';

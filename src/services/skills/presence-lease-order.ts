@@ -12,10 +12,9 @@ import type { SkillPresenceLease } from './presence-lease-types.js';
  * Most recent lease first: `lastHeartbeat` desc, `startedAt` desc as the
  * tie-break.
  *
- * The tie-break is not decorative. Nothing refreshes the on-disk heartbeat
- * today — no caller runs `setPresenceLease` on a cadence — so `lastHeartbeat`
- * frequently equals `startedAt`, and two leases written in the same millisecond
- * tie on heartbeat alone. That tie then falls through to `Array.prototype.sort`
+ * The tie-break is not decorative. Heartbeats only move on the per-turn read,
+ * so two leases written in the same millisecond can still tie on heartbeat
+ * alone. That tie would otherwise fall through to `Array.prototype.sort`
  * stability, i.e. `readdirSync` order, which is the input this ordering exists
  * to stop depending on.
  */

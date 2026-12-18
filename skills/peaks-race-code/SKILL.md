@@ -153,7 +153,7 @@ engineering risk, deliberately left outside this slice. Where the two agree, set
 before your first edit, not after:
 
 ```bash
-peaks skill presence:set peaks-race-code --project . --mode <mode> --gate <gate>
+peaks skill presence:set peaks-race-code --project . --gate startup
 ```
 
 The name is a self-report — the command accepts any string — so read the next four points

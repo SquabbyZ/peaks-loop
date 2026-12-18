@@ -174,14 +174,19 @@ export function parseStatusLineStdin(raw: string): StatusLineStdin | null {
 /**
  * Resolve the callerId for the read-side isolation. Order of resolution:
  *   1. `stdin?.caller_id` (when the harness / IDE adapter forwards it)
- *   2. `process.env.CLAUDE_CODE_SESSION_ID` (Claude Code's ambient session id;
- *      used as a coarse callerId surrogate when stdin omits caller_id)
- *   3. `null` (no callerId — caller falls back to the project-level
- *      single-file read for back-compat)
+ *   2. `stdin?.session_id` (the harness's own session id, the same value the
+ *      presence write stamps as callerId; covers a statusLine subprocess that
+ *      does not inherit `CLAUDE_CODE_SESSION_ID`)
+ *   3. `process.env.CLAUDE_CODE_SESSION_ID` (ambient fallback)
+ *   4. `null` (no callerId — caller falls back to the session's most recent
+ *      in-flight lease for back-compat)
  */
+function nonEmptyStdinId(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
 export function resolveCallerId(stdin: StatusLineStdin | null): string | null {
-  const fromStdin =
-    typeof stdin?.caller_id === 'string' && stdin.caller_id.length > 0 ? stdin.caller_id : null;
+  const fromStdin = nonEmptyStdinId(stdin?.caller_id) ?? nonEmptyStdinId(stdin?.session_id);
   if (fromStdin !== null) return fromStdin;
   const fromEnv = process.env['CLAUDE_CODE_SESSION_ID'];
   if (typeof fromEnv === 'string' && fromEnv.length > 0) return fromEnv;

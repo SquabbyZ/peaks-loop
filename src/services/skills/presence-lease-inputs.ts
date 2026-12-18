@@ -49,6 +49,14 @@ export interface MarkPresenceLostInput {
   readonly expectedCallerId?: string;
 }
 
+export interface TouchPresenceLeaseHeartbeatInput {
+  readonly projectRoot: string;
+  readonly sessionId?: string | null;
+  readonly callerId: string;
+  readonly workflowId: string;
+  readonly now?: string;
+}
+
 export interface GcPresenceLeasesInput {
   readonly projectRoot: string;
   readonly now?: string;

@@ -20,6 +20,7 @@ import { resolveProjectRoot } from './presence-lease-resolver.js';
 import { writeCanonicalPresenceLease } from './skill-presence-write.js';
 import { clearSkillPresence } from './skill-presence-clearing.js';
 import { normalizeSkillPresenceMode, type SkillPresence } from './skill-presence-model.js';
+import { refreshActivePresenceHeartbeat } from './presence-heartbeat.js';
 import { readSkillPresenceFromLease, getPreviousOuterSessionId } from './skill-presence-read.js';
 import {
   getBoundOuterSessionId,
@@ -282,17 +283,13 @@ export function clearStalePresenceOnRotation(opts: {
 }
 
 /**
- * Read the current presence and stamp a fresh `lastHeartbeat` on the in-memory
- * copy.
+ * Persist a fresh `lastHeartbeat` on the canonical lease that is currently
+ * driving peaks, then return the refreshed projection.
  *
- * The legacy write to the single-slot marker file is gone: heartbeat refresh now
- * lives exclusively in the canonical sid-scoped lease. Callers still receive the
- * in-memory `presence` (with the new `lastHeartbeat` stamped) but the legacy
- * `active-skill.json` file is not touched.
+ * Heartbeat state lives exclusively in the canonical sid-scoped lease; the
+ * legacy single-slot marker is never touched. A stale or terminal lease is not
+ * revived (returns `null`) — the read's `anchorRequired` signal is the path.
  */
 export function touchSkillHeartbeat(projectRootOverride?: string): SkillPresence | null {
-  const presence = readSkillPresenceFromLease(projectRootOverride);
-  if (presence === null) return null;
-  presence.lastHeartbeat = new Date().toISOString();
-  return presence;
+  return refreshActivePresenceHeartbeat(projectRootOverride);
 }

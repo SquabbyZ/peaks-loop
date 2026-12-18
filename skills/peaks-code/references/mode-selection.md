@@ -7,7 +7,7 @@
 3. **Assisted** — Peaks-Loop proposes plans, artifacts, and checks, then pauses for user decisions at major workflow boundaries.
 4. **Strict** — Peaks-Loop uses the most conservative gates: explicit confirmations, strict slice specs, coverage evidence, QA acceptance, and commit boundaries before continuing.
 
-Map the user's selection to the `--mode` flag value (used by `peaks skill presence:set`; `presence:set --mode` accepts any string, so the name matches the user-facing label rather than overloading "code" which is also the skill name):
+Map the user's selection to the `--mode` flag value (used by `peaks skill presence:set`; accepted values are `full-auto`, `assisted`, `strict`, and `24h`; the legacy `standard` and `swarm` aliases normalize to `full-auto`):
 
 | User selects | `--mode` value |
 |---|---|

@@ -1,8 +1,9 @@
 /**
  * The skill-presence shape and its mode vocabulary.
  *
- * `full-auto` is the current default; a legacy on-disk `mode: 'swarm'` is
- * normalized on read to `'full-auto'` (never crash, never drop the presence).
+ * `full-auto` is the current default; the legacy `swarm` and `standard` tokens
+ * are normalized on read / CLI input to `'full-auto'` (never crash, never drop
+ * the presence).
  */
 
 import type { PresenceRoleTier } from './presence-role.js';
@@ -17,7 +18,10 @@ export const VALID_SKILL_PRESENCE_MODES: ReadonlyArray<SkillPresenceMode> = [
 ];
 
 export const LEGACY_SKILL_PRESENCE_MODE_ALIASES: Readonly<Record<string, SkillPresenceMode>> = {
-  swarm: 'full-auto'
+  swarm: 'full-auto',
+  // The context verdict labels every non-24h profile "standard"; accepting that
+  // label here keeps `--mode standard` from failing after a probe returned it.
+  standard: 'full-auto'
 };
 
 export function isSkillPresenceMode(value: string): value is SkillPresenceMode {
