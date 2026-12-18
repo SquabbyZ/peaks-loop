@@ -38,6 +38,7 @@ import { registerEvaluateCommand } from './evolution-evaluate-command.js';
 import { registerProposeCommand } from './evolution-propose-command.js';
 import { registerStatusCommand } from './evolution-status-command.js';
 import { registerMarkKeepCommand, registerRevertCommand } from './evolution-verdict-commands.js';
+import { registerSkillEvolutionCommands } from './evolution-skill-commands.js';
 
 export type { EvolutionTarget } from './evolution-command-shared.js';
 
@@ -50,13 +51,16 @@ export function registerEvolutionCommands(program: Command, io: ProgramIO): void
     existing ??
     program
       .command('evolution')
-      .description('Darwin-style ratchet: propose / evaluate / revert / status (spec §6)');
+      .description(
+        'Darwin-style ratchet: propose / evaluate / revert / status / skill-hash / skill-validate (spec §6)'
+      );
 
   registerProposeCommand(evolution, io);
   registerEvaluateCommand(evolution, io);
   registerMarkKeepCommand(evolution, io);
   registerRevertCommand(evolution, io);
   registerStatusCommand(evolution, io);
+  registerSkillEvolutionCommands(evolution, io);
 
   // Suppress unused-var warnings for the dirname import; it is
   // reserved for the M5 path-pointer materialization.

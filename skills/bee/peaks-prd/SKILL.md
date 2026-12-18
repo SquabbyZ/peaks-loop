@@ -441,7 +441,7 @@ Do not default to a git-backed artifact repository or store intermediate artifac
 Before recommending product or workflow methodology resources, the LLM runs `peaks capabilities --source mcp-server --json` itself and reads the result.
 
 - OpenSpec can structure spec-first product and engineering artifacts.
-- Headed Playwright MCP is the required path for authenticated PRD sources and browser-verifiable frontend acceptance checks. The LLM checks its tool list for the Playwright MCP; if absent, the user installs via `claude mcp add playwright -- npx @playwright/mcp@latest` (or the IDE-native install path). peaks-loop does not hand-edit `settings.json`.
+- Use Playwright MCP for short exploration and headed login/SSO human handoff on authenticated PRD sources and browser-verifiable frontend acceptance checks. For long multi-page acceptance flows, optional `@playwright/cli` (user-consented, never auto-installed) may save snapshots and results to disk with `--filename`; stable regressions belong to the project's own `@playwright/test` suite. The LLM checks its tool list for Playwright MCP; if absent, the user installs via `claude mcp add playwright -- npx @playwright/mcp@latest` (or the IDE-native install path). peaks-loop does not hand-edit `settings.json`.
 - Superpowers can inform workflow methodology and artifact sequencing.
 - gstack can inform product-stack tradeoffs, but user goals and non-goals remain authoritative.
 - External methods are inspiration and governance inputs, not automatic executors.

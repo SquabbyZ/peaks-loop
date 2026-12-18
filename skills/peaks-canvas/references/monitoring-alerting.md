@@ -36,8 +36,20 @@ through the project's package manager after an explicit yes, and keep the lockfi
 - In a downstream session with Playwright MCP, the LLM can observe the running app directly:
   `browser_navigate` → `browser_evaluate` (rAF sampler / PerformanceObserver / heap / WebGL
   renderer info / layer toggles) → `browser_take_screenshot`; save the JSON/screenshots under
-  `<project>/.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/`. Use Chrome DevTools MCP or CDP
-  when available for trace-level diagnosis.
+  `<project>/.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/`. Use the MCP for a single-page
+  sample, screenshot or first-time login/CAPTCHA/SSO headed handoff (user-confirmed). Use the
+  optional user-consented official `@playwright/cli` (`playwright-cli`) for repeated benchmark
+  runs (>=2), multi-page flows (>~3 pages or >~10 steps), or high context from snapshots/tool
+  schemas (measure with `peaks code context-audit`): write artifacts to disk with `--filename`
+  (`eval --filename`, `screenshot --filename --full-page --hires`, `snapshot --filename`), use an
+  isolated `-s=<name>` session, default headless, control `set-color-scheme` /
+  `set-reduced-motion`, and close with `close` / `close-all` / `kill-all`. Never auto-install the
+  CLI or run `playwright-cli install --skills`; no peaks CLI verb or runtime dependency. The CLI
+  does not judge correctness — thresholds and acceptance stay in `monitor-<rid>.md` / the canvas
+  spec. Record the chosen channel and reason in `analysis-<rid>.md`; never persist auth/state
+  files, cookies, localStorage or secrets, and redact screenshots. Clean stale snapshots under the
+  runtime evidence dir, retaining the latest N per task (default N = 5). Use Chrome DevTools MCP
+  or CDP when available for trace-level diagnosis.
 - The in-app monitor (one of the five packages or the zero-dep sampler) is still what watches
   real frames in staging/canary/production; Playwright MCP is a dev-time observer, not a
   production sensor. `monitor-<rid>.md` and `spec-<rid>.md` live in the downstream project's

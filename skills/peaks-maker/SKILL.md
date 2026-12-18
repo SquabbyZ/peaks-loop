@@ -212,6 +212,43 @@ scorer's measurements flag. A dry run is capped at 30% of the prompts; above
 that the effect dimension is unmeasured. Absolute scores rank where to work;
 keep/revert stays paired and is the person's choice.
 
+## Skill failure repair loop (stage B)
+
+When a skill fails in real use or misses an evaluation gate, run the bounded
+loop in `references/skill-evolution-loop.md`. The CLI owns validation; the
+person only picks keep, revert, or stop, and the LLM runs every command on
+their behalf.
+
+1. Record the incident in `.peaks/skills/evolution/<skill>/cases/<case-id>.json`
+   (source `real-failure` or `eval-failure`, trigger, regression, evidence).
+2. Before editing, STOP and capture frozen evaluator hashes with
+   `peaks evolution skill-hash --project .` (add asset paths and `--json`): the
+   scorer and `.peaks/lint/skill-quality-baseline.json` must stay unchanged.
+3. Work in an isolated copy or branch, change only files under the target skill
+   directory, and write the decision record
+   `.peaks/skills/evolution/<skill>/decisions/<decision-id>.json` with the
+   diagnosis, candidates, rejected reasons, and baseline `fail` vs candidate
+   `pass`.
+4. Run `peaks evolution skill-validate --project . --skill <name> --json` and
+   require exit 0 before presenting a choice; a non-zero result is a gate
+   failure, not a pass.
+5. Present the plain-language keep/revert/stop choice; record the outcome in
+   `.peaks/skills/evolution/<skill>/decisions/<decision-id>.json` before any
+   commit or promote action.
+
+Portable contract cases live in `test_prompts.json`; project incidents stay
+under `.peaks/skills/evolution/`. The CLI is the single source of truth for
+the record invariants; a skill change still needs strictly greater than 92
+with no hard findings and clean readiness lint before commit or release.
+
+## Hard rules for this loop (STOP — never do these)
+
+- Never edit the scorer, rubric, evaluation baseline, or test contract during
+  an optimization.
+- Never mark a case fixed unless it failed before the change and passed after.
+- Never promote or commit a skill below the strict >92 threshold.
+- Never ask the person to type a command or edit JSON.
+
 ## Loop Engineering role
 
 peaks-loop's first-class product is the user's **Loop Engineering** —

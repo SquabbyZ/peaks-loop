@@ -4,21 +4,29 @@
 
 ## Contract 1 — Screenshot path is mandatory and must land under .peaks/_runtime/<sessionId>/qa/screenshots/
 
-Every Playwright screenshot tool call (the LLM invokes `browser_take_screenshot` directly when the Playwright MCP is present in its tool list) **MUST** pass `filename` (in the args object) whose absolute path is **inside** `.peaks/_runtime/<sessionId>/qa/screenshots/`. Concrete form:
+Every Playwright screenshot artifact — whether from a Playwright MCP tool call or the optional external `playwright-cli` — **MUST** pass an absolute output path **inside** `.peaks/_runtime/<sessionId>/qa/screenshots/`. For MCP, that is the `filename` argument (`browser_take_screenshot`); for the optional CLI, it is `--filename`. Concrete forms:
 
 ```bash
-# The LLM invokes this directly; peaks-loop is no longer the dispatcher.
-# (This shape remains as documentation of the args schema.)
+# MCP (the LLM invokes this directly; peaks-loop is not the dispatcher).
+# This shape remains as documentation of the args schema.
 browser_take_screenshot \
   --args '{"filename":"/abs/path/.peaks/_runtime/<sessionId>/qa/screenshots/<state>.png"}'
+
+# Optional external CLI channel (long flows / repeated benchmark runs), same dir.
+playwright-cli -s=<task-session> screenshot \
+  --filename=/abs/path/.peaks/_runtime/<sessionId>/qa/screenshots/<state>.png --full-page
 ```
 
-The default behaviour of Playwright MCP when `filename` is omitted or points outside that directory is to write a screenshot to the current working directory, which leaves `.png` files scattered at the project root. **This is a workflow violation.** If a screenshot does land outside `.peaks/_runtime/<session-id>/qa/screenshots/` for any reason (e.g. an upstream tool wrote there), QA MUST move it into that directory before declaring the test report complete; do not commit project-root `.png` files. Sanitise before retention: no login URLs, cookies, headers, tokens, storage state, browser traces, or screenshots/logs containing PII or SSO/MFA material.
+The default behaviour of Playwright MCP when `filename` is omitted (or points outside that directory) is to write a screenshot to the current working directory, which leaves `.png` files scattered at the project root. **This is a workflow violation.** If a screenshot does land outside `.peaks/_runtime/<session-id>/qa/screenshots/` for any reason (e.g. an upstream tool wrote there), QA MUST move it into that directory before declaring the test report complete; do not commit project-root `.png` files.
+
+Optional CLI `snapshot --filename` / `eval --filename` slices may sit alongside the screenshots in the same QA directory. Sanitise before retention: no login URLs, cookies, headers, tokens, storage state, browser traces, or screenshots/logs containing PII or SSO/MFA material. Never persist CLI `state-save` / `cookies` / `localStorage` output in the project tree or git. Record the chosen channel and reason in the QA evidence.
+
+Cleanup: use isolated CLI sessions (`-s=<name>`), close them with `close` / `close-all` (sweep leftovers with `kill-all`), and retain the latest N screenshot/evidence files per task (default N = 5); prune older uncited files only at task end and never delete a file cited by the QA report. Default CLI headless; `--headed` only when needed.
 
 This rule is enforced by a Peaks-Loop preflight check inside this skill:
 
 ```bash
-# After every browser_take_screenshot batch and before declaring the test report complete:
+# After every screenshot batch and before declaring the test report complete:
 ls .peaks/_runtime/<session-id>/qa/screenshots/*.png 2>&1
 #   Expected: at least one .png file under the screenshots directory.
 #   "No such file" → BLOCKED. Either the screenshot was never taken, or
@@ -30,7 +38,7 @@ find . -maxdepth 1 -name '*.png' 2>&1
 
 ## Contract 2 — Login / CAPTCHA / SSO / MFA wall is a hard block, not a skip
 
-When the headed browser hits a login wall (Feishu / Lark SSO, GitHub OAuth, custom captcha, MFA push, anything that needs the human), QA **MUST NOT** silently downgrade to static screenshots, manual steps, or any other tool. The skill must surface the wall to the user with `AskUserQuestion` and pick one of three paths:
+When the headed browser hits a login wall (Feishu / Lark SSO, GitHub OAuth, custom captcha, MFA push, anything that needs the human), QA **MUST NOT** silently downgrade to static screenshots, manual steps, or any other tool. The login handoff stays on the **Playwright MCP headed browser** (not the headless CLI, not a saved state file) and needs explicit user confirmation. The skill must surface the wall to the user with `AskUserQuestion` and pick one of three paths:
 
 ```
 AskUserQuestion({

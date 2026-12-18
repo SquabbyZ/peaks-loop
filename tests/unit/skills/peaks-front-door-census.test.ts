@@ -125,7 +125,7 @@ describe('(integration) the shipped tree keeps its population', () => {
   it('when the scan-coverage declaration is read, should name the two new modules', async () => {
     // given: the declared scan-coverage population for skills/
     // when: the skills row is read
-    // then: it ratchets 20 files and its reason names the routing pair
+    // then: it ratchets 22 files and its reason names the routing pair
     type Entry = { at: string; files?: number; uncovered?: string };
     const module = (await import(pathToFileURL(SCAN_COVERAGE).href)) as {
       SCAN_COVERAGE: Entry[];
@@ -149,7 +149,8 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
     })
       .split(/\r?\n/)
       .filter((path) => path.endsWith('/SKILL.md'));
-    // `peaks-code` is named for rid-2026-12-13-dispatch-liveness, which adds the
+    // `peaks-maker` is named for the stage-B skill failure-repair loop, which
+    // adds the CLI validator contract and its SKILL.md entry. `peaks-code` is named for rid-2026-12-13-dispatch-liveness, which adds the
     // liveness-before-narrating rule to the orchestrator skill. `peaks-design` is
     // named for rid-2026-12-14-quality-install-compat, which records designlang
     // as an optional, on-demand add-on with the browser-mirror workaround. `peaks-content`
@@ -172,8 +173,10 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
       'peaks-race-idea',
       'peaks-rd',
       'peaks-qa',
+      'peaks-prd',
       'peaks-methodology',
       'peaks-eli5',
+      'peaks-maker',
       'peaks-canvas',
       'peaks-race-canvas'
     ]);

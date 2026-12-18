@@ -1,13 +1,13 @@
 {
   "metadata": {
     "pluginRoot": ".",
-    "version": "5.1.20"
+    "version": "5.1.21"
   },
   "plugins": [
     {
       "name": "peaks-loop",
       "description": "Loop Engineering CLI — workflow primitive / loop guards / evaluators / slice orchestration",
-      "version": "5.1.20",
+      "version": "5.1.21",
       "author": {
         "name": "SquabbyZ"
       },
@@ -198,7 +198,7 @@
         {
           "name": "peaks-race-quality",
           "path": "./skills/peaks-race-quality",
-          "description": "Fast quality lane for small changes and everyday commits. Use when a change needs the deterministic quality subset quickly, with the same config, ledger and release gate as the full lane, and no required check silently dropped. The person only speaks or picks; the LLM runs the internal peaks quality primitives. Triggers on \"快速质量检查\", \"小改动的质量检查\", \"peaks-race-quality\"."
+          "description": "Fast quality lane for small changes and everyday commits. Use when a change needs the deterministic quality subset quickly, with the same config, ledger and release gate as the full lane, and no required check is dropped. The person only speaks or picks; the LLM runs the internal peaks quality primitives. Triggers on \"快速质量检查\", \"小改动的质量检查\", \"peaks-race-quality\"."
         },
         {
           "name": "peaks-rd",

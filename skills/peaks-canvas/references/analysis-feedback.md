@@ -43,6 +43,21 @@ the peaks-loop repository itself. The monitoring runtime and its npm dependencie
 downstream app; the skill only writes plans, specs, evidence and feedback under the downstream
 `<project>/.peaks/_runtime/<sessionId>/canvas/...`.
 
+**Channel choice for sampling and evidence (MCP vs CLI).** Use Playwright MCP for a single-page
+snapshot/screenshot, one `browser_evaluate` sampler reading, or a first-time login/CAPTCHA/SSO
+headed handoff (user-confirmed). Use the optional user-consented official `@playwright/cli`
+(Apache-2.0, `microsoft/playwright-cli`, currently 0.1.27, binary `playwright-cli`) for repeated
+benchmark runs (>=2), multi-page flows (>~3 pages or >~10 steps), or when snapshots/tool schemas
+consume high context (measure with `peaks code context-audit`): write artifacts to disk with
+`--filename` (e.g. `eval --filename`, `screenshot --filename --full-page --hires`,
+`snapshot --filename`), use an isolated `-s=<name>` session, default headless, and close with
+`close` / `close-all` / `kill-all`; control `set-color-scheme` / `set-reduced-motion` for repeatable
+comparisons. Never auto-install the CLI or auto-run `playwright-cli install --skills`, and add no
+peaks CLI verb or runtime dependency. The CLI does not judge correctness — acceptance stays in the
+canvas spec and QA report. Record the chosen channel and reason in `analysis-<rid>.md`. Clean stale
+snapshots under the runtime evidence dir, retaining the latest N per task (default N = 5); never
+persist auth/state files, cookies, localStorage or secrets, and redact screenshots before retention.
+
 When the session has Playwright MCP tools, they are the default dev-time sensor and screenshot
 tool for the running downstream app (no Playwright dependency is added to the app for MCP):
 

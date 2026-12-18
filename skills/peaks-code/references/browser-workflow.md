@@ -1,29 +1,49 @@
-# Headed browser workflow for Peaks skills
+# Browser workflow for Peaks skills
 
-Peaks skills standardize on **Playwright MCP** as the controlled headed-browser surface for opening a browser on demand (PRD authenticated docs, UI design inspection, QA E2E validation). Chrome DevTools MCP is a secondary surface that **connects to an existing Chrome instance launched with `--remote-debugging-port=9222`** — it does not launch a browser on its own. Picking the right tool for the right job is critical:
+Peaks skills use a **three-channel browser policy**. Each channel has a job; pick
+the cheapest one that still proves the observable fact, and record the reason for
+the choice in the evidence. Chrome DevTools MCP remains an optional secondary
+surface that **connects to an existing Chrome instance launched with
+`--remote-debugging-port=9222`** — it does not launch a browser on its own.
 
-| Need | Tool | Why |
+| Need | Channel | Why |
 |---|---|---|
-| Open a controlled browser when the user supplies a URL | **Playwright MCP** | Spawns its own browser instance per session; no prerequisite. |
+| Short exploration, first-time unfamiliar app, login / CAPTCHA / SSO human handoff (headed), single-page snapshot / screenshot / one `browser_evaluate` sample | **Playwright MCP** | Spawns its own browser on demand; headed login handoff is a human confirmation step. |
+| Long multi-page flows, repeated visual/performance benchmark runs (>=2), agent-driven E2E evidence | **Official `@playwright/cli`** (optional external tool, Apache-2.0, `microsoft/playwright-cli`, currently 0.1.27, binary `playwright-cli`) | Token-efficient: snapshots/results are written to disk via `--filename`; named sessions `-s=<name>`. |
+| Durable regression / CI with assertions, traces, screenshots, videos on failure | **Project's own `@playwright/test` suite** | Stable, repeatable, assertion-bearing tests that gate CI. |
 | Drive console/network/performance inspection on a Chrome the user already has open | Chrome DevTools MCP | Connects via CDP to an existing Chrome on `:9222`. |
-| Frontend E2E validation that needs to start, navigate, capture, close | **Playwright MCP** | Headed mode, full lifecycle in one tool. |
-| Live page debugging where the user wants to keep their own Chrome session in front | Chrome DevTools MCP | Stays attached without disrupting the user's tabs. |
 
 > **Bug history**: an earlier version of this document recommended Chrome DevTools MCP for "open a headed browser when peaks-code gets a product document link." Dogfood testing in 2026-05 revealed the tool requires a pre-running Chrome with remote debugging enabled — it does NOT launch its own browser. Playwright MCP is the correct tool for the "open on demand" case.
 
-> **Slice #016 (2026-06-09)**: peaks-loop no longer manages MCP install / dispatch. Skill bodies instruct the LLM to (a) check its own tool list for any Playwright MCP entry, (b) invoke the tool by name if present, (c) tell the user the install command if absent. There is no peaks-loop MCP indirection layer anymore.
+> **Slice #016 (2026-06-09)**: peaks-loop no longer manages MCP install / dispatch. Skill bodies instruct the LLM to (a) check its own tool list for any Playwright MCP entry, (b) invoke the tool by name if present, (c) tell the user the install command if absent. There is no peaks-loop MCP indirection layer anymore. The optional Playwright CLI is discovered the same way (capability detection) and installed only after explicit user consent.
+
+## Switching heuristic — MCP vs CLI vs project suite
+
+Soft heuristic; the chosen channel and its reason stay in the evidence.
+
+- **Playwright MCP** — first exploration of an unfamiliar app, a login / CAPTCHA /
+  SSO handoff (headed, user-confirmed), or a single-page check (snapshot,
+  screenshot, single `browser_evaluate` sample).
+- **Official `@playwright/cli`** — a flow over **~3 pages or ~10 steps**, repeated
+  runs **>=2** (visual/performance benchmarks), or when snapshots/tool schemas are
+  consuming high context (measure with `peaks code context-audit`).
+- **Project `@playwright/test` suite** — a stable repeated flow that must gate CI
+  with assertions and failure artifacts.
 
 ## Evidence policy — disk, not context
 
-Playwright MCP is for short exploration, never a regression runner. Every
-`browser_snapshot`, `browser_take_screenshot` and large `browser_evaluate` call
-MUST pass a `filename` under `.peaks/_runtime/<sessionId>/quality/browser/`; the
-turn returns a one-line summary plus the path, reads only the targeted slice
-(`ref` / `element` / `grep`), and closes the page with `browser_close` when done.
-Any evidence over 2 KB goes to disk. A long regression uses the project's own
-Playwright CLI / `e2e` suite with disk artifacts as a dev/CI option; Playwright
-stays MCP-only and no runtime dependency or user-facing CLI verb is added. Full
-policy: `browser-evidence.md` (this directory).
+Every `browser_snapshot`, `browser_take_screenshot` and large `browser_evaluate`
+call MUST pass a `filename` under
+`.peaks/_runtime/<sessionId>/quality/browser/`; the turn returns a one-line summary
+plus the path, reads only the targeted slice (`ref` / `element` / `grep`), and
+closes the page with `browser_close` when done. Any evidence over 2 KB goes to
+disk. Long flows use the optional external `@playwright/cli` (writing artifacts
+with `--filename` into the same runtime evidence dir) or the project's own
+`@playwright/test` suite as a dev/CI option. Playwright stays MCP-only for
+peaks-loop itself: this policy adds **no runtime dependency** and **no new CLI
+verb** — `@playwright/cli` is an external tool the user installs after explicit
+consent, and peaks-loop never auto-installs it or runs `playwright-cli install
+--skills`. Full policy: `browser-evidence.md` (this directory).
 
 ## When to open the headed browser
 
@@ -35,7 +55,7 @@ Open a controlled browser when:
 
 Never open a browser to bypass authentication, run arbitrary URLs the user has not approved, or interact with payment / delete / authenticated mutation flows without explicit user confirmation.
 
-## Playwright MCP — install + detect
+## Playwright MCP — install + detect (short / headed / handoff channel)
 
 The LLM runtime exposes Playwright's tools under the `mcp__playwright__*` namespace when the user has installed the MCP. Skill bodies MUST NOT bake the prefix into a SKILL.md or reference; the prefix is owned by the LLM runtime.
 
@@ -52,6 +72,45 @@ The LLM runtime exposes Playwright's tools under the `mcp__playwright__*` namesp
 - Other IDEs (Trae, Cursor, Codex, Qoder, Tongyi, ...): consult the IDE's MCP install docs. The install command and the runtime prefix differ per IDE; the LLM checks the tool list rather than assuming a prefix.
 
 The skill body uses the LLM's tool list as the source of truth — never the cached `~/.claude/settings.json` (the LLM cannot read the file, and the file's contents may have drifted from runtime state).
+
+## Official Playwright CLI (optional external tool — long-flow channel)
+
+`@playwright/cli` (Apache-2.0, `microsoft/playwright-cli`, currently 0.1.27,
+binary `playwright-cli`) is an **optional external tool**. peaks-loop adds no
+runtime dependency, no new CLI verb, and never auto-installs it.
+
+**Detect**: check whether `playwright-cli --version` succeeds (or the tool is
+already recorded in `peaks capabilities --source access-repo --json`). Absent →
+surface the install path to the user and proceed only after explicit consent.
+
+**Install (only after explicit user yes)**: install the official package with the
+project's package manager or the user's chosen global install. Never run
+`playwright-cli install --skills` automatically (it writes into the user's agent
+skill directory), and never install browsers or tools without consent.
+
+**What it is good for**: long multi-page flows (>~3 pages or >~10 steps), repeated
+visual/performance benchmark runs (>=2), and agent-driven E2E evidence. It is
+token-efficient because snapshots, eval results and screenshots are saved to disk:
+
+| Need | Example command (documentation) | Notes |
+|---|---|---|
+| Named isolated session | `playwright-cli -s=<name> open <url>` | One session name per task; avoids cross-task collisions. |
+| Snapshot to disk | `playwright-cli -s=<name> snapshot --filename=<abs-path>` | Read only the targeted slice. |
+| Eval result to disk | `playwright-cli -s=<name> eval "<expr>" --filename=<abs-path>` | Do not echo full DOM/storage. |
+| Screenshot to disk | `playwright-cli -s=<name> screenshot --filename=<abs-path> --full-page --hires` | Redact before retention. |
+| Console / network slices | `playwright-cli -s=<name> console` / `requests` | Save sanitized slices only. |
+| Route / media controls | `playwright-cli -s=<name> route ...`, `set-color-scheme`, `set-reduced-motion` | Deterministic visual/perf comparisons. |
+| Close sessions | `playwright-cli -s=<name> close`, `close-all`, `kill-all` | End of task; never leave orphan sessions/browsers. |
+
+- **Default headless**; pass `--headed` only when the task genuinely needs a
+  visible browser (plain MCP headed remains the login-handoff path).
+- **Does NOT judge correctness.** Assertions and business acceptance stay in the
+  QA report or the canvas spec; the CLI gathers evidence, not a verdict.
+- **Auth/state is sensitive**: `state-save`, `state-load`, `cookies`,
+  `localStorage` and saved storage state must never be committed or persist
+  secrets/tokens/PII; never persist auth state under the project tree; redact
+  screenshots before retention. Login/CAPTCHA/SSO handoff stays Playwright MCP
+  headed plus explicit user confirmation.
 
 ## Chrome DevTools MCP — optional, secondary surface
 
@@ -106,14 +165,30 @@ Before invoking `browser_navigate --args '{"url":"<url>"}'` (or any other naviga
 3. Reject `localhost`, loopback, link-local, raw IP, and private IP unless the user explicitly approves a controlled local test target.
 4. Reject the navigation entirely if any check fails and surface the reason to the user. Do not silently downgrade to an unauthenticated fetch.
 
+The same allow-list applies to the optional `@playwright/cli` and the project test suite.
+
 ## Login / CAPTCHA / SSO / MFA handoff
 
 If the page redirects to a login challenge:
 
-1. Do not auto-fill credentials. Do not bypass authentication.
+1. Do not auto-fill credentials. Do not bypass authentication. Use the headed Playwright MCP browser; do not use the headless CLI or a saved state file for the handoff.
 2. The headed browser is already visible; surface that to the user and wait for explicit confirmation that they have completed authentication. Do not assume a state transition from any DOM signal alone.
 3. After the user confirms, resume with `browser_snapshot` / `browser_take_screenshot` / `browser_console_messages` / `browser_network_requests` as needed for the role artifact.
 4. If the user cannot complete authentication, mark the role artifact `blocked` with a sanitized reason category (`login-required`, `mfa-required`, `access-denied`) and the exact next user action.
+
+## Sessions, cleanup and retention
+
+- Use an **isolated CLI session name** per task (`-s=<name>`); close the session
+  with `close`, and sweep leftovers with `close-all` / `kill-all` at task end.
+- Snapshots/eval outputs/screenshots live under the session's runtime evidence
+  dir (`.peaks/_runtime/<sessionId>/quality/browser/` or the QA
+  `qa/screenshots/` dir). **Retain the latest N evidence files per task
+  (default N = 5)**; prune older uncited files at task end, and never delete a
+  file cited by the QA report or role artifact.
+- Close MCP pages with `browser_close`; do not leave a headed browser or a CLI
+  browser session running.
+- Runtime files are gitignored; never commit screenshots, traces, snapshots or
+  recordings.
 
 ## Sensitive data sanitization
 
@@ -134,7 +209,7 @@ If the page redirects to a login challenge:
 
 **The risk, stated plainly.** That file holds live session cookies and tokens for the sites that were logged into. Any process running as this user can read it. It does not expire with the browser session, and it survives until it is deleted. Deleting `~/.peaks/web-profiles/<name>/` removes what the tool stored — it does not revoke the session at the site, so log out there as well if the account matters. Only persist a login for an account that may safely stay logged in on this machine.
 
-Redact sensitive values before retention. Store evidence as sanitized observations (e.g., "user reached settings page; first 3 list items had a missing-image regression") rather than raw captures.
+Redact sensitive values before retention. Store evidence as sanitized observations (e.g., "user reached settings page; first 3 list items had a missing-image regression") rather than raw captures. The same rule covers CLI `state-save` / `state-load` / `cookies` / `localStorage` output: never persist it in the project tree or git.
 
 ## Fallback when Playwright MCP is not installed
 
@@ -144,5 +219,6 @@ If the LLM tool list does not include `mcp__playwright__*`:
 2. Do not silently fall back to unauthenticated fetch tools, screenshots-only, or manual transcription.
 3. Frontend QA workflows that require headed browser validation mark the gate `blocked` with the install command in the next action. Manual steps or text-only fetching do not substitute for the mandatory headed browser gate.
 4. Restart the IDE after install; the runtime picks up the new server only after a fresh process / window reload.
+5. A user-consented optional `@playwright/cli` or the project's own `@playwright/test` suite may cover long/stable flows, but neither substitutes for the headed login handoff or a missing headed-browser gate.
 
-Peaks role artifacts (PRD / UI / RD / QA) remain authoritative for what evidence the role recorded; Playwright MCP is the tool, not the verdict.
+Peaks role artifacts (PRD / UI / RD / QA) remain authoritative for what evidence the role recorded; the browser channel is the tool, not the verdict.

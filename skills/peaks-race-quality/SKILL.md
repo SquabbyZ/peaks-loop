@@ -1,6 +1,6 @@
 ---
 name: peaks-race-quality
-description: Fast quality lane for small changes and everyday commits. Use when a change needs the deterministic quality subset quickly, with the same config, ledger and release gate as the full lane, and no required check silently dropped. The person only speaks or picks; the LLM runs the internal peaks quality primitives. Triggers on "快速质量检查", "小改动的质量检查", "peaks-race-quality".
+description: Fast quality lane for small changes and everyday commits. Use when a change needs the deterministic quality subset quickly, with the same config, ledger and release gate as the full lane, and no required check is dropped. The person only speaks or picks; the LLM runs the internal peaks quality primitives. Triggers on "快速质量检查", "小改动的质量检查", "peaks-race-quality".
 loadStrategy: on-demand
 outputStyle: peaks-concise-v1
 ---
@@ -120,8 +120,14 @@ the work moves to another skill, hand the state over; never reset it.
 check: the same configuration, the same check ids, the same ledger and the same
 release gate as `peaks-quality`, with a subset of checks that finishes quickly.
 It is not a second standard. The user says "快速做一下质量检查"; this skill runs
-the subset, reports in plain language, and never silently drops a check the
+the subset, reports in plain language, and never drops a check the
 project declared as required.
+
+If a required check fails or is missing -> its record is `not-run`, the person
+sees 未运行（按失败处理）, and `peaks quality gate` blocks; the default is to
+stop the release, never a pass.
+
+Fast-lane flow: draft scope → freeze scope → run subset → shared gate → ledger record.
 
 ## What the person sees
 
@@ -330,12 +336,12 @@ evidence and never as a pass verdict.
 The fast lane writes the same evidence shapes under
 `.peaks/_runtime/<session-id>/quality/`. Show the person three layers:
 
-1. **The scorecard.** Each dimension, its score, its weight and the evidence
+1. **The scorecard in `<check>-<release-id>.json`.** Each dimension, its score, its weight and the evidence
    behind it, plus a weighted total. Never a single opaque score. The rules
    compute it; this skill only explains it.
-2. **The plain-language line for each finding.** What happened, why it matters,
+2. **The plain-language line for each finding in `<check>-<release-id>.md`.** What happened, why it matters,
    how to fix or decide. The deterministic `message` stays in the JSON.
-3. **The control loop.** Where the feedback comes from, whether the result
+3. **The control loop in `gate-<release-id>.json`.** Where the feedback comes from, whether the result
    drifts, whether the state is observable, and whether an input can reach the
    target.
 
@@ -347,3 +353,17 @@ evidence, keeps missing/not-run checks visible (never green), and renders the
 same rule-computed report for a developer, tester, product person and designer
 in the `peaks-eli5` style. The renderer only explains; it never changes a score
 or the gate exit code.
+
+## Hard rules (never do these)
+
+- Never report a missing, stale or `not-run` check as green: it stays visible as 未运行（按失败处理） and blocks the gate.
+- Never let model judgement flip a verdict, change a rule-computed score, or weaken an evidence boundary.
+- Never ask the person to type a CLI verb, hand-author JSON, or read an evidence file.
+- Never write outside `.peaks/quality/` and `.peaks/_runtime/<session-id>/quality/`.
+- Never skip a check the project config declares as required; the fast lane may skip only optional checks.
+
+## References
+
+- `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-1, RL-8) this skill is bound by.
+- `references/browser-evidence.md` — the three-channel browser evidence policy shared with peaks-quality and peaks-code.
+- `references/clipy-screen-evidence.md` — optional Clipy screen-recording evidence, consent and privacy boundaries.

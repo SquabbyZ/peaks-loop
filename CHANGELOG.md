@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.1.21 — 2026-12-18
+
+**版本级别**：**patch**（P2 浏览器三通道取证策略落文档；新增技能修改/新增后必须自动评测且严格 >92 的项目红线；P3 技能失败修复闭环从阶段 C 薄脚本固化为阶段 B CLI 校验 `peaks evolution skill-hash` / `skill-validate`；不改变既有演进命令行为与门禁语义）。
+
+- **P2 浏览器三通道策略**：`skills/bee/peaks-qa/SKILL.md`、`skills/bee/peaks-prd/SKILL.md` 与 `skills/peaks-code/references/browser-workflow.md` / `browser-evidence.md`（`peaks-quality` 与 `peaks-race-quality` 逐字节一致副本）及 `peaks-qa`、`peaks-canvas`、`peaks-race-canvas` 相关参考统一为三通道：Playwright MCP 用于短探索、首次不熟悉应用与登录/SSO 的有头交接、单页快照/evaluate；可选 `@playwright/cli`（Apache-2.0，headless 默认、`-s` 会话、快照/结果落盘 `--filename`、close/kill/cleanup）用于长多页 E2E 与重复视觉/性能基准；项目自身 `@playwright/test` 用于稳定可回归的断言且断言不得弱化。补充切换启发式（约 >3 页 / >10 步 / 重复运行或基准 → CLI）、会话清理（每任务保留最近 5 份）、登录态与 Cookie/Storage/密钥脱敏、URL 白名单与不自动安装约束。
+- **新技能修改红线（`AGENTS.md`）**：任何修改或新增 `skills/**/SKILL.md` 或 `references/**`，提交前必须自动执行确定性评分且**严格大于 92 分**（92.0 不通过）、无 hard findings，readiness lint 无阻塞项、相关技能测试通过，并刷新技能质量基线（`score.mjs --all skills --update`）。本轮按该红线补强了被 P2 触及的两个质量技能：`peaks-quality` 87.5 → 98.4、`peaks-race-quality` 78.2 → 98.4（均无 hard findings、readiness lint 0 findings），39 个技能基线全部通过。
+- **P3 技能失败修复闭环（阶段 B CLI）**：新增 `peaks evolution skill-hash` 与 `peaks evolution skill-validate`（`src/cli/commands/evolution-skill-commands.ts`，注册在既有 `evolution` 父命令下，不新增顶层命令）。确定性校验迁入 `src/services/evolution/skill-evolution-{types,paths,attachments,case,decision,hash,runner}.ts`：case/decision 记录字段、证据路径存在且不出项目根目录、改前 `fail` / 改后 `pass`、`kept` 候选分严格 >92 且无硬 finding、冻结评测资产 sha256 未变、改动路径只在 `targetSkillDir` 内且不与冻结资产重叠、至少一个 selected 候选、每个 case 有对应 decision。阶段 C 的 `peaks-maker` 薄脚本退役，CLI 成为唯一事实来源，记录布局保持 `.peaks/skills/evolution/<skill>/cases/<case-id>.json` 与 `decisions/<decision-id>.json` 兼容；通用脱敏契约用例仍放技能自带 `test_prompts.json`、项目事故与决策历史留 `.peaks/`（方案 3 两层存放）。
+- **peaks-maker 文档与测试**：更新 `skills/peaks-maker/SKILL.md`（Skill failure repair loop stage B 段）与新增 `skills/peaks-maker/references/skill-evolution-loop.md`（记录格式、流程、失败分支、隔离与阶段 B 规则）；新增 `tests/unit/evolution/evolution-skill-validation.test.ts`（11 条：校验契约、CLI JSON envelope、hash 与越界拒绝、严格 92 分拒绝、冻结篡改/路径重叠/越出目标技能/无选中候选、缺 decision、参数错误等）；同步 `peaks-front-door-census` 允许 `peaks-maker` 更新、gate baseline 重新生成（新增 8 个 src 文件，gated 2332 → 2340，shadow 1537 → 1538）与 `marketplace.json` 中 `peaks-race-quality` 描述同步。
+- **验证**：`tests/unit/evolution` + `tests/unit/skills` + `tests/unit/lint/scan-coverage.test.ts` 共 68 个文件、617 条测试通过；新增文件 eslint 0 findings、`pnpm lint` 门禁棘轮通过；`tsc --noEmit`、`pnpm build`、`pnpm format:check` 通过；技能质量基线 39/39 通过；capability-usage ratchet 通过；`peaks-maker` readiness lint 0 findings。完整单测/集成/发布门禁按本次发布流程执行。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.143、peaks-loop-mut 0.1.157、peaks-loop-shared 0.0.192、peaks-loop-shared-channel 0.0.160、peaks-loop-workspace-runtime 0.0.77。
+- 无 breaking change；既有 `peaks evolution propose/evaluate/mark-keep/revert/status`、既有技能行为、检查种类、分数与门禁退出码保持不变。
+
 ## 5.1.20 — 2026-12-17
 
 **版本级别**：**patch**（新增可视化完整跑道 `peaks-canvas` 与快车道 `peaks-race-canvas`：下游项目结合 Playwright MCP 的证据采集、分析反馈与监控预警、G6/Cytoscape/3d-force-graph 库 playbook 与可视化库目录；不改变既有 37 个技能的行为、检查种类与门禁判定）。

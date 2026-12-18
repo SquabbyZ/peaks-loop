@@ -35,9 +35,19 @@ change, stop and hand off to `peaks-canvas` (full visualization lane) or `peaks-
 - For animated, drag/zoom or hover-lag work, sample a few seconds: average FPS, p95 frame time,
   long frames (>33 ms / >100 ms). Use `stats.js` / `stats-gl` if already present or a small rAF
   sampler (`now - last` deltas; record the values and fixture). In a downstream project with
-  Playwright MCP, run the sampler through `browser_evaluate` against the running app and save the
+  Playwright MCP, run one sampler through `browser_evaluate` against the running app and save the
   returned JSON + `browser_take_screenshot` under the downstream
   `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/` (no Playwright dependency added for MCP).
+  For repeated runs (>=2), multi-page checks (>~3 pages or >~10 steps), or high context from
+  snapshots/tool schemas (`peaks code context-audit`), use the optional user-consented official
+  `@playwright/cli` (`playwright-cli`): disk outputs via `--filename` (`eval --filename`,
+  `screenshot --filename --full-page --hires`), isolated `-s=<name>` session, default headless,
+  `set-color-scheme` / `set-reduced-motion` for repeatability, close with `close` / `close-all`;
+  clean stale snapshots (retain latest N per task, default N = 5), never persist auth/state files,
+  cookies, localStorage or secrets, redact screenshots. Never auto-install the CLI or run
+  `playwright-cli install --skills`; the CLI does not judge correctness — acceptance stays in the
+  canvas spec/QA report. Record the chosen channel and reason in the report. First-time
+  login/CAPTCHA/SSO handoff stays MCP headed with user confirmation.
   No animation/heavy interaction and not a performance task → skip; a change that drops the
   reading below the agreed budget reverts.
 - Graph layout work: note whether layout runs every frame or once; use a seeded/precomputed layout

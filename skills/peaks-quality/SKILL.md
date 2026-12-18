@@ -123,11 +123,11 @@ outcome in plain language. The user only speaks or picks.
 
 ## What the person sees
 
-1. One sentence: "这次发布我会检查 4 类质量门，先确认发布范围".
-2. A plain summary of the release scope and one multi-choice confirmation.
-3. A verdict with three parts: what failed, why it matters, and the evidence path.
+1. One sentence that names the draft scope `.peaks/quality/release-scope.draft.json`: "这次发布我会检查 4 类质量门，先确认发布范围".
+2. A plain summary of the release scope and one multi-choice confirmation; the frozen scope is written to `.peaks/quality/release-scope.json`.
+3. A verdict with three parts: what failed, why it matters, and the evidence path under `.peaks/_runtime/<session-id>/quality/`.
 4. A next-step pick when a failure needs a decision (fix now, waive with an owner,
-   or stop the release).
+   or stop the release), recorded in `.peaks/_runtime/<session-id>/quality/ledger.jsonl`.
 
 Never ask the person to type a command, edit JSON, or read an evidence file. The
 LLM runs `peaks quality scope draft`, `peaks quality scope freeze`,
@@ -530,7 +530,7 @@ Every check writes `<check>-<release-id>.json` and `.md` under
 
 Show the person three layers, in this order:
 
-1. **The scorecard.** Every report carries a dimensional breakdown — each
+1. **The scorecard in `<check>-<release-id>.json`.** Every report carries a dimensional breakdown — each
    dimension, its score, its weight and the evidence behind it — plus a weighted
    total. Never show a single opaque score. The rules compute the numbers; this
    skill only explains them and never changes a score.
@@ -538,12 +538,20 @@ Show the person three layers, in this order:
    matters and how to fix or decide, in everyday words. The deterministic
    `message` stays in the JSON; the human summary must be understandable to a
    non-professional.
-3. **The control loop.** State the four answers: where the feedback comes from,
+3. **The control loop in `gate-<release-id>.json`.** State the four answers: where the feedback comes from,
    whether the result drifts (stability), whether the internal state is
    observable, and whether a given input can reach the target (controllability).
 
 Read the JSON for the verdict and show the Markdown summary plus the evidence
 path. A not-run is always written as "未运行（按失败处理）", never as green.
+
+## Hard rules (never do these)
+
+- Never report a missing, stale or `not-run` check as green: it stays visible as 未运行（按失败处理） and blocks the gate.
+- Never let model judgement flip a verdict, change a rule-computed score, or weaken an evidence boundary.
+- Never ask the person to type a CLI verb, hand-author JSON, or read an evidence file.
+- Never write outside `.peaks/quality/` and `.peaks/_runtime/<session-id>/quality/`.
+- Never run `peaks quality issue publish` without the explicit consent and authorization recorded for that run.
 
 ## References
 

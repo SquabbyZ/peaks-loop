@@ -315,7 +315,7 @@ QA may use `peaks codegraph affected --project <path> <changed-files...> --json`
 
 ## External capability guidance
 
-The LLM runs `peaks capabilities --source access-repo --json` and `--source mcp-server --json` on the person's behalf before recommending browser or validation tooling. Playwright MCP is the required path for controlled headed browser and E2E validation. Chrome DevTools MCP is an optional secondary surface for CDP inspection only. Agent Browser can support browser walkthroughs, but never submit forms, purchase, delete, or mutate authenticated state without explicit confirmation.
+The LLM runs `peaks capabilities --source access-repo --json` and `--source mcp-server --json` on the person's behalf before recommending browser or validation tooling. Use Playwright MCP for short exploration, first-time unfamiliar flows and headed login/SSO human handoff; use optional `@playwright/cli` (explicit consent, never auto-installed) for long multi-page E2E flows or repeated visual/performance benchmarks, saving snapshots and results to disk with `--filename`; stable regressions belong to the project's own `@playwright/test` suite (assertions stay authoritative and are never weakened to pass). Chrome DevTools MCP is an optional secondary surface for CDP inspection only. Agent Browser can support browser walkthroughs, but never submit forms, purchase, delete, or mutate authenticated state without explicit confirmation.
 
 → see `references/external-capability-guidance.md` for the full inventory.
 
@@ -388,3 +388,5 @@ QA contracts to assert on the L2 surface (a minimal acceptance test set):
 ## Sub-role detached mode (Phase C, slice 2026-08-10)
 
 QA sub-roles (`qa-business`, `qa-perf`, `qa-security`, `qa-business-api`, `qa-business-frontend`, `qa-business-regression`) accept `--mode detached --vendor <vendor>` for parallel test-case execution. Detached mode spawns a real OS process via `peaks sub-agent dispatch --mode detached`, isolated from the orchestrator session. Use detached mode when the test-case writer's expected runtime exceeds 60s OR it processes ≥ 20 source files. The default remains `in-process` (backward compat; existing 106+ dispatch tests untouched). When `--mode detached` is used, the child QA agent receives the `<peaks-auto-compact>` marker (corrected 2026-09-13, rid `2026-09-13-defects-e`): it asks the child to persist durable state to `.peaks/_runtime/<sid>/detached/<rid>/compact/<n>.json` before its own harness compacts the session — the child cannot compact itself, and nothing is spliced back into its prompt. See `skills/peaks-code/references/sub-agent-dispatch.md` §"Detached Mode" for the full contract.
+
+Shared Loop Engineering red lines: `.peaks/standards/loop-engineering-guidelines.md`.
