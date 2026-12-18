@@ -279,8 +279,10 @@ them.
   `references/benchmark-evidence.md`: hyperfine optional (never auto-install),
   warmup ≥1 and ≥10 runs, setup outside the timed region, outlier/spread check,
   environment record and JSON + Markdown export under
-  `.peaks/_runtime/<session-id>/quality/bench/`. This is supplemental evidence;
-  a noisy or missing benchmark is `not measured`, never a pass.
+  `.peaks/_runtime/<session-id>/quality/bench/`. Validate the evidence JSON with
+  `peaks quality benchmark-check --project . --input <json> --json`; a non-zero
+  result is a contract failure. This is supplemental evidence; a noisy or
+  missing benchmark is `not measured`, never a pass.
 
 ## Concurrency and load (available now)
 

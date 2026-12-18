@@ -160,8 +160,12 @@ function isBinaryBlock(block: string): boolean {
   return /^Binary files .* differ$/m.test(block) || /^GIT binary patch$/m.test(block);
 }
 
-function isScopeExcluded(path: string): boolean {
+export function isExcludedReviewPath(path: string): boolean {
   return EXCLUDED_PATH_PATTERNS.some((pattern) => pattern.test(path));
+}
+
+function isScopeExcluded(path: string): boolean {
+  return isExcludedReviewPath(path);
 }
 
 function emptyOmission(): GitDiffOmission {

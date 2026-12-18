@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.1.23 — 2026-12-18
+
+**版本级别**：**patch**（将 P1/P4/P5 从文档指引升级为确定性 CLI 校验/清单命令；清理 `peaks-design` 参考文档预算并合并重复文档；Windows CI 重跑转绿；不改变既有命令行为与门禁判定）。
+
+- **P1 体验评估确定性校验（`peaks design experience-check`）**：新增 `src/services/design/experience-check{,-schema,-fields,-verdict}.ts` 与 `src/cli/commands/design-experience-command.ts`。校验 JSON 体验评估契约：schemaVersion 1、stage、task、2–4 个唯一 HEART 维度（metric/baseline/current/target/source）、证据三通道（quantitative/qualitative/expert，至少两类，`highStakes` 要求三类）、`proxyEvidence` 与 `no baseline yet` 一致性、8 条视觉原则与 8 个状态覆盖项、finding 严重度 0–4、conflict 不可平均、verdict 一致性（pass / pass-with-findings / iterate / blocked）及证据路径留在项目根内。`experience-evaluation.md`/`peaks-design/SKILL.md`/`peaks-qa` 文档改为 `design/experience-eval-<rid>.json` + CLI 校验用法；advisory，`peaks design check --gate` 仍是门禁。
+- **P4 评审单元清单（`peaks reviewer units`）**：新增 `src/services/reviewer/reviewer-units.ts` 与 `src/cli/commands/reviewer-units-commands.ts`，读取 `git status --porcelain -uall` 生成确定性 manifest：排除生成/锁文件路径并记录原因、可评审文件计数、按目录/变更面分组为单元（默认 ≤8 文件 / ≤400 改动行，可用 `--max-files`/`--max-lines` 调整）、按文件特征分配模板（test-file / cli-command / docs-skill / config-schema / security-sensitive / concurrency-io / typescript-logic），`--write` 写 `.peaks/_runtime/<sessionId>/rd/reviewer-manifest-<rid>.json`；空树或不可读工作树不当作已评审。不调用模型。
+- **P5 基准证据确定性校验（`peaks quality benchmark-check`）**：新增 `src/services/quality/quality-benchmark-{check,schema,evaluate}.ts` 与 `src/cli/commands/quality-benchmark-command.ts`。校验 benchmark JSON：schemaVersion/name/question/verdict/thresholdPct、environment 全字段、commands、runs（warmup ≥1、count ≥10）、before/after stats（runs、mean/stddev/median/min/max、exitCode=0、min≤median≤max）、outliers、exports 文件存在、`not-measured` 需 `notMeasuredReason`；improvement/regression 须方向正确、超过 thresholdPct、range 不重叠且 stddev/mean ≤5%，否则必须为 inconclusive。更新 `benchmark-evidence.md`、`peaks-quality/SKILL.md`、`peaks-perf-audit/references/audit-protocol.md`。
+- **参考文档预算清理（`peaks-design`）**：文档数 11 → 8 且全部 ≤250 行：合并 `fidelity-diff.md` + `prototype-to-code.md` + `design-system-methodology.md` → `implementation-fidelity-and-system.md`（225 行）；合并 `motion-vocabulary.md` → `directions.md`（207 行）；压缩 `design-critique.md`（359 → 189 行）与 `motion-pattern-catalog.md`（262 → 249 行）；更新 `peaks-design`、`peaks-ui`、`peaks-code`、`peaks-race-code`、`peaks-race-design` 的引用路径；新增预算断言测试；同步 front-door census allowlist。
+- **测试与验证**：新增 `tests/unit/cli/remaining-hardening-commands.test.ts`（12 条：体验校验、reviewer units（含真实 git fixture）、benchmark 校验、CLI envelope 与失败码）；更新 guide/census 测试；`tests/unit/cli` + `tests/unit/skills` + `tests/unit/standards` 共 294 个文件、2598 条测试通过；新增/修改源文件 eslint 0 findings、文件大小均在 300 行内；`tsc --noEmit`、`pnpm format:check`、`pnpm lint`、技能质量 39/39（全部 >92）、readiness lint、capability-usage ratchet 均通过；gate baseline 重新生成（gated 2340 → 2351，shadow 1539 → 1540）。5.1.22 的 CI Windows job 重跑已成功（`db-check-commands` 30s 超时为单次负载抖动）。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.145、peaks-loop-mut 0.1.159、peaks-loop-shared 0.0.194、peaks-loop-shared-channel 0.0.162、peaks-loop-workspace-runtime 0.0.79。
+- 无 breaking change；既有命令、检查种类、分数与门禁退出码保持不变；`.peaks/content/` 下的本地历史草稿保持未跟踪、未改动。
+
 ## 5.1.22 — 2026-12-18
 
 **版本级别**：**patch**（P1 设计/体验评估门 + P4 Reviewer 确定性审阅 + P5 可复现基准证据；并入第二梯队的人货场 3.0 增长诊断、知识卡片六层自检、ObsidianUI / forever components / ASCII 素材参考与高性能优化检查清单；不改变既有命令与门禁判定）。

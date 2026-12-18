@@ -435,7 +435,7 @@ When the project has no live backend (no swagger.json, no API server), Code must
 
 ## Peaks-Loop Measured fidelity diff (after implementing a page)
 
-When the implementation followed a design draft, do not sign off on a visual read alone: run the measured pixel diff and feed its hotspots into the fix before the QA handoff. `peaks design diff --expected <draft.png> --actual <screenshot.png>` reports the mismatch percentage, an advisory verdict and the hottest grid cells; `peaks design critique ... --design <draft.png> --url <url>` adds the same measured section beside the judged score. The LLM runs both on the person's behalf — the person never types the command. The diff is advisory evidence, not a gate, and it never changes the critique score. Rules and refusal codes live once, in `../peaks-design/references/fidelity-diff.md`.
+When the implementation followed a design draft, do not sign off on a visual read alone: run the measured pixel diff and feed its hotspots into the fix before the QA handoff. `peaks design diff --expected <draft.png> --actual <screenshot.png>` reports the mismatch percentage, an advisory verdict and the hottest grid cells; `peaks design critique ... --design <draft.png> --url <url>` adds the same measured section beside the judged score. The LLM runs both on the person's behalf — the person never types the command. The diff is advisory evidence, not a gate, and it never changes the critique score. Rules and refusal codes live once, in `../peaks-design/references/implementation-fidelity-and-system.md`.
 
 ## Peaks-Loop Step 2.5: Best-practice scan (BPS) (NEW 2026-08-12)
 

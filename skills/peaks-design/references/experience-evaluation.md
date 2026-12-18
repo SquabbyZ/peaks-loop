@@ -138,30 +138,81 @@ A missing state that the task can reach is a finding; state it with severity.
    mark `not applicable` with a reason instead of silently skipping.
 5. **Triangulate and grade** — combine quantitative, qualitative and expert
    evidence; record conflicts; compute severity 0–4.
-6. **Write `design/experience-eval-<rid>.md`** — summary, metrics table with
-   baselines, evidence log, checklists, severity list, verdict and limitations.
+6. **Write `design/experience-eval-<rid>.json`** — schemaVersion 1, surface,
+   stage, task, proxyEvidence, highStakes, metrics (2–4 HEART dimensions with
+   baseline/current/target/source), evidence kinds (quantitative/qualitative/
+   expert), principles (all 8), states (all 8), findings (severity 0–4), conflicts,
+   limitations and verdict — then validate it with the deterministic check:
+   `peaks design experience-check --project . --input design/experience-eval-<rid>.json --json`.
+   A non-zero result is a contract failure, not a pass; fix the listed errors.
 7. **Bring the person one plain choice** — accept, iterate on the top finding, or
    stop and record the limitation. The LLM writes the artifact; the person picks.
 
+The check enforces: 2–4 unique HEART dimensions; at least two evidence kinds
+(three when `highStakes` is true); `proxyEvidence: true` when a baseline says
+`no baseline yet`; all 8 principles and 8 states present; `pass` has no
+findings/states/conflicts; `pass-with-findings` has only low findings and no
+missing state/conflict; `iterate` needs a finding/missing state/conflict and no
+severity-4; `blocked` requires severity-4. Evidence file paths, when present,
+must exist inside the project root.
+
 ## Artifact outline
 
-```markdown
-# Experience evaluation — <surface> — <date>
-Stage: prototype usability | Verdict: pass with findings
-Task: <one task> | Sample: <n or proxy evidence label>
-
-## HEART metrics
-| Dimension | Metric | Baseline | Now | Target | Source |
-| --- | --- | --- | --- | --- | --- |
-
-## Evidence (quantitative / qualitative / expert)
-- Finding, severity, evidence path, conflict if any.
-
-## Visual principles and state coverage
-- Observation per principle; state matrix with missing-state findings.
-
-## Limitations and next step
-- What was not measured, proxy labels, proposed next test.
+```json
+{
+  "schemaVersion": 1,
+  "surface": "checkout",
+  "stage": "prototype-usability",
+  "task": "complete checkout with a saved card",
+  "proxyEvidence": true,
+  "highStakes": false,
+  "metrics": [
+    {
+      "dimension": "task-success",
+      "metric": "completion rate",
+      "baseline": "no baseline yet",
+      "current": 0.92,
+      "target": ">= 0.90",
+      "source": "task walkthrough, 5 participants"
+    },
+    {
+      "dimension": "happiness",
+      "metric": "SEQ",
+      "baseline": "no baseline yet",
+      "current": 2.7,
+      "target": "<= 4",
+      "source": "post-task question"
+    }
+  ],
+  "evidence": [
+    { "kind": "qualitative", "summary": "two users backtracked on the address step" },
+    { "kind": "expert", "summary": "heuristic review: no severity 3-4 issues" }
+  ],
+  "principles": {
+    "alignment": "ok",
+    "balance": "ok",
+    "hierarchy": "ok",
+    "proximity": "ok",
+    "contrast": "ok",
+    "repetition": "ok",
+    "whitespace": "ok",
+    "color": "ok"
+  },
+  "states": {
+    "empty": "not-applicable",
+    "loading": "covered",
+    "error": "covered",
+    "disabled": "covered",
+    "hover-focus": "covered",
+    "permission": "not-applicable",
+    "offline": "covered",
+    "long-content": "covered"
+  },
+  "findings": [],
+  "conflicts": [],
+  "limitations": ["5 participants; proxy evidence only"],
+  "verdict": "pass-with-findings"
+}
 ```
 
 ## Failure branches

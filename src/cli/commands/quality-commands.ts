@@ -29,6 +29,7 @@ import { registerIssueCommands } from './quality-issue-commands.js';
 import { registerTestcaseGenerateCommands } from './quality-testcase-generate-command.js';
 import { registerKnowledgeCommands } from './quality-knowledge-command.js';
 import { registerAcceptanceCommand } from './quality-acceptance-command.js';
+import { registerQualityBenchmarkCommand } from './quality-benchmark-command.js';
 import { runGate, type GateOutcome } from '../../services/quality/quality-gate.js';
 import {
   QualityInputError,
@@ -267,6 +268,7 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
   registerTestcaseGenerateCommands(quality, io);
   registerKnowledgeCommands(quality, io);
   registerAcceptanceCommand(quality, io);
+  registerQualityBenchmarkCommand(quality, io);
 
   addJsonOption(
     quality

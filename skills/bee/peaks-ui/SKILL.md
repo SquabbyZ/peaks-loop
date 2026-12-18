@@ -127,7 +127,7 @@ direction or restores a prototype without them is improvising:
   numbering, banned palettes, AI vocabulary, pill clusters, card-in-card) and the mandatory
   desktop + mobile self-verification before "done".
 
-`peaks-design`'s `../../peaks-design/references/prototype-to-code.md` is the workflow that runs
+`peaks-design`'s `../../peaks-design/references/implementation-fidelity-and-system.md` is the workflow that runs
 these rules end to end.
 
 ## Hard contracts for browser inspection (BLOCKING)

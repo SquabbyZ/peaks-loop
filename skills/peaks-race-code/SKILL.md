@@ -215,7 +215,7 @@ pixel diff before calling the work done — `peaks design diff` (or `peaks desig
 --design <png> --url <url>`) on the person's behalf, never as a command they type. The
 mismatch percentage, advisory verdict and hotspot grid are the fastest way to see whether
 the fix landed on the right pixels. The rules, the advisory scope and the refusal codes
-live once, in `../peaks-design/references/fidelity-diff.md`; do not restate them here. The
+live once, in `../peaks-design/references/implementation-fidelity-and-system.md`; do not restate them here. The
 diff is a read: it changes no source.
 
 ## Risk surfaces — where this lane stops

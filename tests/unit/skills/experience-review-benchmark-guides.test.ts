@@ -11,7 +11,7 @@
 //   - behavior:    OMITTED — the guides are prose contracts, not executable branches
 //   - a11y:        OMITTED — no human-facing runtime surface is produced here
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -138,6 +138,21 @@ describe('(render) the capability guides carry their required markers', () => {
     }
   });
 
+  it('when peaks-design references are counted, should hold at most 8 docs within 250 lines', () => {
+    // given: the consolidated peaks-design reference directory
+    // when: its markdown documents and line counts are measured
+    // then: the directory holds at most 8 docs and every doc stays within 250 lines
+    const dir = join(REPO_ROOT, 'skills', 'peaks-design', 'references');
+    const docs = readdirSync(dir).filter((name) => name.endsWith('.md'));
+
+    expect(docs.length).toBeLessThanOrEqual(8);
+    for (const doc of docs) {
+      expect(lineCount(read(`skills/peaks-design/references/${doc}`)), doc).toBeLessThanOrEqual(
+        250
+      );
+    }
+  });
+
   it('when the design catalogs are read, should list ObsidianUI forever components and ASCII repos', () => {
     // given: the updated design catalog reference
     // when: the second-tier catalog sections are read
@@ -171,7 +186,7 @@ describe('(integration) the shipped skills link the new guides', () => {
       ],
       [
         'skills/bee/peaks-qa/SKILL.md',
-        'design/experience-eval-<rid>.md',
+        'design/experience-eval-<rid>.json',
         'skills/bee/peaks-qa/references/artifact-contracts.md'
       ],
       [
@@ -202,7 +217,7 @@ describe('(integration) the shipped skills link the new guides', () => {
       expect(existsSync(join(REPO_ROOT, ...guidePath.split('/')))).toBe(true);
     }
     expect(read('skills/bee/peaks-qa/references/artifact-contracts.md')).toContain(
-      'experience-eval-<rid>.md'
+      'experience-eval-<rid>.json'
     );
   });
 });

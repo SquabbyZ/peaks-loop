@@ -238,25 +238,12 @@ red-line row that is kept.
 
 ## Risk red lines
 
-- **High risk, usually refuse:** scroll hijacking, scroll-driven video scrubbing, image-sequence
-  scrubbing, heavy WebGL/canvas, long intro animation, autoplay marquee/carousel with no pause.
-- **Must provide an alternative:** horizontal scroll needs buttons/pagination; hover menus need
-  click and keyboard; video storytelling needs static text/images; animated content must be
-  directly readable.
-- **Must downgrade:** mobile simplifies parallax/3D/masks; `prefers-reduced-motion` disables
-  non-essential motion; low-power devices get fewer animated layers.
-- **Must stay accessible:** keyboard focus, contrast, pause controls, touch targets, errors not
-  by colour alone, layer focus management.
-- **Never stack heavy patterns:** parallax + scroll zoom + mask + video scrub + marquee on one
-  screen is a performance and usability failure, not a premium effect.
+- **High risk, usually refuse:** scroll hijacking, scroll-driven video/image-sequence scrubbing, heavy WebGL/canvas, long intro animation, autoplay marquee/carousel without pause.
+- **Provide an alternative:** horizontal scroll needs buttons/pagination; hover menus need click and keyboard; video storytelling needs static text/images; animated content stays directly readable.
+- **Downgrade and accessibility:** mobile simplifies parallax/3D/masks; `prefers-reduced-motion` disables non-essential motion; keyboard focus, contrast, pause controls, touch targets and non-colour errors remain; never stack multiple heavy patterns on one screen.
 
 ## Audit worksheet (copy into the design artifact)
 
-- [ ] Pattern inventory with locations and whether each is proposed or already shipped.
-- [ ] Risk level per pattern; the high-risk list is empty or justified.
-- [ ] One heavy scroll/narrative pattern per screen at most.
-- [ ] Fallback named for every heavy pattern.
-- [ ] Reduced-motion variant named for every motion.
-- [ ] Keyboard and touch path named for every interactive pattern.
-- [ ] No pattern stacking; the page reads linearly without motion.
-- [ ] Page-type fit checked against the table above.
+- [ ] Each pattern has a location, proposed/shipped status, risk, fallback, reduced-motion variant and keyboard/touch path.
+- [ ] High-risk list is empty or justified; at most one heavy scroll/narrative pattern per screen; no stacking; the page reads linearly without motion.
+- [ ] Page-type fit is checked against the table above.

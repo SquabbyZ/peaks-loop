@@ -129,7 +129,7 @@ sibling lane, never a subclass or variant of `peaks-code`.
   consistency audit, design-shaped requests, **visual direction for new UI** (the three/five
   direction choice in `references/directions.md`), **prototype-to-code fidelity** (turning an
   HTML/screenshot/design-draft prototype into an implementation and measuring the match —
-  `references/prototype-to-code.md`), systematic UI remediation planning, and exemplar
+  `references/implementation-fidelity-and-system.md`), systematic UI remediation planning, and exemplar
   registration. The visual artifact itself is produced by `peaks-ui`, dispatched with `peaks
   sub-agent dispatch ui` (direction prototypes, page states, component specs); this skill never
   improvises it in the orchestrator window.
@@ -265,7 +265,8 @@ protocol in `references/experience-evaluation.md` before calling the design done
   Success) with a source, time window and baseline; with no real users, label the
   result `proxy evidence` and use heuristics or task walkthroughs.
 - Complete the 8 visual principles checklist and the state-coverage matrix, then
-  record findings with severity 0–4 and write `design/experience-eval-<rid>.md`.
+  record findings with severity 0–4 and write `design/experience-eval-<rid>.json`.
+- Validate it with `peaks design experience-check --project . --input design/experience-eval-<rid>.json --json`; a non-zero result names the contract error.
 - Triangulate quantitative + qualitative + expert evidence; record conflicts
   instead of averaging them away, and mark missing evidence `not measured`.
 - This evidence is advisory and complements the critique; `peaks design check
@@ -279,7 +280,7 @@ of eyeballing the two screenshots. It answers with a mismatch percentage, an adv
 verdict and a hotspot grid that localises the drift a DOM/geometry score misses (type
 rendering, colour, shadow, spacing). The LLM runs `peaks design diff` and `peaks design
 critique ... --design <png> --url <url>` on the person's behalf; the person never types the
-command. Read `references/fidelity-diff.md` for when to use it, what it measures, how to
+command. Read `references/implementation-fidelity-and-system.md` for when to use it, what it measures, how to
 read the hotspots back to the fix, and the named refusal codes. It is advisory: the pixel
 section never changes the critique score, the three directions or any gate verdict.
 
@@ -301,7 +302,7 @@ direction / prototype workflow, never a boundary refusal.
   `../bee/peaks-ui/references/anti-slop-hard-rules.md` — read them before the inventory.
 - **The honest target:** structure + token + state/interaction parity with a recorded pixel
   budget — not "100% identical". Rendering stacks differ; the method says which differences
-  are engine-caused and not to chase. Read `references/prototype-to-code.md` for the full
+  are engine-caused and not to chase. Read `references/implementation-fidelity-and-system.md` for the full
   method and `references/directions.md` for the direction cards. This skill owns the direction
   decision and the fidelity acceptance; it never edits `src/**` itself.
 
@@ -365,7 +366,7 @@ recipe seeds, 24 interactions, 84 animations and 37 page templates; Pin UI
   `shadcn add`, without explicit human consent; never send private code; keep the MIT notice
   when code is copied. Accessibility, the slop audit and `peaks design check` still decide.
 - **Design-system structure:** when building or auditing a reusable UI system, read
-  `references/design-system-methodology.md` (primitive → semantic → component → page layers,
+  `references/implementation-fidelity-and-system.md` (primitive → semantic → component → page layers,
   component documentation's five sections, and "when not to use").
 
 ## Per-route parallel read-only audit
@@ -479,7 +480,7 @@ translates them into tokens.
 - Name the motion instead of gesturing at it. A vocabulary of named moves with a spec each
   (`showheyohtaki.github.io/motion-prompt`, MIT — reference only) lets the direction say
   "the card settles with #012 at 180ms" instead of "make it feel smooth". Read
-  `references/motion-vocabulary.md` for the two external dictionaries, a reusable entry
+  `references/directions.md` for the two external dictionaries, a reusable entry
   structure, and the migration contract (replace text/colour/assets; preserve duration,
   easing, delay and path).
 - Bound it: 150–250ms for state changes, named properties only (never `transition-all`), and a

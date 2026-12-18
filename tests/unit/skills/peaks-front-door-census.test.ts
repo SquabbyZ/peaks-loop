@@ -152,8 +152,9 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
     // `peaks-maker` is named for the stage-B skill failure-repair loop, which
     // adds the CLI validator contract and its SKILL.md entry. `peaks-reviewer`
     // and `peaks-sell` are named for the deterministic review guide and the
-    // 人货场 3.0 growth diagnosis section. `peaks-code` is named for rid-2026-12-13-dispatch-liveness, which adds the
-    // liveness-before-narrating rule to the orchestrator skill. `peaks-design` is
+    // 人货场 3.0 growth diagnosis section. `peaks-ui`, `peaks-code`,
+    // `peaks-race-code` and `peaks-race-design` are named for the consolidated
+    // peaks-design fidelity/prototype reference links. `peaks-design` is
     // named for rid-2026-12-14-quality-install-compat, which records designlang
     // as an optional, on-demand add-on with the browser-mirror workaround. `peaks-content`
     // now documents optional visual-explanation references. `peaks-idea` and
@@ -181,6 +182,9 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
       'peaks-maker',
       'peaks-reviewer',
       'peaks-sell',
+      'peaks-ui',
+      'peaks-race-code',
+      'peaks-race-design',
       'peaks-canvas',
       'peaks-race-canvas'
     ]);

@@ -73,6 +73,25 @@ audit). Use the right tool for the question.
    `.peaks/_runtime/<sessionId>/quality/bench/` with the environment block. The
    report references the paths; raw data is the evidence, the summary is derived.
 
+## Deterministic check
+
+Write the evidence JSON described by the artifact outline (schemaVersion 1,
+name, question, verdict, thresholdPct, environment, commands, runs, before/after
+stats, outliers, exports, limitations) and validate it deterministically:
+
+```text
+peaks quality benchmark-check --project . --input .peaks/_runtime/<sessionId>/quality/bench/<name>-<rid>.json --json
+```
+
+The check requires `runs.warmup >= 1`, `runs.count >= 10`, both `before` and
+`after` stats with `exitCode: 0`, finite mean/stddev/median/min/max with
+`min <= median <= max`, non-negative outlier counts, and existing `exports.json`
+and `exports.markdown` paths under the project root. `improvement` and
+`regression` must clear `thresholdPct`, have non-overlapping ranges and keep
+`stddev / mean <= 5%`; otherwise the verdict must be `inconclusive`.
+`not-measured` needs a non-empty `notMeasuredReason`. A non-zero exit is a
+contract failure, not a pass.
+
 ## Environment record
 
 Include this block in the Markdown artifact and keep the same values in any

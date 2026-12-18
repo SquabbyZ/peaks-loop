@@ -1,7 +1,5 @@
 // `peaks design init|status|uninit|check` — the design CLI; runners never exit, the code is here.
-
 import { type Command, InvalidArgumentError } from 'commander';
-
 import { fail, ok } from 'peaks-loop-shared/result';
 
 import {
@@ -16,6 +14,7 @@ import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../
 import { registerDesignAuditCommand } from './design-audit-command.js';
 import { registerDesignCritiqueCommand } from './design-critique-command.js';
 import { registerDesignDiffCommand } from './design-diff-command.js';
+import { registerDesignExperienceCommand } from './design-experience-command.js';
 import { registerDesignLayoutCommand } from './design-layout-command.js';
 import {
   acceptanceFor,
@@ -244,6 +243,7 @@ function registerDesignSurfaces(design: Command, io: ProgramIO): void {
   registerDesignLayoutCommand(design, io);
   registerDesignCritiqueCommand(design, io);
   registerDesignDiffCommand(design, io);
+  registerDesignExperienceCommand(design, io);
 }
 
 export function registerDesignCommands(program: Command, io: ProgramIO): void {

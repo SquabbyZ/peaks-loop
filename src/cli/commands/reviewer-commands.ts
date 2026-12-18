@@ -24,6 +24,7 @@ import { deriveModelFamily } from '../../services/reviewer/model-family.js';
 import { resolveCanonicalProjectRoot } from '../../services/config/config-service.js';
 import { registerReviewerConfigCommand } from './reviewer-config-commands.js';
 import { registerRunCommand } from './reviewer-run-commands.js';
+import { registerUnitsCommand } from './reviewer-units-commands.js';
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
 import { isJson, type ConfigPathOptions } from './reviewer-command-types.js';
 import { ok } from 'peaks-loop-shared/result';
@@ -122,5 +123,6 @@ export function registerReviewerCommands(program: Command, io: ProgramIO): void 
     );
   registerReviewerConfigCommand(reviewer, io);
   registerRunCommand(reviewer, io);
+  registerUnitsCommand(reviewer, io);
   registerStatusCommand(reviewer, io);
 }

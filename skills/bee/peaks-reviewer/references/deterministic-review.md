@@ -21,6 +21,19 @@ Record the manifest as `rd/reviewer-manifest-<rid>.json` and include it with the
 review evidence. A required file that cannot be read is an error, not a silent
 skip.
 
+Build it deterministically from the working tree before dispatching reviewers:
+
+```text
+peaks reviewer units --project . --rid <rid> --write --json
+```
+
+The command reads `git status --porcelain`, excludes generated/paperwork paths
+with reasons, reports `reviewableCount`, groups cohesive files into bounded
+units, assigns file-feature templates and writes the manifest. Use
+`--max-files 8 --max-lines 400` to tune the bounds; a single file over the line
+cap stays visible with `overCap: true`. It never calls a model and never treats
+an empty or unreadable tree as reviewed.
+
 ## Review units (grouped, not per-file)
 
 Split the manifest into cohesive units instead of reviewing every file alone:

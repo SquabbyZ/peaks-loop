@@ -137,7 +137,9 @@ reproducible benchmark contract:
   compare across machines/platforms as one result.
 - Benchmark evidence is supplemental: it supports the `EMPIRICAL` strategy but
   does not override the perf-template thresholds or the audit verdict. Missing
-  or noisy evidence is `not measured`.
+  or noisy evidence is `not measured`. Validate the evidence JSON with
+  `peaks quality benchmark-check --project . --input <json> --json` before
+  citing it; a non-zero exit is a contract failure.
 
 ### High-performance optimization triage
 
