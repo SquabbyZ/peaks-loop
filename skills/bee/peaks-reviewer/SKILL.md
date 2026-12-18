@@ -167,6 +167,23 @@ in-flight request — a stale rid reviewed instead is the same failure.
 (naming the count and the >=2 requirement), or `configured` — and carries the
 fix command in `nextActions`.
 
+## Deterministic review units (required files, rule templates, verification)
+
+Before asking a provider to review a multi-file or cross-module change, follow
+`references/deterministic-review.md`:
+
+- Build the manifest first: changed files, direct callers/callees, relevant tests
+  and config/schema files; list exclusions and reasons (`rd/reviewer-manifest-<rid>.json`).
+- Split it into cohesive review units (at most 8 files and 400 changed lines);
+  dispatch one independent reviewer per unit, then gate the merge and dedupe by
+  root cause. Keep karpathy-reviewer and the 5-way fan-out intact.
+- Apply the file-feature rule template; every finding carries verified
+  `path:line`, symbol, severity and a concrete failure scenario; run a reflection
+  pass and drop stale or already-covered items with a reason.
+- Report reviewed, excluded, uncertain and skipped items separately. Precision-
+  first never becomes a silent recall drop; tests, existing reviewers and the
+  person's acceptance remain the recall backstop.
+
 ## Checkpoints
 
 - **AskUserQuestion — provider choice.** Before `peaks reviewer config`, ask the person which two providers to use; the LLM runs the command on their behalf.

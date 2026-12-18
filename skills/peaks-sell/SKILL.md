@@ -174,6 +174,16 @@ Each artifact is the gate before the next stage; all live under
 - If the person rejects the positioning -> re-derive it from their words and re-ask; never pick one for them.
 - If a market number has no source -> mark it `假设`, name the question that would confirm it, and never present it as fact.
 
+## Growth diagnosis (人货场 3.0)
+
+When growth is stalled or the person asks where the growth system leaks, read
+`references/growth-diagnosis.md` before proposing a plan. Use the four-factor
+model (`增长 = 用户资产 × 内容化供给 × 全域触点 × 匹配效率`), map 人 / 货 / 场 /
+匹配效率, classify each gap as 接不住 / 流转不通 / 效率不可比, and write
+`sell/growth-diagnosis-<rid>.md`. Diagnose first, choose one edge, record the
+baseline and re-measure; label unsourced numbers `假设`. This framework feeds
+the existing Learn/Sell gates and never replaces them.
+
 ## Hard rules
 
 - Never claim PMF without real user evidence: retention, payment or a recommendation, each with its source.
@@ -196,3 +206,4 @@ field the LLM can read from the repository, and never approves invented market d
 - `references/operating-model.md` — the six Learn/Sell blocks and the question behind each.
 - `references/artifacts.md` — the five artifact templates.
 - `references/hard-gates.md` — the evidence a pricing or PMF claim must carry.
+- `references/growth-diagnosis.md` — 人货场 3.0 growth diagnosis: four-factor model, three breakpoint types, seven-step analysis, one-edge plan and limits.

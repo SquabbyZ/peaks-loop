@@ -131,6 +131,40 @@ contract.
   before adapting the copied source. Keep the MIT notice when code is copied; do not use the
   brand name or demo assets as the project's own.
 
+## ObsidianUI
+
+- Repository: `https://github.com/obsidian-ui/obsidian-ui` (MIT; React + Tailwind + shadcn
+  registry). Checked 2026-12-18 from the article 设计素材 | ObsidianUI.
+- Scope: 13 showcase components and about 72 registry items, including Active Sessions (list
+  current devices, sign out one or all, confirm/loading/failure states), Dashboard Shell
+  (collapsible sidebar, filters, table, narrow-screen drawer), Analytics Dashboard, Parallax
+  Slider, Draggable Marquee and a 3D gallery.
+- Use it when the job is a session/device list, a dense dashboard shell or a creative display
+  section. Copy the registry source into the project only with explicit human consent; map its
+  tokens into `DESIGN.md`, keep the MIT notice, and check keyboard/touch, light/dark contrast,
+  reduced motion and the state matrix before adapting it.
+
+## Forever components
+
+- Reference: `https://github.com/forever-components/forever-components` (component gallery of
+  web animation and data-visualization pieces). Checked 2026-12-18 from the article.
+- Scope: 65 categories and about 913 web animation components; visualization examples include
+  KPI sparkline, candlestick ticker and ridgeline charts.
+- Use it as an inspiration catalog only: pick one signature motion or chart idea per screen,
+  translate it into the project's tokens and fallback/reduced-motion rules, never as a bulk
+  install. Data-visualization pieces stay subject to the visualization lanes' performance and
+  accessibility checks.
+
+## ASCII animation references
+
+- Repositories: `bas3line/ascii` (about 15 categories and 240 pieces; image-to-ASCII animation
+  examples), `neethanwu/ascii-art` (about 9 styles, 5 animations, 5 color modes) and
+  `kailashsr38/ascii-magic-art` (about 734 pieces, 24 categories, 11 styles; export to GIF,
+  video or wallpaper). Checked 2026-12-18 from the articles.
+- Treat them as reference-only creative assets for blog illustrations, terminal themes or a
+  deliberately retro hero. Do not bundle or run external scripts; respect each repository's
+  license and keep a static fallback for reduced motion and slow devices.
+
 ## CMF palette reference cards
 
 Source: image-only article 设计素材 | CMF 配色参考 (2026-12-16):
@@ -156,6 +190,7 @@ from the swatches; when text and colour disagree, trust the swatch and re-check 
 
 Catalog facts were checked on 2026-12-15 from the public sites and repositories; UI Layouts
 and the CMF palette cards were checked on 2026-12-16; Bklit UI was checked on 2026-12-17 from
-the linked WeChat article and repository. Counts and component names may change; re-check the
-source before citing a specific entry. These are reference links only: no catalog dependency,
-MCP server or installer is bundled with peaks-loop.
+the linked WeChat article and repository; ObsidianUI, forever components and the ASCII
+repositories were checked on 2026-12-18 from their linked articles. Counts and component names
+may change; re-check the source before citing a specific entry. These are reference links only:
+no catalog dependency, MCP server or installer is bundled with peaks-loop.

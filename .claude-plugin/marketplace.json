@@ -1,13 +1,13 @@
 {
   "metadata": {
     "pluginRoot": ".",
-    "version": "5.1.21"
+    "version": "5.1.22"
   },
   "plugins": [
     {
       "name": "peaks-loop",
       "description": "Loop Engineering CLI — workflow primitive / loop guards / evaluators / slice orchestration",
-      "version": "5.1.21",
+      "version": "5.1.22",
       "author": {
         "name": "SquabbyZ"
       },

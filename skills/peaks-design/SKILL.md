@@ -254,6 +254,23 @@ beautify it, do not jump to a restyle. Run the critique protocol in
   supplies the measured inventory and the v1 six-dimension evidence; the critique
   adds alignment/density, the three directions and the before/after.
 
+## Experience evaluation gate (HEART + triangulation)
+
+When a UI change needs evidence that it is usable, not merely pretty, run the
+protocol in `references/experience-evaluation.md` before calling the design done:
+
+- Pick the stage first: pre-concept, prototype usability, or post-launch continuous
+  evaluation.
+- Choose 2–4 HEART dimensions (Happiness, Engagement, Adoption, Retention, Task
+  Success) with a source, time window and baseline; with no real users, label the
+  result `proxy evidence` and use heuristics or task walkthroughs.
+- Complete the 8 visual principles checklist and the state-coverage matrix, then
+  record findings with severity 0–4 and write `design/experience-eval-<rid>.md`.
+- Triangulate quantitative + qualitative + expert evidence; record conflicts
+  instead of averaging them away, and mark missing evidence `not measured`.
+- This evidence is advisory and complements the critique; `peaks design check
+  --gate` remains the gate. Never invent metrics, users or baselines.
+
 ## Measured fidelity diff (advisory)
 
 When the person asks "how close is this build to the design draft?" — a draft vs

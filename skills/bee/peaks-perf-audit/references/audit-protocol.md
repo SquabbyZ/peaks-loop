@@ -118,6 +118,41 @@ du -sh node_modules/<new-dep>  # dep weight
 When the slice has no runnable artifact (pure docs / config / types),
 declare N/A on every dimension with a single rationale.
 
+### Reproducible benchmark evidence (hyperfine)
+
+When an EMPIRICAL claim compares CLI or process performance, use the
+reproducible benchmark contract:
+
+- `hyperfine` is optional; never auto-install it. Check availability and record
+  the tool version, or fall back to the project harness / a bounded Node timing
+  script and say so.
+- Use `--warmup 3` (at least 1) and `--runs 10` (prefer 20 for short commands);
+  compare before/after in the same invocation; put setup/reset in `--prepare`
+  and cleanup in `--cleanup`, never inside the timed command.
+- Record OS, architecture, CPU, memory, Node/tool versions, commit, command and
+  date. Report mean, stddev, median, min, max and outliers; if stddev/mean > 5%
+  or ranges overlap materially, report `inconclusive` and rerun.
+- Export JSON and Markdown under `.peaks/_runtime/<sessionId>/quality/bench/`;
+  never use `--ignore-failure`, never run arbitrary shell input, and never
+  compare across machines/platforms as one result.
+- Benchmark evidence is supplemental: it supports the `EMPIRICAL` strategy but
+  does not override the perf-template thresholds or the audit verdict. Missing
+  or noisy evidence is `not measured`.
+
+### High-performance optimization triage
+
+Nine optimization areas to check in order before tuning micro-details; treat
+them as a triage list, not automatic findings:
+
+- **Database first**: query plans, indexes, N+1, pool sizing, transaction scope.
+- **Web/request path**: reduce requests, cache, batch and move slow work async.
+- **Runtime**: for JVM check GC, heap, thread pools and hot methods; for Node
+  check event-loop stalls, allocations and serialization.
+- **Observability before change**: define the metric, baseline and alert first;
+  optimize the measured bottleneck, never a guessed one.
+- **Safety**: no cache without invalidation, no retry without idempotency, no
+  index without write-cost review; record the trade-off in the audit summary.
+
 ## Severity scoring
 
 | Severity | Trigger |

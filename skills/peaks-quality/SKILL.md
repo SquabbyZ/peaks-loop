@@ -275,6 +275,12 @@ them.
   `not-run`.
 - Evidence records measured values, budgets, deltas, environment hash, tool
   versions and report paths; the numbers and the verdict are rule-computed.
+- CLI/process benchmark claims use the reproducible protocol in
+  `references/benchmark-evidence.md`: hyperfine optional (never auto-install),
+  warmup ≥1 and ≥10 runs, setup outside the timed region, outlier/spread check,
+  environment record and JSON + Markdown export under
+  `.peaks/_runtime/<session-id>/quality/bench/`. This is supplemental evidence;
+  a noisy or missing benchmark is `not measured`, never a pass.
 
 ## Concurrency and load (available now)
 
@@ -559,3 +565,4 @@ path. A not-run is always written as "未运行（按失败处理）", never as 
 - `references/test-confidence-metrics.md` — execution vs system success, usage, result confidence; executable scope; pseudo-success and self-heal boundaries.
 - `references/browser-evidence.md` — the Playwright MCP evidence policy shared with the fast lane and peaks-code.
 - `references/clipy-screen-evidence.md` — optional Clipy screen-recording evidence: the `peaks quality screen` wrapper, recheck as a supplemental signal, consent and privacy boundaries.
+- `references/benchmark-evidence.md` — reproducible CLI/process benchmark protocol (hyperfine optional, warmup/runs, outliers, environment, export paths, safety).

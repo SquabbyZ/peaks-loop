@@ -176,6 +176,15 @@ The skill accepts exactly **four** trigger forms. Every form resolves via `AskUs
 
 The user also provides: (a) the topic or piece slug (NL — "hermes-agent launch post", "Q3 newsletter", "developer-tool thread"); (b) the target channel (NL — "blog", "Medium", "Twitter thread", "email newsletter", "internal doc"); (c) the tone (NL — "casual", "editorial", "technical"); (d) the length target (NL — "500 words", "a long-form post"); (e) the publish deadline (ISO or NL — "next Friday" → the LLM derives an ISO date).
 
+## Growth framing (人货场 3.0)
+
+When a piece is meant to support growth, check the four-factor frame before drafting:
+which audience asset it addresses (behavior / interest / relationship / value), which offer
+role it serves (引流 / 利润 / 形象 / 狙击), which field it belongs to (content / transaction /
+relationship) and which touchpoint handoff it improves. Name one edge and one measurable next
+action; do not turn one piece into a multi-offer pitch. Keep unsourced numbers as `假设` and
+do not invent audience or conversion data for the story.
+
 ## Default runbook
 
 The 6-step procedure the LLM must follow on every run. The LLM runs the CLI on the user's behalf — the user only describes and picks.

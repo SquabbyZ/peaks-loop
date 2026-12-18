@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.1.22 — 2026-12-18
+
+**版本级别**：**patch**（P1 设计/体验评估门 + P4 Reviewer 确定性审阅 + P5 可复现基准证据；并入第二梯队的人货场 3.0 增长诊断、知识卡片六层自检、ObsidianUI / forever components / ASCII 素材参考与高性能优化检查清单；不改变既有命令与门禁判定）。
+
+- **P1 设计/体验评估门（HEART + 三角验证）**：新增 `skills/peaks-design/references/experience-evaluation.md`（189 行）：HEART 五维（Happiness / Engagement / Adoption / Retention / Task Success）、三阶段评估（前置概念 / 原型可用性 / 上线后持续）、四层度量（原则 → HEART 健康度 → 标尺/基线/等级 → 任务层成功率/耗时/放弃率/SEQ/SUS + 定性证据）、三角验证规则（定量 + 定性 + 专家；冲突不得被平均掉）、严重度 0–4 与判定、8 条视觉原则清单、状态覆盖矩阵、`design/experience-eval-<rid>.md` 模板与失败分支/Hard rules；`peaks-design/SKILL.md` 增加入口段；`peaks-qa/SKILL.md` 与 `references/artifact-contracts.md` 增加 UI/UX 体验证据核验要求（缺基线、伪造用户数、缺状态或严重度 3–4 均为 finding；无真实用户须标 `proxy evidence`）。
+- **P4 Reviewer 确定性审阅**：新增 `skills/bee/peaks-reviewer/references/deterministic-review.md`（154 行）：必选文件清单（改动文件 + 直接调用方/被调方 + 测试 + 配置/模式；显式记录排除项与原因）、评审单元（≤8 文件且 ≤400 改动行，按变更面分包、每单元一个独立 reviewer、按根因合并去重）、按文件特征规则模板（TS/JS、CLI 命令、测试、配置/迁移、文档/技能、安全敏感、并发 IO）、评论定位与反思（`path:line` + 符号 + 严重度 + 可复现场景；行号漂移须复核或丢弃）、precision–recall 取舍与漏报兜底（不静默丢文件；测试/人工/既有 reviewer 保底；不复制 karpathy-reviewer 与 5 路 fan-out）；`peaks-reviewer/SKILL.md` 增加入口段与 manifest 约定。
+- **P5 可复现基准证据（hyperfine 协议）**：新增 `skills/peaks-quality/references/benchmark-evidence.md`（160 行）：hyperfine 作为可选工具（不自动安装；缺失用项目 harness 或受限 Node 计时并标明）、`--warmup 3`、`--runs 10`（短命令优先 20）、`--prepare`/`--cleanup` 置于计时外、同一次调用比较 before/after、离群与 `stddev/mean > 5%` / 区间重叠判 `inconclusive`、环境记录、JSON + Markdown 导出到 `.peaks/_runtime/<sessionId>/quality/bench/`、`--ignore-failure` 禁止、跨平台不可比与命令安全；`peaks-quality/SKILL.md` 与 `skills/bee/peaks-perf-audit/references/audit-protocol.md` 接入（补充高性能优化九项排查：数据库优先、Web 请求/缓存/异步、JVM GC/堆/线程/热点、监控先行与安全底线）。
+- **第二梯队**：
+  - 人货场 3.0：新增 `skills/peaks-sell/references/growth-diagnosis.md`（118 行：四因子 `增长 = 用户资产 × 内容化供给 × 全域触点 × 匹配效率`、三类断点 接不住/流转不通/效率不可比、七步分析、一页诊断清单、单一杠杆与前后复测纪律）；`peaks-sell/SKILL.md` 增加入口与引用；`peaks-content/SKILL.md` 增加内容增长框架段。
+  - 知识卡片六层自检：`skills/peaks-methodology/references/knowledge-governance.md` 新增概念/框架/原理/原则/流程/方法六层与三种入口自检（找反例、辨近义词、实景复述）。
+  - 素材参考：`skills/peaks-design/references/ui-design-catalogs.md` 新增 ObsidianUI、forever components、ASCII 动画仓库（bas3line/ascii、neethanwu/ascii-art、kailashsr38/ascii-magic-art）与参考边界/许可说明（文档保持 ≤250 行）。
+- **测试与验证**：新增 `tests/unit/skills/experience-review-benchmark-guides.test.ts`（6 条：各指南标记、≤250 行预算、SKILL 链接与 guide 存在）；`peaks-design` 93、`peaks-qa` 92.2、`peaks-quality` 98.4、`peaks-reviewer` 100、`peaks-sell` 100、`peaks-content` 98.4、`peaks-methodology` 100、`peaks-perf-audit` 100，全部严格 >92 且无 hard findings；8 个改动技能 readiness lint 0 findings；`score.mjs --all skills --check` 39/39 通过；新增测试 3 个文件 17 条通过；技能+标准套件引用完整性回归通过；gate baseline 重新生成（shadow 1538 → 1539）；`pnpm format:check` 通过。完整单测/集成/发布门禁按本次发布流程执行。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.144、peaks-loop-mut 0.1.158、peaks-loop-shared 0.0.193、peaks-loop-shared-channel 0.0.161、peaks-loop-workspace-runtime 0.0.78。
+- 无 breaking change；既有命令、技能行为、检查种类、分数与门禁退出码保持不变。
+
 ## 5.1.21 — 2026-12-18
 
 **版本级别**：**patch**（P2 浏览器三通道取证策略落文档；新增技能修改/新增后必须自动评测且严格 >92 的项目红线；P3 技能失败修复闭环从阶段 C 薄脚本固化为阶段 B CLI 校验 `peaks evolution skill-hash` / `skill-validate`；不改变既有演进命令行为与门禁语义）。
