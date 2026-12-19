@@ -8,6 +8,7 @@ import { fail, getErrorMessage, ok } from 'peaks-loop-shared/result';
 
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
 import { isSinglePathSegment } from '../../services/session/getSessionDir.js';
+import { IN_PROCESS_BOUNDARY_NOTE } from '../../services/signal/cancel-boundary.js';
 import { cancelInFlightDispatches } from '../../services/signal/cancel-handler.js';
 import { resolveSessionId } from './share-identity.js';
 
@@ -61,7 +62,14 @@ function executeCancel(io: ProgramIO, options: CancelOptions): void {
       io,
       ok(
         'sub-agent.cancel',
-        { sessionId, cancelled: result.cancelled, scanned: result.scanned, paths: result.paths },
+        {
+          sessionId,
+          cancelled: result.cancelled,
+          scanned: result.scanned,
+          paths: result.paths,
+          unterminatedInProcess: result.unterminatedInProcess,
+          note: IN_PROCESS_BOUNDARY_NOTE
+        },
         [],
         [CANCEL_NEXT_ACTION]
       ),

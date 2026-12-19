@@ -445,7 +445,8 @@ describe('Scenario: integration — detached record and child termination', () =
       projectRoot: ws.path,
       sessionId: SID,
       requestId: 'rid-term',
-      kill: (pid) => killed.push(pid)
+      kill: (pid) => killed.push(pid),
+      verifyPid: () => true
     });
     expect(killed).toEqual([4242]);
     expect(result).toEqual({ terminated: true, pid: 4242 });

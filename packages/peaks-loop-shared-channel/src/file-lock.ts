@@ -22,13 +22,73 @@
  * pattern works uniformly across platforms and survives process
  * crashes (the file remains; the next acquirer reaps it).
  */
-import { closeSync, existsSync, mkdirSync, openSync, statSync, unlinkSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeSync
+} from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 const MAX_LOCK_RETRIES = 100;
 const LOCK_RETRY_BASE_MS = 5;
 const LOCK_RETRY_MAX_MS = 50;
 const LOCK_STALE_MS = 30_000;
+const LOCK_TOKEN_BYTES = 8;
+const BACKOFF_EXPONENT_CAP = 6;
+
+export interface SharedLockSnapshot {
+  readonly mtimeMs: number;
+  readonly size: number;
+  readonly token: string;
+}
+
+/** Read the lock file's identity; null when it is absent or unreadable. */
+export function snapshotLock(lockPath: string): SharedLockSnapshot | null {
+  try {
+    const stat = statSync(lockPath);
+    const token = readFileSync(lockPath, 'utf8');
+    return { mtimeMs: stat.mtimeMs, size: stat.size, token };
+  } catch (error) {
+    void error;
+    return null;
+  }
+}
+
+function isStaleSnapshot(snapshot: SharedLockSnapshot): boolean {
+  return Date.now() - snapshot.mtimeMs > LOCK_STALE_MS;
+}
+
+function sameSnapshot(a: SharedLockSnapshot, b: SharedLockSnapshot): boolean {
+  return a.mtimeMs === b.mtimeMs && a.size === b.size && a.token === b.token;
+}
+
+/**
+ * Unlink a stale lock only when it is still the exact stale lock that was
+ * judged stale. A waiter that replaced it with a fresh lock keeps its lock.
+ */
+export function reapStaleLock(lockPath: string, expected: SharedLockSnapshot): boolean {
+  const current = snapshotLock(lockPath);
+  if (current === null || !sameSnapshot(current, expected) || !isStaleSnapshot(current)) {
+    return false;
+  }
+  try {
+    unlinkSync(lockPath);
+    return true;
+  } catch (error) {
+    void error;
+    return false;
+  }
+}
+
+function createLockToken(): string {
+  return `${process.pid}-${Date.now()}-${randomBytes(LOCK_TOKEN_BYTES).toString('hex')}`;
+}
 
 export class LockTimeoutError extends Error {
   readonly code = 'LOCK_TIMEOUT';
@@ -43,6 +103,65 @@ export class LockTimeoutError extends Error {
   }
 }
 
+interface HeldLock {
+  readonly fd: number;
+  readonly token: string;
+}
+
+function tryOpenLock(lockPath: string): HeldLock | null {
+  try {
+    const fd = openSync(lockPath, 'wx');
+    const token = createLockToken();
+    writeSync(fd, token);
+    return { fd, token };
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    return null;
+  }
+}
+
+// One-shot stale reap before the retry loop: only retry on EEXIST after that
+// (a per-iteration stale check could reap a still-fresh lock on slow hosts).
+function acquireLock(lockPath: string): HeldLock {
+  const stale = snapshotLock(lockPath);
+  if (stale !== null && isStaleSnapshot(stale)) {
+    reapStaleLock(lockPath, stale);
+  }
+  const startedAt = Date.now();
+  let attempts = 0;
+  while (attempts < MAX_LOCK_RETRIES) {
+    if (Date.now() - startedAt > LOCK_STALE_MS) {
+      throw new LockTimeoutError(lockPath, attempts);
+    }
+    const held = tryOpenLock(lockPath);
+    if (held !== null) return held;
+    attempts += 1;
+    const wait = Math.min(
+      LOCK_RETRY_BASE_MS * 2 ** Math.min(attempts, BACKOFF_EXPONENT_CAP),
+      LOCK_RETRY_MAX_MS
+    );
+    spinSleep(wait);
+  }
+  throw new LockTimeoutError(lockPath, attempts);
+}
+
+function releaseLock(lockPath: string, held: HeldLock): void {
+  try {
+    closeSync(held.fd);
+  } catch {
+    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    // fd may already be closed by the OS on a crash; ignore.
+  }
+  const current = snapshotLock(lockPath);
+  if (current === null || current.token !== held.token) return;
+  try {
+    unlinkSync(lockPath);
+  } catch {
+    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    // Best-effort: stale .lock is harmless; the next acquirer reaps.
+  }
+}
+
 /**
  * Run `fn` while holding an exclusive lock on a sidecar file at
  * `<filePath>.lock`. The lock is released in `finally` (close fd +
@@ -51,95 +170,13 @@ export class LockTimeoutError extends Error {
 export function withFileLockSync<T>(filePath: string, fn: () => T): T {
   const target = resolve(filePath);
   const lockPath = `${target}.lock`;
-  // Ensure the parent dir exists before openSync('wx') — first-write
-  // callers (e.g. writeSharedEntry on a fresh batch) reach the lock
-  // BEFORE writeAtomic's mkdirSync(dir, { recursive: true }) runs.
   const dir = dirname(target);
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
-  }
-
-  // retry backoff could push wall-clock above LOCK_STALE_MS. Cap the loop at
-  // LOCK_STALE_MS regardless of attempts; throw the existing LockTimeoutError.
-  //
-  // `isStaleLock(lockPath)` at the TOP of every loop iteration. Under
-  // vitest-on-Windows slowdown (each `spinSleep` actually waits hundreds of
-  // ms because of event-loop preemption), the wall clock would cross
-  // `LOCK_STALE_MS` mid-loop and the reaper would unlink a still-fresh
-  // lock — `file-lock.test.ts` "does NOT reap a fresh .lock (<30s old)"
-  // caught this: the lock was reaped at iter ~54 after 30s of retries,
-  // defeating the test that asserts the fresh lock should block. The fix
-  // is to check staleness ONCE, before the loop, and inside the loop
-  // only retry on EEXIST. A crashed previous holder is reaped at entry;
-  // after we begin the retry-backoff phase, the lock is by definition
-  // non-stale (or absent after a race with another reaper), so a stale
-  // check on each iteration only adds risk of spuriously reaping a lock
-  // we just decided was live.
-  const startedAt = Date.now();
-  let attempts = 0;
-  let fd: number | null = null;
-
-  // One-shot stale reap before the loop: if a previous holder crashed and
-  // left the lock older than LOCK_STALE_MS, unlink it now so the first
-  // `openSync(lockPath, 'wx')` attempt can succeed.
-  if (isStaleLock(lockPath)) {
-    try {
-      unlinkSync(lockPath);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-      // race: another process reaped it; loop will try to acquire directly.
-    }
-  }
-
-  while (attempts < MAX_LOCK_RETRIES) {
-    // Wall-clock guard runs at the top of each iteration so a slow retry
-    // backoff (e.g. vitest on Windows) never lets us outlive the stale
-    // threshold and re-enter the reaper branch on a still-live lock.
-    if (Date.now() - startedAt > LOCK_STALE_MS) {
-      throw new LockTimeoutError(lockPath, attempts);
-    }
-
-    try {
-      fd = openSync(lockPath, 'wx');
-      break;
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code !== 'EEXIST') throw err;
-      attempts += 1;
-      // Exponential backoff capped at LOCK_RETRY_MAX_MS.
-      const wait = Math.min(LOCK_RETRY_BASE_MS * 2 ** Math.min(attempts, 6), LOCK_RETRY_MAX_MS);
-      spinSleep(wait);
-    }
-  }
-
-  if (fd === null) {
-    throw new LockTimeoutError(lockPath, attempts);
-  }
-
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  const held = acquireLock(lockPath);
   try {
     return fn();
   } finally {
-    try {
-      closeSync(fd);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-      // fd may already be closed by the OS on a crash; ignore.
-    }
-    try {
-      unlinkSync(lockPath);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-      // Best-effort: stale .lock is harmless; the next acquirer reaps.
-    }
-  }
-}
-
-function isStaleLock(lockPath: string): boolean {
-  try {
-    const s = statSync(lockPath);
-    return Date.now() - s.mtimeMs > LOCK_STALE_MS;
-  } catch {
-    return false;
+    releaseLock(lockPath, held);
   }
 }
 

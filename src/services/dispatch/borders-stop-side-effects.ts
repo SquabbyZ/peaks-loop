@@ -5,10 +5,11 @@
  * check.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 
 import { unregisterActiveDispatch } from './active-dispatch-index.js';
 import { tryAutoReleaseLease } from './dispatch-record-lease.js';
+import { POSIX_KILL_BINARY, taskkillBinary } from './host-binaries.js';
+import { verifyPidIdentity } from './borders-pid-identity.js';
 import { readDetachedPidSignal } from './dispatch-detached-pid.js';
 import type { DispatchRecord } from './dispatch-record-types.js';
 
@@ -17,11 +18,24 @@ export interface TerminateDetachedInput {
   readonly sessionId: string;
   readonly requestId: string;
   readonly kill?: (pid: number) => void;
-  /** Expected vendor binary name, used for a Linux /proc identity check. */
+  /** Injectable exec seam used by the default kill branch (absolute binaries). */
+  readonly execFile?: DetachedKillExec;
+  /** Expected vendor binary name, used for the cross-platform identity check. */
   readonly vendor?: string;
-  /** Injectable identity probe; when absent a Linux /proc cmdline check runs. */
+  /** Injectable identity probe; when absent the fail-closed platform check runs. */
   readonly verifyPid?: (pid: number) => boolean;
 }
+
+export interface DetachedKillExecOptions {
+  readonly stdio: 'ignore';
+  readonly windowsHide: boolean;
+}
+
+export type DetachedKillExec = (
+  file: string,
+  args: readonly string[],
+  options: DetachedKillExecOptions
+) => void;
 
 /** Best-effort side-effect runner; returns false instead of throwing. */
 export function bestEffort(action: () => void): boolean {
@@ -34,36 +48,34 @@ export function bestEffort(action: () => void): boolean {
   }
 }
 
-function defaultKill(pid: number): void {
+function defaultKillExec(file: string, args: readonly string[]): void {
+  execFileSync(file, args, { stdio: 'ignore', windowsHide: true });
+}
+
+function defaultKill(pid: number, exec: DetachedKillExec = defaultKillExec): void {
   if (process.platform === 'win32') {
-    execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], {
+    exec(taskkillBinary(), ['/T', '/F', '/PID', String(pid)], {
       stdio: 'ignore',
       windowsHide: true
     });
     return;
   }
   try {
-    execFileSync('kill', ['-TERM', String(pid)], { stdio: 'ignore', windowsHide: true });
+    exec(POSIX_KILL_BINARY, ['-TERM', String(pid)], {
+      stdio: 'ignore',
+      windowsHide: true
+    });
   } catch (error) {
     void error;
-    execFileSync('kill', ['-KILL', String(pid)], { stdio: 'ignore', windowsHide: true });
+    exec(POSIX_KILL_BINARY, ['-KILL', String(pid)], {
+      stdio: 'ignore',
+      windowsHide: true
+    });
   }
 }
 
-/**
- * Linux-only best-effort identity check against /proc/<pid>/cmdline so a
- * recycled pid is not killed for another process. Non-Linux platforms have no
- * equally cheap check here and keep the pid-file trust (recorded residual).
- */
 function defaultVerifyPid(pid: number, vendor: string | undefined): boolean {
-  if (process.platform !== 'linux' || vendor === undefined) return true;
-  try {
-    const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8').toLowerCase();
-    return cmdline.includes(vendor.toLowerCase());
-  } catch (error) {
-    void error;
-    return false;
-  }
+  return verifyPidIdentity(pid, vendor);
 }
 
 /**
@@ -82,7 +94,9 @@ export function terminateDetachedChild(input: TerminateDetachedInput): {
   const verify =
     input.verifyPid ?? ((candidate: number) => defaultVerifyPid(candidate, input.vendor));
   if (!verify(pid)) return { terminated: false, pid };
-  const kill = input.kill ?? defaultKill;
+  const kill =
+    input.kill ??
+    ((candidate: number) => defaultKill(candidate, input.execFile ?? defaultKillExec));
   return { terminated: bestEffort(() => kill(pid)), pid };
 }
 

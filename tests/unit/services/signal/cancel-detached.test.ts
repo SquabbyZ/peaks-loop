@@ -1,9 +1,10 @@
 // tests/unit/services/signal/cancel-detached.test.ts
 //
-// Detached cancellation: a real controlled node child (process.execPath, argv
-// carries the vendor name for the Linux /proc identity check) is terminated
-// within the observation budget, injected kill/verify seams cover the boundary
-// cases, and a late status.json write cannot revive the cancelled record.
+// Detached cancellation: a real controlled node child (spawned through a
+// temporary executable named `claude` so the cross-platform executable-basename
+// identity check matches) is terminated within the observation budget, injected
+// kill/verify seams cover the boundary cases, and a late status.json write
+// cannot revive the cancelled record.
 //
 // Observation budget: CANCEL_TIME_BUDGET_MS = 2_000ms (exported by
 // src/services/signal/cancel-handler.ts); poll step 25ms.
@@ -13,7 +14,7 @@
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -31,6 +32,7 @@ import {
 } from '../../../../src/services/dispatch/dispatch-record-writer.js';
 import { cancelInFlightDispatches } from '../../../../src/services/signal/cancel-handler.js';
 import { judgeDispatchLiveness } from '../../../../src/services/dispatch/dispatch-liveness.js';
+import { terminateDetachedChild } from '../../../../src/services/dispatch/borders-stop-side-effects.js';
 import { probeInFlightBatch } from '../../../../src/services/workflow/workflow-inflight-probe.js';
 import type { SubAgentToolCall } from '../../../../src/services/dispatch/sub-agent-dispatcher.js';
 
@@ -89,8 +91,18 @@ function isAlive(pid: number): boolean {
   }
 }
 
+function vendorNamedExecutable(): string {
+  const dir = join(ws.path, 'bin');
+  mkdirSync(dir, { recursive: true });
+  const target = join(dir, process.platform === 'win32' ? 'claude.exe' : 'claude');
+  if (existsSync(target)) return target;
+  if (process.platform === 'win32') linkSync(process.execPath, target);
+  else symlinkSync(process.execPath, target);
+  return target;
+}
+
 async function startSleeper(): Promise<{ child: ChildProcess; pid: number }> {
-  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'claude'], {
+  const child = spawn(vendorNamedExecutable(), ['-e', 'setInterval(() => {}, 1000)'], {
     stdio: 'ignore',
     windowsHide: true
   });
@@ -296,6 +308,28 @@ describe('behavior — injected kill and verify seams', () => {
     });
     expect(result.cancelled).toBe(1);
     assertCancelled(path);
+  });
+
+  it('when the pid file holds a float or suffix, should reject it without a prefix pid or kill', () => {
+    // given: detached pid files holding "1.5" and "4321abc" plus an injected accepting verifier
+    // when:  terminateDetachedChild runs for each
+    // then:  no pid is parsed, nothing is killed and the result reports not terminated with null
+    for (const [rid, value] of [
+      ['rid-float-pid', '1.5'],
+      ['rid-suffixed-pid', '4321abc']
+    ] as const) {
+      writePidFile(rid, value);
+      const killed: number[] = [];
+      const result = terminateDetachedChild({
+        projectRoot: ws.path,
+        sessionId: SID,
+        requestId: rid,
+        verifyPid: () => true,
+        kill: (pid) => killed.push(pid)
+      });
+      expect(killed).toEqual([]);
+      expect(result).toEqual({ terminated: false, pid: null });
+    }
   });
 });
 

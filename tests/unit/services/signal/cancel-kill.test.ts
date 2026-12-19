@@ -16,6 +16,9 @@ import {
 } from '../../../../src/services/signal/cancel-handler.js';
 import { DEFAULT_DAG_CANCEL_GRACE_MS } from '../../../../src/services/code/dag-cancel.js';
 
+const WINDOWS_ROOT = process.env.SystemRoot ?? process.env.windir ?? 'C:\\Windows';
+const TASKKILL_PATH = `${WINDOWS_ROOT}\\System32\\taskkill.exe`;
+
 declareDimensions(
   'tests/unit/services/signal/cancel-kill.test.ts',
   ['behavior', 'render', 'a11y'],
@@ -127,5 +130,33 @@ describe('behavior — the cancel kill seam', () => {
     expect(CANCEL_TIME_BUDGET_MS).toBe(2_000);
     expect(CANCEL_TERMINATE_WAIT_MS).toBe(250);
     expect(DEFAULT_DAG_CANCEL_GRACE_MS).toBe(1_000);
+  });
+
+  it('when the default kill branches run through the exec seam, should use absolute system binaries', () => {
+    // given: an exec spy recording every default branch invocation
+    // when:  win32, linux and darwin default branches send their signal
+    // then:  win32 uses System32 taskkill.exe and POSIX uses /bin/kill with array args
+    const calls: Array<{ file: string; args: readonly string[] }> = [];
+    const execFile = (file: string, args: readonly string[]): void => {
+      calls.push({ file, args });
+    };
+    createCancelKill({ platform: 'win32', execFile })(4321);
+    expect(calls).toEqual([{ file: TASKKILL_PATH, args: ['/T', '/F', '/PID', '4321'] }]);
+    calls.length = 0;
+    createCancelKill({ platform: 'linux', execFile, isAlive: () => false })(77);
+    expect(calls).toEqual([{ file: '/bin/kill', args: ['-TERM', '77'] }]);
+    calls.length = 0;
+    createCancelKill({
+      platform: 'darwin',
+      execFile,
+      isAlive: () => true,
+      sleep: () => undefined,
+      waitMs: 10,
+      pollMs: 10
+    })(55);
+    expect(calls).toEqual([
+      { file: '/bin/kill', args: ['-TERM', '55'] },
+      { file: '/bin/kill', args: ['-KILL', '55'] }
+    ]);
   });
 });

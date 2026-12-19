@@ -15,7 +15,7 @@ export class ClaudeAdapter implements VendorAdapter {
     if (opts?.toolFace !== undefined) {
       args.push(...claudeToolFaceArgs(opts.toolFace));
     }
-    if (opts?.maxSteps !== undefined && Number.isFinite(opts.maxSteps)) {
+    if (opts?.maxSteps !== undefined && Number.isSafeInteger(opts.maxSteps) && opts.maxSteps >= 1) {
       args.push('--max-turns', String(opts.maxSteps));
     }
     return args;

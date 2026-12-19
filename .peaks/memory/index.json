@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-19T09:00:19.633Z",
+  "updatedAt": "2026-12-19T11:40:26.019Z",
   "hot": {
     "rule": [
       {
@@ -1144,6 +1144,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\comparing-counts-across-rounds-guarantees-a-false-regression-report.md",
         "sourceArtifact": ".peaks/_runtime/2026-09-16-session-5bcf09/txt/handoff.md",
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "cross-platform-process-identity-and-lock-guard-convention-borders-pid-identity-absolute-host-binaries-shared-ownership-tag-lock-strict-pid-parsing-cancelled-lifecycle-guards-maxsteps-positive-safe-integer",
+        "kind": "convention",
+        "description": "Cross-platform process identity in peaks-loop is verified by  in  with injectable seams: linux reads ; darwin runs ; ...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\cross-platform-process-identity-and-lock-guard-convention-borders-pid-identity-absolute-host-binaries-shared-ownership-tag-lock-strict-pid-parsing-cancelled-lifecycle-guards-maxsteps-positive-safe-integer.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
       },
       {
         "name": "derive-the-probe-from-the-resolved-value",
@@ -5064,6 +5072,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-08-07-prd002b-option1-ship-closure.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "residual-hardening-slice-2026-12-19-three-residual-classes-closed-qa-43-43-security-pass-code-review-approved-baseline-post-e",
+        "kind": "slice-closure",
+        "description": "Slice  (job theory-grounded-improvements 5/5, full-auto, session 2026-12-19-session-d2598d) closed the three residual...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\residual-hardening-slice-2026-12-19-three-residual-classes-closed-qa-43-43-security-pass-code-review-approved-baseline-post-e.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
       },
       {
         "name": "skill-output-contract-slice-2026-12-19-39-skills-migrated-3-low-scores-raised-qa-pass-after-1-rework",

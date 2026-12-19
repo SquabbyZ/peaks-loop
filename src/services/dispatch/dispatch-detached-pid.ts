@@ -40,7 +40,7 @@ export function readDetachedPidSignal(
   const statusFile = readPidFromStatusFile(join(dir, 'status.json'));
   if (statusFile.pid !== null) return statusFile;
   const pidFile = readNumericFile(join(dir, 'pid'));
-  if (pidFile > 0) return { pid: pidFile, unreadable: false };
+  if (pidFile !== null) return { pid: pidFile, unreadable: false };
   return statusFile;
 }
 
@@ -56,18 +56,26 @@ function readPidFromStatusFile(path: string): DetachedPidSignal {
     return { pid: null, unreadable: true };
   }
   const pid = (parsed as Record<string, unknown>)['pid'];
-  return typeof pid === 'number' && Number.isInteger(pid) && pid > 0
+  return typeof pid === 'number' && Number.isSafeInteger(pid) && pid > 0
     ? { pid, unreadable: false }
     : { pid: null, unreadable: false };
 }
 
-/** A pid file's value, or `0` when it is absent or unparseable. */
-function readNumericFile(path: string): number {
-  if (!existsSync(path)) return 0;
+/**
+ * A pid file's value, or `null` when it is absent, malformed or out of range.
+ * Only a trimmed all-digit string that parses to a positive safe integer is
+ * accepted: floats (`1.5`), suffixed garbage (`123abc`) and overflows are
+ * rejected instead of being truncated by `parseInt`.
+ */
+function readNumericFile(path: string): number | null {
+  if (!existsSync(path)) return null;
   try {
-    const parsed = Number.parseInt(readFileSync(path, 'utf8').trim(), 10);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
-  } catch {
-    return 0;
+    const text = readFileSync(path, 'utf8').trim();
+    if (!/^\d+$/.test(text)) return null;
+    const parsed = Number(text);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+  } catch (error) {
+    void error;
+    return null;
   }
 }

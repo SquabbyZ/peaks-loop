@@ -254,7 +254,12 @@ describe('behavior — filters and safe edges', () => {
     // when:  cancel runs against each
     // then:  the missing dir yields zero counts and the corrupt file survives untouched
     const missing = cancelInFlightDispatches(ws.path, 'sid-does-not-exist', { now: TCANCEL });
-    expect(missing).toEqual({ cancelled: 0, scanned: 0, paths: [] });
+    expect(missing).toEqual({
+      cancelled: 0,
+      scanned: 0,
+      paths: [],
+      unterminatedInProcess: { count: 0, paths: [] }
+    });
     const dir = sessionDir();
     mkdirSync(dir, { recursive: true });
     const corrupt = join(dir, 'dispatch-corrupt.json');
@@ -387,7 +392,12 @@ describe('behavior — filters and safe edges', () => {
     // then:  it returns zero counts and the valid record stays queued
     const path = writeRecord('rid-invalid-arg');
     const result = cancelInFlightDispatches(ws.path, '../escape', { now: TCANCEL });
-    expect(result).toEqual({ cancelled: 0, scanned: 0, paths: [] });
+    expect(result).toEqual({
+      cancelled: 0,
+      scanned: 0,
+      paths: [],
+      unterminatedInProcess: { count: 0, paths: [] }
+    });
     expect(readRecord(path).status).toBe('queued');
   });
 

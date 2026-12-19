@@ -34,11 +34,14 @@ import {
   ResourceBudgetGuard,
   RUNTIME_NPM_VERSION,
   RUNTIME_VERSION,
+  SpawnErrorRecordUnwrittenError,
   StatusProtocol,
   VendorAdapterRegistry,
   defaultRegistry,
-  dispatchDetached
+  dispatchDetached,
+  writeDispatchRecord
 } from '../src/index.js';
+import type { WriteDispatchRecordOptions } from '../src/index.js';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
@@ -66,6 +69,22 @@ describe('Scenario: the package publishes its version contract', () => {
     // when:  they are compared
     // then:  a root bump must not silently collapse them into one number
     expect(RUNTIME_NPM_VERSION).not.toBe(RUNTIME_VERSION);
+  });
+
+  it('when the writer surface is consumed, should export the writer, its options type and its error', () => {
+    // given: the barrel's writer exports
+    // when:  the options type is used and the error class is constructed
+    // then:  the named options type and typed error are part of the public surface
+    const options: WriteDispatchRecordOptions = { lockMaxWaitMs: 10 };
+    const error = new SpawnErrorRecordUnwrittenError(
+      'C:\\tmp\\dispatch.json',
+      Object.assign(new Error('missing'), { code: 'ENOENT' }) as NodeJS.ErrnoException
+    );
+    expect(options.lockMaxWaitMs).toBe(10);
+    expect(typeof writeDispatchRecord).toBe('function');
+    expect(error.code).toBe('SPAWN_ERROR_RECORD_UNWRITTEN');
+    expect(error.recordPath).toBe('C:\\tmp\\dispatch.json');
+    expect(error.spawnErrorCode).toBe('ENOENT');
   });
 });
 

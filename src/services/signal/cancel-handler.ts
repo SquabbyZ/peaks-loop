@@ -13,21 +13,25 @@
  * sum of per-record waits never exceeds CANCEL_TIME_BUDGET_MS (each record takes
  * at most CANCEL_TERMINATE_WAIT_MS, and an earlier wait reduces the remainder).
  */
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { withFileLockSync } from 'peaks-loop-shared-channel';
 
-import { unregisterActiveDispatch } from '../dispatch/active-dispatch-index.js';
-import { bestEffort, terminateDetachedChild } from '../dispatch/borders-stop-side-effects.js';
 import { writeAtomic } from '../dispatch/dispatch-record-atomic-write.js';
-import { tryAutoReleaseLease } from '../dispatch/dispatch-record-lease.js';
 import type { DispatchRecord } from '../dispatch/dispatch-record-writer.js';
 import { writeLogEntry } from '../log/logger.js';
-import { assertSafeDispatchRecordPath } from '../security/safe-settings-path.js';
-import { isSinglePathSegment, tryGetSessionDir } from '../session/getSessionDir.js';
-import { CANCEL_TERMINATE_WAIT_MS, createCancelKill } from './cancel-kill.js';
+import { isSinglePathSegment } from '../session/getSessionDir.js';
+import {
+  EMPTY_UNTERMINATED_IN_PROCESS,
+  logUnterminatedInProcess,
+  type UnterminatedInProcess
+} from './cancel-boundary.js';
+import { CANCEL_TERMINATE_WAIT_MS } from './cancel-kill.js';
+import { canonicalRecordPath, validateRecordPath } from './cancel-record-path.js';
+import { applyCancelSideEffects } from './cancel-side-effects.js';
 
 export { CANCEL_TERMINATE_WAIT_MS };
+export { isPathInsideDirectory } from './cancel-record-path.js';
 
 export const CANCEL_TIME_BUDGET_MS = 2_000;
 
@@ -49,12 +53,20 @@ export interface CancelInFlightOptions {
     readonly sessionId: string;
     readonly leaseId: string;
   }) => void;
+  /** Test seam: override the boundary log directory. */
+  readonly logDir?: string;
 }
 
 export interface CancelResult {
   readonly cancelled: number;
   readonly scanned: number;
   readonly paths: readonly string[];
+  /**
+   * Additive honest boundary: newly cancelled records whose effective mode is
+   * not `detached` are hosted in-process by the external IDE runtime and cannot
+   * be terminated by peaks-loop (record-layer cancel only).
+   */
+  readonly unterminatedInProcess: UnterminatedInProcess;
 }
 
 type TolerantRecord = Record<string, unknown> & {
@@ -62,9 +74,6 @@ type TolerantRecord = Record<string, unknown> & {
   completedAt: string | null;
   role: string;
 };
-
-type PathCheck =
-  { readonly ok: true; readonly path: string } | { readonly ok: false; readonly reason: string };
 
 const SKIP_STATUSES: ReadonlySet<string> = new Set([
   'done',
@@ -77,38 +86,6 @@ const SKIP_STATUSES: ReadonlySet<string> = new Set([
 
 function isDispatchFile(name: string): boolean {
   return name.startsWith('dispatch-') && name.endsWith('.json');
-}
-
-function canonicalRecordPath(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return resolve(path);
-  }
-}
-
-/** True when `candidate` resolves strictly inside `directory`. */
-export function isPathInsideDirectory(directory: string, candidate: string): boolean {
-  const rel = relative(resolve(directory), resolve(candidate));
-  if (rel.length === 0 || isAbsolute(rel)) return false;
-  return rel !== '..' && !rel.startsWith(`..${sep}`) && !rel.startsWith('../');
-}
-
-function validateRecordPath(
-  fullPath: string,
-  projectRoot: string,
-  canonicalSessionDir: string
-): PathCheck {
-  try {
-    const safePath = assertSafeDispatchRecordPath(fullPath, projectRoot);
-    const canonical = canonicalRecordPath(safePath);
-    if (!isPathInsideDirectory(canonicalSessionDir, canonical)) {
-      return { ok: false, reason: 'record resolves outside the session directory' };
-    }
-    return { ok: true, path: canonical };
-  } catch (error: unknown) {
-    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
-  }
 }
 
 function traceSkippedRecord(
@@ -176,72 +153,46 @@ function cancelOneLocked(
   });
 }
 
-function nextDetachWaitMs(remainingMs: number): number {
-  return Math.max(0, Math.min(CANCEL_TERMINATE_WAIT_MS, remainingMs));
-}
-
-function resolveDetachedKill(
-  options: CancelInFlightOptions,
-  budget: { remaining: number }
-): (pid: number) => void {
-  if (options.kill !== undefined) return options.kill;
-  const waitMs = nextDetachWaitMs(budget.remaining);
-  budget.remaining -= waitMs;
-  const factory = options.killFactory ?? ((ms: number) => createCancelKill({ waitMs: ms }));
-  return factory(waitMs);
-}
-
-function resolveSideEffectSession(
-  projectRoot: string,
-  recordSession: unknown,
-  fallback: string
-): string {
-  const candidate =
-    typeof recordSession === 'string' && recordSession.length > 0 ? recordSession : fallback;
-  return tryGetSessionDir(projectRoot, candidate).ok ? candidate : fallback;
-}
-
-function applyCancelSideEffects(input: {
-  readonly projectRoot: string;
+interface CancelRunContext {
+  readonly root: string;
   readonly sessionId: string;
-  readonly recordPath: string;
-  readonly record: TolerantRecord;
+  readonly canonicalSessionDir: string;
+  readonly now: () => Date;
   readonly options: CancelInFlightOptions;
   readonly killBudget: { remaining: number };
-}): void {
-  const sessionId = resolveSideEffectSession(
-    input.projectRoot,
-    input.record.sessionId,
-    input.sessionId
-  );
-  bestEffort(() =>
-    unregisterActiveDispatch({
-      projectRoot: input.projectRoot,
-      sessionId,
-      recordPath: input.recordPath,
-      status: 'cancelled'
-    })
-  );
-  const leaseId = input.record.leaseId;
-  if (typeof leaseId === 'string' && leaseId.length > 0) {
-    const release = input.options.releaseLease ?? tryAutoReleaseLease;
-    bestEffort(() => release({ projectRoot: input.projectRoot, sessionId, leaseId }));
+}
+
+function emptyCancelResult(): CancelResult {
+  return {
+    cancelled: 0,
+    scanned: 0,
+    paths: [],
+    unterminatedInProcess: EMPTY_UNTERMINATED_IN_PROCESS
+  };
+}
+
+function cancelCandidate(input: {
+  readonly dir: string;
+  readonly entry: string;
+  readonly context: CancelRunContext;
+}): { readonly path: string; readonly unterminated: boolean } | null {
+  const { dir, entry, context } = input;
+  const checked = validateRecordPath(join(dir, entry), context.root, context.canonicalSessionDir);
+  if (!checked.ok) {
+    traceSkippedRecord(context.root, context.sessionId, entry, checked.reason);
+    return null;
   }
-  if (input.record.mode === 'detached') {
-    const requestId = typeof input.record.requestId === 'string' ? input.record.requestId : '';
-    const vendor = typeof input.record.vendor === 'string' ? input.record.vendor : undefined;
-    const kill = resolveDetachedKill(input.options, input.killBudget);
-    bestEffort(() =>
-      terminateDetachedChild({
-        projectRoot: input.projectRoot,
-        sessionId,
-        requestId,
-        ...(vendor !== undefined ? { vendor } : {}),
-        kill,
-        ...(input.options.verifyPid !== undefined ? { verifyPid: input.options.verifyPid } : {})
-      })
-    );
-  }
+  const record = cancelOneLocked(checked.path, context.options, context.now);
+  if (record === null) return null;
+  applyCancelSideEffects({
+    projectRoot: context.root,
+    sessionId: context.sessionId,
+    recordPath: checked.path,
+    record,
+    options: context.options,
+    killBudget: context.killBudget
+  });
+  return { path: checked.path, unterminated: record.mode !== 'detached' };
 }
 
 /**
@@ -253,38 +204,37 @@ export function cancelInFlightDispatches(
   sessionId: string,
   options: CancelInFlightOptions = {}
 ): CancelResult {
-  if (!isSinglePathSegment(sessionId)) {
-    return { cancelled: 0, scanned: 0, paths: [] };
-  }
+  if (!isSinglePathSegment(sessionId)) return emptyCancelResult();
   const root = resolve(projectRoot);
-  const now = options.now ?? (() => new Date());
   const dir = join(root, '.peaks', '_sub_agents', sessionId);
-  if (!existsSync(dir)) {
-    return { cancelled: 0, scanned: 0, paths: [] };
-  }
-  const canonicalSessionDir = canonicalRecordPath(dir);
-  const killBudget = { remaining: CANCEL_TIME_BUDGET_MS };
+  if (!existsSync(dir)) return emptyCancelResult();
+  const context: CancelRunContext = {
+    root,
+    sessionId,
+    canonicalSessionDir: canonicalRecordPath(dir),
+    now: options.now ?? (() => new Date()),
+    options,
+    killBudget: { remaining: CANCEL_TIME_BUDGET_MS }
+  };
   let scanned = 0;
   const cancelledPaths: string[] = [];
-  const entries = readdirSync(dir).filter(isDispatchFile).sort();
-  for (const entry of entries) {
+  const unterminatedPaths: string[] = [];
+  for (const entry of readdirSync(dir).filter(isDispatchFile).sort()) {
     scanned += 1;
-    const checked = validateRecordPath(join(dir, entry), root, canonicalSessionDir);
-    if (!checked.ok) {
-      traceSkippedRecord(root, sessionId, entry, checked.reason);
-      continue;
-    }
-    const record = cancelOneLocked(checked.path, options, now);
-    if (record === null) continue;
-    applyCancelSideEffects({
-      projectRoot: root,
-      sessionId,
-      recordPath: checked.path,
-      record,
-      options,
-      killBudget
-    });
-    cancelledPaths.push(checked.path);
+    const outcome = cancelCandidate({ dir, entry, context });
+    if (outcome === null) continue;
+    cancelledPaths.push(outcome.path);
+    if (outcome.unterminated) unterminatedPaths.push(outcome.path);
   }
-  return { cancelled: cancelledPaths.length, scanned, paths: cancelledPaths };
+  logUnterminatedInProcess({
+    sessionId,
+    paths: unterminatedPaths,
+    ...(options.logDir !== undefined ? { logDir: options.logDir } : {})
+  });
+  return {
+    cancelled: cancelledPaths.length,
+    scanned,
+    paths: cancelledPaths,
+    unterminatedInProcess: { count: unterminatedPaths.length, paths: unterminatedPaths }
+  };
 }

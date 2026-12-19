@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
+import { isLockTimeoutError, withFileLockSync } from './file-lock.js';
 import { ProcessSupervisor } from './process-supervisor.js';
 import { LifecycleOwner } from './lifecycle.js';
 import { VendorAdapterRegistry } from './vendor/registry.js';
@@ -184,7 +185,9 @@ const TERMINAL_RECORD_STATUSES: ReadonlySet<unknown> = new Set([
   'cancelled',
   'done',
   'failed',
-  'no-execution'
+  'no-execution',
+  'never-started',
+  'unreadable'
 ]);
 
 /** An existing record that is terminal (or unreadable) must not be overwritten. */
@@ -200,14 +203,66 @@ function hasTerminalExistingRecord(recPath: string): boolean {
   }
 }
 
+export interface WriteDispatchRecordOptions {
+  /** Upper bound on the shared record-lock retry wait (defaults to 30s). */
+  readonly lockMaxWaitMs?: number;
+}
+
+/**
+ * The launch failed (`spawnError` non-null) but the record lock stayed held
+ * past the wait bound, so the failure could not be written over the existing
+ * record. Thrown instead of silently returning the untouched path.
+ */
+export class SpawnErrorRecordUnwrittenError extends Error {
+  readonly code = 'SPAWN_ERROR_RECORD_UNWRITTEN';
+  readonly recordPath: string;
+  readonly spawnErrorCode: string | undefined;
+
+  constructor(recordPath: string, spawnError: NodeJS.ErrnoException) {
+    super(
+      `SPAWN_ERROR_RECORD_UNWRITTEN: spawnError (${spawnError.code ?? 'unknown'}) ` +
+        `could not be written to ${recordPath}; the existing record was left untouched`
+    );
+    this.name = 'SpawnErrorRecordUnwrittenError';
+    this.recordPath = recordPath;
+    this.spawnErrorCode = spawnError.code;
+  }
+}
+
+function writeLockedRecord(
+  recPath: string,
+  i: DispatchInput,
+  spawnError: NodeJS.ErrnoException | null
+): void {
+  mkdirSync(dirname(recPath), { recursive: true });
+  writeFileSync(recPath, JSON.stringify(buildDetachedRecordPayload(i, spawnError), null, 2));
+}
+
 export function writeDispatchRecord(
   i: DispatchInput,
   spawnError: NodeJS.ErrnoException | null,
-  recordPath?: string
+  recordPath?: string,
+  options: WriteDispatchRecordOptions = {}
 ): string {
   const recPath = recordPath ?? detachedRecordPath(i);
-  if (hasTerminalExistingRecord(recPath)) return recPath;
-  mkdirSync(dirname(recPath), { recursive: true });
-  writeFileSync(recPath, JSON.stringify(buildDetachedRecordPayload(i, spawnError), null, 2));
+  const lockOptions =
+    options.lockMaxWaitMs !== undefined ? { maxWaitMs: options.lockMaxWaitMs } : {};
+  try {
+    withFileLockSync(
+      recPath,
+      () => {
+        if (hasTerminalExistingRecord(recPath)) return;
+        writeLockedRecord(recPath, i, spawnError);
+      },
+      lockOptions
+    );
+  } catch (error) {
+    if (!isLockTimeoutError(error)) throw error;
+    if (existsSync(recPath)) {
+      if (spawnError !== null) throw new SpawnErrorRecordUnwrittenError(recPath, spawnError);
+      return recPath;
+    }
+    throw error;
+  }
   return recPath;
 }

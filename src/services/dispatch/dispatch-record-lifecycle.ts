@@ -182,6 +182,7 @@ export function markDisposed(
   // Lock + re-read (see markCompleted).
   return withFileLockSync(recordPath, () => {
     const existing = readRecord(recordPath);
+    if (isCancelledRecord(existing)) return { record: existing };
     const next: DispatchRecord = {
       ...existing,
       disposed: true,
@@ -215,6 +216,7 @@ export function setStage(input: {
   }
   return withFileLockSync(input.recordPath, () => {
     const existing = readRecord(input.recordPath);
+    if (isCancelledRecord(existing)) return { record: existing };
     assertNotBorderStopped(existing, input.recordPath);
     const next: DispatchRecord = {
       ...existing,
