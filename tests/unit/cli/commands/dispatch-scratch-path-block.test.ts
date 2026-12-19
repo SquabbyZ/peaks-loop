@@ -31,7 +31,15 @@
 // budget (tests/unit/_setup/subprocess-timeouts.ts) instead of inheriting the
 // default.
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -91,6 +99,17 @@ afterEach(() => {
     // Windows open-handle race on the temp dir; it is reapable either way.
   }
 });
+
+/**
+ * The shell-spelled scratch path under the canonical project root: the
+ * dispatch pipeline canonicalizes `projectRoot` (`stablePath`), and on macOS
+ * `tmpdir()`'s `/var` is a symlink to `/private/var`.
+ */
+function expectedScratchPath(role: string): string {
+  return toShellPath(
+    join(realpathSync(project), '.peaks', '_runtime', SESSION_ID, role, 'scratch')
+  );
+}
 
 /**
  * Runs the real `peaks sub-agent dispatch` action in-process and returns the
@@ -266,9 +285,7 @@ describe('Scenario: integration — the composed dispatch prompt carries the blo
       const { prompt } = await runDispatch('rd');
       expect(prompt).toContain(SCRATCH_PATH_BLOCK_HEADING);
       const rendered = scratchPathFromBlock(prompt);
-      expect(rendered).toBe(
-        toShellPath(join(project, '.peaks', '_runtime', SESSION_ID, 'rd', 'scratch'))
-      );
+      expect(rendered).toBe(expectedScratchPath('rd'));
       expect(isAbsolute(rendered)).toBe(true);
     }
   );
@@ -283,9 +300,7 @@ describe('Scenario: integration — the composed dispatch prompt carries the blo
       for (const role of ROLES) {
         const { prompt } = await runDispatch(role);
         expect(prompt, `role ${role} must carry the block`).toContain(SCRATCH_PATH_BLOCK_HEADING);
-        expect(scratchPathFromBlock(prompt)).toBe(
-          toShellPath(join(project, '.peaks', '_runtime', SESSION_ID, role, 'scratch'))
-        );
+        expect(scratchPathFromBlock(prompt)).toBe(expectedScratchPath(role));
       }
     }
   );
