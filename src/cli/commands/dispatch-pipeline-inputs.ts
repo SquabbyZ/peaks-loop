@@ -16,6 +16,7 @@ import {
   type ProjectPreferences
 } from '../../services/preferences/preferences-types.js';
 import { dispatchRecordPath } from '../../services/security/safe-settings-path.js';
+import { stablePath } from '../../shared/path-utils.js';
 import { type DispatchOptions } from './sub-agent-shared.js';
 import type { DispatchContext } from './dispatch-envelope.js';
 import { reviewPlanForDispatch } from './dispatch-review-plan.js';
@@ -66,7 +67,11 @@ export function buildDispatchContext(
   role: string,
   asJson: boolean
 ): DispatchContext {
-  const projectRoot = options.project ?? process.cwd();
+  // Canonicalize once so the planned record path (carried in the prompt block
+  // and tool-call env) spells the root the same way `assertSafeDispatchRecordPath`
+  // returns it — on macOS `/var` resolves to `/private/var`, which otherwise
+  // makes the planned and written paths differ.
+  const projectRoot = stablePath(options.project ?? process.cwd());
   // passed, auto-resolve the active peaks session id from
   // `.peaks/_runtime/session.json` (or PEAKS_SESSION_ID env var) so
   // dispatch records land in `.peaks/_sub_agents/<real-sid>/` instead

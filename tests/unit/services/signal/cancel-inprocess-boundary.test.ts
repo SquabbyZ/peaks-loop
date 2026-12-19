@@ -11,7 +11,7 @@
 //
 // Observation budget: CANCEL_TIME_BUDGET_MS = 2_000ms.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -111,9 +111,9 @@ describe('Scenario: behavior — in-process boundary accounting', () => {
     expect(result.cancelled).toBe(3);
     expect(result.unterminatedInProcess.count).toBe(2);
     expect(result.unterminatedInProcess.paths).toHaveLength(2);
-    expect(result.unterminatedInProcess.paths).toContain(inProcess);
-    expect(result.unterminatedInProcess.paths).toContain(legacy);
-    expect(result.unterminatedInProcess.paths).not.toContain(detached);
+    expect(result.unterminatedInProcess.paths).toContain(realpathSync(inProcess));
+    expect(result.unterminatedInProcess.paths).toContain(realpathSync(legacy));
+    expect(result.unterminatedInProcess.paths).not.toContain(realpathSync(detached));
     expect(killed).toEqual([]);
     expect(readRecord(inProcess).status).toBe('cancelled');
     expect(readRecord(detached).status).toBe('cancelled');
