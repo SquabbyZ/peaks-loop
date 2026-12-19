@@ -186,11 +186,34 @@ The source images have label errors: the Viola card's printed hex row repeats Lu
 codes, and Cove's last label disagrees with its cream swatch. The values above were sampled
 from the swatches; when text and colour disagree, trust the swatch and re-check contrast.
 
+## Evil Buttons
+
+- Reference: `https://evilbuttons.com` · repository:
+  `https://github.com/radiumcoders/evil-buttons` (Radium Coders' open-source shadcn/ui
+  registry); checked 2026-12-19 from the article 高审美的动态 Buttons 组件库推荐
+  (`https://mp.weixin.qq.com/s/3cqUqXZ8ib8emGDVK1O5GQ`).
+- Scope: 29 motion-led button components in five groups — Mischief (恶作剧), Interactive
+  (交互确认), Effects (视觉特效), Styles (风格) and Utility (实用). React + TypeScript +
+  Tailwind CSS, Motion for most animation and Matter.js / WebGL for a few pieces.
+- Distribution: one component at a time through the shadcn registry,
+  `npx shadcn@latest add @evilbuttons/<name>`. Every component doc page carries a live
+  demo, so try the demo before deciding. Never run the installer automatically (rule 5
+  above); read the public source and adapt it to the project's tokens.
+- Selection rules: one heavy motion effect per page is usually enough. Visually heavy
+  Mischief and Effects pieces suit marketing pages or easter-egg spots, not product
+  chrome. For Interactive and Utility buttons check that the action is understandable at
+  a glance, the keyboard can complete it and motion does not hide the feedback; every
+  heavy motion needs `fallback` and `reducedMotion` in `design/motion.json` (the motion
+  catalog rule).
+- License: check the notice in the repository before copying (MIT-style); keep the license
+  notice when code is quoted or redistributed.
+
 ## Sources and freshness
 
 Catalog facts were checked on 2026-12-15 from the public sites and repositories; UI Layouts
 and the CMF palette cards were checked on 2026-12-16; Bklit UI was checked on 2026-12-17 from
 the linked WeChat article and repository; ObsidianUI, forever components and the ASCII
-repositories were checked on 2026-12-18 from their linked articles. Counts and component names
+repositories were checked on 2026-12-18 from their linked articles; Evil Buttons was checked
+on 2026-12-19 from the linked WeChat article, site and repository. Counts and component names
 may change; re-check the source before citing a specific entry. These are reference links only:
 no catalog dependency, MCP server or installer is bundled with peaks-loop.

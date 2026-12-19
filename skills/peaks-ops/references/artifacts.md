@@ -32,6 +32,9 @@ All under `.peaks/_runtime/<sessionId>/ops/` (runtime, gitignored). Every file c
 
 ## ops/deploy-<rid>.md
 
+The post-release ("shift right") checklist lives in this file (or in a sibling
+`ops/post-release-<rid>.md`); every row still carries its own `- evidence:` line.
+
 ```markdown
 # Deploy and rollback — <service>
 
@@ -42,10 +45,42 @@ All under `.peaks/_runtime/<sessionId>/ops/` (runtime, gitignored). Every file c
 - freeze window: <when>
 - user gate: <the person's verbatim choice>
 
+## Rollout stages (shift right)
+| Stage | Traffic | Observation metrics | Exit condition (else roll back) | evidence |
+|---|---|---|---|---|
+| canary | 5% | error rate < 0.1%, core success rate not dropping, p95 latency within target | 1h window meets every threshold -> allow 25% | - evidence: <dashboard link or run id> |
+| canary | 25% | same metrics | 2h window meets threshold -> allow 100% | - evidence: <dashboard link or run id> |
+
+## Alert thresholds and notify owner
+| Metric | Threshold | Window | Notifies | evidence |
+|---|---|---|---|---|
+| error rate | > <number> | <window> | <person or pager> | - evidence: <alert rule path> |
+| p95 latency | > <number> | <window> | <person or pager> | - evidence: <alert rule path> |
+| core success rate / callback success | drop > <number> | <window> | <person or pager> | - evidence: <alert rule path> |
+
+## Post-release inspection (first 30 minutes)
+- [ ] core main flow works end to end — evidence: <run id or log>
+- [ ] key API response time is normal — evidence: <dashboard snapshot>
+- [ ] data stored correctly, no loss — evidence: <query or check output>
+- [ ] scheduled jobs fired on time — evidence: <job run id>
+- [ ] a row with no run and no file is ERROR, never a pass
+
+## Incident response
+- first responder / stop the bleeding: <name>
+- localization owner: <name>
+- postmortem owner: <name>; first stop the bleeding, then locate, then blameless review
+
+## Rollback / degrade / traffic-shift rehearsal
+- rollback rehearsed: <run id or file> — evidence: <log path>
+- degrade switch rehearsed: <flag name + run id> — evidence: <log path>
+- traffic-shift (canary cut-back) rehearsed: <run id or file> — evidence: <log path>
+
 ## Evidence checklist
 - [ ] SLO exists: ops/slo-<rid>.md
 - [ ] observability exists: ops/observability-<rid>.md
 - [ ] rollback rehearsed: <run id or file>
+- [ ] alert rules and notify owner recorded — evidence: <path>
+- [ ] post-release 30-minute inspection checklist pre-written — evidence: <path>
 ```
 
 ## ops/runbook-<rid>.md

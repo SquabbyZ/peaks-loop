@@ -71,3 +71,47 @@ peaks skill presence:clear --project <repo>                      # QA complete, 
 ```
 
 Verdict `pass` is blocked until every applicable validation gate has evidence in the artifact.
+
+## Deterministic report accounting
+
+After writing the test report, add a machine-readable accounting block to
+`.peaks/_runtime/<sessionId>/qa/test-reports/<rid>.md`:
+
+```markdown
+## QA accounting
+- total: 12
+- pass: 10
+- fail: 0
+- blocked: 0
+- skipped: 2
+- pending: 0
+```
+
+The block declares what the report claims. The script re-reads every
+`## Test Case: TC-xx` block in `.peaks/_runtime/<sessionId>/qa/test-cases/<rid>.md`
+(`- **Status:** pass|fail|blocked|skipped|pending` and `- **Evidence:** ...`),
+recomputes the counts, compares them item by item, and writes the audit JSON:
+
+```bash
+peaks qa report-audit --project . --session-id <sessionId> --rid <rid> --write --json
+```
+
+- Output JSON: `{rid, conclusion, recomputed, declared, mismatches, gateFailures, evidence}`;
+  `--write` also saves `.peaks/_runtime/<sessionId>/qa/report-audit-<rid>.json`.
+- Exit code: `go` / `go-with-risk` exit 0; `no-go` / `pending` exit 1.
+- Conclusions (deterministic, first matching rule wins):
+  - `no-go`: any `fail` or `blocked` case, or a declared count differs from the
+    recomputed count (mismatch).
+  - `pending`: unreadable/missing file, missing `## QA accounting` block or line,
+    duplicate line, duplicate `## QA accounting` heading or non-numeric value,
+    a case with missing, invalid or duplicate Status, `pending > 0`, or a `pass`
+    case with empty Evidence.
+  - `go-with-risk`: counts match and `fail = blocked = pending = 0`, but
+    `skipped > 0` (skipped cases are not counted as pass) or the report contains a
+    `## Residual risks` section with non-empty content.
+  - `go`: every case is `pass`, counts match, and every `pass` case has Evidence.
+- Missing evidence or an error never becomes `go`. The check is additive: it never
+  calls an LLM, touches the network or runs tests, and does not retroactively
+  block older reports that have no accounting block (they read as `pending`).
+- Markdown fenced code blocks (```` ``` ```` or `~~~`) are skipped when scanning
+  headings, Status lines and accounting lines.

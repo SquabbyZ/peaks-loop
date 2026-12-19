@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-19T11:40:26.019Z",
+  "updatedAt": "2026-12-19T13:21:11.343Z",
   "hot": {
     "rule": [
       {
@@ -1096,6 +1096,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\an-ignored-message-is-a-skip-not-a-finding.md",
         "sourceArtifact": ".peaks/_runtime/2026-10-18-session-dedff6/txt/handoff-lintpop.md",
         "updatedAt": "2026-10-19"
+      },
+      {
+        "name": "article-fusion-round-2-convention-goldfish-fresh-session-design-review-evil-buttons-catalog-rules-shift-right-checklist-four-evolution-case-sources-qa-report-audit-accounting",
+        "kind": "convention",
+        "description": "Article-fusion round 2 (2026-12-19) conventions in peaks-loop.",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\article-fusion-round-2-convention-goldfish-fresh-session-design-review-evil-buttons-catalog-rules-shift-right-checklist-four-evolution-case-sources-qa-report-audit-accounting.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
       },
       {
         "name": "audit-artifact-convention",
@@ -5064,6 +5072,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-08-07-complexity-A-and-followups.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "f-article-fusion-round-2-slice-2026-12-19-four-fusion-points-landed-qa-49-49-security-pass-release-5-1-25",
+        "kind": "slice-closure",
+        "description": "Slice  (job theory-grounded-improvements 6/6, full-auto) fused five new WeChat articles (art6–art10; art5 design patt...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\f-article-fusion-round-2-slice-2026-12-19-four-fusion-points-landed-qa-49-49-security-pass-release-5-1-25.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
       },
       {
         "name": "prd002b-option1-ship-closure-2026-08-07",

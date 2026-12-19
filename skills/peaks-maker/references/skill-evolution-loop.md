@@ -56,10 +56,40 @@ it survives sessions and is never shipped inside a skill bundle.
 }
 ```
 
-- `source` is `real-failure` (observed in use) or `eval-failure` (a score or
-  check failed).
+- `source` is one of four values: `golden` (a good-case example from a
+  developer, product manager or user), `user` (a case drawn from live traffic
+  or user feedback), `real-failure` (observed in use) or `eval-failure` (a
+  score or check failed).
 - `trigger`, `regression` and `evidence` must describe a case that can be
   replayed; evidence paths are project-relative and must exist.
+
+## Case pools, two loops and the red-line veto
+
+Three case pools feed the evaluation set (each case records one `source`):
+
+- **Golden set (`golden`)**: good cases collected from developers, product
+  managers and users — what the skill can do and how well.
+- **Bad set (`real-failure` or `eval-failure`)**: failed runs from batches, or
+  low-scoring cases flagged by a person — what went wrong last time.
+- **User set (`user`)**: cases sampled from live traffic or user feedback to
+  cover real-world long-tail gaps.
+
+Two loops keep the evaluation system and the skill growing together:
+
+1. **Evaluation-system loop** — live signals and failed samples are mined into
+   the case pool and attributed: if the evaluation set does not cover the
+   problem, add the sample to the set; if the rubric judged it wrongly, change
+   the metric or rubric.
+2. **Agent / skill loop** — attribute the same real sample to the skill
+   (unclear prompt, misleading skill description, missing context, or a skill
+   limit); make the change, then run the evaluation set as a regression check
+   before shipping.
+
+**Red-line veto is separate from the weighted score.** A hard finding vetoes
+the candidate on its own and is never averaged into the weighted score — a high
+average cannot hide a red-line failure. `outcome: "kept"` still requires an
+empty `hardFindings` list **and** a score strictly greater than 92; this loop
+does not change the scoring weights or the threshold.
 
 ## Decision record
 

@@ -87,7 +87,9 @@ function checkCaseBasics(
   errors: string[]
 ): void {
   if (!isValidSource(record.source)) {
-    errors.push(`${fileLabel}: source must be "real-failure" or "eval-failure"`);
+    errors.push(
+      `${fileLabel}: source must be one of ${SKILL_EVOLUTION_CASE_SOURCES.map((s) => `"${s}"`).join(', ')}`
+    );
   }
   if (!isValidDate(record.createdAt)) {
     errors.push(`${fileLabel}: createdAt must be a valid ISO date or date-time`);

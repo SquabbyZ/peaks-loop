@@ -8,7 +8,12 @@
 
 export const SKILL_EVOLUTION_SCHEMA_VERSION = 1;
 
-export const SKILL_EVOLUTION_CASE_SOURCES = ['real-failure', 'eval-failure'] as const;
+export const SKILL_EVOLUTION_CASE_SOURCES = [
+  'real-failure',
+  'eval-failure',
+  'golden',
+  'user'
+] as const;
 export const SKILL_EVOLUTION_OUTCOMES = ['kept', 'reverted'] as const;
 export const SKILL_EVOLUTION_CANDIDATE_STATUSES = ['selected', 'rejected'] as const;
 

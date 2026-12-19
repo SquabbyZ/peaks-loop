@@ -179,6 +179,35 @@ Directions: fix hierarchy (conservative), Golden Signals + states (balanced), In
 Dashboard + drill-down (bold). Person picks B; next slice builds hierarchy, time context
 and states; re-score.
 
+## Fresh-context (goldfish) review / 金鱼评审
+
+Self-review in the same context has a blind spot: every assumption discussed in the
+conversation is treated as agreed. Split the roles — the main session (Elephant) writes
+the draft with full context; a reviewer in a **fresh independent sub-session** (Goldfish)
+receives only the draft's full text and the materials the draft cites (follow the
+draft's links automatically), never the conversation's assumptions, trade-offs or early
+decisions.
+
+Run five rounds, one question per round, each answer carried into the next:
+
+1. **Overall view** — what does the draft say the page is, and who is it for?
+2. **Paraphrase** — the reviewer restates the design in their own words; a wrong
+   restatement means the draft is unclear, not that the reviewer missed it.
+3. **Design critique** — assumptions, structure and boundaries: what is unstated,
+   contradictory or missing?
+4. **Look back** — after any additions, did the draft drift from its goal or contradict
+   its earlier sections?
+5. **Can we build from this?** — read the draft as the implementer: can work start as
+   written, and which concrete details are missing?
+
+- Write the reviewer's report to a file such as `design/goldfish-<rid>.md`, never dump it
+  into the conversation. Every comment must point back to the draft text or a cited
+  source.
+- Failure branch: if a fresh sub-session cannot be opened, **stop**. Never fake a goldfish
+  review from the same context.
+- Boundary: this is an advisory protocol. A goldfish review is not testing and never
+  replaces acceptance, automated checks or `peaks design check --gate`.
+
 ## Anti-patterns
 
 - A score without an observation, or a 5 because the page is "clean".

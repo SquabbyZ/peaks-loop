@@ -16,6 +16,7 @@ import type { Command } from 'commander';
 
 import type { ProgramIO } from '../cli-helpers.js';
 import { registerQaArchiveScreenshotsCommand } from './qa-archive-screenshots-command.js';
+import { registerQaReportAuditCommand } from './qa-report-audit-command.js';
 import { registerQaRunCommand } from './qa-run-command.js';
 
 export function registerQaCommands(program: Command, io: ProgramIO): void {
@@ -27,6 +28,7 @@ export function registerQaCommands(program: Command, io: ProgramIO): void {
 
   registerQaRunCommand(qa, io);
   registerQaArchiveScreenshotsCommand(qa, io);
+  registerQaReportAuditCommand(qa, io);
 }
 
 // Re-export for tests / external consumers; the implementations moved to the

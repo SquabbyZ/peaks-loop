@@ -247,6 +247,10 @@ describe('(render) the stage-B contract is shipped', () => {
     for (const marker of [
       'real-failure',
       'eval-failure',
+      'golden',
+      'user',
+      'Golden set',
+      'Red-line veto',
       '.peaks/skills/evolution/',
       'peaks evolution skill-hash',
       'peaks evolution skill-validate',
@@ -383,6 +387,36 @@ describe('(behavior) invalid records are refused with specific errors', () => {
     expect(result.code).toBe(1);
     expect(errors).toContain('must stay inside targetSkillDir');
     expect(errors).toContain('at least one selected candidate');
+  });
+
+  it('when a case source is golden or user, should accept both', async () => {
+    // given: two fixtures whose case source is golden and user
+    // when: peaks evolution skill-validate runs for each
+    // then: both exit zero with no source errors
+    for (const source of ['golden', 'user']) {
+      const fixture = makeProject((records) => {
+        records.caseRecord.source = source;
+      });
+      const result = await invokeEvolution(['skill-validate', '--skill', SKILL], fixture.root);
+      const envelope = validationOf(result);
+      expect(result.code, `${source}: ${envelope.data.errors.join('; ')}`).toBe(0);
+      expect(envelope.data.errors).toEqual([]);
+    }
+  });
+
+  it('when a case source is unknown, should refuse it and name the allowed values', async () => {
+    // given: a fixture whose case source is not in the allowed set
+    // when: peaks evolution skill-validate runs
+    // then: it exits one and the error names the four allowed sources
+    const fixture = makeProject((records) => {
+      records.caseRecord.source = 'rumour';
+    });
+    const result = await invokeEvolution(['skill-validate', '--skill', SKILL], fixture.root);
+    const errors = validationOf(result).data.errors.join('\n');
+    expect(result.code).toBe(1);
+    expect(errors).toContain('source must be one of');
+    expect(errors).toContain('"golden"');
+    expect(errors).toContain('"user"');
   });
 
   it('when a case has no decision, should report the missing decision record', async () => {

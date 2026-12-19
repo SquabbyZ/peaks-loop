@@ -156,13 +156,13 @@ describe('(integration) the shipped tree keeps its population', () => {
   it('when the scan-coverage declaration is read, should name the two new modules', async () => {
     // given: the declared scan-coverage population for skills/
     // when: the skills row is read
-    // then: it ratchets 22 files and its reason names the routing pair
+    // then: it ratchets 23 files and its reason names the routing pair
     type Entry = { at: string; files?: number; uncovered?: string };
     const module = (await import(pathToFileURL(SCAN_COVERAGE).href)) as {
       SCAN_COVERAGE: Entry[];
     };
     const row = module.SCAN_COVERAGE.find((entry) => entry.at === 'skills');
-    expect(row?.files).toBe(22);
+    expect(row?.files).toBe(23);
     expect(row?.uncovered).toContain('routing');
     expect(row?.uncovered).toContain('usage');
   });
