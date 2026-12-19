@@ -38,7 +38,7 @@ const FINDING: IssueFinding = {
   message: 'hardcoded #fff in the border'
 };
 const BOARD = 'bascn-test-board';
-const FUTURE = '2026-12-19T00:00:00.000Z';
+const FUTURE = '2099-12-31T00:00:00.000Z';
 
 async function runJson(
   root: string,
