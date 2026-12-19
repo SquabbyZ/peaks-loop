@@ -12,6 +12,8 @@ import { unregisterActiveDispatch } from './active-dispatch-index.js';
 import { writeAtomic } from './dispatch-record-atomic-write.js';
 import { tryAutoReleaseLease } from './dispatch-record-lease.js';
 import { readRecord } from './dispatch-record-read.js';
+import { applyCompletionBorderGuard, assertNotBorderStopped } from './borders-enforcement.js';
+import { isCancelledRecord } from './cancel-guard.js';
 import { isStageLabel, type StageLabel } from './stage-enum.js';
 import type { DispatchRecord, LifecycleInput } from './dispatch-record-types.js';
 
@@ -21,17 +23,25 @@ export function markCompleted(input: LifecycleInput): { record: DispatchRecord }
   // final record.
   const result = withFileLockSync(input.recordPath, () => {
     const existing = readRecord(input.recordPath);
-    const next: DispatchRecord = {
-      ...existing,
-      completedAt: (input.now ?? (() => new Date()))().toISOString(),
-      outcome: input.outcome,
-      status: input.status,
-      artifactPaths: input.artifactPaths ?? existing.artifactPaths
-    };
+    if (isCancelledRecord(existing)) {
+      return { record: existing, skipped: true };
+    }
+    const at = (input.now ?? (() => new Date()))().toISOString();
+    const next = applyCompletionBorderGuard(
+      existing,
+      {
+        status: input.status,
+        outcome: input.outcome,
+        ...(input.artifactPaths !== undefined ? { artifactPaths: input.artifactPaths } : {})
+      },
+      at,
+      input.recordPath
+    );
     writeAtomic(input.recordPath, next);
-    return { record: next };
+    return { record: next, skipped: false };
   });
   const record = result.record;
+  if (result.skipped) return { record };
   // Slice 4.0.8 RD §4 D4c: after validating the artifact/envelope
   // association with `dispatchRef`, automatically transition the
   // bound graph node to `envelope-received` with
@@ -80,7 +90,7 @@ function unregisterRecordFromIndex(input: LifecycleInput, record: DispatchRecord
       projectRoot: input.projectRoot as string,
       sessionId: record.sessionId,
       recordPath: input.recordPath,
-      status: input.status
+      status: record.status
     });
   } catch {
     // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
@@ -205,6 +215,7 @@ export function setStage(input: {
   }
   return withFileLockSync(input.recordPath, () => {
     const existing = readRecord(input.recordPath);
+    assertNotBorderStopped(existing, input.recordPath);
     const next: DispatchRecord = {
       ...existing,
       stage: input.stage

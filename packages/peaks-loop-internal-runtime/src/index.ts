@@ -21,4 +21,4 @@ export type { HeartbeatEntry, AutoCompactEvent } from './status-protocol.js';
 export { AutoCompactAdapter } from './auto-compact-adapter.js';
 export { ResourceBudgetGuard } from './guards/resource-budget.js';
 export { dispatchDetached, writeDispatchRecord } from './dispatch.js';
-export type { DispatchInput, DispatchResult } from './dispatch.js';
+export type { DispatchBordersPayload, DispatchInput, DispatchResult } from './dispatch.js';

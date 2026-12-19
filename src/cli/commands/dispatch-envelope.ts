@@ -10,6 +10,7 @@ import { buildContextImpact, type ArtifactMeta } from '../../services/context/ar
 import type { ContextGuardDecision } from '../../services/context/context-guard.js';
 import type { getAdapter } from '../../services/ide/ide-registry.js';
 import type { SubAgentToolCall } from '../../services/dispatch/sub-agent-dispatcher.js';
+import type { DispatchBorders } from '../../services/dispatch/borders-types.js';
 import type { ReviewPlan } from '../../services/rd/reviewer-dispatch-policy.js';
 import type { AuditPlan } from '../../services/rd/stack-dimensions.js';
 import { writeLogEntry } from '../../services/log/logger.js';
@@ -34,6 +35,7 @@ export interface DispatchEnvelopeInput {
   effectivePrompt: string;
   toolCall: SubAgentToolCall;
   dispatchRecordPath: string;
+  borders: DispatchBorders;
   counter: DispatchRecordWrite['counter'];
   decision: ContextGuardDecision;
   artifactMeta: ArtifactMeta | null;
@@ -84,7 +86,7 @@ function buildDispatchEnvelopeData(
   return {
     // an envelopeVersion marker so consumers can detect contract
     // changes (the previous #4 dropped `data.prompt` silently).
-    envelopeVersion: '2.3.0',
+    envelopeVersion: '2.4.0',
     role: ctx.role,
     ide: input.adapter.subAgentDispatcher.label,
     // Prompts can carry user content (sometimes test credentials /
@@ -99,6 +101,7 @@ function buildDispatchEnvelopeData(
     promptSize: input.effectivePrompt.length,
     toolCall: input.toolCall,
     dispatchRecordPath: input.dispatchRecordPath,
+    borders: input.borders,
     batchId: ctx.batchId,
     dispatchedInBatch: input.counter.count,
     forcedAt: input.decision.forcedAt,

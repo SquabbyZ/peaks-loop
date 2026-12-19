@@ -26,6 +26,7 @@ import {
   type FinalizeAccumulator
 } from './finalize-accumulator.js';
 import { finalizeAllStale, finalizeByBatch, finalizeByRequestId } from './finalize-branches.js';
+import { finalizeBorderPrecheck } from './finalize-borders.js';
 import { runQuietSweep } from './finalize-quiet-runner.js';
 
 export async function runFinalize(options: FinalizeOptions, io: ProgramIO): Promise<void> {
@@ -95,6 +96,40 @@ function targetProblem(options: FinalizeOptions, sessionId: string): TargetProbl
   };
 }
 
+function createFinalizeApply(
+  projectRoot: string,
+  acc: FinalizeAccumulator,
+  mapped: {
+    readonly status: 'done' | 'failed' | 'cancelled';
+    readonly outcome: 'success' | 'failed' | 'cancelled';
+  },
+  markCompleted: (input: {
+    recordPath: string;
+    now: () => Date;
+    status: 'done' | 'failed' | 'cancelled';
+    outcome: 'success' | 'failed' | 'cancelled';
+    projectRoot: string;
+  }) => unknown
+): (recordPath: string, rid: string) => Promise<void> {
+  return async (recordPath, rid) => {
+    if (mapped.outcome === 'success') {
+      const precheck = await finalizeBorderPrecheck({ recordPath, projectRoot });
+      if (precheck.blocked) {
+        acc.finalized.push({ recordPath, requestId: rid, status: 'failed' });
+        return;
+      }
+    }
+    markCompleted({
+      recordPath,
+      now: () => new Date(),
+      status: mapped.status,
+      outcome: mapped.outcome,
+      projectRoot
+    });
+    acc.finalized.push({ recordPath, requestId: rid, status: mapped.status });
+  };
+}
+
 async function runFinalizeSweep(input: {
   options: FinalizeOptions;
   io: ProgramIO;
@@ -113,19 +148,10 @@ async function runFinalizeSweep(input: {
   const acc = makeAccumulator();
   const readOne = (recordPath: string): DispatchRecord | null =>
     tryReadRecord(recordPath, readRecord, acc);
-  const apply = (recordPath: string, rid: string): void => {
-    markCompleted({
-      recordPath,
-      now: () => new Date(),
-      status: mapped.status,
-      outcome: mapped.outcome,
-      projectRoot
-    });
-    acc.finalized.push({ recordPath, requestId: rid, status: mapped.status });
-  };
+  const apply = createFinalizeApply(projectRoot, acc, mapped, markCompleted);
   let selection: FinalizeSelection | null = null;
   if (options.allStale) {
-    finalizeAllStale({ readActiveDispatchIndex, projectRoot, sessionId, apply, acc });
+    await finalizeAllStale({ readActiveDispatchIndex, projectRoot, sessionId, apply, acc });
   } else if (options.allQuiet) {
     await runQuietSweep({ options, projectRoot, sessionId, readOne, acc });
   } else if (options.requestId) {

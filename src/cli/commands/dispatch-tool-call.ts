@@ -30,6 +30,8 @@ export interface BuildDispatchToolCallInput {
   isolationMode: 'worktree' | 'container' | null;
   leaseId: string | null;
   asJson: boolean;
+  /** Planned dispatch record path, stamped into the tool-call env when present. */
+  dispatchRecordPath?: string;
 }
 
 interface IsolationStampInput {
@@ -122,6 +124,24 @@ function applyIsolationStamp(
   return toolCall;
 }
 
+// Carry the dispatch record path into the tool-call env so adapters that
+// surface `args.env` give the hook refusal point the record context. A direct
+// caller that supplies no record path keeps the exact legacy args shape.
+function applyRecordContextStamp(
+  toolCall: SubAgentToolCall,
+  dispatchRecordPath: string | undefined
+): SubAgentToolCall {
+  if (dispatchRecordPath === undefined) return toolCall;
+  const existingEnv = (toolCall.args['env'] as Record<string, string> | undefined) ?? {};
+  return {
+    ...toolCall,
+    args: {
+      ...toolCall.args,
+      env: { ...existingEnv, PEAKS_DISPATCH_RECORD: dispatchRecordPath }
+    }
+  };
+}
+
 // Slice C of v2.11.1 — observability hook #2/7. Fire-and-forget
 // per PRD Q4 (full-auto must never fail-loud). The
 // synchronous emit returns {written:false} on disk-full; we
@@ -196,6 +216,7 @@ export function buildDispatchToolCall(
       isolationMode,
       leaseId
     });
+    toolCall = applyRecordContextStamp(toolCall, input.dispatchRecordPath);
     emitDispatchObservability({ adapter, role, effectivePrompt, sid, rid, projectRoot });
   } catch (error: unknown) {
     if (error instanceof SubAgentNotSupportedError) {

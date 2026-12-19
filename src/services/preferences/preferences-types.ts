@@ -3,7 +3,18 @@
  * Per spec §8.4 — per-project state lives in `.peaks/preferences.json`,
  * NOT in `~/.peaks/config.json` (which is slim global).
  *
+ * Bounded-subtask border keys (additive optional keys, schema stays 2.0.0):
+ *   - `subtaskMaxSteps`   — positive integer, default 24.
+ *   - `subtaskMaxCostUsd` — finite number >= 0 (USD), default 5.
+ * Override with `peaks preferences set --key <key> --value <json>`. Invalid
+ * on-disk values fall back to the default with a warning; invalid writes are
+ * rejected with `PREFERENCES_VALUE_INVALID`.
  */
+
+import {
+  DEFAULT_SUBTASK_MAX_COST_USD,
+  DEFAULT_SUBTASK_MAX_STEPS
+} from '../dispatch/borders-types.js';
 
 export const PREFERENCES_SCHEMA_VERSION = '2.0.0';
 
@@ -53,6 +64,16 @@ export function isAutoCompactProfile(value: unknown): value is AutoCompactProfil
   return (
     typeof value === 'string' && (AUTO_COMPACT_PROFILE_VALUES as readonly string[]).includes(value)
   );
+}
+
+/** `subtaskMaxSteps` must be a positive integer; never zero, negative or non-finite. */
+export function isValidSubtaskMaxSteps(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+/** `subtaskMaxCostUsd` must be a finite USD amount >= 0. */
+export function isValidSubtaskMaxCostUsd(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 export interface ClassifyRuleOverrides {
@@ -136,6 +157,17 @@ export interface ProjectPreferences {
    * default profile rather than to a load error.
    */
   readonly autoCompactProfile?: AutoCompactProfilePreference;
+  /**
+   * Bounded-subtask step budget (positive integer, default 24). Optional and
+   * additive: an older preferences file without it keeps loading and resolves
+   * to the default rather than to an unbounded cap.
+   */
+  readonly subtaskMaxSteps?: number;
+  /**
+   * Bounded-subtask cost budget in USD (finite number >= 0, default 5).
+   * Optional and additive like `subtaskMaxSteps`.
+   */
+  readonly subtaskMaxCostUsd?: number;
   /** Loop Autonomous (L4 14.5) toggle. Default: false — never auto-enable. */
   readonly loopAutonomousEnabled: boolean;
   /**
@@ -215,6 +247,8 @@ export const DEFAULT_PREFERENCES: ProjectPreferences = {
     runtime_clean_grace_hours: 24
   },
   autoCompactProfile: 'standard',
+  subtaskMaxSteps: DEFAULT_SUBTASK_MAX_STEPS,
+  subtaskMaxCostUsd: DEFAULT_SUBTASK_MAX_COST_USD,
   swarmSpeculative: {
     enabled: true,
     maxConcurrent: 3,

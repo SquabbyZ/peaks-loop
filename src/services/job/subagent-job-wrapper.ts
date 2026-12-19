@@ -3,6 +3,7 @@ import { getErrorMessage } from 'peaks-loop-shared/result';
 import type { JobStateStore } from './job-state-store.js';
 import { readActiveDispatchIndex } from '../dispatch/active-dispatch-index.js';
 import { markCompleted } from '../dispatch/dispatch-record-writer.js';
+import { precheckStopAssertionForCompletion } from '../dispatch/stop-assertion.js';
 
 export interface WrapInput {
   jobId: string;
@@ -103,12 +104,12 @@ export interface CleanupResult {
  * cleans nothing and reports `cleaned: false`: "nothing to clean" must not
  * read as "cleaned it".
  */
-function cleanLedgerBatch(input: {
+async function cleanLedgerBatch(input: {
   projectRoot: string;
   sessionId: string;
   batchId: string;
   force: boolean;
-}): CleanupResult {
+}): Promise<CleanupResult> {
   const result: CleanupResult = { cleaned: false, cleanedRecords: [], skipped: [] };
   const rows = Object.values(readActiveDispatchIndex(input.projectRoot, input.sessionId));
   for (const entry of rows) {
@@ -121,6 +122,17 @@ function cleanLedgerBatch(input: {
       continue;
     }
     try {
+      const precheck = await precheckStopAssertionForCompletion({
+        recordPath: entry.recordPath,
+        projectRoot: input.projectRoot
+      });
+      if (precheck.blocked) {
+        result.skipped.push({
+          recordPath: entry.recordPath,
+          reason: `stop assertion blocked completion: ${precheck.reason}`
+        });
+        continue;
+      }
       markCompleted({
         recordPath: entry.recordPath,
         projectRoot: input.projectRoot,

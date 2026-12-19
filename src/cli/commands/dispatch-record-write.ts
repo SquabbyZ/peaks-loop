@@ -4,6 +4,8 @@ import { existsSync } from 'node:fs';
 import { getErrorMessage } from 'peaks-loop-shared/result';
 import { noteDispatched } from '../../services/dispatch/batch-counter.js';
 import { writeInitialDispatchRecord } from '../../services/dispatch/dispatch-record-writer.js';
+import { resolveBordersDeclaration } from '../../services/dispatch/borders-config.js';
+import type { DispatchBorders } from '../../services/dispatch/borders-types.js';
 import { provisionDispatchNode } from '../../services/workflow/provision-dispatch-node.js';
 import { buildArtifactMeta, type ArtifactMeta } from '../../services/context/artifact-meta.js';
 import { assertSafeArtifactPath } from 'peaks-loop-shared-channel';
@@ -29,12 +31,15 @@ export interface WriteDispatchRecordInput {
   warnings: string[];
   /** rd dispatch policy version metadata; omitted when no policy block rode the dispatch. */
   rdPolicy?: { readonly policyVersion: string; readonly blockHash: string } | null;
+  /** Planned record path from the pipeline; omitted for direct callers. */
+  recordPath?: string;
 }
 
 export interface DispatchRecordWrite {
   artifactMeta: ArtifactMeta | null;
   dispatchRecordPath: string;
   counter: ReturnType<typeof noteDispatched>;
+  borders: DispatchBorders;
 }
 
 // G7 — optional --write-artifact: build ArtifactMeta, attach to record.
@@ -115,6 +120,14 @@ export function writeDispatchRecord(input: WriteDispatchRecordInput): DispatchRe
 
   const graphBinding = resolveGraphBinding(options, projectRoot, sid, role);
 
+  const borderResolution = resolveBordersDeclaration({
+    projectRoot,
+    role,
+    requestId: rid,
+    sessionId: sid
+  });
+  warnings.push(...borderResolution.warnings);
+
   const { path: dispatchRecordPath } = writeInitialDispatchRecord({
     projectRoot,
     sessionId: sid,
@@ -138,6 +151,8 @@ export function writeDispatchRecord(input: WriteDispatchRecordInput): DispatchRe
     // metrics stream.
     isolationStartedAt: isolationMode !== null ? new Date().toISOString() : null,
     auditPlan: input.auditPlan,
+    borders: borderResolution.declaration,
+    ...(input.recordPath !== undefined ? { recordPath: input.recordPath } : {}),
     // Omitted on every non-rd dispatch, so the record keeps its legacy shape.
     ...(input.rdPolicy !== undefined ? { rdPolicy: input.rdPolicy } : {}),
     // Carry the applied criterion ids only when the caller supplied them, so a
@@ -149,5 +164,5 @@ export function writeDispatchRecord(input: WriteDispatchRecordInput): DispatchRe
     warnings.push(counter.warning.message);
   }
 
-  return { artifactMeta, dispatchRecordPath, counter };
+  return { artifactMeta, dispatchRecordPath, counter, borders: borderResolution.declaration };
 }

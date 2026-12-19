@@ -155,7 +155,14 @@ export function judgeDispatchLiveness(
   const beatAgo = beatAgoOf(lastBeat, nowMs);
 
   if (TERMINAL_STATUSES.has(record.status) || record.completedAt !== null) {
-    return verdict('terminal', ageMs, beatAgo, `record is terminal (${record.status})`);
+    const base = `record is terminal (${record.status})`;
+    const violation = record.borderViolations?.[0];
+    return verdict(
+      'terminal',
+      ageMs,
+      beatAgo,
+      violation !== undefined ? `${base}; border violation: ${violation.message}` : base
+    );
   }
   if (createdAtMs === null || lastBeat.unreadable) {
     return verdict('unknown', ageMs, null, 'freshness timestamp is unparseable');

@@ -10,8 +10,9 @@ import {
 import { buildCanonicalHook, formatDecisionResponse } from '../../services/ide/hook-protocol.js';
 import { getAdapter } from '../../services/ide/ide-registry.js';
 import { evaluateCodeBan } from '../../services/audit/enforcers/code-ban.js';
-import { isRootWrite } from '../../services/audit/enforcers/no-root-pollution.js';
 import { checkLoginGate } from '../../services/audit/enforcers/login-gate.js';
+import { handleToolFaceGate } from '../../services/hooks/tool-face-gate.js';
+import { checkRootPollution, isFileWriteTool } from '../../services/hooks/root-pollution-gate.js';
 import {
   hasLeaseForCaller,
   hasPeaksLeaseInSession,
@@ -137,12 +138,6 @@ function resolveHookFields(
   };
 }
 
-function isFileWriteTool(toolName: string): boolean {
-  return (
-    toolName === 'Write' || toolName === 'Edit' || toolName === 'MultiEdit' || toolName === 'Create'
-  );
-}
-
 async function handleHookPayload(io: ProgramIO, options: HookHandleOptions): Promise<void> {
   const parsed = parseHookStdin(await readStdin());
   const ide = detectIdeFromContext({
@@ -161,6 +156,14 @@ async function handleHookPayload(io: ProgramIO, options: HookHandleOptions): Pro
     rawIdeFormat: ide,
     rawPayload: parsed
   });
+
+  if (hook.toolName.length > 0) {
+    const face = handleToolFaceGate(projectRoot, hook.toolName, parsed, process.env);
+    if (face.handled) {
+      emitDeny(io, options, ide, hook.toolName, face.reason, 'tool-face');
+      return;
+    }
+  }
 
   // Dispatch by toolName. For slice #1+, we only handle Bash. Task tool sub-agent dispatch goes through `peaks sub-agent dispatch` (slice #009) and does not need a hook entry.
   // Other tools: allow (no-op; future events will be added here).
@@ -181,7 +184,11 @@ async function handleHookPayload(io: ProgramIO, options: HookHandleOptions): Pro
   // and most IDEs use the same shape). When the field is missing or the
   // path is not at depth 1, the enforcer allows (no-op).
   if (isFileWriteTool(hook.toolName)) {
-    if (handleRootPollution(io, options, ide, hook.toolName, parsed, projectRoot)) return;
+    const pollution = checkRootPollution(parsed, projectRoot);
+    if (pollution.blocked) {
+      emitDeny(io, options, ide, hook.toolName, pollution.reason, 'no-root-pollution');
+      return;
+    }
   }
 
   const allow = formatDecisionResponse(ide, 'allow');
@@ -276,24 +283,4 @@ function emitLoginGateWarning(io: ProgramIO, command: string): void {
       `warning: login-gate: destructive command detected (pattern: ${gate.matchedPattern}). Confirm with the user before proceeding.`
     );
   }
-}
-
-function handleRootPollution(
-  io: ProgramIO,
-  options: HookHandleOptions,
-  ide: ReturnType<typeof detectIdeFromContext>,
-  toolName: string,
-  parsed: unknown,
-  projectRoot: string
-): boolean {
-  const filePath =
-    pluckString(parsed, ['tool_input', 'file_path']) ??
-    pluckString(parsed, ['toolInput', 'file_path']) ??
-    pluckString(parsed, ['tool_input', 'path']) ??
-    pluckString(parsed, ['toolInput', 'path']);
-  if (typeof filePath !== 'string' || filePath.trim().length === 0) return false;
-  const rootCheck = isRootWrite({ projectRoot, filePath });
-  if (rootCheck.allowed) return false;
-  emitDeny(io, options, ide, toolName, rootCheck.denyReason, 'no-root-pollution');
-  return true;
 }

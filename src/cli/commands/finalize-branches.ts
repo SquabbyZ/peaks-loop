@@ -26,16 +26,16 @@ import {
 import { safeRecordPath } from './share-record-paths.js';
 import type { FinalizeAccumulator } from './finalize-accumulator.js';
 
-export function finalizeAllStale(input: {
+export async function finalizeAllStale(input: {
   readActiveDispatchIndex: (
     projectRoot: string,
     sessionId: string
   ) => Record<string, ActiveDispatchEntry>;
   projectRoot: string;
   sessionId: string;
-  apply: (recordPath: string, rid: string) => void;
+  apply: (recordPath: string, rid: string) => Promise<void> | void;
   acc: FinalizeAccumulator;
-}): void {
+}): Promise<void> {
   const index = input.readActiveDispatchIndex(input.projectRoot, input.sessionId);
   for (const [recordPath, entry] of Object.entries(index)) {
     if (entry.status !== 'queued') {
@@ -43,7 +43,7 @@ export function finalizeAllStale(input: {
       continue;
     }
     try {
-      input.apply(recordPath, entry.requestId);
+      await input.apply(recordPath, entry.requestId);
     } catch (e: unknown) {
       input.acc.errors.push({ recordPath, error: getErrorMessage(e) });
     }
@@ -57,7 +57,7 @@ export async function finalizeByRequestId(input: {
   io: ProgramIO;
   asJson: boolean;
   readOne: (recordPath: string) => DispatchRecord | null;
-  apply: (recordPath: string, rid: string) => void;
+  apply: (recordPath: string, rid: string) => Promise<void> | void;
   acc: FinalizeAccumulator;
 }): Promise<{ kind: 'not-found' } | { kind: 'ok'; selection: FinalizeSelection }> {
   const candidates = await collectRequestIdCandidates(input);
@@ -83,7 +83,7 @@ export async function finalizeByRequestId(input: {
   }
   if (chosen !== null) {
     try {
-      input.apply(chosen.recordPath, chosen.requestId);
+      await input.apply(chosen.recordPath, chosen.requestId);
     } catch (e: unknown) {
       input.acc.errors.push({ recordPath: chosen.recordPath, error: getErrorMessage(e) });
     }
@@ -149,7 +149,7 @@ export async function finalizeByBatch(input: {
   sessionId: string;
   batchId: string | undefined;
   readOne: (recordPath: string) => DispatchRecord | null;
-  apply: (recordPath: string, rid: string) => void;
+  apply: (recordPath: string, rid: string) => Promise<void> | void;
   acc: FinalizeAccumulator;
 }): Promise<void> {
   const fs2 = await import('node:fs');
@@ -167,7 +167,7 @@ export async function finalizeByBatch(input: {
       continue;
     }
     try {
-      input.apply(p, r.requestId);
+      await input.apply(p, r.requestId);
     } catch (e: unknown) {
       input.acc.errors.push({ recordPath: p, error: getErrorMessage(e) });
     }
@@ -184,14 +184,18 @@ export async function finalizeByBatch(input: {
  * for a dispatch that is running right now, so the row cannot decide. The
  * `--all-stale` branch has the same blind spot by construction.
  */
-export function finalizeAllQuiet(input: {
+export async function finalizeAllQuiet(input: {
   projectRoot: string;
   sessionId: string;
   readOne: (recordPath: string) => DispatchRecord | null;
   judge: (record: DispatchRecord) => DispatchLivenessVerdict;
-  apply: (recordPath: string, rid: string, verdict: DispatchLivenessVerdict) => void;
+  apply: (
+    recordPath: string,
+    rid: string,
+    verdict: DispatchLivenessVerdict
+  ) => Promise<void> | void;
   acc: FinalizeAccumulator;
-}): void {
+}): Promise<void> {
   const dir = resolve(input.projectRoot, '.peaks', '_sub_agents', input.sessionId);
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir)) {
@@ -209,7 +213,7 @@ export function finalizeAllQuiet(input: {
     }
     const record = input.readOne(recordPath);
     if (record === null) continue;
-    applyIfQuiet(input, recordPath, record);
+    await applyIfQuiet(input, recordPath, record);
   }
 }
 
@@ -219,15 +223,19 @@ const ACTIVE_STATUSES: ReadonlySet<DispatchRecord['status']> = new Set([
   'finalizing'
 ]);
 
-function applyIfQuiet(
+async function applyIfQuiet(
   input: {
     judge: (record: DispatchRecord) => DispatchLivenessVerdict;
-    apply: (recordPath: string, rid: string, verdict: DispatchLivenessVerdict) => void;
+    apply: (
+      recordPath: string,
+      rid: string,
+      verdict: DispatchLivenessVerdict
+    ) => Promise<void> | void;
     acc: FinalizeAccumulator;
   },
   recordPath: string,
   record: DispatchRecord
-): void {
+): Promise<void> {
   if (!ACTIVE_STATUSES.has(record.status)) {
     input.acc.skipped.push({ recordPath, reason: 'status is ' + record.status });
     return;
@@ -238,7 +246,7 @@ function applyIfQuiet(
     return;
   }
   try {
-    input.apply(recordPath, record.requestId, verdict);
+    await input.apply(recordPath, record.requestId, verdict);
   } catch (e: unknown) {
     input.acc.errors.push({ recordPath, error: getErrorMessage(e) });
   }

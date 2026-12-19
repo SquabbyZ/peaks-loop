@@ -1,0 +1,9 @@
+---
+name: bounded-subtask-borders-slice-2026-12-19-four-borders-landed-qa-pass-after-1-rework-security-low-residual
+description: bounded subtask borders slice 2026-12-19 — four borders landed, QA pass after 1 rework, security LOW residual
+metadata:
+  type: slice-closure
+  sourceArtifact: .peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md
+---
+
+Slice `2026-12-19-bounded-subtask-borders` (job theory-grounded-improvements 3/4, full-auto) landed the bounded-subtask four borders: additive `borders`/`observedSteps`/`borderViolations` on dispatch records, defaults 24 steps / 5 USD in existing `preferences.json`, role `toolFace` wiring into role-registry, pure `evaluateBorders`, tool-face gate via `peaks hook handle` + `PEAKS_DISPATCH_RECORD`, and reuse of existing stop assertion and failure exit. All 796 existing real dispatch records are byte-identical (0 rewritten), readable, with 0 border fields/violations; new tests 9 files / 70 tests pass; 52/52 test cases pass. QA verdict pass after rework round 1 (F1: removed `TODO(g2)` marker in `dispatch-pipeline-inputs.ts` and stale `expired-grace-baseline.json` entry -> expired-grace ratchet 13/13, standards 28/320, targeted 11/123, lint exit 0). Code review PASS (0 critical/high), Karpathy passed true (0 violations), performance audit pass, security audit warn (0 critical/high/med, 1 LOW accepted: Windows/macOS PID identity trust in `borders-stop-side-effects.ts`). Residuals: security LOW PID trust; `ClaudeAdapter` maxSteps finite-only; design residual (border declaration inside the bounded agent's write/edit face); known pre-existing `quality-issue-cli.test.ts` date-expired failure; three slices' working tree changes uncommitted. `baseline.md` gained a `Post-C` section (796 records, 0 real cap fields, 0 real violations, tool face wired, reuse evidence).

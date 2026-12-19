@@ -7,7 +7,11 @@
  * Default mode is in-process (backward compat — existing 106+ tests untouched).
  * This handler only fires when the user explicitly passes --mode detached.
  */
+import { resolve } from 'node:path';
 import { dispatchDetached, ResourceBudgetGuard } from 'peaks-loop-internal-runtime';
+import { resolveBordersDeclaration } from '../../../services/dispatch/borders-config.js';
+import type { DispatchBorders } from '../../../services/dispatch/borders-types.js';
+import { isUnsafePathInput } from '../../../shared/path-safety.js';
 
 export interface DispatchFlags {
   role: string;
@@ -21,6 +25,8 @@ export interface DispatchFlags {
   noThrottle?: boolean;
   /** Task 11.5: override max concurrent (default 8) */
   maxConcurrent?: number;
+  /** Optional explicit border declaration; resolved from project config when absent. */
+  borders?: DispatchBorders;
 }
 
 type DetachedDispatchResult = {
@@ -97,6 +103,21 @@ export async function dispatch(f: DispatchFlags) {
 
   const warnings: string[] = [];
   const maxConcurrent = applyResourceBudgetGuard(f, warnings);
+  let sid = process.env.PEAKS_SESSION_ID ?? 'local';
+  if (sid.length === 0 || isUnsafePathInput(sid)) sid = 'local';
+  const projectRoot = resolve(f.project);
+  const runtimeDir = resolve(projectRoot, '.peaks', '_runtime', sid, 'detached');
+  const subAgentsDir = resolve(projectRoot, '.peaks', '_sub_agents', sid);
+  const resolvedBorders =
+    f.borders !== undefined
+      ? { declaration: f.borders, warnings: [] }
+      : resolveBordersDeclaration({
+          projectRoot,
+          role: f.role,
+          requestId: f.requestId,
+          sessionId: sid
+        });
+  warnings.push(...resolvedBorders.warnings);
 
   // The vendor CLI's ChildProcess is owned by
   // peaks-loop-internal-runtime/dispatch.dispatchDetached, and this handler
@@ -111,7 +132,6 @@ export async function dispatch(f: DispatchFlags) {
   // function holds `r`, the event has already been consumed and turned into
   // the typed `spawnError` value below. Attaching a listener here is not
   // merely late; it is unreachable by construction.
-  const sid = process.env.PEAKS_SESSION_ID ?? 'local';
   // `spawnError` is optional in this annotation, not because the value is
   // uncertain but because the type this resolves against is: the workspace
   // package's `types` entry points at `dist/index.d.ts`, and a `dist` built
@@ -126,8 +146,9 @@ export async function dispatch(f: DispatchFlags) {
     userTask: f.prompt,
     files: [],
     refs: [],
-    runtimeDir: `.peaks/_runtime/${sid}/detached`,
-    subAgentsDir: `.peaks/_sub_agents/${sid}`
+    runtimeDir,
+    subAgentsDir,
+    borders: resolvedBorders.declaration
   });
   // The launch outcome is the envelope's `ok`, not a footnote. A vendor CLI
   // that is not installed is an expected environment, and the dispatch record

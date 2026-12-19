@@ -3,17 +3,12 @@
 // context probe / session capsule), the isolation and must-ls-files blocks, the
 // machine-injected Karpathy block, and the warning list the envelope carries.
 import type { Command } from 'commander';
-import { fail, getErrorMessage } from 'peaks-loop-shared/result';
-import { printResult, type ProgramIO } from '../cli-helpers.js';
-import { detectInstalledIde } from '../../services/ide/ide-detector.js';
-import { getAdapter } from '../../services/ide/ide-registry.js';
+import { getErrorMessage } from 'peaks-loop-shared/result';
+import type { ProgramIO } from '../cli-helpers.js';
+import type { getAdapter } from '../../services/ide/ide-registry.js';
 import type { ContextGuardDecision } from '../../services/context/context-guard.js';
 import { resolveOuterSessionId } from '../../services/session/binding-status-service.js';
-import { loadPreferences } from '../../services/preferences/preferences-service.js';
-import {
-  DEFAULT_PREFERENCES,
-  type ProjectPreferences
-} from '../../services/preferences/preferences-types.js';
+import type { ProjectPreferences } from '../../services/preferences/preferences-types.js';
 import {
   MemoryPreflightService,
   deriveMemoryQuery
@@ -26,13 +21,11 @@ import type { ContextPercentProbe } from '../../services/context/auto-compact-ty
 import { deprecatedReviewerWarnings, type DispatchOptions } from './sub-agent-shared.js';
 import { buildIsolationBlock, buildMustLsFilesBlock } from './dispatch-prompt-blocks.js';
 import { buildScratchPathInjection } from './dispatch-scratch-path-block.js';
-import {
-  ensureArtifactContractBlock,
-  readArtifactContractBlock
-} from '../../services/artifacts/artifact-contract-block.js';
-import { ensureKarpathyBlock } from '../../services/dispatch/karpathy-block.js';
+import { readArtifactContractBlock } from '../../services/artifacts/artifact-contract-block.js';
 import { loadRdDispatchPolicyForRole } from '../../services/dispatch/rd-dispatch-policy-block.js';
 import { cliInvocationWarnings } from './dispatch-cli-invocation-check.js';
+import { loadProjectPreferences, resolvePromptAdapter } from './dispatch-pipeline-inputs.js';
+import { buildEffectiveDispatchPrompt } from './dispatch-effective-prompt.js';
 
 export interface ComposeDispatchPromptInput {
   projectRoot: string;
@@ -48,6 +41,8 @@ export interface ComposeDispatchPromptInput {
   worktreeBranch: string | null;
   decision: ContextGuardDecision;
   asJson: boolean;
+  /** Planned dispatch record path; carried in the prompt when present. */
+  dispatchRecordPath?: string;
   /**
    * The registered CLI, so the prompt's own quotations of it can be resolved
    * against the commands that exist rather than against a second, hand-kept list.
@@ -61,34 +56,6 @@ export interface ComposedDispatchPrompt {
   warnings: string[];
   rdPolicy: ReturnType<typeof loadRdDispatchPolicyForRole>;
   mustLsFilesVerification: { path: string; exists: boolean; files: readonly string[] } | null;
-}
-
-// loadPreferences can throw on schema mismatch; we fall back to defaults
-// to avoid breaking the dispatch on a stale preferences.json file.
-function loadProjectPreferences(projectRoot: string): ProjectPreferences {
-  try {
-    return loadPreferences(projectRoot);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-    // Keep default preferences.
-    return DEFAULT_PREFERENCES;
-  }
-}
-
-function rejectUnsupportedIde(io: ProgramIO, ide: string, role: string, asJson: boolean): null {
-  printResult(
-    io,
-    fail(
-      'sub-agent.dispatch',
-      'IDE_NOT_SUPPORTED',
-      `IDE ${ide} does not support role "${role}"`,
-      { role, toolCall: null, dispatchRecordPath: null } as never,
-      ['Switch to a registered IDE (e.g. claude-code) or pick a role the current IDE supports.']
-    ),
-    asJson
-  );
-  process.exitCode = 1;
-  return null;
 }
 
 // memory preflight block (or silently skip when unavailable) via the
@@ -250,11 +217,8 @@ export async function composeDispatchPrompt(
     prompt
   } = input;
   const projectPrefs = loadProjectPreferences(projectRoot);
-  const ide = detectInstalledIde(projectRoot) ?? 'claude-code';
-  const adapter = getAdapter(ide);
-  if (!adapter.subAgentDispatcher.supportsRole(role)) {
-    return rejectUnsupportedIde(io, ide, role, asJson);
-  }
+  const adapter = resolvePromptAdapter(io, projectRoot, role, asJson);
+  if (adapter === null) return null;
 
   const [memoryAugmentedBody, rdPolicy] = await composeMemoryAugmentedBody(input, projectPrefs);
   const isolationBlock = buildIsolationBlock(isolationMode, leaseId, worktreePath, worktreeBranch);
@@ -277,23 +241,39 @@ export async function composeDispatchPrompt(
   // what the dispatch record stores as `prompt`. A draft that merely names
   // Karpathy (or carries a copy with a word wrong) does not count as carrying
   // the canonical block, so the block is added rather than trusted.
-  const effectivePrompt = ensureKarpathyBlock(
-    ensureArtifactContractBlock(
-      `${memoryAugmentedBody}${isolationBlock}${mustLsFilesBlock}${scratch.block}`,
-      contractBlock
-    )
-  );
-  // Findings travel as WARNINGS, never as a refusal, and they are read off the
-  // CALLER's prompt rather than the assembled one — both decisions are measured
-  // and recorded on `dispatch-cli-invocation-check.ts`.
-  const invocationWarnings = cliInvocationWarnings(prompt, rootCommand);
-  // + rerouted here, never refused — rationale on the helper itself.
-  const warnings: string[] = [
-    ...decision.warnings,
-    ...deprecatedReviewerWarnings(role),
-    ...invocationWarnings,
-    ...(scratch.warning === null ? [] : [scratch.warning])
-  ];
-
+  const effectivePrompt = buildEffectiveDispatchPrompt({
+    memoryAugmentedBody,
+    isolationBlock,
+    mustLsFilesBlock,
+    scratchBlock: scratch.block,
+    contractBlock,
+    dispatchRecordPath: input.dispatchRecordPath
+  });
+  const warnings = collectPromptWarnings({
+    role,
+    decision,
+    prompt,
+    rootCommand,
+    scratchWarning: scratch.warning
+  });
   return { adapter, effectivePrompt, warnings, mustLsFilesVerification, rdPolicy };
+}
+
+// Findings travel as WARNINGS, never as a refusal, and they are read off the
+// CALLER's prompt rather than the assembled one. Deprecated reviewers are
+// rerouted here, never refused.
+function collectPromptWarnings(input: {
+  readonly role: string;
+  readonly decision: ContextGuardDecision;
+  readonly prompt: string;
+  readonly rootCommand: Command;
+  readonly scratchWarning: string | null;
+}): string[] {
+  const invocationWarnings = cliInvocationWarnings(input.prompt, input.rootCommand);
+  return [
+    ...input.decision.warnings,
+    ...deprecatedReviewerWarnings(input.role),
+    ...invocationWarnings,
+    ...(input.scratchWarning === null ? [] : [input.scratchWarning])
+  ];
 }

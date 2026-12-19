@@ -31,8 +31,13 @@ import {
   type HeartbeatStatus
 } from '../../services/dispatch/dispatch-record-writer.js';
 import type { StageLabel } from '../../services/dispatch/stage-enum.js';
+import {
+  printBorderViolationFailure,
+  stopAssertionBlocksDone
+} from './heartbeat-border-outcomes.js';
 import { assertSafeDispatchRecordPath } from '../../services/security/safe-settings-path.js';
 import { writeLogEntry } from '../../services/log/logger.js';
+import { parseBorderUsage } from './heartbeat-border-usage.js';
 import {
   failHeartbeat,
   heartbeatErrorCode,
@@ -53,6 +58,7 @@ type HeartbeatWriteContext = {
   progress: number;
   trustedRoot: string;
   stage: StageLabel | null;
+  usage: { readonly steps?: number; readonly costUsd?: number };
 };
 
 // dispatch. Hoisted out of the action body — a constant set is the same set on
@@ -148,13 +154,25 @@ function logHeartbeatSuccess(recordPath: string, result: HeartbeatWrite): void {
  * the heartbeat, promote the stage when one was supplied, print the response,
  * then (and only then) the lease hook and the structured log.
  */
-function writeAndReportHeartbeat(io: ProgramIO, ctx: HeartbeatWriteContext): void {
+async function writeAndReportHeartbeat(io: ProgramIO, ctx: HeartbeatWriteContext): Promise<void> {
+  if (ctx.options.status === 'done') {
+    const blocked = await stopAssertionBlocksDone(io, ctx);
+    if (blocked) return;
+  }
   const result = appendHeartbeat({
     recordPath: ctx.recordPath,
     status: ctx.options.status as HeartbeatStatus,
     progress: ctx.progress,
-    ...(ctx.options.note !== undefined ? { note: ctx.options.note } : {})
+    ...(ctx.options.note !== undefined ? { note: ctx.options.note } : {}),
+    ...(ctx.usage.steps !== undefined ? { steps: ctx.usage.steps } : {}),
+    ...(ctx.usage.costUsd !== undefined ? { costUsd: ctx.usage.costUsd } : {}),
+    projectRoot: ctx.trustedRoot
   });
+  if (result.borderViolation !== undefined) {
+    printBorderViolationFailure(io, ctx, result.borderViolation);
+    logHeartbeatSuccess(ctx.recordPath, result);
+    return;
+  }
   // S5 — promote the stage if --stage was supplied. setStage re-validates and
   // is a no-op when stage is null. The appendHeartbeat call above already wrote
   // the heartbeat; setStage is a separate file-locked read-modify-write on the
@@ -176,12 +194,11 @@ function writeAndReportHeartbeat(io: ProgramIO, ctx: HeartbeatWriteContext): voi
   logHeartbeatSuccess(ctx.recordPath, result);
 }
 
-/**
- * `peaks sub-agent heartbeat --record <path> --status <state> --progress <pct>`
- * — the body the commander action calls, in the order it ran before the split.
- */
-export function runHeartbeatAction(io: ProgramIO, options: HeartbeatActionOptions): void {
-  const asJson = options.json === true;
+function resolveHeartbeatRecord(
+  io: ProgramIO,
+  asJson: boolean,
+  options: HeartbeatActionOptions
+): string | null {
   if (!options.record || !existsSync(options.record)) {
     failHeartbeat(io, {
       asJson,
@@ -190,33 +207,50 @@ export function runHeartbeatAction(io: ProgramIO, options: HeartbeatActionOption
       recordPath: options.record ?? null,
       nextAction: 'Pass the absolute path from the `peaks sub-agent dispatch` envelope.'
     });
-    return;
+    return null;
   }
-  const recordPath = options.record;
+  return options.record;
+}
+
+function buildHeartbeatContext(input: {
+  readonly io: ProgramIO;
+  readonly asJson: boolean;
+  readonly options: HeartbeatActionOptions;
+  readonly recordPath: string;
+  readonly progress: number;
+}): HeartbeatWriteContext | null {
+  const { io, asJson, options, recordPath, progress } = input;
+  // NOT the --record path. deriveProjectRoot(recordPath) walked the path
+  // itself, which let an attacker point --record at any other project's
+  // .peaks/_sub_agents/ tree and slip past the guard. The relative()
+  // backstop still applies — the record must live under the trusted
+  // root's .peaks/_sub_agents/ subdir.
+  const trustedRoot = options.project ?? process.cwd();
+  assertSafeDispatchRecordPath(recordPath, trustedRoot);
+  const stage = resolveHeartbeatStage(io, asJson, options, recordPath);
+  if (!stage.ok) return null;
+  const usage = parseBorderUsage(io, asJson, options, recordPath);
+  if (!usage.ok) return null;
+  return { asJson, options, recordPath, progress, trustedRoot, stage: stage.stage, usage };
+}
+
+/**
+ * `peaks sub-agent heartbeat --record <path> --status <state> --progress <pct>`
+ * — the body the commander action calls, in the order it ran before the split.
+ */
+export async function runHeartbeatAction(
+  io: ProgramIO,
+  options: HeartbeatActionOptions
+): Promise<void> {
+  const asJson = options.json === true;
+  const recordPath = resolveHeartbeatRecord(io, asJson, options);
+  if (recordPath === null) return;
   const args = validateHeartbeatArguments(io, asJson, options, recordPath);
-  if (!args.ok) {
-    return;
-  }
+  if (!args.ok) return;
   try {
-    // NOT the --record path. deriveProjectRoot(recordPath) walked the path
-    // itself, which let an attacker point --record at any other project's
-    // .peaks/_sub_agents/ tree and slip past the guard. The relative()
-    // backstop still applies — the record must live under the trusted
-    // root's .peaks/_sub_agents/ subdir.
-    const trustedRoot = options.project ?? process.cwd();
-    assertSafeDispatchRecordPath(recordPath, trustedRoot);
-    const stage = resolveHeartbeatStage(io, asJson, options, recordPath);
-    if (!stage.ok) {
-      return;
-    }
-    writeAndReportHeartbeat(io, {
-      asJson,
-      options,
-      recordPath,
-      progress: args.progress,
-      trustedRoot,
-      stage: stage.stage
-    });
+    const ctx = buildHeartbeatContext({ io, asJson, options, recordPath, progress: args.progress });
+    if (ctx === null) return;
+    await writeAndReportHeartbeat(io, ctx);
   } catch (error: unknown) {
     const code = heartbeatErrorCode(error);
     failHeartbeat(io, {

@@ -38,11 +38,6 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/cli/commands/dispatch-prompt-composition.ts",
-      "occurrences": 1,
-      "versions": ["v2.14.0"]
-    },
-    {
       "path": "src/cli/commands/gate-commands-enforce.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]

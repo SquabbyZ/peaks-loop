@@ -114,6 +114,11 @@ export class SliceDagCycleError extends Error {
 export interface WaveOptions {
   readonly maxConcurrency: number;
   readonly passArtifacts: boolean;
+  /**
+   * Per-leaf wait cap and post-abort cancel grace for the wave; when omitted
+   * the cancel grace defaults to 1_000ms and there is no per-leaf cap.
+   */
+  readonly timeoutMs?: number;
 }
 
 /** Default wave options: 6 leaves per wave; artifact-pass off. */

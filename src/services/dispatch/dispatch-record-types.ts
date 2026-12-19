@@ -1,5 +1,6 @@
 import type { SubAgentToolCall } from './sub-agent-dispatcher.js';
 import type { AuditPlan } from '../rd/stack-dimensions.js';
+import type { BorderViolation, DispatchBorders } from './borders-types.js';
 
 /** G6.3 Heartbeat entry — single update written by a running sub-agent. */
 export interface Heartbeat {
@@ -234,6 +235,12 @@ export interface DispatchRecord {
   /** rd dispatch policy version metadata, absent when no policy block rode the dispatch. */
   readonly rdPolicyVersion?: string;
   readonly rdPolicyBlockHash?: string;
+  /** Additive bounded-subtask declaration; absent on legacy records. */
+  readonly borders?: DispatchBorders;
+  /** Cumulative observed steps reported through the heartbeat path. */
+  readonly observedSteps?: number;
+  /** Recorded border violations; a non-empty list marks the record stopped/failed. */
+  readonly borderViolations?: readonly BorderViolation[];
 }
 
 /**
@@ -250,6 +257,12 @@ export type AppendHeartbeatInput = {
   progress: number;
   note?: string;
   now?: () => Date;
+  /** Cumulative observed steps reported for the bounded-subtask border check. */
+  steps?: number;
+  /** Cumulative observed cost in USD written to `tokenUsage.totalCostUsd`. */
+  costUsd?: number;
+  /** Trusted project root for stop side effects (index/lease/detached). */
+  projectRoot?: string;
 };
 
 /** Lifecycle transition input. */

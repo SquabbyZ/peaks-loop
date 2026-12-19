@@ -36,8 +36,10 @@ import { writeAtomic } from './dispatch-record-atomic-write.js';
 import { readRecord } from './dispatch-record-read.js';
 import { markCompleted } from './dispatch-record-lifecycle.js';
 import { pickControlFields } from './dispatch-record-control-fields.js';
+import { resolveBordersDeclaration } from './borders-config.js';
 import {
   buildBindingFields,
+  buildBorderFields,
   buildIsolationFields,
   buildTelemetryFields,
   type InitialRecord
@@ -65,6 +67,7 @@ export { isDispatchStatus, isOutcome } from './dispatch-record-upgrade.js';
 export function writeInitialDispatchRecord(input: WriteInitialDispatchInput): {
   path: string;
   record: DispatchRecord;
+  warnings: string[];
 } {
   const { projectRoot, sessionId, requestId, role, prompt, batchId } = input;
   const now = input.now ?? (() => new Date());
@@ -77,9 +80,16 @@ export function writeInitialDispatchRecord(input: WriteInitialDispatchInput): {
     throw err;
   }
 
-  const path = dispatchRecordPath(projectRoot, sessionId, requestId, now());
+  const resolved =
+    input.borders !== undefined
+      ? { declaration: input.borders, warnings: [] }
+      : resolveBordersDeclaration({ projectRoot, role, requestId, sessionId });
+  const path = input.recordPath ?? dispatchRecordPath(projectRoot, sessionId, requestId, now());
   const safePath = assertSafeDispatchRecordPath(path, projectRoot);
-  const record = { ...buildInitialDispatchRecord(input, now), auditPlan: input.auditPlan ?? null };
+  const record = {
+    ...buildInitialDispatchRecord({ ...input, borders: resolved.declaration }, now),
+    auditPlan: input.auditPlan ?? null
+  };
   writeAtomic(safePath, record);
   // session's active-dispatches index so a future restart can
   // discover in-flight records without scanning the directory.
@@ -98,7 +108,7 @@ export function writeInitialDispatchRecord(input: WriteInitialDispatchInput): {
     batchId,
     now
   });
-  return { path: safePath, record };
+  return { path: safePath, record, warnings: resolved.warnings };
 }
 
 /**
@@ -193,6 +203,7 @@ function buildInitialDispatchRecord(
     ...buildIsolationFields(input),
     ...buildBindingFields(input),
     ...buildTelemetryFields(input),
+    ...buildBorderFields(input),
     // Each decision-chain field is spread only when the caller defined it, so
     // an absent field never lands in the JSON and a legacy record keeps its shape.
     ...pickControlFields(input)

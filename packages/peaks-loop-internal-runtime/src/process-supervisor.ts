@@ -15,6 +15,8 @@ export interface SpawnOpts {
   detach: boolean;
   rid: string;
   stdio?: 'pipe' | 'ignore';
+  /** Optional child environment (inherited + injected variables). */
+  env?: NodeJS.ProcessEnv;
 }
 export interface SpawnHandle {
   pid: number;
@@ -45,7 +47,8 @@ export class ProcessSupervisor {
     // pipes for capture + lifecycle control.
     const spawnOpts: SpawnOptions = {
       detached: false,
-      stdio: opts.stdio ?? 'pipe'
+      stdio: opts.stdio ?? 'pipe',
+      ...(opts.env !== undefined ? { env: opts.env } : {})
     };
     if (isWin) {
       // Suppress the popup console window on Windows without changing

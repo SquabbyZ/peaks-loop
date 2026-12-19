@@ -47,11 +47,19 @@ export function registerHeartbeatCommand(parent: Command, io: ProgramIO): void {
         'bounded stage label (intake | planning | gathering | analyzing | writing | testing | reviewing | finalizing)'
       )
       .option(
+        '--steps <n>',
+        'cumulative observed steps (non-negative integer; compared against borders.stepBudget.maxSteps)'
+      )
+      .option(
+        '--cost-usd <n>',
+        'cumulative observed spend in USD (finite number >= 0; stored in tokenUsage.totalCostUsd and compared against borders.costBudget.maxCostUsd; token counts are not converted)'
+      )
+      .option(
         '--project <path>',
         "trusted project root (defaults to cwd); used for the R-2 path guard so a malicious --record cannot point at another project's dispatch record"
       )
   ).action((options: HeartbeatActionOptions) => {
-    runHeartbeatAction(io, options);
+    void runHeartbeatAction(io, options);
   });
 }
 

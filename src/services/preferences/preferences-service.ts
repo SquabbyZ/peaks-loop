@@ -4,9 +4,16 @@ import {
   DEFAULT_PREFERENCES,
   FANOUT_MODES,
   isFanoutMode,
+  isValidSubtaskMaxCostUsd,
+  isValidSubtaskMaxSteps,
   PREFERENCES_SCHEMA_VERSION,
   type ProjectPreferences
 } from './preferences-types.js';
+import {
+  DEFAULT_SUBTASK_MAX_COST_USD,
+  DEFAULT_SUBTASK_MAX_STEPS
+} from '../dispatch/borders-types.js';
+import { warnInvalidBorderBudgets } from './preferences-border-warning.js';
 
 const PREFS_REL_PATH = '.peaks/preferences.json';
 
@@ -70,6 +77,7 @@ export function loadPreferences(projectRoot: string): ProjectPreferences {
       );
     }
   }
+  warnInvalidBorderBudgets(rawObj, filePath);
   return mergePreferences(DEFAULT_PREFERENCES, raw);
 }
 
@@ -77,6 +85,18 @@ export function savePreferences(
   projectRoot: string,
   overrides: Partial<ProjectPreferences>
 ): ProjectPreferences {
+  rejectInvalidBorderOverride(
+    overrides,
+    'subtaskMaxSteps',
+    isValidSubtaskMaxSteps,
+    'a positive integer'
+  );
+  rejectInvalidBorderOverride(
+    overrides,
+    'subtaskMaxCostUsd',
+    isValidSubtaskMaxCostUsd,
+    'a finite number >= 0'
+  );
   const filePath = preferencesPath(projectRoot);
   const current = loadPreferences(projectRoot);
   const merged = mergePreferences(current, overrides);
@@ -102,6 +122,20 @@ export function writeAtomic(filePath: string, prefs: ProjectPreferences): void {
   const tmp = `${filePath}.tmp-${process.pid}-${Date.now()}`;
   writeFileSync(tmp, JSON.stringify(prefs, null, 2) + '\n', 'utf8');
   renameSync(tmp, filePath);
+}
+
+/** Reject an invalid border-budget override before it reaches disk. */
+function rejectInvalidBorderOverride(
+  overrides: Partial<ProjectPreferences>,
+  key: 'subtaskMaxSteps' | 'subtaskMaxCostUsd',
+  valid: (value: unknown) => boolean,
+  rule: string
+): void {
+  const value = (overrides as Record<string, unknown>)[key];
+  if (value === undefined) return;
+  if (valid(value)) return;
+  const shown = typeof value === 'number' ? String(value) : JSON.stringify(value);
+  throw new Error(`PREFERENCES_VALUE_INVALID: ${key} must be ${rule} (got ${shown}).`);
 }
 
 function mergePreferences(
@@ -132,8 +166,16 @@ function mergePreferences(
       ...(overrideFanout as Partial<typeof base.fanout>)
     };
   }
+  // Sanitize the border budgets: an invalid on-disk value falls back to the
+  // finite code default and never silently becomes unbounded / cleared.
   return {
     ...shallow,
+    subtaskMaxSteps: isValidSubtaskMaxSteps(shallow.subtaskMaxSteps)
+      ? shallow.subtaskMaxSteps
+      : DEFAULT_SUBTASK_MAX_STEPS,
+    subtaskMaxCostUsd: isValidSubtaskMaxCostUsd(shallow.subtaskMaxCostUsd)
+      ? shallow.subtaskMaxCostUsd
+      : DEFAULT_SUBTASK_MAX_COST_USD,
     schema_version: PREFERENCES_SCHEMA_VERSION
   };
 }

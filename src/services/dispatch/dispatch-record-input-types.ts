@@ -7,6 +7,7 @@
  */
 import type { SubAgentToolCall } from './sub-agent-dispatcher.js';
 import type { AuditPlan } from '../rd/stack-dimensions.js';
+import type { DispatchBorders } from './borders-types.js';
 
 /** Input for the initial write. */
 export type WriteInitialDispatchInput = {
@@ -99,4 +100,11 @@ export type WriteInitialDispatchInput = {
    * carried no policy block, so a non-rd record keeps its legacy shape.
    */
   rdPolicy?: { readonly policyVersion: string; readonly blockHash: string } | null;
+  /**
+   * Optional explicit border declaration. When omitted the writer resolves
+   * one from `.peaks/preferences.json` and `.peaks/role-registry.json`.
+   */
+  borders?: DispatchBorders;
+  /** Planned record path; the writer still validates it through the safe-path guard. */
+  recordPath?: string;
 };

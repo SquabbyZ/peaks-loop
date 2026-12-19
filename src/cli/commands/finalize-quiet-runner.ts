@@ -13,6 +13,7 @@ import {
 } from '../../services/dispatch/dispatch-liveness.js';
 import { finalizeAllQuiet } from './finalize-branches.js';
 import { OUTCOME_MAP, type FinalizeAccumulator } from './finalize-accumulator.js';
+import { finalizeBorderPrecheck } from './finalize-borders.js';
 import type { FinalizeOptions } from './finalize-selection.js';
 
 export async function runQuietSweep(input: {
@@ -23,13 +24,23 @@ export async function runQuietSweep(input: {
   acc: FinalizeAccumulator;
 }): Promise<void> {
   const { markCompleted } = await import('../../services/dispatch/dispatch-record-writer.js');
-  finalizeAllQuiet({
+  await finalizeAllQuiet({
     projectRoot: input.projectRoot,
     sessionId: input.sessionId,
     readOne: input.readOne,
     judge: (record) => judgeFor(input, record),
-    apply: (recordPath, rid, verdict) => {
+    apply: async (recordPath, rid, verdict) => {
       const mapped = quietTerminal(input.options.outcome, verdict);
+      if (mapped.outcome === 'success') {
+        const precheck = await finalizeBorderPrecheck({
+          recordPath,
+          projectRoot: input.projectRoot
+        });
+        if (precheck.blocked) {
+          input.acc.finalized.push({ recordPath, requestId: rid, status: 'failed' });
+          return;
+        }
+      }
       markCompleted({
         recordPath,
         now: () => new Date(),

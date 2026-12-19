@@ -8,6 +8,9 @@ const DISPATCH_DESCRIPTION =
   'Dry-run by design; the LLM executes the returned toolCall in its own ' +
   'environment. Flags: --write-artifact (G7), ' +
   '--force (G9 CLI 兜底). ' +
+  'Additive borders resolve from .peaks/preferences.json (subtaskMaxSteps positive integer, ' +
+  'default 24; subtaskMaxCostUsd finite >= 0, default 5) and .peaks/role-registry.json ' +
+  '(role toolFace); per-role defaults live in src/services/role/role-registry.ts. ' +
   'See skills/peaks-code/references/sub-agent-dispatch.md for the ' +
   'orchestrator contract.';
 

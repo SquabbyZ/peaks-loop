@@ -15,12 +15,10 @@
  * detached/DAG short-circuits and the record+envelope write are here; the lease,
  * the prompt composition and the tool call each own a module.
  */
-import { randomUUID } from 'node:crypto';
 import type { Command } from 'commander';
 import { fail, getErrorMessage } from 'peaks-loop-shared/result';
 
 import { printResult, type ProgramIO } from '../cli-helpers.js';
-import { getCurrentSessionId } from '../../services/skills/skill-presence-service.js';
 import type { ContextGuardDecision } from '../../services/context/context-guard.js';
 import type { getAdapter } from '../../services/ide/ide-registry.js';
 import type { SubAgentToolCall } from '../../services/dispatch/sub-agent-dispatcher.js';
@@ -35,28 +33,29 @@ import {
   type ComposedDispatchPrompt
 } from './dispatch-prompt-composition.js';
 import { buildDispatchToolCall } from './dispatch-tool-call.js';
-import { reviewPlanForDispatch } from './dispatch-review-plan.js';
-import { auditPlanForDispatch, planInputFor } from './dispatch-audit-plan.js';
+import {
+  buildDispatchContext,
+  planDispatchRecordPath,
+  resolveDispatchPlans
+} from './dispatch-pipeline-inputs.js';
 import type { AuditPlan } from '../../services/rd/stack-dimensions.js';
 import { writeDispatchRecord, type DispatchRecordWrite } from './dispatch-record-write.js';
-import {
-  emitDispatchEnvelope,
-  writeDispatchLogEntry,
-  type DispatchContext,
-  type DispatchEnvelopeInput
-} from './dispatch-envelope.js';
+import { type DispatchContext } from './dispatch-envelope.js';
+import { emitDispatchPipelineResult } from './dispatch-pipeline-emit.js';
 
 interface ComposePhaseInput {
   prompt: string;
   decision: ContextGuardDecision;
   lease: IsolationLease;
   rootCommand: Command;
+  dispatchRecordPath: string;
 }
 
 interface ToolCallPhaseInput {
   adapter: ReturnType<typeof getAdapter>;
   effectivePrompt: string;
   lease: IsolationLease;
+  dispatchRecordPath: string;
 }
 
 interface WriteRecordPhaseInput {
@@ -66,6 +65,7 @@ interface WriteRecordPhaseInput {
   auditPlan: AuditPlan | null;
   warnings: string[];
   rdPolicy: ComposedDispatchPrompt['rdPolicy'];
+  recordPath: string;
 }
 
 interface DispatchPipelineInput {
@@ -73,28 +73,6 @@ interface DispatchPipelineInput {
   prompt: string;
   asJson: boolean;
   rootCommand: Command;
-}
-
-function buildDispatchContext(
-  options: DispatchOptions,
-  role: string,
-  asJson: boolean
-): DispatchContext {
-  const projectRoot = options.project ?? process.cwd();
-  // passed, auto-resolve the active peaks session id from
-  // `.peaks/_runtime/session.json` (or PEAKS_SESSION_ID env var) so
-  // dispatch records land in `.peaks/_sub_agents/<real-sid>/` instead
-  // of the `unknown-sid` fallback. The unknown-sid branch is preserved
-  // as the last-resort so callers without a bound session (e.g. an
-  // ad-hoc dispatch in a fresh tree) still get a deterministic path.
-  const sid =
-    options.sessionId ??
-    process.env.PEAKS_SESSION_ID ??
-    getCurrentSessionId(projectRoot) ??
-    'unknown-sid';
-  const rid = options.requestId ?? 'unknown-rid';
-  const batchId = options.batchId ?? randomUUID();
-  return { projectRoot, sid, rid, role, batchId, asJson };
 }
 
 async function acquireIsolationLease(
@@ -131,7 +109,8 @@ async function composePromptPhase(
     worktreeBranch: input.lease.worktreeBranch,
     decision: input.decision,
     asJson: ctx.asJson,
-    rootCommand: input.rootCommand
+    rootCommand: input.rootCommand,
+    dispatchRecordPath: input.dispatchRecordPath
   });
 }
 
@@ -149,7 +128,8 @@ function buildToolCallPhase(
     projectRoot: ctx.projectRoot,
     isolationMode: input.lease.isolationMode,
     leaseId: input.lease.leaseId,
-    asJson: ctx.asJson
+    asJson: ctx.asJson,
+    dispatchRecordPath: input.dispatchRecordPath
   });
 }
 
@@ -171,7 +151,8 @@ function writeRecordPhase(
     leaseId: input.lease.leaseId,
     auditPlan: input.auditPlan,
     warnings: input.warnings,
-    rdPolicy: input.rdPolicy
+    rdPolicy: input.rdPolicy,
+    recordPath: input.recordPath
   });
 }
 
@@ -182,48 +163,47 @@ async function runDispatchPipeline(
   input: DispatchPipelineInput
 ): Promise<void> {
   const ctx = buildDispatchContext(options, role, input.asJson);
+  const plannedRecordPath = planDispatchRecordPath(ctx);
   const lease = await acquireIsolationLease(io, options, ctx);
   if (lease === null) return;
   const composed = await composePromptPhase(io, options, ctx, {
     prompt: input.prompt,
     decision: input.decision,
     lease,
-    rootCommand: input.rootCommand
+    rootCommand: input.rootCommand,
+    dispatchRecordPath: plannedRecordPath
   });
   if (composed === null) return;
-  const { adapter, effectivePrompt, warnings, mustLsFilesVerification, rdPolicy } = composed;
-  const planInput = planInputFor(role, ctx, options);
-  const plan = await reviewPlanForDispatch(planInput);
-  const auditPlan = await auditPlanForDispatch(planInput);
-  const planWarnings = [...plan.warnings, ...auditPlan.warnings];
-  const toolCall = buildToolCallPhase(io, ctx, { adapter, effectivePrompt, lease });
+  const { adapter, effectivePrompt, warnings, rdPolicy } = composed;
+  const { plan, auditPlan } = await resolveDispatchPlans(role, ctx, options);
+  const toolCall = buildToolCallPhase(io, ctx, {
+    adapter,
+    effectivePrompt,
+    lease,
+    dispatchRecordPath: plannedRecordPath
+  });
   if (toolCall === null) return;
-  const { artifactMeta, dispatchRecordPath, counter } = writeRecordPhase(ctx, options, {
+  const written = writeRecordPhase(ctx, options, {
     effectivePrompt,
     toolCall,
     lease,
     auditPlan: auditPlan.auditPlan ?? null,
     warnings,
-    rdPolicy
+    rdPolicy,
+    recordPath: plannedRecordPath
   });
-  const envelopeInput: DispatchEnvelopeInput = {
-    ctx,
+  emitDispatchPipelineResult({
+    io,
     options,
-    prompt: input.prompt,
-    adapter,
-    effectivePrompt,
+    ctx,
+    pipeline: input,
+    composed,
     toolCall,
-    dispatchRecordPath,
-    counter,
-    decision: input.decision,
-    artifactMeta,
-    mustLsFilesVerification,
-    lease,
-    ...(plan.reviewPlan !== undefined ? { reviewPlan: plan.reviewPlan } : {}),
-    ...(auditPlan.auditPlan !== undefined ? { auditPlan: auditPlan.auditPlan } : {})
-  };
-  emitDispatchEnvelope(io, envelopeInput, [...warnings, ...planWarnings], input.asJson);
-  writeDispatchLogEntry(ctx, counter.count, input.decision.forcedAt);
+    written,
+    plan,
+    auditPlan,
+    lease
+  });
 }
 
 async function runDispatchAction(

@@ -71,6 +71,12 @@ export function buildBindingFields(
   };
 }
 
+export function buildBorderFields(
+  input: WriteInitialDispatchInput
+): Pick<InitialRecord, 'borders'> {
+  return input.borders !== undefined ? { borders: input.borders } : {};
+}
+
 export function buildTelemetryFields(
   input: WriteInitialDispatchInput
 ): Pick<InitialRecord, 'autoCompactEvents' | 'tokenUsage'> {

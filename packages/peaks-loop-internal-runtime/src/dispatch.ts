@@ -1,5 +1,5 @@
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import { ProcessSupervisor } from './process-supervisor.js';
 import { LifecycleOwner } from './lifecycle.js';
@@ -9,6 +9,25 @@ import { CodexAdapter } from './vendor/codex-adapter.js';
 import { CopilotAdapter } from './vendor/copilot-adapter.js';
 import { PromptBuilder } from './prompt-builder.js';
 import { AutoCompactAdapter } from './auto-compact-adapter.js';
+
+/** Structured bounded-subtask declaration carried into a detached launch. */
+export interface DispatchBordersPayload {
+  readonly version: 1;
+  readonly stepBudget: { readonly maxSteps: number };
+  readonly costBudget: { readonly maxCostUsd: number };
+  readonly toolFace: {
+    readonly role: string;
+    readonly allowedTools: readonly string[];
+    readonly source: 'role-registry' | 'default';
+  };
+  readonly stopAssertion: { readonly gate: string; readonly ref: string };
+  readonly failureExit: {
+    readonly path: 'repair-loop-blocked-txt';
+    // eslint-disable-next-line no-magic-numbers
+    readonly maxRepairCycles: 3;
+    readonly blockCommand: 'peaks job block';
+  };
+}
 
 export interface DispatchInput {
   sid: string;
@@ -21,6 +40,8 @@ export interface DispatchInput {
   runtimeDir: string;
   subAgentsDir: string;
   verbatimBlocks?: string[];
+  /** Additive border declaration; omitted by direct callers keeps the old shape. */
+  borders?: DispatchBordersPayload;
 }
 export interface DispatchResult {
   pid: number;
@@ -63,11 +84,22 @@ export async function dispatchDetached(i: DispatchInput): Promise<DispatchResult
     verbatimBlocks: [marker, ...(i.verbatimBlocks ?? [])]
   });
 
-  const args = adapter.headlessArgs(prompt, { autoCompactMarker: marker });
+  const args = adapter.headlessArgs(prompt, {
+    autoCompactMarker: marker,
+    ...(i.borders !== undefined
+      ? {
+          toolFace: i.borders.toolFace.allowedTools,
+          maxSteps: i.borders.stepBudget.maxSteps
+        }
+      : {})
+  });
 
   const dir = join(i.runtimeDir, i.rid);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'owner-session'), i.sid);
+
+  const recPath = detachedRecordPath(i);
+  writeDispatchRecord(i, null, recPath);
 
   const sup = new ProcessSupervisor({ runtimeDir: i.runtimeDir });
   const lo = new LifecycleOwner(i.runtimeDir);
@@ -75,16 +107,23 @@ export async function dispatchDetached(i: DispatchInput): Promise<DispatchResult
   // for backward compat with the public SpawnOpts surface but is now a
   // no-op (ProcessSupervisor forces detached:false). Pass `false` to
   // reflect the post-F2 contract explicitly.
-  const handle = await sup.spawn(adapter.binary, args, { detach: false, rid: i.rid });
+  const handle = await sup.spawn(adapter.binary, args, {
+    detach: false,
+    rid: i.rid,
+    env: { ...process.env, PEAKS_DISPATCH_RECORD: recPath }
+  });
   // `settled` never rejects; it carries the launch outcome as a value. Awaiting
   // it here is what makes a missing vendor CLI an assertable result rather than
   // an exception thrown from outside this function's promise chain.
   const spawnError = (await handle.settled) ?? null;
   lo.register(handle.pid, i.rid, i.sid);
-
-  const recPath = writeDispatchRecord(i, spawnError);
+  if (spawnError !== null) writeDispatchRecord(i, spawnError, recPath);
 
   return { pid: handle.pid, dispatchRecordPath: recPath, child: handle.child, spawnError };
+}
+
+function detachedRecordPath(i: DispatchInput): string {
+  return resolve(i.subAgentsDir, `dispatch-${i.rid}-${Date.now()}.json`);
 }
 
 /**
@@ -99,55 +138,76 @@ export async function dispatchDetached(i: DispatchInput): Promise<DispatchResult
  * status, heartbeats, at}`) had no `version`/`requestId`/`createdAt`, so the
  * liveness probe could never see a detached dispatch.
  */
-export function writeDispatchRecord(
+function buildDetachedRecordPayload(
   i: DispatchInput,
   spawnError: NodeJS.ErrnoException | null
+): Record<string, unknown> {
+  return {
+    version: '4.1.0',
+    createdAt: new Date().toISOString(),
+    completedAt: null,
+    outcome: spawnError ? 'failed' : 'no-execution',
+    artifactPaths: [],
+    disposed: false,
+    disposedAt: null,
+    role: i.role,
+    requestId: i.rid,
+    sessionId: i.sid,
+    prompt: i.userTask,
+    toolCall: { name: 'Task', args: {}, toolCallVersion: '2.0.0' },
+    batchId: 'detached',
+    heartbeats: [],
+    lastBeatAt: null,
+    status: spawnError ? 'failed' : 'running',
+    stage: null,
+    leaseId: null,
+    isolationStartedAt: null,
+    serviceKill: [],
+    mergeBackAttempts: 0,
+    workflowId: null,
+    graphNodeId: null,
+    graphRef: null,
+    mode: 'detached',
+    vendor: i.vendor,
+    autoCompactEvents: [],
+    tokenUsage: null,
+    auditPlan: null,
+    ...(i.borders !== undefined ? { borders: i.borders } : {}),
+    // The record must not claim a child is running when the launch failed —
+    // that is the on-disk form of "looks green, checked nothing".
+    ...(spawnError ? { spawnError: { code: spawnError.code, message: spawnError.message } } : {}),
+    at: Date.now()
+  };
+}
+
+const TERMINAL_RECORD_STATUSES: ReadonlySet<unknown> = new Set([
+  'cancelled',
+  'done',
+  'failed',
+  'no-execution'
+]);
+
+/** An existing record that is terminal (or unreadable) must not be overwritten. */
+function hasTerminalExistingRecord(recPath: string): boolean {
+  if (!existsSync(recPath)) return false;
+  try {
+    const parsed = JSON.parse(readFileSync(recPath, 'utf8')) as { status?: unknown } | null;
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return true;
+    return TERMINAL_RECORD_STATUSES.has(parsed.status);
+  } catch (error) {
+    void error;
+    return true;
+  }
+}
+
+export function writeDispatchRecord(
+  i: DispatchInput,
+  spawnError: NodeJS.ErrnoException | null,
+  recordPath?: string
 ): string {
-  const recPath = join(i.subAgentsDir, `dispatch-${i.rid}-${Date.now()}.json`);
-  mkdirSync(i.subAgentsDir, { recursive: true });
-  writeFileSync(
-    recPath,
-    JSON.stringify(
-      {
-        version: '4.1.0',
-        createdAt: new Date().toISOString(),
-        completedAt: null,
-        outcome: spawnError ? 'failed' : 'no-execution',
-        artifactPaths: [],
-        disposed: false,
-        disposedAt: null,
-        role: i.role,
-        requestId: i.rid,
-        sessionId: i.sid,
-        prompt: i.userTask,
-        toolCall: { name: 'Task', args: {}, toolCallVersion: '2.0.0' },
-        batchId: 'detached',
-        heartbeats: [],
-        lastBeatAt: null,
-        status: spawnError ? 'failed' : 'running',
-        stage: null,
-        leaseId: null,
-        isolationStartedAt: null,
-        serviceKill: [],
-        mergeBackAttempts: 0,
-        workflowId: null,
-        graphNodeId: null,
-        graphRef: null,
-        mode: 'detached',
-        vendor: i.vendor,
-        autoCompactEvents: [],
-        tokenUsage: null,
-        auditPlan: null,
-        // The record must not claim a child is running when the launch failed —
-        // that is the on-disk form of "looks green, checked nothing".
-        ...(spawnError
-          ? { spawnError: { code: spawnError.code, message: spawnError.message } }
-          : {}),
-        at: Date.now()
-      },
-      null,
-      2
-    )
-  );
+  const recPath = recordPath ?? detachedRecordPath(i);
+  if (hasTerminalExistingRecord(recPath)) return recPath;
+  mkdirSync(dirname(recPath), { recursive: true });
+  writeFileSync(recPath, JSON.stringify(buildDetachedRecordPayload(i, spawnError), null, 2));
   return recPath;
 }

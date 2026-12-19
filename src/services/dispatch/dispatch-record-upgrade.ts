@@ -1,6 +1,11 @@
 import type { DispatchRecord } from './dispatch-record-types.js';
 import { buildUpgradedRecord } from './dispatch-record-upgrade-fields.js';
 import { isObject } from './dispatch-record-upgrade-guards.js';
+import {
+  parseBorderViolationsField,
+  parseBordersField,
+  parseObservedStepsField
+} from './borders-parse.js';
 
 export { isDispatchStatus, isOutcome } from './dispatch-record-upgrade-guards.js';
 
@@ -29,7 +34,27 @@ export function upgradeRecord(parsed: unknown): DispatchRecord {
     );
   }
 
-  return withDecisionChainFields(buildUpgradedRecord(obj, readUpgradeRecordVendorField(obj)), obj);
+  const decisionRecord = withDecisionChainFields(
+    buildUpgradedRecord(obj, readUpgradeRecordVendorField(obj)),
+    obj
+  );
+  return withBorderFields(decisionRecord, obj);
+}
+
+/**
+ * Copy the additive border fields back only when they parse; a legacy record
+ * or a malformed value reads back with the keys absent.
+ */
+function withBorderFields(record: DispatchRecord, obj: Record<string, unknown>): DispatchRecord {
+  const borders = parseBordersField(obj.borders);
+  const observedSteps = parseObservedStepsField(obj.observedSteps);
+  const borderViolations = parseBorderViolationsField(obj.borderViolations);
+  return {
+    ...record,
+    ...(borders !== null ? { borders } : {}),
+    ...(observedSteps !== null ? { observedSteps } : {}),
+    ...(borderViolations !== null ? { borderViolations } : {})
+  };
 }
 
 /**

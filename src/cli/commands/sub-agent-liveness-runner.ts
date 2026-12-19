@@ -47,6 +47,8 @@ export interface LivenessRow {
   readonly ageMs: number;
   readonly lastBeatAgoMs: number | null;
   readonly reason: string;
+  readonly borderViolationCount?: number;
+  readonly borderViolation?: string;
 }
 
 export interface LivenessData {
@@ -224,6 +226,8 @@ function judgeRecord(record: DispatchRecord, recordPath: string, input: ProbeInp
       ? { detachedPid: detached.pid, detachedPidUnreadable: detached.unreadable }
       : {})
   });
+  const violations = record.borderViolations ?? [];
+  const firstViolation = violations[0];
   return {
     recordPath,
     role: record.role,
@@ -232,7 +236,13 @@ function judgeRecord(record: DispatchRecord, recordPath: string, input: ProbeInp
     liveness: judged.state,
     ageMs: judged.ageMs,
     lastBeatAgoMs: judged.lastBeatAgoMs,
-    reason: judged.reason
+    reason: judged.reason,
+    ...(firstViolation !== undefined
+      ? {
+          borderViolationCount: violations.length,
+          borderViolation: firstViolation.message
+        }
+      : {})
   };
 }
 

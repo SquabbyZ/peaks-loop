@@ -9,9 +9,15 @@ import {
 import {
   AUTO_COMPACT_PROFILE_VALUES,
   isAutoCompactProfile,
+  isValidSubtaskMaxCostUsd,
+  isValidSubtaskMaxSteps,
   type ProjectPreferences
 } from '../../services/preferences/preferences-types.js';
 import { normalizeAutoCompactMode } from '../../services/code/auto-compact-modes.js';
+import {
+  DEFAULT_SUBTASK_MAX_COST_USD,
+  DEFAULT_SUBTASK_MAX_STEPS
+} from '../../services/dispatch/borders-types.js';
 
 const ALLOWED_KEYS: ReadonlySet<keyof ProjectPreferences> = new Set<keyof ProjectPreferences>([
   'economyMode',
@@ -22,7 +28,9 @@ const ALLOWED_KEYS: ReadonlySet<keyof ProjectPreferences> = new Set<keyof Projec
   'classifyRules',
   'swarmSpeculative',
   'loopAutonomousEnabled',
-  'autoCompactProfile'
+  'autoCompactProfile',
+  'subtaskMaxSteps',
+  'subtaskMaxCostUsd'
 ]);
 
 /**
@@ -65,6 +73,42 @@ function normalizeAutoCompactProfileValue(key: string, value: unknown): unknown 
     );
   }
   return alias;
+}
+
+/** Shared value guard for the two numeric border-budget keys. */
+function normalizeBorderBudgetValue(
+  key: string,
+  value: unknown,
+  spec: {
+    readonly valid: (candidate: unknown) => boolean;
+    readonly rule: string;
+    readonly fallback: number;
+  }
+): number {
+  if (spec.valid(value)) return value as number;
+  const shown = typeof value === 'number' ? String(value) : JSON.stringify(value);
+  throw new Error(
+    `PREFERENCES_VALUE_INVALID: ${key} must be ${spec.rule} (default ${spec.fallback}) (got ${shown}).`
+  );
+}
+
+/** Validate a preference value against the key-specific guard before saving. */
+function normalizePreferenceValue(key: string, value: unknown): unknown {
+  if (key === 'subtaskMaxSteps') {
+    return normalizeBorderBudgetValue(key, value, {
+      valid: isValidSubtaskMaxSteps,
+      rule: 'a positive integer',
+      fallback: DEFAULT_SUBTASK_MAX_STEPS
+    });
+  }
+  if (key === 'subtaskMaxCostUsd') {
+    return normalizeBorderBudgetValue(key, value, {
+      valid: isValidSubtaskMaxCostUsd,
+      rule: 'a finite number >= 0',
+      fallback: DEFAULT_SUBTASK_MAX_COST_USD
+    });
+  }
+  return normalizeAutoCompactProfileValue(key, value);
 }
 
 export interface GetOptions {
@@ -143,7 +187,7 @@ export function runPreferencesSet(opts: SetOptions): void {
       // Not valid JSON — keep the raw string.
     }
     const merged = savePreferences(opts.project, {
-      [opts.key]: normalizeAutoCompactProfileValue(opts.key, parsed)
+      [opts.key]: normalizePreferenceValue(opts.key, parsed)
     });
     const envelope = {
       ok: true,

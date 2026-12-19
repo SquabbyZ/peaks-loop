@@ -10,6 +10,11 @@ import {
   type SetOptions
 } from './preferences-commands-run.js';
 
+const SET_DESCRIPTION =
+  'Override a preference value (writes to .peaks/preferences.json). ' +
+  'Border budgets: subtaskMaxSteps is a positive integer (default 24); ' +
+  'subtaskMaxCostUsd is a finite number >= 0 in USD (default 5).';
+
 export function registerPreferencesCommands(program: Command): void {
   const prefs = program
     .command('preferences')
@@ -27,7 +32,7 @@ export function registerPreferencesCommands(program: Command): void {
 
   prefs
     .command('set')
-    .description('Override a preference value (writes to .peaks/preferences.json)')
+    .description(SET_DESCRIPTION)
     .requiredOption('--key <key>', 'preference key')
     .requiredOption('--value <value>', 'value (parsed as JSON, or string if not JSON)')
     .option('--project <path>', 'project root', process.cwd())

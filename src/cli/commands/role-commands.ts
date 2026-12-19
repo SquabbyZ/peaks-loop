@@ -14,6 +14,7 @@ import { findProjectRoot } from '../../services/config/config-safety.js';
 import {
   DEFAULT_SENIOR_FE_ROLE,
   grantPermission,
+  normalizeToolName,
   readRoleRegistry,
   roleHasPermission,
   upsertRole,
@@ -50,21 +51,32 @@ function runRoleAdd(
     description?: string;
     preset?: string;
     permission: string[];
+    tool?: string[];
     project?: string;
     json?: boolean;
   }
 ): void {
   const projectRoot = opts.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const toolFace = [
+    ...new Set((opts.tool ?? []).map(normalizeToolName).filter((t) => t.length > 0))
+  ];
+  const toolFields = toolFace.length > 0 ? { toolFace } : {};
   let newRole: Role;
   if (opts.preset === 'senior-fe') {
     newRole = {
       ...DEFAULT_SENIOR_FE_ROLE,
       name,
       description: opts.description ?? DEFAULT_SENIOR_FE_ROLE.description,
-      permissions: [...DEFAULT_SENIOR_FE_ROLE.permissions, ...opts.permission]
+      permissions: [...DEFAULT_SENIOR_FE_ROLE.permissions, ...opts.permission],
+      ...toolFields
     };
   } else {
-    newRole = { name, description: opts.description ?? '', permissions: opts.permission };
+    newRole = {
+      name,
+      description: opts.description ?? '',
+      permissions: opts.permission,
+      ...toolFields
+    };
   }
   const registry = readRoleRegistry(projectRoot);
   const next = upsertRole(registry, newRole);
@@ -170,6 +182,12 @@ function addRoleAddCommand(role: Command, io: ProgramIO): void {
         (v: string, prev: string[]) => [...prev, v],
         [] as string[]
       )
+      .option(
+        '--tool <name>',
+        'canonical tool token for this role tool face (repeatable; read | write | edit | shell | search | web | task | skill; absent = bounded default face)',
+        (v: string, prev: string[]) => [...prev, v],
+        [] as string[]
+      )
       .option('--project <path>', 'project root (default: cwd)')
   ).action(
     (
@@ -178,6 +196,7 @@ function addRoleAddCommand(role: Command, io: ProgramIO): void {
         description?: string;
         preset?: string;
         permission: string[];
+        tool?: string[];
         project?: string;
         json?: boolean;
       }

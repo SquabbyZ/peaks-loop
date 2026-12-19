@@ -9,6 +9,9 @@ import { withFileLockSync } from 'peaks-loop-shared-channel';
 
 import { writeAtomic } from './dispatch-record-atomic-write.js';
 import { readRecord } from './dispatch-record-read.js';
+import { applyBorderUpdateToRecord, applyStopSideEffects } from './borders-enforcement.js';
+import { isCancelledRecord } from './cancel-guard.js';
+import type { BorderViolation } from './borders-types.js';
 import {
   NOTE_MAX_CHARS,
   type AppendHeartbeatInput,
@@ -21,13 +24,7 @@ import {
 /** Most recent heartbeats kept on a record; older entries are dropped. */
 const HEARTBEAT_KEEP_COUNT = 100;
 
-/** Append a heartbeat (G6). Idempotent on (at, status) — append-only. */
-export function appendHeartbeat(input: AppendHeartbeatInput): {
-  record: DispatchRecord;
-  truncated: boolean;
-} {
-  const { recordPath, status, progress, note } = input;
-  const now = input.now ?? (() => new Date());
+function assertHeartbeatInput(progress: number, note: string | undefined): void {
   if (!Number.isInteger(progress) || progress < 0 || progress > 100) {
     const err = new Error(`progress must be integer 0..100 (got ${progress})`) as Error & {
       code: string;
@@ -42,7 +39,60 @@ export function appendHeartbeat(input: AppendHeartbeatInput): {
     err.code = 'NOTE_TOO_LONG';
     throw err;
   }
+}
 
+interface LockedHeartbeatWrite {
+  readonly record: DispatchRecord;
+  readonly truncated: boolean;
+  readonly borderViolation?: BorderViolation;
+}
+
+function applyLockedHeartbeat(
+  input: AppendHeartbeatInput,
+  recordPath: string,
+  status: HeartbeatStatus,
+  entry: Heartbeat
+): LockedHeartbeatWrite {
+  // Re-read under the lock — the file may have been mutated between our
+  // pre-lock read and lock acquisition.
+  const lockedExisting = readRecord(recordPath);
+  if (isCancelledRecord(lockedExisting)) {
+    const err = new Error(`dispatch record is cancelled: ${recordPath}`) as Error & {
+      code: string;
+    };
+    err.code = 'RECORD_CANCELLED';
+    throw err;
+  }
+  const lockedHeartbeats = applyTruncation([...lockedExisting.heartbeats, entry]).heartbeats;
+  const withBeat: DispatchRecord = {
+    ...lockedExisting,
+    heartbeats: lockedHeartbeats,
+    lastBeatAt: entry.at
+  };
+  const update = applyBorderUpdateToRecord(withBeat, {
+    ...(input.steps !== undefined ? { steps: input.steps } : {}),
+    ...(input.costUsd !== undefined ? { costUsd: input.costUsd } : {}),
+    at: entry.at,
+    recordPath,
+    evidence: `heartbeat#${lockedHeartbeats.length}`
+  });
+  const lockedNext: DispatchRecord =
+    update.violation !== null
+      ? update.record
+      : { ...update.record, status: mapStatusToAggregate(status, lockedExisting.status) };
+  writeAtomic(recordPath, lockedNext);
+  return {
+    record: lockedNext,
+    truncated: lockedHeartbeats.length < lockedExisting.heartbeats.length + 1,
+    ...(update.violation !== null ? { borderViolation: update.violation } : {})
+  };
+}
+
+/** Append a heartbeat (G6). Idempotent on (at, status) — append-only. */
+export function appendHeartbeat(input: AppendHeartbeatInput): LockedHeartbeatWrite {
+  const { recordPath, status, progress, note } = input;
+  const now = input.now ?? (() => new Date());
+  assertHeartbeatInput(progress, note);
   // Fail before the lock when the record is absent, as this path always has.
   readRecord(recordPath);
   const entry: Heartbeat = {
@@ -51,30 +101,19 @@ export function appendHeartbeat(input: AppendHeartbeatInput): {
     progress,
     note: note ?? null
   };
-
-  // lock. Without the lock, a heartbeat arriving 100ms before
-  // markCompleted can be silently discarded — the parent's view of the
-  // sub-agent shows "completed" but the last progress update is lost.
-  return withFileLockSync(recordPath, () => {
-    // Re-read under the lock — the file may have been mutated between
-    // our pre-lock read and lock acquisition (heartbeats and
-    // markCompleted share the same record file).
-    const lockedExisting = readRecord(recordPath);
-    const lockedHeartbeats = applyTruncation([...lockedExisting.heartbeats, entry]).heartbeats;
-    const lockedNext: DispatchRecord = {
-      ...lockedExisting,
-      heartbeats: lockedHeartbeats,
-      lastBeatAt: entry.at,
-      status: mapStatusToAggregate(status, lockedExisting.status)
-    };
-    writeAtomic(recordPath, lockedNext);
-    // Recompute truncated flag from the locked-read result so the
-    // caller sees the actual post-lock truncation state.
-    return {
-      record: lockedNext,
-      truncated: lockedHeartbeats.length < lockedExisting.heartbeats.length + 1
-    };
-  });
+  // Without the lock, a heartbeat arriving just before markCompleted can be
+  // silently discarded and the last progress update is lost.
+  const written = withFileLockSync(recordPath, () =>
+    applyLockedHeartbeat(input, recordPath, status, entry)
+  );
+  if (written.borderViolation !== undefined) {
+    applyStopSideEffects({
+      record: written.record,
+      recordPath,
+      ...(input.projectRoot !== undefined ? { projectRoot: input.projectRoot } : {})
+    });
+  }
+  return written;
 }
 
 /** Apply truncation: keep most recent 100, mark truncated flag. */

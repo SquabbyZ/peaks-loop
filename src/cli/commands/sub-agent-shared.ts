@@ -137,6 +137,8 @@ export type HeartbeatOptions = {
   note?: string;
   project?: string;
   graphNodeId?: string;
+  steps?: string;
+  costUsd?: string;
   json?: boolean;
 };
 
