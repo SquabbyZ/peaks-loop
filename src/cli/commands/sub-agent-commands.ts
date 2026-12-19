@@ -27,6 +27,7 @@ import {
 import { registerWavePlanCommand } from './wave-plan-commands.js';
 import { registerVerifyFilesCommand } from './verify-files-commands.js';
 import { registerLivenessCommand } from './sub-agent-liveness-commands.js';
+import { registerCancelCommand } from './cancel-commands.js';
 
 // Re-export `validateRole` for backward compat — the integration test
 // suite and any external callers still import it from this entry file.
@@ -51,4 +52,5 @@ export function registerSubAgentCommands(program: Command, io: ProgramIO): void 
   registerWavePlanCommand(subAgent, io); // §3 file-overlap wave planner
   registerVerifyFilesCommand(subAgent, io); // fast-lane merge gate
   registerLivenessCommand(subAgent, io); // read-only: is a dispatch really live?
+  registerCancelCommand(subAgent, io); // cancel in-flight dispatch records
 }

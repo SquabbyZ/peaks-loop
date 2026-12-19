@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T08:32:18.187Z",
+  "updatedAt": "2026-12-19T09:00:19.633Z",
   "hot": {
     "rule": [
       {
@@ -590,6 +590,14 @@
         "updatedAt": "2026-10-08"
       },
       {
+        "name": "peaks-loop-theory-grounded-improvements-job-five-article-audit-baseline-and-b-a-c-d-order",
+        "kind": "decision",
+        "description": "2026-12-19 job  (session 2026-12-19-session-d2598d, acceptedBy SquabbyZ) maps five WeChat articles against peaks-loop...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\peaks-loop-theory-grounded-improvements-job-five-article-audit-baseline-and-b-a-c-d-order.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
+      },
+      {
         "name": "peaks-memory-scan-is-intentionally-not-a-cli",
         "kind": "decision",
         "description": "is intentionally NOT a CLI command.",
@@ -652,6 +660,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\skill-first-cli-auxiliary-sub-agent-dispatch.md",
         "sourceArtifact": ".peaks/_runtime/2026-06-06-session-5b1095/prd/requests/002-2026-06-07-sub-agent-dispatch-decouple.md",
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "skill-role-audit-2026-12-19-six-duplicate-skills-chosen-for-merge",
+        "kind": "decision",
+        "description": "On 2026-12-19 the person (acceptedBy SquabbyZ, natural-language pick after peaks-eli5; verbatim 「使用peaks-eil5再问我下，我判断...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\skill-role-audit-2026-12-19-six-duplicate-skills-chosen-for-merge.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
       },
       {
         "name": "slim-ideadapter-shape-is-the-contract",
@@ -1106,6 +1122,22 @@
         "updatedAt": "2026-10-23"
       },
       {
+        "name": "bounded-subtask-borders-convention-dispatch-record-borders-observedsteps-borderviolations-defaults-24-steps-5-usd-role-toolface",
+        "kind": "convention",
+        "description": "Every  DispatchRecord (in-process and detached;  writes no record) carries additive optional fields  (version 1: , , ...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\bounded-subtask-borders-convention-dispatch-record-borders-observedsteps-borderviolations-defaults-24-steps-5-usd-role-toolface.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
+      },
+      {
+        "name": "cancel-propagation-convention-peaks-sub-agent-cancel-cancelinflightdispatches-bounded-kill-budget-and-cancelled-record-guards",
+        "kind": "convention",
+        "description": "Cancel propagation in peaks-loop is driven by  in  (extended with additive options ) and the additive CLI subcommand ...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\cancel-propagation-convention-peaks-sub-agent-cancel-cancelinflightdispatches-bounded-kill-budget-and-cancelled-record-guards.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
+      },
+      {
         "name": "comparing-counts-across-rounds-guarantees-a-false-regression-report",
         "kind": "convention",
         "description": "A long job measured its own size repeatedly and kept disagreeing: 14 → 22 → 25 → 27 changed files, RD test counts of ...",
@@ -1288,6 +1320,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\share-the-warm-paths-rule-not-a-second-vocabulary.md",
         "sourceArtifact": ".peaks/_runtime/2026-10-18-session-dedff6/txt/handoff-fromdag.md",
         "updatedAt": "2026-10-18"
+      },
+      {
+        "name": "skill-output-contract-convention-output-contract-with-produces-format-validate-d10-weight-6-rubric-version-2026-12-19",
+        "kind": "convention",
+        "description": "Every scored  in peaks-loop carries exactly one H2  section with one line each , , ; the single format specification ...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\skill-output-contract-convention-output-contract-with-produces-format-validate-d10-weight-6-rubric-version-2026-12-19.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
       },
       {
         "name": "stage-new-files-before-regenerating-the-baseline",
@@ -4994,6 +5034,14 @@
         "updatedAt": "2026-10-08"
       },
       {
+        "name": "bounded-subtask-borders-slice-2026-12-19-four-borders-landed-qa-pass-after-1-rework-security-low-residual",
+        "kind": "slice-closure",
+        "description": "Slice  (job theory-grounded-improvements 3/4, full-auto) landed the bounded-subtask four borders: additive // on disp...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\bounded-subtask-borders-slice-2026-12-19-four-borders-landed-qa-pass-after-1-rework-security-low-residual.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
+      },
+      {
         "name": "claude-code-end-to-end-2026-07-24",
         "kind": "slice-closure",
         "description": "B1 Closure — Claude Code End-to-End Adapter Verification **Date:** 2026-07-24 **Owner-takeover author:** MiniMax (Opu...",
@@ -5016,6 +5064,22 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-08-07-prd002b-option1-ship-closure.md",
         "sourceArtifact": null,
         "updatedAt": "2026-10-08"
+      },
+      {
+        "name": "skill-output-contract-slice-2026-12-19-39-skills-migrated-3-low-scores-raised-qa-pass-after-1-rework",
+        "kind": "slice-closure",
+        "description": "Slice  (job theory-grounded-improvements 2/4, full-auto) landed the skill output contract in the deterministic qualit...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\skill-output-contract-slice-2026-12-19-39-skills-migrated-3-low-scores-raised-qa-pass-after-1-rework.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
+      },
+      {
+        "name": "theory-grounded-improvements-job-2026-12-19-all-four-slices-b-a-c-d-complete-d-cancel-propagation-verified",
+        "kind": "slice-closure",
+        "description": "All four confirmed improvements of job  in session 2026-12-19-session-d2598d are complete: B read-only skill/role aud...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\theory-grounded-improvements-job-2026-12-19-all-four-slices-b-a-c-d-complete-d-cancel-propagation-verified.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md",
+        "updatedAt": "2026-12-19"
       }
     ],
     "slice-pilot-findings": [

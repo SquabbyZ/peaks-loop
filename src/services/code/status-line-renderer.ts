@@ -37,6 +37,7 @@ export type SwarmSummary = {
   readonly done: number;
   readonly failed: number;
   readonly stale: number;
+  readonly cancelled: number;
 };
 
 const STALE_THRESHOLD_SEC = 5 * 60;
@@ -78,14 +79,17 @@ export function summarize(records: readonly DispatchRecord[]): SwarmSummary {
   let done = 0;
   let failed = 0;
   let stale = 0;
+  let cancelled = 0;
   for (const r of records) {
     const v = viewSubAgent(r);
     if (v.isStale) stale += 1;
     if (r.status === 'done') done += 1;
-    else if (r.status === 'failed' || r.status === 'cancelled') failed += 1;
-    else running += 1;
+    else if (r.status === 'failed' || r.status === 'cancelled') {
+      failed += 1;
+      if (r.status === 'cancelled') cancelled += 1;
+    } else running += 1;
   }
-  return { total: records.length, running, done, failed, stale };
+  return { total: records.length, running, done, failed, stale, cancelled };
 }
 
 /** Render a single status line. */
@@ -101,6 +105,9 @@ export function renderStatusLine(
   const allDone = summary.done === summary.total;
   if (allDone) {
     return `${prefix} swarm ${summary.done}/${summary.total} done`;
+  }
+  if (summary.cancelled === summary.total) {
+    return `${prefix} swarm ${summary.cancelled}/${summary.total} cancelled`;
   }
   const parts = records.map((r) => renderOne(r, now));
   return `${prefix} swarm ${summary.running}/${summary.total} running | ${parts.join(' | ')}`;

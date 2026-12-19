@@ -103,6 +103,7 @@ export class BatchHeartbeatPoller {
     if (this.running) return;
     this.running = true;
     this.tick();
+    if (!this.running) return;
     const interval = this.options.intervalMs ?? DEFAULT_POLL_INTERVAL_MS;
     this.timer = setInterval(() => this.tick(), interval);
     // Don't keep the process alive just for the poller.
@@ -145,6 +146,7 @@ export class BatchHeartbeatPoller {
       (this.options.staleThresholdMs ?? DEFAULT_STALE_THRESHOLD_MS) / 1000
     );
     for (const rec of recs) {
+      if (TERMINAL_RECORD_STATUSES.includes(rec.status)) continue;
       const v = viewSubAgent(rec, now);
       if (v.isStale) {
         const key = `${rec.role}::${rec.requestId}`;

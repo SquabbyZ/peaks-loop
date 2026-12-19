@@ -1,0 +1,9 @@
+---
+name: theory-grounded-improvements-job-2026-12-19-all-four-slices-b-a-c-d-complete-d-cancel-propagation-verified
+description: theory-grounded improvements job 2026-12-19 — all four slices B/A/C/D complete, D cancel propagation verified
+metadata:
+  type: slice-closure
+  sourceArtifact: .peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md
+---
+
+All four confirmed improvements of job `theory-grounded-improvements` in session 2026-12-19-session-d2598d are complete: B read-only skill/role audit; A skill output contract in quality gate (39/39 skills >92, rubric `2026-12-19`, d10 weight 6); C bounded-subtask four borders (dispatch records `borders`/`observedSteps`/`borderViolations`, defaults 24 steps / 5 USD, role `toolFace`, tool-face gate via `peaks hook handle`); D cancel propagation check (64/64 test cases pass, 10 new test files / 54 tests across four shapes: single in-process, single detached, parallel batch, DAG/nested; gaps G1–G6 minimally fixed; code review APPROVED 0 critical/0 high, Karpathy passed true, security audit pass 0 violations, perf audit pass). `baseline.md` carries `Post-audit (B)`, `Post-A`, `Post-C`, `Post-D`; D re-measure grep counts 30 cancel source paths / 32 test paths (old 22/21 explained); 797 real dispatch records hash-unchanged. Residuals: in-process external IDE `Task` cannot be terminated; non-Linux `/proc` identity check absent; `setStage`/`markDisposed` unguarded; lockless `writeDispatchRecord` guard TOCTOU and terminal set excludes `never-started`/`unreadable`; POSIX wait bounded 250ms/record and 2000ms shared; real vendor process trees not exercised; existing `tests/unit/cli/commands/quality-issue-cli.test.ts` date-expired failure; all four slices' working-tree changes are uncommitted (no commit/push). The independent verification artifact is `.peaks/_runtime/2026-12-19-session-d2598d/theory-grounded-improvements/cancel-propagation-verification.md`.

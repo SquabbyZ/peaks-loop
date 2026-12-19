@@ -7,11 +7,12 @@ import {
 } from '../dispatch/slice-dag.js';
 import type { SliceContract } from '../dispatch/contract-store.js';
 import { buildDispatchSpec } from './dag-orchestrator-prompt.js';
+import { runCancelableLevel } from './dag-cancel.js';
 import {
   DagPlanError,
-  type DispatchSpec,
   type PublicSurface,
-  type SliceOutcome
+  type SliceOutcome,
+  type WaveRunner
 } from './dag-orchestrator-types.js';
 
 export interface DagDispatchState {
@@ -44,31 +45,25 @@ export function planDag(dag: SliceDag) {
 export async function runDispatchLevel(input: {
   ready: readonly string[];
   dag: SliceDag;
-  runner: (spec: DispatchSpec) => Promise<SliceOutcome>;
+  runner: WaveRunner;
   writer: (sliceId: string, publicSurface: PublicSurface) => SliceContract;
   state: DagDispatchState;
+  timeoutMs?: number;
 }): Promise<boolean> {
   if (input.ready.length === 0) return false;
   for (const id of input.ready) input.state.inflight.add(id);
 
-  const settled = await Promise.all(
-    input.ready.map(async (sliceId) => {
-      const spec = buildDispatchSpec(input.dag, sliceId, input.state.contracts);
-      try {
-        const outcome = await input.runner(spec);
-        return { sliceId, outcome };
-      } catch (err) {
-        return {
-          sliceId,
-          outcome: { status: 'failed' as const, reason: (err as Error).message }
-        };
-      }
-    })
-  );
+  const level = await runCancelableLevel({
+    sliceIds: input.ready,
+    ...(input.timeoutMs !== undefined ? { timeoutMs: input.timeoutMs } : {}),
+    run: (sliceId, context): Promise<SliceOutcome> =>
+      input.runner(buildDispatchSpec(input.dag, sliceId, input.state.contracts), context)
+  });
 
   let levelHasFailure = false;
-  for (const { sliceId, outcome } of settled) {
+  for (const sliceId of input.ready) {
     input.state.inflight.delete(sliceId);
+    const outcome = level.outcomes.get(sliceId) ?? { status: 'cancelled' as const };
     if (outcome.status === 'done') {
       input.state.completed.add(sliceId);
       const contract = input.writer(sliceId, outcome.publicSurface);

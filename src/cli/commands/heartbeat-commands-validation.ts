@@ -155,6 +155,15 @@ export function heartbeatErrorNextActions(code: string): string {
   if (code === 'INVALID_PROGRESS' || code === 'NOTE_TOO_LONG') {
     return 'Pass --progress as integer 0..100 and --note as ≤ 200 chars. Both are validated by the CLI before reaching the writer.';
   }
+  if (code === 'BORDER_STOPPED') {
+    return 'This dispatch record is stopped by a border violation; do not resume it. Route the trace to the existing failure exit with `peaks job block` and the blocked TXT handoff.';
+  }
+  if (code === 'RECORD_CANCELLED') {
+    return 'This dispatch record was cancelled; do not resume it or send further heartbeats. Stop work on the cancelled slot and wait for a fresh dispatch.';
+  }
+  if (code === 'INVALID_STEPS' || code === 'INVALID_COST_USD') {
+    return 'Pass --steps as a non-negative integer and --cost-usd as a finite number >= 0 (cumulative observed values).';
+  }
   return 'See error message; if the record file is missing or corrupted, the parent Dispatcher will mark the sub-agent as stale after 5 minutes.';
 }
 

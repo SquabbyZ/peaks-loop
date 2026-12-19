@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-13T02:02:25.456Z",
+  "generatedAt": "2026-12-19T07:44:01.352Z",
   "unreferenced": [
     "ack",
     "acquire-ocr-18",
@@ -20,6 +20,7 @@
     "benchmark",
     "bootstrap",
     "canary",
+    "cancel",
     "capability",
     "changelog-suggest",
     "changeset",
@@ -132,7 +133,6 @@
     "status-change-id",
     "sub-agent-shutdown",
     "suggest",
-    "summary",
     "survival",
     "swarm",
     "swarm-plan",

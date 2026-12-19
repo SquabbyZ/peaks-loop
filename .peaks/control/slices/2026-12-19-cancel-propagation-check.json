@@ -1,0 +1,12 @@
+{
+  "rid": "2026-12-19-cancel-propagation-check",
+  "kind": "execution",
+  "discoveryPoint": "QA verdict 与 qa/test-cases 用例执行结果（.peaks/_runtime/2026-12-19-session-d2598d/qa/）",
+  "setpoint": {
+    "kind": "brief",
+    "path": ".peaks/_runtime/2026-12-19-session-d2598d/idea/brief-2026-12-19-theory-grounded-improvements.md",
+    "sha256": "e43ba0fd1a5d5492769e7c5557aa2f28adde75b2be4db1fd0451133bd99b1c49",
+    "declaredAt": "2026-12-19T07:33:04.444Z"
+  },
+  "setpointHistory": []
+}

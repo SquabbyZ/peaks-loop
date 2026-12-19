@@ -9,19 +9,25 @@ export interface DispatchSpec {
   readonly contractBlock: string;
 }
 
+/** Second argument handed to every leaf runner: the level's abort signal. */
+export interface DagRunContext {
+  readonly signal: AbortSignal;
+}
+
+/** A leaf runner: receives the spec and the level's cancel context. */
+export type WaveRunner = (spec: DispatchSpec, context: DagRunContext) => Promise<SliceOutcome>;
+
 export interface RunDagOptions {
   readonly projectRoot: string;
   readonly sessionId: string;
   /**
-   * Reserved for slice 1.3 — when the per-IDE `awaitBatch` join barrier
-   * moves into the orchestrator, this will cap how long `runDag` waits
-   * for a single leaf before issuing `cancel`. Unused in 1.2 MVP
-   * (per-IDE await is delegated to the LLM-side runner); declared here
-   * so the public surface stays stable across the 1.2 → 1.3 transition.
+   * Per-leaf wait cap and post-abort cancel grace for a level. When omitted
+   * there is no per-leaf cap (existing behavior) and the cancel grace defaults
+   * to `DEFAULT_DAG_CANCEL_GRACE_MS` (1_000ms).
    */
   readonly timeoutMs?: number;
   /** Test seam: replace the runner (default: a no-op that returns `done`). */
-  readonly runSlice?: (spec: DispatchSpec) => Promise<SliceOutcome>;
+  readonly runSlice?: WaveRunner;
   /** Test seam: replace the contract writer (default: `writeContract`). */
   readonly writeContractFn?: (sliceId: string, publicSurface: PublicSurface) => SliceContract;
   /**

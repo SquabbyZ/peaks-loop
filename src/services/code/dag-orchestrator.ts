@@ -39,24 +39,28 @@ import {
 } from '../dispatch/slice-dag.js';
 import { buildDispatchSpec, defaultRunner, defaultWriter } from './dag-orchestrator-prompt.js';
 import { planDag, runDispatchLevel, type DagDispatchState } from './dag-orchestrator-level.js';
+import { runCancelableLevel } from './dag-cancel.js';
 import {
   DagPlanError,
   type DagRunResult,
-  type DispatchSpec,
   type RunDagOptions,
-  type SliceOutcome
+  type SliceOutcome,
+  type WaveRunner
 } from './dag-orchestrator-types.js';
 
 export type {
+  DagRunContext,
   DagRunResult,
   DispatchSpec,
   PublicSurface,
   RunDagOptions,
-  SliceOutcome
+  SliceOutcome,
+  WaveRunner
 } from './dag-orchestrator-types.js';
 export { DagPlanError } from './dag-orchestrator-types.js';
 export { buildDispatchSpec } from './dag-orchestrator-prompt.js';
 export { planDispatch, planDispatchWaves } from './dag-orchestrator-waves.js';
+export { DEFAULT_DAG_CANCEL_GRACE_MS } from './dag-cancel.js';
 
 /**
  * Run a slice DAG end-to-end. Returns a summary; throws `DagPlanError`
@@ -81,7 +85,18 @@ export async function runDag(dag: SliceDag, opts: RunDagOptions): Promise<DagRun
     const ready = level.filter(
       (id) => !state.completed.has(id) && !state.failed.some((f) => f.sliceId === id)
     );
-    if (await runDispatchLevel({ ready, dag, runner, writer, state })) break;
+    if (
+      await runDispatchLevel({
+        ready,
+        dag,
+        runner,
+        writer,
+        state,
+        ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {})
+      })
+    ) {
+      break;
+    }
   }
 
   return {
@@ -137,7 +152,18 @@ export async function runLayeredDag(dag: SliceDag, opts: RunDagOptions): Promise
       const ancestors = dag.edges.filter((e) => e.to === id).map((e) => e.from);
       return ancestors.every((a) => state.completed.has(a));
     });
-    if (await runDispatchLevel({ ready, dag, runner, writer, state })) break;
+    if (
+      await runDispatchLevel({
+        ready,
+        dag,
+        runner,
+        writer,
+        state,
+        ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {})
+      })
+    ) {
+      break;
+    }
   }
 
   return {
@@ -147,6 +173,29 @@ export async function runLayeredDag(dag: SliceDag, opts: RunDagOptions): Promise
     cancelled: state.cancelled.sort(),
     contracts: state.contracts
   };
+}
+
+/** Build one DagPlanError for an aborted wave slice. */
+function abortedWaveError(wave: Wave, sliceId: string, outcome: SliceOutcome): DagPlanError {
+  const reason = outcome.status === 'failed' ? outcome.reason : outcome.status;
+  return new DagPlanError(`wave ${wave.waveIndex} aborted on slice ${sliceId}: ${reason}`);
+}
+
+/** Fold a settled wave into its artifact pieces or throw on a non-done leaf. */
+function collectWaveLeaves(
+  wave: Wave,
+  outcomes: ReadonlyMap<string, SliceOutcome>,
+  passArtifacts: boolean
+): { completedLeaves: string[]; contracts: Record<string, unknown> } {
+  const completedLeaves: string[] = [];
+  const contracts: Record<string, unknown> = {};
+  for (const sliceId of wave.slices) {
+    const outcome = outcomes.get(sliceId) ?? { status: 'cancelled' as const };
+    if (outcome.status !== 'done') throw abortedWaveError(wave, sliceId, outcome);
+    completedLeaves.push(sliceId);
+    if (passArtifacts) contracts[sliceId] = outcome.publicSurface;
+  }
+  return { completedLeaves, contracts };
 }
 
 /**
@@ -164,53 +213,28 @@ export async function runLayeredDag(dag: SliceDag, opts: RunDagOptions): Promise
 export async function runWaveWithArtifacts(
   dag: SliceDag,
   wave: Wave,
-  runner: (spec: DispatchSpec) => Promise<SliceOutcome>,
+  runner: WaveRunner,
   priorArtifacts: readonly WaveArtifact[] = [],
   opts: WaveOptions = DEFAULT_WAVE_OPTIONS
 ): Promise<WaveArtifact> {
   validateDag(dag);
+  void priorArtifacts;
   if (wave.slices.length === 0) {
     throw new DagPlanError(`runWaveWithArtifacts: wave ${wave.waveIndex} has no slices`);
   }
-
-  const collectedContracts: Record<string, unknown> = {};
-  const completedLeaves: string[] = [];
-
-  const settled = await Promise.all(
-    wave.slices.map(async (sliceId) => {
-      const spec = buildDispatchSpec(dag, sliceId, []);
-      try {
-        const outcome = await runner(spec);
-        return { sliceId, outcome };
-      } catch (err) {
-        return {
-          sliceId,
-          outcome: { status: 'failed' as const, reason: (err as Error).message }
-        };
-      }
-    })
-  );
-
-  for (const { sliceId, outcome } of settled) {
-    if (outcome.status === 'done') {
-      completedLeaves.push(sliceId);
-      if (opts.passArtifacts) {
-        collectedContracts[sliceId] = outcome.publicSurface;
-      }
-    } else {
-      void priorArtifacts;
-      throw new DagPlanError(
-        `wave ${wave.waveIndex} aborted on slice ${sliceId}: ${
-          outcome.status === 'failed' ? outcome.reason : outcome.status
-        }`
-      );
-    }
+  const level = await runCancelableLevel({
+    sliceIds: wave.slices,
+    ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
+    run: (sliceId, context) => runner(buildDispatchSpec(dag, sliceId, []), context)
+  });
+  if (level.triggeredBy !== null) {
+    throw abortedWaveError(wave, level.triggeredBy.sliceId, level.triggeredBy.outcome);
   }
-
+  const collected = collectWaveLeaves(wave, level.outcomes, opts.passArtifacts);
   return {
     waveIndex: wave.waveIndex,
-    completedLeaves,
-    contracts: collectedContracts,
+    completedLeaves: collected.completedLeaves,
+    contracts: collected.contracts,
     passedAt: new Date().toISOString()
   };
 }
