@@ -271,3 +271,9 @@ never fill a field the LLM could read from the material itself.
 - `references/readiness-checklist.md` — the six-dimension readiness check before a requirement is confirmed.
 - `references/requirement-examples.md` — weak/strong pairs calibrating pain, result, acceptance, not-doing, boundary and test cases.
 - `references/external-skill-catalog.md` — reference-only catalog of external requirement-analysis AI skills (five situations → which skill to look at; four things to settle before starting).
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<sessionId>/idea/brief-<rid>.md`, `model-<rid>.md` and `mvu-<rid>.md`
+- Format: Markdown brief with required sections Fact list, Doubts, five-field table, mode and handoff; fields `mode` (string), `acceptance` (string), `notDoing` (string), `mvpCut` (string)
+- Validate: check all three files exist under `.peaks/_runtime/<sessionId>/idea/` and the brief carries the handoff section for `peaks-prd`

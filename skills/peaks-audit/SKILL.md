@@ -298,3 +298,9 @@ Each bullet is a **STOP** signal. Do not delete or rewrite an accepted goal arti
 | `references/6-dimensions.md` | Per-dimension definition, severity rules, examples. |
 
 Standards: this skill participates in Loop Engineering; the shared red lines it honors (RL-1 Human-NL-Choice-Only, RL-8 domain boundary) live at `.peaks/standards/loop-engineering-guidelines.md`.
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json` holding the frozen `AuditGoalOutput`
+- Format: JSON object with required fields `summary` (string), `audit` (array of 6 dimensions), `proposedGoal` (string), `successCriteria` (string array), `roughEffort` (string), `confidence` (string), `rationale` (string)
+- Validate: check the service accepts exactly 6 `audit` entries and the file carries `proposedGoal` and executable `successCriteria`

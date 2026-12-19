@@ -206,3 +206,9 @@ Then yield control. The user's next message will land in `peaks-code` (in QA val
 - The "drives a CLI on the user's behalf" pattern (mirror of `peaks-sop`) is the closest existing precedent.
 - `peaks-resume` (sibling wrapper, P2.1) is the workflow-state introspection variant; `peaks-test` is the test-execution variant.
 - The "harness a project-native test runner" pattern is intentionally minimal — the wrapper should NOT add a new CLI for running tests (would violate the dev-preference.md "default-no on new CLI" rule + the user's explicit ask for "skill-first, CLI-auxiliary").
+
+## Output contract
+
+- Produces: a test-run summary with `suite.log` and the runner `EXIT` line
+- Format: plain text summary with fields `command` (string), `exitCode` (number), `testFiles` (object), `tests` (object), `wallClock` (string)
+- Validate: check the counts come from the runner's own lines in `suite.log` and the recorded `EXIT` matches the command detected from `package.json`

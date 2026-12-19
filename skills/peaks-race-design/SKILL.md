@@ -394,3 +394,9 @@ STOP before any write, commit or delete in this section — the fast lane still 
   orchestrate RD/QA.
 - The user speaks or picks; the LLM runs every command and reads every screenshot back to them
   in plain language.
+
+## Output contract
+
+- Produces: page changes built from a design draft plus the design critique report (`design/critique-<rid>.json`) and its Markdown/HTML pair
+- Format: JSON critique review and Markdown report; fields `score` (number), `dimensions` (array of 8), `findings` (array), `directions` (array of 3)
+- Validate: run `peaks design check` or `peaks design critique --project . --screenshots a.png,b.png --review design/critique-<rid>.json --json` and keep the verdict advisory

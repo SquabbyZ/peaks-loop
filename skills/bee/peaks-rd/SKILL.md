@@ -502,3 +502,19 @@ For RD slices that touch the lease / dispatch / observability stack, the canonic
 - `peaks audit red-lines` — 119 catalog red-lines; 66 cli-backed enforcers (sweep 003) + 53 catalog
 
 The pre-existing SKILL.md reference set (this section is additive — not a replacement) covers the LLM-flow contracts. The CLIs above are operator / dashboard surfaces.
+
+## Loop-engineering red lines
+
+All RD work honours `.peaks/standards/loop-engineering-guidelines.md` (RL-0..RL-10).
+
+## Hard rules (never)
+
+- Never skip the PRD/QA handoff chain or a required transition check.
+- Do not install hooks, agents, MCP, or settings behind the CLI's back.
+- Must not report a slice complete while a contract artifact is missing or draft.
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<sessionId>/rd/requests/<rid>.md`, `rd/quality-contract-<rid>.md`, `rd/code-review-<rid>.md` and `rd/karpathy-review-<rid>.md`
+- Format: Markdown request record with required sections Red-line scope, Quality contract and Implementation evidence; fields `requestId` (string) and `state` (draft | spec-locked | qa-handoff)
+- Validate: check `peaks request transition <rid> --role rd --state qa-handoff` accepts and the required contract artifacts and evidence sections exist

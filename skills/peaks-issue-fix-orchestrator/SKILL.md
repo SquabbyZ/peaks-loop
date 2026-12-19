@@ -424,3 +424,9 @@ The skill produces the following files for the user to verify:
 - `<repo>/.peaks/_runtime/<sessionId>/peaks-issue-fix-orchestrator/raw/page-{1,2,3}.json` — cached GitHub API responses.
 - `<repo>/.peaks/_runtime/<sessionId>/peaks-issue-fix-orchestrator/raw/ref-pr-<issue>.json` — cached reference PR responses.
 - N `fix/<NNNNN>-<slug>` branches on the user's local fork, each with exactly 1 commit on top of the upstream HEAD.
+
+## Output contract
+
+- Produces: `prs/<NNNNN>.md` per issue, `01-issue-survey.md` and `00-FINAL-AUDIT.md` under `.peaks/_runtime/<sessionId>/peaks-issue-fix-orchestrator/`
+- Format: Markdown PR body with required sections Summary, Root cause / Scope, Fix, Tests and Reference; fields `Repository` (string), `Branch` (string), `Issue` (string)
+- Validate: check `prs/` holds one file per issue and `00-FINAL-AUDIT.md` names each issue number with its test evidence

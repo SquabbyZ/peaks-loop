@@ -222,3 +222,9 @@ explicit approval first. Never wrap those domains into a second command family h
   reported as not executable, not routed through a shell.
 
 Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.
+
+## Output contract
+
+- Produces: a read-only Feishu document text answer with its source link (`sourceUrl`)
+- Format: Markdown answer with fields `sourceUrl` (string), `title` (string), `provenance` (browser | lark-cli), `truncated` (boolean)
+- Validate: `peaks feishu doc read <url>` returns markdown or the browser fallback labels `provenance: browser`, and `lark-cli config show` matches the link host family

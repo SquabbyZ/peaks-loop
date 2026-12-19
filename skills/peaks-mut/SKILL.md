@@ -402,3 +402,9 @@ jq -r '.thresholds.passed' .peaks/_runtime/<session-id>/mut/mut-report.json
 Shared loop-engineering rules this skill follows: `.peaks/standards/loop-engineering-guidelines.md`.
 
 Reference: `packages/peaks-loop-mut/src/services/mut/` for the service-layer code (`types.ts`, `assert-scanner.ts`, `mut-runner.ts`, `thresholds.ts`, `report-builder.ts`, `stryker-options.ts`, `production-stryker.ts`).
+
+## Output contract
+
+- Produces: `mut-report.json` holding the canonical `MutReportJson` audit report
+- Format: JSON object with required fields `version` (string), `sha256` (string), `inputSig` (string), `mutation` (object), `assertions` (object), `thresholds` (object), `followups` (array)
+- Validate: `peaks mut report --in <path> --session-id <sid> --json` re-reads `mut-report.json` and exits 0 when `thresholds.passed` is true

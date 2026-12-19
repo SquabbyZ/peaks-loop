@@ -1,0 +1,9 @@
+---
+name: skill-output-contract-slice-2026-12-19-39-skills-migrated-3-low-scores-raised-qa-pass-after-1-rework
+description: skill output contract slice 2026-12-19 — 39 skills migrated, 3 low scores raised, QA pass after 1 rework
+metadata:
+  type: slice-closure
+  sourceArtifact: .peaks/_runtime/2026-12-19-session-d2598d/txt/handoff.md
+---
+
+Slice `2026-12-19-skill-output-contract` (job theory-grounded-improvements 2/4, full-auto) landed the skill output contract in the deterministic quality gate. All 39 `skills/**/SKILL.md` (30 user skills + 9 bee roles) have unique contracts: `score.mjs --all skills --json` reports all `d10 = 10`, 0 `d10:` findings, all `hardFindings` empty, minimum score 92.2 (39/39 strictly >92). The three former ≤92 skills — `bee/peaks-rd` 87.5, `bee/peaks-txt` 87.5, `peaks-compose` 90.6 — are all 93.8. `peaks-code` / `peaks-design` stay at 600 lines (`wc -l`; 502 after removing loop-hygiene); the loop-hygiene block is byte-identical across all 39; the 6 B merge candidates remain separate; `agents/karpathy-reviewer.md` is unchanged. `baseline.md` gained a `Post-A` section (39→39 entries, >92 36→39, ≤92 3→0, hard findings 0→0, measured coverage 30/39 unchanged, output-contract dimension 否→是). QA verdict pass after rework round 1: B1 BDD-style violation closed (gate tests split into 341/326-line files, literal `it` descriptions) and F1 fixed (`bee/peaks-txt` `## Hard rules (never)` moved before `## Output contract`, added to census allowed set); 41/41 test cases pass; security audit, perf audit, code review and Karpathy review all pass (CRITICAL/HIGH 0). Residuals: F2 LOW (`output-contract.mjs` still accepts bare `required fields` without field names); F3 known pre-existing failure `tests/unit/cli/commands/quality-issue-cli.test.ts` (2 tests fail because fixture `FUTURE = '2026-12-19T00:00:00.000Z'` expired, zero diff); working tree changes are not committed.

@@ -254,3 +254,9 @@ Verify the surface (no need to re-derive):
 3. `peaks worktree list` returns 0 active leases after a clean run.
 
 Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<sessionId>/rd/third-party-review-<rid>.json` ReviewerEnvelope and its human-readable `rd/third-party-review-<rid>.md`
+- Format: JSON ReviewerEnvelope with required fields `passed` (boolean), `gateAction` (string), `reason` (string), `verdict` (string) and `contextMeta` (object)
+- Validate: check `peaks reviewer run --rid <rid> --write --json` writes both files, and a missing envelope is reported as `passed: false`

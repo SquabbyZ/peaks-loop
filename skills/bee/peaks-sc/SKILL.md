@@ -294,3 +294,9 @@ Verify the surface (no need to re-derive):
 1. `peaks audit red-lines --project .` reports `proseOnly: 0` for any shipped L2 surface.
 2. `peaks lease-metrics --rate` after a clean run reports `estimatedLeaked: 0`.
 3. `peaks worktree list` returns 0 active leases after a clean run.
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<sessionId>/sc/change-control/<rid>.md` change-control record
+- Format: Markdown record with required sections Impact, Retention, Validation and Boundary; fields `commitBoundaries` (array) and `evidence` (path)
+- Validate: check `peaks sc validate --slice-id <slice-id> --json` passes and the record links impact, retention, validation and boundary evidence

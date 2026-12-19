@@ -203,3 +203,9 @@ JSON and never approves a missing measurement as a pass.
 - `references/operating-model.md` — the six operate blocks and the question behind each.
 - `references/artifacts.md` — the five artifact templates.
 - `references/hard-gates.md` — the gate evidence a production deploy must carry.
+
+## Output contract
+
+- Produces: `ops/slo-<rid>.md`, `ops/observability-<rid>.md`, `ops/runbook-<rid>.md` and `ops/cost-<rid>.md` under `.peaks/_runtime/<sessionId>/ops/`
+- Format: Markdown reports with required sections SLI/SLO, Observability, Incident runbook and Cost; fields `owner` (string) and `evidence` (path)
+- Validate: check each artifact exists, every signal has an owner, and every `evidence` row is a measured run or a file path

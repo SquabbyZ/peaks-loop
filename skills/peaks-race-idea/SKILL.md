@@ -232,3 +232,9 @@ STOP — the lane is read-only; confirm with the person before any outward actio
 - `references/value-judgment.md` — evidence chain, three-layer value judgment and the seven-dimension score.
 - `references/requirement-examples.md` — weak/strong pairs calibrating the judgement calls.
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this lane follows.
+
+## Output contract
+
+- Produces: one triage note at `.peaks/_runtime/<sessionId>/idea/race-<rid>.md`
+- Format: Markdown note with required fields `mode` (string), `verdict` (true | false), `valueSentence` (string), `route` (full | direct | not now) and `setpoint` (frozen)
+- Validate: check the note carries the compact five-field table, the `verdict` with its named test, the `valueSentence` and the chosen `route`

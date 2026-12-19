@@ -367,11 +367,11 @@ Fallback：无法判断该走哪条跑道时，回退为“只问一个问题 + 
 
 ## Hard rules（不要…）
 
-- 不在确认之前执行任何跑道；不接受或拒绝就是不动。
-- 不跳过、不合并、不软化任何跑道自己的检查点、验收线或人工确认。
-- 不给计划或候选写入任何跑道的检查结论；计划里没有“通过 / 不通过”这类字段。
+- 绝不在确认之前执行任何跑道；不接受或拒绝就是不动。
+- 不要跳过、不合并、不软化任何跑道自己的检查点、验收线或人工确认。
+- 不得给计划或候选写入任何跑道的检查结论；计划里没有“通过 / 不通过”这类字段。
 - 不新增 CLI 动词，不改命令集；计划器是 skill，不是命令面。
-- 不扩大 `peaks-code` 的边界（RL-8）；跨跑道规划属于本 skill，不属于 `peaks-code`。
+- 不要扩大 `peaks-code` 的边界（RL-8）；跨跑道规划属于本 skill，不属于 `peaks-code`。
 - 不读 `.peaks/memory/`、不读别的 session、不上传任何东西、不发网络请求。
 - 不发布、不部署、不提交、不合并、不删除任何文件；这些只有各跑道在各自检查点之后才可能做。
 - 不让人敲命令、不让人手写数据文件；所有命令由 LLM 代跑。
@@ -398,3 +398,9 @@ Fallback：无法判断该走哪条跑道时，回退为“只问一个问题 + 
 - `lib/plan.mjs` — 计划、节点、边与六个候选的校验，确认前的 digest 复核。
 - `lib/presentation.mjs` — 六个大白话标签、五段式卡片、最多四个选项的选择器、每个节点的方法一句话、保留/退回的选项。
 - `lib/usage.mjs` — 本机用法记录的读取（`parseUsageLines`）与打分排序（`rankLanes`，`now` 由调用方给）。
+
+## Output contract
+
+- Produces: `route-<rid>.json`, `intent-<rid>.json`, `candidates-<rid>.json` and `plan-<rid>.json` under `.peaks/_runtime/<sessionId>/sc/`
+- Format: JSON records validated by `classifyRoute` and the `lib/routing.mjs` helpers; fields `schemaVersion` (number), `rid` (string), `outcome` (string), `laneId` (string), `planPath` (path)
+- Validate: check a route record is written for `single-lane`, `multi-lane` and `question` outcomes and the six candidate cards are shown before the single pick

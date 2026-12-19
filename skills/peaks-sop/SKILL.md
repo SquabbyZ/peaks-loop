@@ -357,3 +357,9 @@ Shared rules this skill follows: `.peaks/standards/loop-engineering-guidelines.m
 ## Boundaries
 
 Do not implement the user's business code, run their real release, or modify runtime configuration. This skill authors and validates the SOP definition; the SOP's gates then govern the user's own workflow. `command` gates execute user-defined commands only with explicit `--allow-commands` consent. Do not register a SOP that does not lint clean.
+
+## Output contract
+
+- Produces: `.peaks/sops/<sop-id>/sop.json` manifest and its registrable `SKILL.md`
+- Format: JSON object with required fields `phases` (array) and `gates` (object), using gate types `file-exists`, `grep`, `command`
+- Validate: run `peaks sop lint` until clean, `peaks sop check` per gate and `peaks sop advance --dry-run` before `peaks sop register`

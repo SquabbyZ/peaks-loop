@@ -29,6 +29,8 @@ declareDimensions('tests/unit/skills/peaks-maker-skill-quality-scorer.test.ts', 
 ]);
 
 const SCRIPT = resolve('skills/peaks-maker/scripts/score.mjs');
+const MISSING_CONTRACT_FINDING =
+  'd10: missing output contract — add a "## Output contract" section with "- Produces:", "- Format:", "- Validate:" (see skills/peaks-maker/references/skill-quality-rubric.md)';
 
 const roots: string[] = [];
 
@@ -138,6 +140,12 @@ function strongSkill(name: string): string {
     '- Never score an empty document.',
     '- Do not treat an absolute score as a keep/revert verdict.',
     '- Must not delete a baseline entry silently.',
+    '',
+    '## Output contract',
+    '',
+    '- Produces: `report.json` skill quality score envelope',
+    '- Format: JSON object with required fields `score` (number), `dimensions` (object), `hardFindings` (string array)',
+    '- Validate: `node skills/peaks-maker/scripts/score.mjs --all skills --check` exits 0 with no hard findings',
     ''
   ].join('\n');
 }
@@ -215,7 +223,7 @@ describe('render - the scorer envelope', () => {
       effectMeasured: boolean;
       skills: SkillResult[];
     };
-    expect(envelope.rubricVersion).toBe('2026-12-03');
+    expect(envelope.rubricVersion).toBe('2026-12-19');
     expect(envelope.effectMeasured).toBe(false);
     expect(envelope.skills[0]?.score).toBeGreaterThanOrEqual(90);
   });
@@ -269,7 +277,10 @@ describe('behavior - rubric signals decide the score', () => {
     const skill = scored(runCli([join(root, 'weak-skill'), '--json']))[0];
 
     expect(skill?.dimensions.d6).toBe(4);
-    expect(skill?.hardFindings).toEqual(['dead-reference: references/missing.md (line 18)']);
+    expect(skill?.hardFindings).toEqual([
+      'dead-reference: references/missing.md (line 18)',
+      MISSING_CONTRACT_FINDING
+    ]);
   });
 
   it('when a weak skill is compared with a strong one, should score clearly lower', () => {

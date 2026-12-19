@@ -65,6 +65,37 @@ function withoutHygieneBlock(text: string): string {
   return text.slice(0, start) + text.slice(end + endMarker.length);
 }
 
+/**
+ * Remove the `## Output contract` section (heading to the next level <=2
+ * heading or EOF). The rubric gate governs that section's own content; this
+ * guard keeps the rest of each skill's body pinned.
+ */
+function withoutOutputContractSection(text: string): string {
+  const lines = text.split('\n');
+  const kept: string[] = [];
+  let skipping = false;
+  let fence: string | null = null;
+  for (const line of lines) {
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch !== null) {
+      const marker = (fenceMatch[1] ?? '')[0] ?? '';
+      if (fence === null) fence = marker;
+      else if (marker === fence) fence = null;
+    }
+    if (!skipping) {
+      if (fence === null && /^##\s+Output contract\s*$/i.test(line.trim())) {
+        skipping = true;
+        continue;
+      }
+      kept.push(line);
+    } else if (fence === null && /^#{1,2}\s/.test(line.trim())) {
+      skipping = false;
+      kept.push(line);
+    }
+  }
+  return kept.join('\n');
+}
+
 /** The description a SKILL.md declares. */
 function descriptionOf(file: string): string {
   const text = readFileSync(file, 'utf8');
@@ -186,7 +217,9 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
       'peaks-race-code',
       'peaks-race-design',
       'peaks-canvas',
-      'peaks-race-canvas'
+      'peaks-race-canvas',
+      // `peaks-txt` is named for moving its hard-rules section before the output contract.
+      'peaks-txt'
     ]);
     const normalizeMarker = (text: string): string =>
       text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');
@@ -199,11 +232,14 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
         windowsHide: true
       });
       const after = readFileSync(join(REPO_ROOT, path), 'utf8');
-      // The shared loop-hygiene block is byte-identical across every skill and is
-      // governed by its own guard test; the census pins each skill's own text.
-      return (
-        normalizeMarker(withoutHygieneBlock(before)) !== normalizeMarker(withoutHygieneBlock(after))
-      );
+      // The shared loop-hygiene block is byte-identical across every skill and the
+      // `## Output contract` section is governed by the rubric scorer; the census
+      // pins each skill's remaining own text.
+      const normalizeBody = (text: string): string =>
+        normalizeMarker(
+          withoutOutputContractSection(withoutHygieneBlock(text)).replace(/\r?\n$/, '')
+        );
+      return normalizeBody(before) !== normalizeBody(after);
     });
     expect(unexpected).toEqual([]);
   });

@@ -391,3 +391,9 @@ QA contracts to assert on the L2 surface (a minimal acceptance test set):
 QA sub-roles (`qa-business`, `qa-perf`, `qa-security`, `qa-business-api`, `qa-business-frontend`, `qa-business-regression`) accept `--mode detached --vendor <vendor>` for parallel test-case execution. Detached mode spawns a real OS process via `peaks sub-agent dispatch --mode detached`, isolated from the orchestrator session. Use detached mode when the test-case writer's expected runtime exceeds 60s OR it processes ≥ 20 source files. The default remains `in-process` (backward compat; existing 106+ dispatch tests untouched). When `--mode detached` is used, the child QA agent receives the `<peaks-auto-compact>` marker (corrected 2026-09-13, rid `2026-09-13-defects-e`): it asks the child to persist durable state to `.peaks/_runtime/<sid>/detached/<rid>/compact/<n>.json` before its own harness compacts the session — the child cannot compact itself, and nothing is spliced back into its prompt. See `skills/peaks-code/references/sub-agent-dispatch.md` §"Detached Mode" for the full contract.
 
 Shared Loop Engineering red lines: `.peaks/standards/loop-engineering-guidelines.md`.
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<sessionId>/qa/test-cases/<rid>.md`, `.peaks/_runtime/<sessionId>/qa/test-reports/<rid>.md` and `.peaks/_runtime/<sessionId>/qa/requests/<rid>.md`
+- Format: Markdown test-cases file with a `## Test cases` heading and `test(` or `it(` cases; report sections Summary, Test execution results, Coverage evidence and Residual risks; fields `verdict` (pass | fail | blocked) and `evidence` (path)
+- Validate: check all three files exist, every acceptance ID is linked, and the applicable checks A/A2/B/C/D/E/F have evidence

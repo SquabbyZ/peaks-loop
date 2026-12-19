@@ -332,3 +332,9 @@ When handing off, emit: rid, `allPass`, `needsAttention[]`, output path, source 
 | *(retired — no file)* | The Phase-4 plan prose (Task 14) this row used to cite was deleted in `e6e35842`; no file on this tree carries it, and nothing pins it since. |
 | `skills/bee/peaks-qa/SKILL.md` | Upstream QA skill — 4-dim review is downstream of all QA gates. |
 | `skills/peaks-audit/SKILL.md` | Sibling skill — produces the `audit-goal` JSON that this skill consumes. |
+
+## Output contract
+
+- Produces: `FinalReviewOutput` envelope for the 4-dimension business review
+- Format: JSON object with required fields `rid` (string), `generatedAt` (ISO string), `dimensions` (array of 4 DimensionEvidence), `allPass` (boolean), `needsAttention` (array), `overallSummary` (string)
+- Validate: `peaks prepare-final-review <rid> --session-id <sid> --json` requires all 4 `dimensions`, per `.peaks/standards/loop-engineering-guidelines.md`

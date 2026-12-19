@@ -7,12 +7,12 @@
  * A measured d8 is reported beside the L1 score, never folded into it.
  */
 
-import { DIMENSION_NAMES, WEIGHTS, weakestDimensions } from './dimensions.mjs';
+import { DIMENSION_NAMES, RUBRIC_VERSION, WEIGHTS, weakestDimensions } from './dimensions.mjs';
+import { COMPOSITE_TOTAL_WEIGHT } from './measure.mjs';
 
-const HEADER =
-  'Skill quality (rubric 2026-12-03, L1 only - effectMeasured: false; score normalized over 77 points)';
-const HEADER_MEASURED =
-  'Skill quality (rubric 2026-12-03, effect measured (d8); L1 score normalized over 77 points, composite over 100)';
+const L1_TOTAL_WEIGHT = Object.values(WEIGHTS).reduce((sum, weight) => sum + weight, 0);
+const HEADER = `Skill quality (rubric ${RUBRIC_VERSION}, L1 only - effectMeasured: false; score normalized over ${L1_TOTAL_WEIGHT} points)`;
+const HEADER_MEASURED = `Skill quality (rubric ${RUBRIC_VERSION}, effect measured (d8); L1 score normalized over ${L1_TOTAL_WEIGHT} points, composite over ${COMPOSITE_TOTAL_WEIGHT})`;
 
 function pad(value, width) {
   const text = String(value);

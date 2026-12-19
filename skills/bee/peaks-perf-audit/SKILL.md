@@ -305,3 +305,9 @@ Verify the surface (no need to re-derive):
 3. `peaks worktree list` returns 0 active leases after a clean run.
 
 Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<sessionId>/audit/perf-<rid>.md` perf audit artifact
+- Format: Markdown envelope with required sections Summary, Baseline reference, Measurement result and Threshold check; fields `verdict` (pass | warn | block), `violations` (array), `summary` (string)
+- Validate: `peaks perf-audit run --rid <id> --sid <sid> --project <repo> --envelope @<path-to-envelope.json>` validates the envelope and writes the artifact

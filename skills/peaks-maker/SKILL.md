@@ -144,7 +144,7 @@ peaks-maker is the user-facing skill that turns natural-language intent into `pe
 - Never auto-promote. Always ask the user in NL.
 - Never invent a CLI verb. The fixed set is `add-segment`, `add-bee`, `refine-bee`, `clone-bee`, `promote`, `retire`, `dispose`, `releases`, `release-show`, `release-diff`, `export`, `import`, `gc-blobs`, `list`, `show`, `search`, `recent`, `rebuild-index`. The blessed 18 are defined in `src/services/standards/loop-engineering-readiness-lint.ts`. Adding/removing verbs requires updating that allowlist and the CLI surface together.
 
-## Sediment surface (repaired 2026-12-03)
+## Sediment surface
 
 The pool verbs are callable directly — no `--` separator — and `--help` lists
 all 18. peaks-maker runs them on the person's behalf; the person never types
@@ -188,13 +188,17 @@ the outcome and the weakest dimensions.
 - a ratchet: its check mode refuses a lower score or a new hard finding; its
   update mode rewrites the baseline and refuses to lower a score without an
   explicit force flag;
+- rubric version `2026-12-19`: each skill declares its output in a
+  `## Output contract` section with `Produces`, `Format`, and `Validate` (the
+  single format spec is `references/skill-quality-rubric.md`); a missing or
+  non-compliant contract is a hard finding;
 - the score covers the static dimensions only; measured effect is a later
   slice; the absolute score is triage, never a keep/revert verdict.
 
 **Sediment gate.** Before a bee is retained or promoted, run the scorer on the
 bee body, show the person the score and the weakest dimension, and ask whether
 to keep, refine, or stop. On retain, write the score into the release record —
-pass `--changelog "skill-quality <score> (rubric 2026-12-03)"` — so it travels
+pass `--changelog "skill-quality <score> (rubric 2026-12-19)"` — so it travels
 with the release. The score does not hard-block yet. Never make the person
 read or type a command.
 
@@ -315,3 +319,9 @@ The lint asserts three things (see
 peaks-maker itself passes this lint today; the linter is what stops
 a future peaks-* skill from regressing the two-forms-only / NL-only
 rule at the textual layer.
+
+## Output contract
+
+- Produces: the sediment result envelope, the scored `SKILL.md` path and its quality JSON envelope
+- Format: JSON envelope with required fields `key` (string), `score` (number), `dimensions` (object), `hardFindings` (string array), `rubricVersion` (string)
+- Validate: `node skills/peaks-maker/scripts/score.mjs --all skills --check` exits 0 with no hard findings

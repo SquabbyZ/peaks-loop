@@ -114,14 +114,12 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Design
 
-`peaks-design` is the design-governance orchestrator of the Peaks-Loop skill family. It owns
-the design domain end-to-end — the `design/` contract, the design audit, the remediation plan
+`peaks-design` is the design-governance orchestrator of the Peaks-Loop skill family. It owns the design domain end-to-end — the `design/` contract, the design audit, the remediation plan
 and the delivery gate — as a sibling lane beside `peaks-code`, not beneath it.
 
 ## Scope (RL-8 — design work in code repositories only)
 
-Design work here means visual and token governance of a frontend surface inside a code
-repository: building the contract, auditing page consistency, and bringing a page back to the
+Design work here means visual and token governance of a frontend surface inside a code repository: building the contract, auditing page consistency, and bringing a page back to the
 business style. This skill imports `.peaks/standards/loop-engineering-guidelines.md` and is a
 sibling lane, never a subclass or variant of `peaks-code`.
 
@@ -594,3 +592,9 @@ checklist.
 - Never let the `peaks-code` core flow depend on an optional MCP.
 - Never become a second `peaks-code`: this skill does not edit source and does not take over
   feature development.
+
+## Output contract
+
+- Produces: `design/contract.md`, `design/tokens.json`, `design/paved-road.json` and the design check report `design/check-<rid>.md`
+- Format: Markdown design contract with required sections tokens, components and routes; JSON fields `tokens` (object), `components` (array), `routes` (array)
+- Validate: `peaks design check --gate` writes `design/check-<rid>.md` and exits 0, or reports `blocked` / `fail` for repair

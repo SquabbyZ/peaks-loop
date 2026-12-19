@@ -381,3 +381,9 @@ peaks-solo 是 dispatcher,**不**是 orchestrator,**不**是 implementer。下�
 - `references/sediment-prompt-template.md` — 4-option AskUserQuestion 沉淀模板
 - spec / plan: the `2026-07-08-peaks-solo-dispatcher` design + plan docs were retired in `e6e35842`; the surviving record of that slice is `.peaks/memory/2026-07-08-peaks-solo-dogfood.md` and the decision memo below.
 - decision memo: `.peaks/memory/user-decision-2026-07-08-revive-peaks-solo-as-dispatcher.md`
+
+## Output contract
+
+- Produces: one `triage-result` naming the chosen lane or the single plain question, plus an optional sediment offer
+- Format: text multi-choice output with fields `route` (string), `reason` (string), `nextAction` (string)
+- Validate: check the triage asks at most one plain-language question, names the `route` in one sentence, and does not run any lane before the pick

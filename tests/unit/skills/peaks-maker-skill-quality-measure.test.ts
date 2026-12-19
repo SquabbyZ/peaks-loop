@@ -35,10 +35,11 @@ const L1_WEIGHTS: Record<string, number> = {
   d2: 12,
   d3: 12,
   d4: 6,
-  d5: 18,
+  d5: 12,
   d6: 4,
   d7: 12,
-  d9: 6
+  d9: 6,
+  d10: 6
 };
 
 const roots: string[] = [];
@@ -195,10 +196,12 @@ function strongSkill(name: string): string {
     '- Never score an empty document.',
     '- Do not treat an absolute score as a keep/revert verdict.',
     '- Must not delete a baseline entry silently.',
-    ''
+    '## Output contract',
+    '- Produces: `report.json` skill quality score envelope',
+    '- Format: JSON object with required fields `score` (number), `dimensions` (object), `hardFindings` (string array)',
+    '- Validate: `node skills/peaks-maker/scripts/score.mjs --all skills --check` exits 0 with no hard findings'
   ].join('\n');
 }
-
 describe('render - d8 and the composite reach the envelope', () => {
   it('when a valid measurement is supplied, should add d8 and the composite without moving L1', () => {
     // given: a strong skill and a four-prompt measurement, one prompt a dry run

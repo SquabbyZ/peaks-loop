@@ -322,3 +322,9 @@ Canvas/WebGL cannot be reliably steered by screenshots and adjectives alone. Kee
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines.
 - Library playbooks are added only for libraries the project actually uses; the skill keeps at
   most 8 reference documents and each ≤250 lines (7 used now).
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<sessionId>/canvas/brief-<rid>.md`, `.peaks/_runtime/<sessionId>/canvas/spec-<rid>.md` and the evidence set under `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/`
+- Format: Markdown brief and spec with required sections data contract, encoding, renderer decision, performance budget and acceptance; fields `grain` (string), `encoding` (object), `renderer` (string)
+- Validate: check both files exist, the evidence folder holds before/after screenshots and measured JSON, and every acceptance measurement matches the spec

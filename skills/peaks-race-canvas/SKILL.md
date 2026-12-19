@@ -216,3 +216,9 @@ handoff as evidence, and name the reason for escalating in plain language.
 - `references/visual-quick.md` — compact checks for quick visualization tweaks: renderer,
   performance, states, accessibility, deterministic screenshots and micro-frontend cleanup.
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines.
+
+## Output contract
+
+- Produces: the bounded visual component change plus before/after screenshots and readings under `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/`
+- Format: JSON readings and PNG screenshots; fields `before` (image path), `after` (image path), `fpsAvg` (number), `consoleErrors` (array)
+- Validate: check the same fixture and viewport were captured before and after, and every number comes from `browser_evaluate` or a script output

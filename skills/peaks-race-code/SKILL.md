@@ -433,3 +433,9 @@ The precondition this lane adds: the probe above must report `parallelWriteEligi
 (a size-only crossing) or `mustHandoff: false` (plain direct edit). When it reports
 `mustHandoff: true` with `parallelWriteEligible: false`, a risk surface was hit — stop and
 hand the task to `peaks-code`.
+
+## Output contract
+
+- Produces: the source change and one trace note at `.peaks/_runtime/<sessionId>/race/<rid>.md` with the four completion proofs
+- Format: Markdown note with fields `need` (string), `lane` (string), `changedFiles` (array), `proofs` (array of 4 entries)
+- Validate: check the trace note carries the four `proofs` with their real results and the commands that produced them, and the trace shows the shared acceptance check output

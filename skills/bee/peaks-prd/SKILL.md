@@ -494,3 +494,9 @@ scan BEFORE transitioning to Step 3 RD.
 this sub-step. Silent auto-accept is NOT allowed — user explicit ack is mandatory.
 
 **Reference:** See `skills/peaks-code/SKILL.md` §Step 2.5 for the full sub-step contract.
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<session-id>/prd/requests/<request-id>.md` and the immutable `.peaks/_runtime/<sid>/prd/handoff-<rid>.md`
+- Format: Markdown request artifact with required sections Goals, Non-goals, Preserved behavior and Acceptance criteria; handoff fields `schemaVersion` (number), `sha256` (string), `rid` (string)
+- Validate: check `peaks prd handoff verify --path .peaks/_runtime/<session-id>/prd/handoff-<request-id>.md` passes and the artifact state is confirmed-by-user or handed-off

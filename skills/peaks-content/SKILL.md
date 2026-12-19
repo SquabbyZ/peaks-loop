@@ -412,3 +412,9 @@ The skill produces the following files for the user to verify:
 - `.peaks/_runtime/<sessionId>/peaks-content/run-summary.md` — the LLM's run summary (stage sequence, gate verdicts, user picks).
 - `.peaks/_runtime/<sessionId>/peaks-content/publish-receipt.json` — the publish bee's receipt (channel, post URL, timestamp).
 - `.peaks/_runtime/<sessionId>/crystallization-event.json` — the crystallization event (only if the user picked option D).
+
+## Output contract
+
+- Produces: `.peaks/content/drafts/<slug>.md`, `.peaks/content/drafts/<slug>.edit-report.md` and `.peaks/_runtime/<sessionId>/peaks-content/run-summary.md`
+- Format: Markdown draft and edit report; run-summary fields `slug` (string), `channel` (string), `tone` (string), `lengthTarget` (number) and stage verdicts
+- Validate: check the draft and edit-report files exist under `.peaks/content/` and the four edit checks (tone, factual-claims, length, No-PII) are recorded in `run-summary.md`

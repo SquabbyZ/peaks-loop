@@ -568,3 +568,9 @@ path. A not-run is always written as "未运行（按失败处理）", never as 
 - `references/browser-evidence.md` — the Playwright MCP evidence policy shared with the fast lane and peaks-code.
 - `references/clipy-screen-evidence.md` — optional Clipy screen-recording evidence: the `peaks quality screen` wrapper, recheck as a supplemental signal, consent and privacy boundaries.
 - `references/benchmark-evidence.md` — reproducible CLI/process benchmark protocol (hyperfine optional, warmup/runs, outliers, environment, export paths, safety).
+
+## Output contract
+
+- Produces: per-check scorecards and `ledger.jsonl` under `.peaks/_runtime/<sessionId>/quality/` plus the aggregate quality report
+- Format: JSON scorecard with required fields `dimensions` (array), `score` (number), `weight` (number), `evidence` (string) and JSONL ledger rows with `check` (string), `verdict` (pass | warn | fail), `evidence` (path)
+- Validate: check every required check has a fresh `verdict` and `evidence` path in `ledger.jsonl`; a missing or not-run record blocks advancement

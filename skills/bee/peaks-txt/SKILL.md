@@ -419,3 +419,16 @@ Verify the surface (no need to re-derive):
 1. `peaks audit red-lines --project .` reports `proseOnly: 0` for any shipped L2 surface.
 2. `peaks lease-metrics --rate` after a clean run reports `estimatedLeaked: 0`.
 3. `peaks worktree list` returns 0 active leases after a clean run.
+
+## Hard rules (never)
+
+- Never fabricate artifact paths; mark a missing upstream path `(path broken)` instead.
+- Do not embed secrets, credentials, private customer data or non-exportable business data.
+- Must not block TXT completion on missing upstream artifacts.
+- Never edit code; TXT consumes artifacts and CLI reports only.
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<sessionId>/txt/skill-usage-lessons.md` and role capsules `txt/<role>-capsule.md`
+- Format: Markdown capsule with required sections Handoff, Mode, Status, Artifacts and Next action; fields `mode` (string), `status` (string), `artifacts` (array), `nextAction` (string)
+- Validate: check the capsule sections are non-empty and run `grep -c "peaks-memory:start"` before `peaks memory extract --apply`, following `.peaks/standards/loop-engineering-guidelines.md`

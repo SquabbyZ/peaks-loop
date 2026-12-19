@@ -219,3 +219,9 @@ Then tell the user: "Resuming from `<gate>`. The main peaks-code skill will take
 - The "drives a CLI on the user's behalf" pattern (mirror of `peaks-sop`) is the closest existing precedent for this wrapper.
 
 Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.
+
+## Output contract
+
+- Produces: one `resume-option` choice for the detected in-flight slice
+- Format: text multi-choice prompt with fields `label` (string), `resumePoint` (string), `next` (string)
+- Validate: check the detection script prints `fresh`, `complete`, `resume:` or `in-flight:` and the wrapper writes no files before handoff

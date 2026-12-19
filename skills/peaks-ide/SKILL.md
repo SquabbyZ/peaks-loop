@@ -288,3 +288,9 @@ When the user types `/peaks-ide` (or "set up peaks for my IDE" / "switch peaks t
 6. **Audit log** (Step 5 above): delegate the JSONL write to `peaks project dashboard` (the canonical log writer; per the dev-preference red line, the skill MUST NOT introduce a new CLI primitive for the log writer).
 
 CLI primitives the skill composes (per the "Reference" section above): `peaks skill presence:set`, `peaks project memories`, `peaks project dashboard`, `peaks hooks install` / `uninstall` / `status`, `peaks statusline install` / `uninstall` / `status`, `peaks hook handle`, `peaks skill runbook`. The skill does NOT introduce any new `peaks <cmd>` command.
+
+## Output contract
+
+- Produces: an install/switch/status plan and one audit line in `.peaks/_runtime/<sid>/ide-onboard.log`
+- Format: JSONL audit line with required fields `timestamp` (ISO string), `intent` (string), `detected_ide` (string), `cli_invocations` (array), `outcome` (string), `session_id` (string)
+- Validate: check the plan was previewed in dry-run and the `ide-onboard.log` line parses with those six fields

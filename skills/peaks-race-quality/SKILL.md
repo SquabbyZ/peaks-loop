@@ -367,3 +367,9 @@ or the gate exit code.
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-1, RL-8) this skill is bound by.
 - `references/browser-evidence.md` — the three-channel browser evidence policy shared with peaks-quality and peaks-code.
 - `references/clipy-screen-evidence.md` — optional Clipy screen-recording evidence, consent and privacy boundaries.
+
+## Output contract
+
+- Produces: fast-lane check scorecards and `ledger.jsonl` under `.peaks/_runtime/<sessionId>/quality/` plus the aggregate quality summary
+- Format: JSON scorecard with fields `dimensions` (array), `score` (number), `evidence` (string) and JSONL ledger rows with `check` (string), `verdict` (pass | warn | fail), `evidence` (path)
+- Validate: check the same config and check ids as the full lane and that `ledger.jsonl` records a `verdict` for every required check

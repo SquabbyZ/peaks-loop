@@ -207,3 +207,9 @@ field the LLM can read from the repository, and never approves invented market d
 - `references/artifacts.md` — the five artifact templates.
 - `references/hard-gates.md` — the evidence a pricing or PMF claim must carry.
 - `references/growth-diagnosis.md` — 人货场 3.0 growth diagnosis: four-factor model, three breakpoint types, seven-step analysis, one-edge plan and limits.
+
+## Output contract
+
+- Produces: `sell/lean-canvas-<rid>.md`, `sell/positioning-<rid>.md`, `sell/pricing-<rid>.md`, `sell/gtm-<rid>.md` and `sell/unit-economics-<rid>.md` under `.peaks/_runtime/<sessionId>/sell/`
+- Format: Markdown reports with required sections ICP, Positioning, Pricing, Channel, Unit economics and Retention; fields `assumptions` (array), `evidence` (path)
+- Validate: check every artifact exists with its required sections, and every assumption cites its source or is marked `假设`

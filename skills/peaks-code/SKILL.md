@@ -117,15 +117,10 @@ the work moves to another skill, hand the state over; never reset it.
 
 ## Before claiming anything is in progress
 
-A dispatch record's status is a claim, not proof that a process is alive. Before you tell the
-person any sub-agent or stage is "in progress", run `peaks sub-agent liveness --json` yourself
-and read `data.anyLive`. If it is false, say "not running" — never narrate a stage from a record
-or a task notification alone.
+A dispatch record's status is a claim, not proof that a process is alive. Before you tell the person any sub-agent or stage is "in progress", run `peaks sub-agent liveness --json` yourself and read `data.anyLive`. If it is false, say "not running" — never narrate a stage from a record or a task notification alone.
 
-In Claude Code, also call `ListAgents` and pass the normalized list through
-`--observed-agents <file>` (or reconcile it in the same message). A dispatch the list does not
-name is "not running" even when its record says running. This is an extra signal, not a vendor
-dependency: the heartbeat + startup-budget + detached-pid verdict is the portable base, so Codex
+In Claude Code, also call `ListAgents` and pass the normalized list through `--observed-agents <file>` (or reconcile it in the same message). A dispatch the list does not
+name is "not running" even when its record says running. This is an extra signal, not a vendor dependency: the heartbeat + startup-budget + detached-pid verdict is the portable base, so Codex
 and Copilot get the same answer without an agent list.
 
 ## Scope (RL-8 — red line, locked 2026-07-08)
@@ -597,3 +592,9 @@ Index of every `references/` file. Read on demand. There is no separate generate
   `references/frontend-architecture-and-delivery.md`, `references/frontend-quality-and-governance.md`, `references/frontend-design-system-engineering.md`.
 - Optional visual explanations (diagrams and illustrations for proposals/reports): `references/visual-explanations.md`.
 - Package-and-tag procedure (bump → build → precheck → tag → registry): **gate** — confirm with the person before shipping — then follow `references/release-flow.md`.
+
+## Output contract
+
+- Produces: the orchestrated artifact set — PRD handoff, RD/QA requests, `rd/code-review-<rid>.md`, `rd/karpathy-review-<rid>.md` and changed source files
+- Format: Markdown and JSON records with required fields `requestId` (string), `state` (string), `gateEvidence` (object), `changedPaths` (array)
+- Validate: check `peaks request transition <rid> --role rd --state qa-handoff` accepts and the required review artifacts exist

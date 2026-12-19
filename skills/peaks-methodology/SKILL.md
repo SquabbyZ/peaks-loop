@@ -226,3 +226,9 @@ The person reads a self-contained HTML report, not a Markdown wall:
 - `references/first-pass-quality.md` — feedforward contract for LLM code.
 - `references/method-cards.md` — the method card each lane carries: role methods, the control loop, the evaluation loop and the evolution loop, plus the signal mapping.
 - `references/knowledge-governance.md` — knowledge intake gates, three-layer storage, budgets, retrieval rules and the feedback/diagnosis loop (the `peaks-methodology` curator role).
+
+## Output contract
+
+- Produces: `evaluation-<rid>.json`, `design/evaluation-<yyyy-mm-dd>.md` and its `.html` sibling
+- Format: JSON review envelope and Markdown/HTML scorecard; fields `score` (number), `dimensions` (array), `directions` (array of 3), `limitations` (array)
+- Validate: `peaks evaluate --project <path> --preset <preset> --input <review.json>` writes both copies and refuses an incomplete review with an `EVALUATE_*` code

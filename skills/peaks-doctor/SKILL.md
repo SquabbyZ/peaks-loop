@@ -189,3 +189,9 @@ STOP — confirm with AskUserQuestion before any action that changes the project
 - `references/doctor-check-catalog.md` — every doctor check id + what it means
 - `references/from-doctor-flow.md` — the end-to-end "finding → proposal" path
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this skill follows
+
+## Output contract
+
+- Produces: a health-check report and one `proposal.md` per FAIL check under `openspec/changes/<date>-fix-<slug>/proposal.md`
+- Format: Markdown report with fields `checks` (array), `status` (pass | warn | fail), `proposals` (array)
+- Validate: check `peaks doctor --json` returns the checks, every FAIL names its check id, and `peaks openspec from-doctor --project <repo> --check-id <id>` writes its `proposal.md`

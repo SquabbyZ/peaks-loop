@@ -225,3 +225,9 @@ private source code, customer data or secrets to an external service.
 - `.peaks/standards/loop-engineering-guidelines.md` — the red lines this skill inherits.
 - `references/visual-explanations.md` — optional visual explanations that pair with plain
   words (guided animated walkthroughs, interactive exploration, static diagrams).
+
+## Output contract
+
+- Produces: a plain-language explanation with four parts (`outcome`, `analogy`, `detail`, `soWhat`)
+- Format: plain text in four ordered parts, one idea per sentence; fields `outcome` (string), `analogy` (string), `detail` (string), `soWhat` (string)
+- Validate: check all four parts are non-empty and every term is glossed per `.peaks/standards/common/plain-language.md`

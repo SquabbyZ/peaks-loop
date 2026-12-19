@@ -316,3 +316,9 @@ If a field MUST be required, document in the SC why each existing implementation
 ---
 
 **Sediment source:** `.peaks/_runtime/2026-07-08-session-17918f/qa/003-add-zcode-adapter/{slice-A-completion,slice-B-completion}.md` D-009a/b/c sections. Master lesson: `.peaks/memory/peaks-code-runbook-4-0-0-beta-6-skill-md-cli-d-001-d-002-d-003-d-010.md`.
+
+## Output contract
+
+- Produces: `.peaks/sc/slice-decomposition/<rid>.json` DecompositionResultV2 envelope
+- Format: JSON object with required fields `schemaVersion` ('v2'), `rid` (string), `generatedAt` (ISO string), `passes` (array), `crossPassEdges` (array), `llmArbitrations` (array), `partial` (boolean)
+- Validate: check the envelope is read through `SchemaRouter.readResult()` and that `partial` is false and `passes` is non-empty

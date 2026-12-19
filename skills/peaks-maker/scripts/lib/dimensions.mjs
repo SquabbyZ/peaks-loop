@@ -1,7 +1,7 @@
 /**
  * The deterministic L1 dimensions of the skill-quality rubric.
  *
- * Dimensions 1-7 and 9 are static checks. Dimension 8 (measured effect) is
+ * Dimensions 1-7, 9 and 10 are static checks. Dimension 8 (measured effect) is
  * L2-only and is excluded here; the score is normalised over the available 77
  * points so it still reads 0-100.
  *
@@ -23,20 +23,22 @@ import {
   splitFrontmatter,
   stripHygieneBlock
 } from './markdown.mjs';
+import { checkOutputContract } from './output-contract.mjs';
 import { lintReadiness, PLAIN_LANGUAGE_FINDING_PREFIX } from './readiness.mjs';
 import { deadResourceReferences, missingPeaksNames } from './resources.mjs';
 
-export const RUBRIC_VERSION = '2026-12-03';
+export const RUBRIC_VERSION = '2026-12-19';
 
 export const WEIGHTS = Object.freeze({
   d1: 7,
   d2: 12,
   d3: 12,
   d4: 6,
-  d5: 18,
+  d5: 12,
   d6: 4,
   d7: 12,
-  d9: 6
+  d9: 6,
+  d10: 6
 });
 
 export const DIMENSION_NAMES = Object.freeze({
@@ -47,7 +49,8 @@ export const DIMENSION_NAMES = Object.freeze({
   d5: 'actionable specificity',
   d6: 'resource integration',
   d7: 'architecture',
-  d9: 'counter-examples'
+  d9: 'counter-examples',
+  d10: 'output contract'
 });
 
 const EMPTY_TAILS = ['灵活应用', '根据情况判断', '视情况而定'];
@@ -421,6 +424,14 @@ function scoreCounterExamples(ctx) {
 }
 
 // ---------------------------------------------------------------------------
+// Dimension 10 - output contract
+// ---------------------------------------------------------------------------
+
+function scoreOutputContract(ctx) {
+  return checkOutputContract(ctx.text);
+}
+
+// ---------------------------------------------------------------------------
 // Aggregate
 // ---------------------------------------------------------------------------
 
@@ -433,7 +444,8 @@ function dimensionResults(ctx) {
     d5: scoreSpecificity(ctx),
     d6: scoreResources(ctx),
     d7: scoreArchitecture(ctx),
-    d9: scoreCounterExamples(ctx)
+    d9: scoreCounterExamples(ctx),
+    d10: scoreOutputContract(ctx)
   };
 }
 
@@ -484,7 +496,8 @@ export function scoreSkill({ skillDir, skillsRoot, text }) {
   findings.push(...gatingReadiness);
   const hardFindings = unique([
     ...deadReferences,
-    ...gatingReadiness.filter((finding) => finding.startsWith('cli-verb-bypass:'))
+    ...gatingReadiness.filter((finding) => finding.startsWith('cli-verb-bypass:')),
+    ...results.d10.findings
   ]);
   return {
     dir: skillDir,

@@ -527,3 +527,9 @@ Verify the surface (no need to re-derive):
 1. `peaks audit red-lines --project .` reports `proseOnly: 0` for any shipped L2 surface.
 2. `peaks lease-metrics --rate` after a clean run reports `estimatedLeaked: 0`.
 3. `peaks worktree list` returns 0 active leases after a clean run.
+
+## Output contract
+
+- Produces: `.peaks/_runtime/<session-id>/ui/design-draft.md`, `.peaks/_runtime/<session-id>/ui/requests/<rid>.md` and `.peaks/_runtime/<sessionId>/design/rubric-<rid>.json`
+- Format: Markdown design draft with a fenced `## Layout (ASCII wireframe)` section; rubric JSON with six dimension fields `layout`, `type`, `color`, `states`, `responsive`, `a11y` (each integer 1–5)
+- Validate: check both UI artifacts exist, the design-draft carries the wireframe fence, and `peaks design check --gate` accepts the rubric envelope

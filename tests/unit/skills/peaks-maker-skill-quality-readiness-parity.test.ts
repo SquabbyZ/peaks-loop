@@ -165,17 +165,24 @@ describe('integration - the repository corpus', () => {
     }
   });
 
-  it('when the corpus is compared, should contain a real finding', () => {
-    // given: the repository corpus
-    // when: the canonical lint reads every skill
-    // then: at least one skill has a finding, so round-trip agreement is
-    //       not vacuous
+  it('when the corpus is compared, should still catch a real finding', () => {
+    // given: a real corpus SKILL.md with its guideline reference removed
+    // when: both lints read the mutated text
+    // then: both report the missing-guideline-reference finding, so round-trip
+    //       agreement is not vacuous now that the shipped corpus is clean
     const dirs = skillDirectories();
-    const withFindings = dirs.filter(
-      (dir) =>
-        lintSkillLoopEngineeringReadiness(readFileSync(join(dir, 'SKILL.md'), 'utf8')).ok === false
+    const sample = join(dirs[0] ?? '', 'SKILL.md');
+    const text = readFileSync(sample, 'utf8').replace(
+      '.peaks/standards/loop-engineering-guidelines.md',
+      '.peaks/standards/removed-guidelines.md'
     );
+    const detected = runDetector([], [text]).byText[0] ?? [];
+    const canonical = lintSkillLoopEngineeringReadiness(text);
 
-    expect(withFindings.length).toBeGreaterThan(0);
+    expect(canonical.ok).toBe(false);
+    expect(detected).toEqual(canonical.findings);
+    expect(detected.some((finding) => finding.startsWith('missing-guideline-reference:'))).toBe(
+      true
+    );
   });
 });

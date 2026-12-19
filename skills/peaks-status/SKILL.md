@@ -259,3 +259,9 @@ Then yield control.
 - The "drives a CLI on the user's behalf" pattern (mirror of `peaks-sop`) is the closest existing precedent.
 - `peaks-resume` (P2.1) and `peaks-test` (P2.2) are the sibling wrappers. `peaks-resume` focuses on workflow-state introspection + resume decision; `peaks-status` is the broader 5-CLI snapshot. The two are complementary, not redundant.
 - The "read 5 CLI primitives, render 1 table" pattern is intentionally minimal — the wrapper does NOT add a new status-introspection CLI command (would violate the dev-preference.md "default-no on new CLI" rule).
+
+## Output contract
+
+- Produces: one compact `status-table` covering the active skill, bound session, role states and next step
+- Format: Markdown table with required fields `session` (string), `active` (string), `role` (string), `state` (string), `artifact` (path)
+- Validate: check the three reads `peaks skill presence --json`, `peaks session info <sid> --json` and `peaks project dashboard --project <repo> --json` all ran, per `.peaks/standards/loop-engineering-guidelines.md`, and write no files
