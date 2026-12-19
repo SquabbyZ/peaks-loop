@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.26 — 2026-12-19
+
+**版本级别**：**patch**（修复 5.1.25 CI 暴露的两条 macOS 失败：`buildDispatchContext` 现在用 `stablePath(projectRoot)` 统一规范化项目根，使计划记录路径（prompt 上下文块 + `PEAKS_DISPATCH_RECORD` 环境变量）与 `assertSafeDispatchRecordPath` 返回的规范路径在 macOS `/var` → `/private/var` 别名下拼写一致；`cancel-inprocess-boundary` 边界测试改按 `realpathSync` 规范拼写比较。不改变非别名路径（Linux/Windows）行为与任何门禁/语义）。
+
+- **派发记录路径统一拼写**：`src/cli/commands/dispatch-pipeline-inputs.ts` 的 `buildDispatchContext` 对 `projectRoot` 应用 `stablePath`（解析最深的已存在祖先；对不存在路径同样可用），使 `planDispatchRecordPath` 产生的 prompt 路径块、`toolCall.args.env.PEAKS_DISPATCH_RECORD` 与写盘/返回的规范记录路径完全一致；macOS 上 `os.tmpdir()` 的 `/var/folders/...` 与 realpath `/private/var/folders/...` 不再分叉。路径包含校验与安全边界不变。
+- **测试**：`tests/unit/services/signal/cancel-inprocess-boundary.test.ts` 改为比较 `realpathSync(inProcess)` / `realpathSync(legacy)` / `realpathSync(detached)` 的规范拼写，断言语义不变（仍只计两条非 detached 记录）；定向 5 文件 / 53 测试、较广派发/signal 29 文件 / 258 测试通过；`tsc --noEmit`、`pnpm lint`（804 findings / 0 errors，ratchet held）通过；comment-hygiene 0/19 未破；`pnpm build` 通过（dist-stamp digest `ac1ba5b26773`）。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.148、peaks-loop-mut 0.1.162、peaks-loop-shared 0.0.197、peaks-loop-shared-channel 0.0.165、peaks-loop-workspace-runtime 0.0.82。
+- 无 breaking change；既有命令、检查种类、分数与门禁退出码保持不变。
+
 ## 5.1.25 — 2026-12-19
 
 **版本级别**：**patch**（五篇理论文章系统体检 B/A/C/D/E 与第二轮文章融合 F 合并发布：技能输出契约进质量门、有界子任务四样边框、取消传播核验与 `peaks sub-agent cancel`、三类遗留残余加固（跨平台进程身份校验、终态写入共享锁、已取消生命周期守卫、进程内边界诚实报告）、金鱼新会话评审协议与 Evil Buttons 目录、运维右移检查单、评测题库黄金/用户样例与红线否决、QA 报告确定性对账；不改变既有命令成功路径语义，红线与门禁只收紧不放松）。

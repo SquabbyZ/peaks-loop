@@ -1,6 +1,6 @@
 {
   "name": "peaks-loop",
-  "version": "5.1.25",
+  "version": "5.1.26",
   "description": "Loop Engineering CLI — workflow primitive / loop guards / evaluators / slice orchestration",
   "author": "SquabbyZ",
   "keywords": [
