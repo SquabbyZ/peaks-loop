@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.27 — 2026-12-20
+
+**版本级别**：**patch**（把微信文章《8个经典消费者行为决策模型》当参照而不是尺子，融进 peaks-idea 与 peaks-design：peaks-idea 的 `modes.md` 新增「消费者决策模型选型对照」，peaks-design 的 `directions.md` 新增「决策类型 → 页面表达重点」，各自 `SKILL.md` 补入口（peaks-design 保持 600 行等量改写）；只作 LLM 内部判断思路，不新增用户问题/选择/术语/步骤，不改八维评分卡与门禁；不改变既有命令与门禁语义）。
+
+- **peaks-idea 选型对照**：`skills/peaks-idea/references/modes.md`（103→120 行）新增「消费者决策模型选型对照」——按 FCB 方格决策类型（高/低介入 × 理性/情感）与统一五段旅程（问题认知 → 搜索/评估 → 购买 → 使用体验 → 购后（忠诚/推荐/再评估））给出该问的问题与该看的指标；白名单 4 个模型 AIDA、FCB 方格、EKB 五阶段、CDJ（不含 AIDMA / Howard-Sheth / Assael 四类 / 5A）；注明来源（LINKUX 体验设计咨询，2025-06-16）与“未附效果数据，仅作参考启发式，不作评分尺子”；非消费者产品、工具界面、内部系统写“不适用，跳过”。`skills/peaks-idea/SKILL.md` 的 References 清单加一行入口。
+- **peaks-design 表达策略对照**：`skills/peaks-design/references/directions.md`（207→227 行）新增「决策类型 → 页面表达重点」——同一套 FCB 方格决策类型与统一五段阶段词，给出四类决策类型的表达重点与五段“该屏说什么”；`skills/peaks-design/SKILL.md` 保持 600 行，在设计评审（Design critique）、体验评估（Experience evaluation gate）、方向矩阵（Direction matrix）三处等量改写入口；八维评分卡与检查点段落未动，两份文档各自带同一套短词表、不做跨技能引用。
+- **验证**：技能评分 peaks-idea 100 / peaks-design 93（硬伤为空、无新增发现），`.peaks/lint/skill-quality-baseline.json` 刷新；四个相关技能单测 32/32 通过（含剥离会话环境变量复跑）；根层测试 836/836 通过；readiness lint 无阻断；代码评审 PASS、Karpathy 评审 0 违规、安全审计 pass（0 发现）、性能审计 warn（`modes.md` 体积 7252→9494 字节 +30.9%，越过通用 +30% 提示线，行数仍 ≤128）、设计检查 not-adopted（非前端项目预期）；QA 25/25 用例通过、AC-1~AC-9 全覆盖；`peaks workflow verify-pipeline` 返回 complete=true。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.149、peaks-loop-mut 0.1.163、peaks-loop-shared 0.0.198、peaks-loop-shared-channel 0.0.166、peaks-loop-workspace-runtime 0.0.83。
+- 无 breaking change；既有命令、检查种类、分数与门禁退出码保持不变。
+
 ## 5.1.26 — 2026-12-19
 
 **版本级别**：**patch**（修复 5.1.25 CI 暴露的两条 macOS 失败：`buildDispatchContext` 现在用 `stablePath(projectRoot)` 统一规范化项目根，使计划记录路径（prompt 上下文块 + `PEAKS_DISPATCH_RECORD` 环境变量）与 `assertSafeDispatchRecordPath` 返回的规范路径在 macOS `/var` → `/private/var` 别名下拼写一致；`cancel-inprocess-boundary` 边界测试改按 `realpathSync` 规范拼写比较。不改变非别名路径（Linux/Windows）行为与任何门禁/语义）。
