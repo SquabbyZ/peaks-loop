@@ -152,13 +152,27 @@ function withoutInvocationId(envelope: Record<string, unknown>): Record<string, 
   return rest;
 }
 
-/** The window end is the call-time instant, not a result; blank it before a deep-equal. */
-function withoutVolatileWindowEnd(envelope: unknown): unknown {
+/**
+ * Blank call-time volatile fields before a deep-equal.
+ *
+ * - `data.evolution.afterWindow.window.to` is the window end at call time, not
+ *   a result.
+ * - `data.lastHeartbeat` is refreshed and written on every `skill presence`
+ *   call while a presence lease is active (since 5.1.24), so two snapshots
+ *   taken seconds apart necessarily differ on it.
+ */
+function withoutVolatileFields(envelope: unknown): unknown {
   const copy = structuredClone(envelope) as {
-    data?: { evolution?: { afterWindow?: { window?: { to?: unknown } } } };
+    data?: {
+      lastHeartbeat?: unknown;
+      evolution?: { afterWindow?: { window?: { to?: unknown } } };
+    };
   };
   const window = copy.data?.evolution?.afterWindow?.window;
   if (window !== undefined) window.to = 'normalized-window-end';
+  if (copy.data !== undefined && 'lastHeartbeat' in copy.data) {
+    copy.data.lastHeartbeat = 'normalized-last-heartbeat';
+  }
   return copy;
 }
 
@@ -190,9 +204,10 @@ describe('Scenario: integration - over the real pipe, the surface is the whiteli
     // then:  each key is deep-equal to a SEPARATE direct run of the same argv -
     //        the composite added and removed nothing, which is AC-3 measured
     //        rather than asserted from a stub
-    // `data.evolution.afterWindow.window.to` is the call-time window end, not a result.
-    expect(withoutVolatileWindowEnd(payload['skill-presence'])).toEqual(
-      withoutVolatileWindowEnd(await directRun(['skill', 'presence', '--json']))
+    // `data.evolution.afterWindow.window.to` is the call-time window end and
+    // `data.lastHeartbeat` is the per-call heartbeat refresh, neither is a result.
+    expect(withoutVolatileFields(payload['skill-presence'])).toEqual(
+      withoutVolatileFields(await directRun(['skill', 'presence', '--json']))
     );
     expect(payload['session-list']).toEqual(await directRun(['session', 'list', '--json']));
     const directRequest = (await directRun([
