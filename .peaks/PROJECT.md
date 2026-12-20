@@ -2,7 +2,7 @@
 
 > Auto-generated project memory. Peaks reads this at the start of each session to understand
 > the project's history, tech stack, conventions, and past decisions.
-> Last updated: 2026-12-04T04:48:15.254Z
+> Last updated: 2026-12-20T04:03:27.967Z
 
 ## Project: peaks-loop
 
@@ -45,24 +45,24 @@
 
 <!-- peaks-managed:session-history-start -->
 
-## Timeline (57 sessions, showing last 15)
+## Timeline (68 sessions, showing last 15)
 
 | Date | Directory | Title | What |
 |------|-----------|-------|------|
-| 2026-12-02 | `2026-12-02-session-d39beb` | 自进化差距报告与最小闭环 | peaks-mut |
+| 2026-12-20 | `2026-12-20-session-f89b5e` | 消费者决策模型融入设计技能 | N/A — no api surface |
+| 2026-12-19 | `2026-12-19-session-d2598d` | 理论对照四项改进 | N/A — no api surface |
+| 2026-12-16 | `2026-12-16-session-106ca2` | Untitled | schemaVersion: 1 |
+| 2026-12-15 | `2026-12-15-session-4c95a0` | Untitled | N/A — no api surface |
+| 2026-12-15 | `2026-12-15-session-db5189` | Untitled | peaks-code |
+| 2026-12-11 | `2026-12-11-session-ed5a3f` | 质量跑道第一块四类检查 | N/A — no api surface |
+| 2026-12-10 | `2026-12-10-session-b23b7e` | OpenDesign 原型交接 | N/A — no api surface |
+| 2026-12-09 | `2026-12-09-session-828965` | Untitled | peaks-compose |
+| 2026-12-08 | `2026-12-08-session-ec008e` | 跨域 skill 组合能力 | N/A — no api surface |
+| 2026-12-05 | `2026-12-05-session-024de6` | Untitled | N/A — no api surface. This slice adds CLI verbs (`peaks sc build-dag`, |
+| 2026-12-05 | `2026-12-05-session-c40a6b` | Untitled | - |
+| 2026-12-02 | `2026-12-02-session-d39beb` | 自进化差距报告与最小闭环 | peaks-code |
 | 2026-11-29 | `2026-11-29-session-5c8e65` | Untitled | peaks-code |
 | 2026-11-27 | `2026-11-28-session-8bdf67` | Untitled | 你是 peaks-rd。修 **B1：CI 上 `scan api-surface` 退出码 1**。项目根 D:\projects\pea |
 | 2026-11-26 | `2026-11-27-session-791264` | Untitled | schemaVersion: 1 |
-| 2026-11-23 | `2026-11-23-session-320f58` | Untitled | schemaVersion: 5 |
-| 2026-11-22 | `2026-11-22-session-c3fd41` | Untitled | - |
-| 2026-11-22 | `2026-11-22-session-dbd9aa` | Untitled | - |
-| 2026-11-20 | `2026-11-20-session-440937` | Untitled | - |
-| 2026-11-20 | `2026-11-20-session-cd1418` | Untitled | - |
-| 2026-11-20 | `2026-11-20-session-1f7459` | Untitled | - |
-| 2026-11-20 | `2026-11-20-session-fdf422` | Untitled | - |
-| 2026-11-20 | `2026-11-20-session-7e11eb` | Untitled | - |
-| 2026-11-20 | `2026-11-20-session-94c59f` | Untitled | N/A — no perf surface |
-| 2026-11-20 | `2026-11-20-session-44ec73` | Untitled | - |
-| 2026-11-20 | `2026-11-20-session-ef6240` | Untitled | - |
 
 <!-- peaks-managed:session-history-end -->
