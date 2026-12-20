@@ -264,6 +264,7 @@ never fill a field the LLM could read from the material itself.
 
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-0..RL-9) this skill is bound by.
 - `references/modes.md` — the toC / toB / toG question sets and compliance emphases.
+- `references/modes.md` §消费者决策模型选型对照 — toC decision-type and journey-stage prompts; LLM-internal heuristic, no extra user questions or checkpoints.
 - `references/methods.md` — the method cards behind each step (intake, confirmation, modeling,
   MVU, ranking, change control, research).
 - `references/artifacts.md` — the three artifact templates and the handoff shape.

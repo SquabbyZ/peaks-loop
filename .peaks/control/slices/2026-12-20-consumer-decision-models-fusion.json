@@ -1,0 +1,12 @@
+{
+  "rid": "2026-12-20-consumer-decision-models-fusion",
+  "kind": "execution",
+  "discoveryPoint": "两处参考小节并入 + SKILL.md 入口 + score.mjs 改后复测与相关单测通过",
+  "setpoint": {
+    "kind": "brief",
+    "path": ".peaks/_runtime/2026-12-20-session-f89b5e/idea/brief-2026-12-20-consumer-decision-models-fusion.md",
+    "sha256": "a6a21f3afb5b234b19d6d27ba35605366e007e738ab120526fff12978ce72ad7",
+    "declaredAt": "2026-12-20T01:55:13.741Z"
+  },
+  "setpointHistory": []
+}

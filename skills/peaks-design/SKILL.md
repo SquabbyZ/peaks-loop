@@ -225,7 +225,7 @@ evidence marker stays `not-applicable`, so it cannot satisfy `DESIGN_CONFORMANCE
 
 When the person says the page is ugly, looks like a beginner made it, or asks how to
 beautify it, do not jump to a restyle. Run the critique protocol in
-`references/design-critique.md`:
+`references/design-critique.md`, then see `references/directions.md` §决策类型 → 页面表达重点:
 
 - Score eight dimensions 1–5 with one visible observation each: hierarchy, spacing,
   type, color, alignment/grid, density, states, accessibility. Use the page-type
@@ -255,7 +255,7 @@ beautify it, do not jump to a restyle. Run the critique protocol in
 ## Experience evaluation gate (HEART + triangulation)
 
 When a UI change needs evidence that it is usable, not merely pretty, run the
-protocol in `references/experience-evaluation.md` before calling the design done:
+protocol in `references/experience-evaluation.md` and read `references/directions.md` §决策类型 → 页面表达重点 before calling it done:
 
 - Pick the stage first: pre-concept, prototype usability, or post-launch continuous
   evaluation.
@@ -499,7 +499,7 @@ translates them into tokens.
 ## Direction matrix (after the slop audit, before the five moves)
 
 Name the possible directions before committing to one. Methods: `references/directions.md`
-(cards A–L) and `references/token-families.md` (three token families).
+(cards A–L; §决策类型 → 页面表达重点) and `references/token-families.md` (three token families).
 
 **Read the idea brief's five-state list when one exists.** A confirmed idea brief under
 `.peaks/_runtime/<sessionId>/idea/` carries the page states the requirement must show — empty,

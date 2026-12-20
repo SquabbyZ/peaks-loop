@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-19T13:21:11.343Z",
+  "updatedAt": "2026-12-20T02:47:28.798Z",
   "hot": {
     "rule": [
       {
@@ -1540,6 +1540,14 @@
         "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-12-03-benchmark-population-and-rd-policy.md",
         "sourceArtifact": null,
         "updatedAt": "2026-12-02"
+      },
+      {
+        "name": "2026-12-20-consumer-decision-models-fused-into-peaks-idea-and-peaks-design",
+        "kind": "lesson",
+        "description": "Slice  (feature, full-auto) fused the WeChat article 《8个经典消费者行为决策模型》 (LINKUX 体验设计咨询, 2025-06-16) as reference — not a...",
+        "sourcePath": "D:\\projects\\peaks-loop\\.peaks\\memory\\2026-12-20-consumer-decision-models-fused-into-peaks-idea-and-peaks-design.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-20-session-f89b5e/txt/handoff.md",
+        "updatedAt": "2026-12-20"
       },
       {
         "name": "4.0.20 dogfood — CLI wiring gap + vendor detectInstalled Windows ENOENT + peaks-rd agent-type papercut",
