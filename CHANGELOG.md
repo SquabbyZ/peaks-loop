@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.28 — 2026-12-20
+
+**版本级别**：**patch**（修复集成测试 `tests/integration/services/mcp/mcp-stdio-e2e.test.ts` 在活跃会话下的已知心跳抖动；不改运行时代码与门禁语义）。
+
+- **集成测试心跳抖动修复**：`tests/integration/services/mcp/mcp-stdio-e2e.test.ts` 中 `peaks_status` 管道的 `skill-presence` 结果与独立 CLI 直跑的 deep-equal 对比，在对比前同时规范化 `data.evolution.afterWindow.window.to`（调用时刻的窗口终点）与 `data.lastHeartbeat`（有活跃在场租约时每次 `peaks skill presence` 调用都会刷新并写盘，自 5.1.24 起；两次调用快照必然不同，属易变的调用时刻字段，不是结果差异）。其他断言语义（`session-list`、`request show`、错误码与调用一致性）未变。修复后在本机活跃会话（存在在场租约）下完整集成测试 104 文件 / 506 通过 / 2 跳过，exit 0；修复前该用例在此环境下稳定失败。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.150、peaks-loop-mut 0.1.164、peaks-loop-shared 0.0.199、peaks-loop-shared-channel 0.0.167、peaks-loop-workspace-runtime 0.0.84。
+- 无 breaking change；既有命令、检查种类、分数与门禁退出码保持不变。
+
 ## 5.1.27 — 2026-12-20
 
 **版本级别**：**patch**（把微信文章《8个经典消费者行为决策模型》当参照而不是尺子，融进 peaks-idea 与 peaks-design：peaks-idea 的 `modes.md` 新增「消费者决策模型选型对照」，peaks-design 的 `directions.md` 新增「决策类型 → 页面表达重点」，各自 `SKILL.md` 补入口（peaks-design 保持 600 行等量改写）；只作 LLM 内部判断思路，不新增用户问题/选择/术语/步骤，不改八维评分卡与门禁；不改变既有命令与门禁语义）。
