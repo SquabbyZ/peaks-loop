@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.1.29 — 2026-12-21
+
+**版本级别**：**patch**（20 篇理论文章 A–E 按主题融入技能参考，并修复 RD 派发提示词未提前告知 stack 新增审计维度导致的 `AUDIT_PLAN_DIMENSION_UNCOVERED` 首轮阻断；不改既有命令成功路径语义，不改门禁/评分阈值）。
+
+- **A Agent 评测/QA**：`skills/bee/peaks-qa/references/test-case-generation.md` 新增五类风险用例（基本、等价改写、关键条件变化、边界与拒绝、工具与恢复）、成对测试、状态与副作用核实（权威状态、幂等、权限边界）、异步竞态四路径（受控完成顺序、代次/请求 id、不得为绿灯改预期）、失败归因前先查测试真值、质量/风险/成本分开设门槛；`regression-gates.md` 新增失败归因（七类机制标签、无法判定如实记录、先核对测试真值再归因）。
+- **B 记忆/自进化**：`skills/peaks-maker/references/skill-evolution-loop.md` 新增可选 `failureType`（小写 slug）与 `signature` 字段，以及 warning case、证据计数、效用淘汰与跨项目复用验证说明；`src/services/evolution/skill-evolution-case.ts` 对两者做可选字段校验并补 2 条单测；`measured-effect.md` 增 Utility accounting；`skills/peaks-code/references/step-11-memory-sediment.md` 增记忆生命周期（硬规则不进软记忆、证据等级与合并保留演变、分层、按效用清理、跨项目复用需验证）。
+- **C 产品发现**：`skills/peaks-idea/references/value-judgment.md`（同步 `peaks-race-idea` 副本保持字节一致）新增「伪需求六种伪装 + 各自反证问题 + 三步处理」；`readiness-checklist.md` 新增「凭什么」依据检查（事实/感受/猜想分离；循证/循例/循情）；`skills/peaks-race-idea/references/quick.md` 补精简版。
+- **D 用户研究/设计**：新增 `skills/bee/peaks-ui/references/b-side-form-interaction.md`（B 端表单 SOP：校验时机、联动矩阵含反向规则与防循环、错误定位、草稿冲突、步骤表单）并挂接 `peaks-ui/SKILL.md`；`skills/peaks-idea/references/modes.md` 补福格 B=MAP、Hooked、AISAS 三模型与用户研究七步/五个坑。
+- **E 营销/组件库**：`skills/peaks-sell/references/growth-diagnosis.md` 新增「AI 通道诊断（营销 7.0）」（不提示测试、AI 摘要测试四结果、转述测试 → 备料 → 放进去 → 验收），`peaks-sell/SKILL.md` 挂接；`skills/peaks-design/references/ui-design-catalogs.md` 新增 ThreeUI 目录项（社区版边界、WebGL2、包体积，240/250 行）。
+- **修复 RD 派发提示词遗漏 stack 新增审计维度**：`peaks sub-agent dispatch rd` 在 artifact contract 之后附 `Stack-added audit dimensions` 块（来自 dispatch `auditPlan.added`，新增 `src/services/artifacts/stack-audit-dimensions-block.ts`，由 `dispatch-commands.ts` 与 `dispatch-prompt-composition.ts` 接线）；按 profile 列明必须字面命名的维度 id（cli：`path-traversal`、`command-injection`、`fs-trust`；frontend：`xss`、`csp`、`bundle`、`cold-start`；backend：`owasp`、`sql-injection`、`authz`），非 RD/generic/无 plan 提示词保持不变。`peaks-security-audit` 与 `peaks-perf-audit` 的 SKILL.md 与 `references/audit-protocol.md` 同步要求在 envelope `summary` 写 `Dimension coverage:` 句。根因：同窗口 20 个 blocked evaluation key 中 17 个命中 `AUDIT_PLAN_DIMENSION_UNCOVERED`（审计产物已写但缺 added 维度 id，11–178 秒后重试通过），`auditPlan` 此前只在 dispatch record/envelope 中，从未到达生产者。新增渲染器单测与 dispatch 集成断言。
+- **验证**：相关单测（演化校验、引用一致性、QA 文档契约、设计参考预算、citation、loop hygiene、增长诊断标记）通过；23 个 dispatch 测试文件 / 219 测试通过；`tsc --noEmit`、Prettier、`pnpm lint`（2384 文件 / 804 findings / 0 errors，ratchet held）通过；触及技能评分均 >92 且 readiness lint 无阻塞；技能质量基线刷新。13 条积压演化提案按用户选择全部标为 `revert`（仅 `.peaks/state.db`，未进仓库）。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.151、peaks-loop-mut 0.1.165、peaks-loop-shared 0.0.200、peaks-loop-shared-channel 0.0.168、peaks-loop-workspace-runtime 0.0.85。
+- 无 breaking change；既有命令、检查种类、分数与门禁退出码保持不变。
+
 ## 5.1.28 — 2026-12-20
 
 **版本级别**：**patch**（修复集成测试 `tests/integration/services/mcp/mcp-stdio-e2e.test.ts` 在活跃会话下的已知心跳抖动；不改运行时代码与门禁语义）。
