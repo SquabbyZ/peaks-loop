@@ -16,6 +16,7 @@
 | Diff | git working tree vs. `HEAD` | YES | The slice's changed files |
 | Red-line scope | handoff's `## Red-line scope` | YES | Out-of-scope surfaces go to `nextActions[]`, not violations |
 | Optional: prior baseline | slice 025 `peaks perf baseline` output | NO | The template's `## Known baselines inventory` references stable baselines; first-run baseline is N/A |
+| Stack audit plan | dispatch `data.auditPlan.added` / RD prompt `Stack-added audit dimensions` | NO | Name each added perf id literally in the artifact summary (frontend adds `bundle`, `cold-start`) |
 
 ## Output envelope (strict shape)
 

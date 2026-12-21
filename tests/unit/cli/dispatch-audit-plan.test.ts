@@ -34,6 +34,7 @@ interface DispatchEnvelope {
   readonly data: {
     readonly auditPlan?: AuditPlan | null;
     readonly dispatchRecordPath: string;
+    readonly toolCall?: { readonly args?: { readonly prompt?: string } };
   };
 }
 
@@ -204,6 +205,33 @@ describe('(integration) the record carries the plan the gate will read', () => {
     const env = await runDispatch('rd', null);
     expect(env.data.auditPlan).toBeNull();
     expect(env.warnings.some((warning) => warning.includes('no request id'))).toBe(true);
+  });
+});
+
+describe('(integration) the dispatched prompt names the added dimensions', () => {
+  it('when the plan adds ids, should carry the stack-added block with those ids in the prompt', async () => {
+    // given: a CLI-shaped project and a feature request
+    // when:  `peaks sub-agent dispatch rd` composes the prompt
+    // then:  the added dimension ids sit in the prompt before the first handoff
+    useProjectShape({ name: 'x', bin: { x: './bin/x.js' } });
+    const rid = await seedRequest();
+    const env = await runDispatch('rd', rid);
+    const prompt = env.data.toolCall?.args?.prompt ?? '';
+    expect(prompt).toContain('Stack-added audit dimensions');
+    expect(prompt).toContain('`path-traversal`');
+    expect(prompt).toContain('`command-injection`');
+    expect(prompt).toContain('`fs-trust`');
+  });
+
+  it('when the plan adds nothing, should keep the prompt free of the stack-added block', async () => {
+    // given: a generic project whose plan adds no dimensions
+    // when:  `peaks sub-agent dispatch rd` composes the prompt
+    // then:  no stack-added section is added
+    useProjectShape({ name: 'x' });
+    const rid = await seedRequest();
+    const env = await runDispatch('rd', rid);
+    const prompt = env.data.toolCall?.args?.prompt ?? '';
+    expect(prompt).not.toContain('Stack-added audit dimensions');
   });
 });
 

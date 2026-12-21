@@ -49,6 +49,7 @@ interface ComposePhaseInput {
   lease: IsolationLease;
   rootCommand: Command;
   dispatchRecordPath: string;
+  auditPlan: AuditPlan | null;
 }
 
 interface ToolCallPhaseInput {
@@ -110,7 +111,8 @@ async function composePromptPhase(
     decision: input.decision,
     asJson: ctx.asJson,
     rootCommand: input.rootCommand,
-    dispatchRecordPath: input.dispatchRecordPath
+    dispatchRecordPath: input.dispatchRecordPath,
+    auditPlan: input.auditPlan
   });
 }
 
@@ -166,16 +168,17 @@ async function runDispatchPipeline(
   const plannedRecordPath = planDispatchRecordPath(ctx);
   const lease = await acquireIsolationLease(io, options, ctx);
   if (lease === null) return;
+  const { plan, auditPlan } = await resolveDispatchPlans(role, ctx, options);
   const composed = await composePromptPhase(io, options, ctx, {
     prompt: input.prompt,
     decision: input.decision,
     lease,
     rootCommand: input.rootCommand,
-    dispatchRecordPath: plannedRecordPath
+    dispatchRecordPath: plannedRecordPath,
+    auditPlan: auditPlan.auditPlan ?? null
   });
   if (composed === null) return;
   const { adapter, effectivePrompt, warnings, rdPolicy } = composed;
-  const { plan, auditPlan } = await resolveDispatchPlans(role, ctx, options);
   const toolCall = buildToolCallPhase(io, ctx, {
     adapter,
     effectivePrompt,

@@ -221,6 +221,14 @@ interface PerfAuditEnvelope {
 
 Validation lives in `isPerfAuditEnvelope()` in the service.
 
+**Stack-added dimensions (the handoff gate).** The RD dispatch carries a stack-derived
+`auditPlan` (`data.auditPlan.added`, also printed in the RD prompt under `Stack-added audit
+dimensions`). When it is non-empty, the `rd:qa-handoff` gate (`AUDIT_PLAN_DIMENSION_UNCOVERED`)
+requires the artifact body to name every added perf dimension id literally (case-insensitive
+substring): the `frontend` profile adds `bundle` and `cold-start`. Put a `Dimension coverage:`
+sentence in the envelope `summary` naming each added id with its one-line result. With no
+plan attached, write the fixed 6 dimensions only.
+
 ### Step 4 — Write artifact
 
 ```bash

@@ -203,6 +203,17 @@ Validation lives in `isSecurityAuditEnvelope()` in the service. The
 service **rejects** non-conforming envelopes without writing an artifact;
 the skill MUST re-emit the envelope until it passes validation.
 
+**Stack-added dimensions (the handoff gate).** The RD dispatch carries a stack-derived
+`auditPlan` (`data.auditPlan.added`, also printed in the RD prompt under `Stack-added audit
+dimensions`). When it is non-empty, the `rd:qa-handoff` gate (`AUDIT_PLAN_DIMENSION_UNCOVERED`)
+requires the artifact body to name every added dimension id literally (case-insensitive
+substring): `cli` adds `path-traversal`, `command-injection`, `fs-trust`; `frontend` adds
+`xss`, `csp`; `backend` adds `owasp`, `sql-injection`, `authz`. Put a `Dimension coverage:`
+sentence in the envelope `summary` naming each added id with its one-line finding — for
+example `Dimension coverage: command-injection — array args, no shell; path-traversal — id
+validated before join; fs-trust — read-only, no writes.` This sits on top of the fixed 8
+dimensions; with no plan attached, write the 8 dimensions only.
+
 ### Step 4 — Write artifact
 
 The service renders the envelope to markdown and writes to

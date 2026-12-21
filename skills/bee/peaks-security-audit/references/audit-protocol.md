@@ -14,6 +14,7 @@
 | Template | `.peaks/project-scan/security-template.md` | YES | 8 dimensions + OWASP anchors |
 | Diff | git working tree vs. `HEAD` | YES | The slice's changed files |
 | Red-line scope | handoff's `## Red-line scope` | YES | Out-of-scope surfaces go to `nextActions[]`, not violations |
+| Stack audit plan | dispatch `data.auditPlan.added` / RD prompt `Stack-added audit dimensions` | NO | Name each added id literally in the artifact summary: cli `path-traversal` `command-injection` `fs-trust`; frontend `xss` `csp`; backend `owasp` `sql-injection` `authz` |
 
 ## Output envelope (strict shape)
 

@@ -21,7 +21,12 @@ import type { ContextPercentProbe } from '../../services/context/auto-compact-ty
 import { deprecatedReviewerWarnings, type DispatchOptions } from './sub-agent-shared.js';
 import { buildIsolationBlock, buildMustLsFilesBlock } from './dispatch-prompt-blocks.js';
 import { buildScratchPathInjection } from './dispatch-scratch-path-block.js';
-import { readArtifactContractBlock } from '../../services/artifacts/artifact-contract-block.js';
+import {
+  buildArtifactContractBlock,
+  readArtifactType
+} from '../../services/artifacts/artifact-contract-block.js';
+import { renderStackAddedDimensions } from '../../services/artifacts/stack-audit-dimensions-block.js';
+import type { AuditPlan } from '../../services/rd/stack-dimensions.js';
 import { loadRdDispatchPolicyForRole } from '../../services/dispatch/rd-dispatch-policy-block.js';
 import { cliInvocationWarnings } from './dispatch-cli-invocation-check.js';
 import { loadProjectPreferences, resolvePromptAdapter } from './dispatch-pipeline-inputs.js';
@@ -43,6 +48,8 @@ export interface ComposeDispatchPromptInput {
   asJson: boolean;
   /** Planned dispatch record path; carried in the prompt when present. */
   dispatchRecordPath?: string;
+  /** RD stack audit plan; its added dimensions are named in the contract block. */
+  auditPlan?: AuditPlan | null;
   /**
    * The registered CLI, so the prompt's own quotations of it can be resolved
    * against the commands that exist rather than against a second, hand-kept list.
@@ -227,12 +234,10 @@ export async function composeDispatchPrompt(
   // when this role has no gated artifacts under this type, so an unaffected
   // role's prompt stays byte-identical. Injection is idempotent — a caller
   // prompt that already carries a block keeps exactly one (see the helper).
-  const contractBlock = await readArtifactContractBlock({
-    projectRoot,
-    sessionId: sid,
-    requestId: rid,
-    role
-  });
+  const reading = await readArtifactType({ projectRoot, sessionId: sid, requestId: rid, role });
+  const contractBlock =
+    buildArtifactContractBlock({ role, requestId: rid, ...reading }) +
+    (role === 'rd' ? renderStackAddedDimensions(input.auditPlan, reading.requestType, rid) : '');
   // The scratch path for this dispatch: an ABSOLUTE directory, so a redirect
   // into it cannot depend on the cwd the sub-agent happens to be in.
   const scratch = buildScratchPathInjection({ projectRoot, sid, role });
