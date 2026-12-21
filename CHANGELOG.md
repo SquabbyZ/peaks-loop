@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.30 — 2026-12-21
+
+**版本级别**：**patch**（为 peaks-quality 新增 CLI 项目契约检查 `cli`，并允许不要求路由的项目在冻结范围中保留 0 路由；不改既有检查语义与门禁退出码）。
+
+- **CLI 契约检查（第 12 种 check kind）**：`peaks quality check --kind cli` 读取项目 `cli` 配置，用 argv 数组（无 shell）真实启动项目入口，stdin 忽略、stdout/stderr 分离捕获、超时与 4 MiB 输出上限，并断言精确退出码（0–255）、stdout 子串/禁用子串（如 ANSI 转义）、stdout JSON 路径值、stderr 子串与空 stderr。输出先脱敏再限长写入证据；二进制缺失、超时、信号终止、输出超限或未声明用例均为 `not-run`。新增 `QUALITY_CLI_*` 信封码、`QUALITY_CLI_CASE_FAILED` 规则与证据/控制环渲染。
+- **范围校验放宽**：`loadFrozenScope` 仅在 `requiredChecks` 包含 `routes` 时拒绝空 `routeDecisions`，使 CLI 项目可以用 `requiredChecks: ["cli"]` 冻结并过 gate；网页项目的 0 路由拒绝保持不变。
+- **本仓库 dogfood 配置与技能**：`.peaks/quality/config.json` 配置 4 条真实用例（help、terminal help、quality doctor JSON、未知命令退出码 1），`skills/peaks-quality/SKILL.md` 增补 CLI 契约说明；skill 分数 98.4，readiness lint 无阻塞。
+- **验证**：新增 CLI 配置与检查单测；`tests/unit/services/quality` + `tests/unit/cli/commands` 145 文件 / 1271 通过；`tests/unit/skills` + `tests/unit/standards` 通过（`file-size-cap` 0 超限）；`tsc --noEmit`、Prettier、变更文件 ESLint、`pnpm lint` ratchet 通过；`quality check --kind cli` 4/4 pass 且 `quality gate` 通过；完整集成测试通过。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.152、peaks-loop-mut 0.1.166、peaks-loop-shared 0.0.201、peaks-loop-shared-channel 0.0.169、peaks-loop-workspace-runtime 0.0.86。
+- 无 breaking change；既有命令、检查种类、分数与门禁退出码保持不变。
+
 ## 5.1.29 — 2026-12-21
 
 **版本级别**：**patch**（20 篇理论文章 A–E 按主题融入技能参考，并修复 RD 派发提示词未提前告知 stack 新增审计维度导致的 `AUDIT_PLAN_DIMENSION_UNCOVERED` 首轮阻断；不改既有命令成功路径语义，不改门禁/评分阈值）。
