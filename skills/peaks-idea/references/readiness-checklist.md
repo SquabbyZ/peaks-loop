@@ -51,6 +51,21 @@ the deeper pass. The judgement of when to go deep and when to stay simple is the
 - Which system owns the data, who executes the rule, and what happens when a call fails or
   data is out of sync?
 
+## Check the basis of a judgement (凭什么)
+
+Separate what was observed from what was felt and what was guessed: a **fact** is what
+happened, a **feeling** is a subjective reaction, a **guess** is an inference. Then name
+what the judgement rests on — one of three bases:
+
+- **Evidence (循证):** is the supporting evidence solid and traceable to its source?
+- **Precedent (循例):** does a past example or rule match this situation, or is it being
+  copied where the conditions differ?
+- **Situation (循情):** do the current conditions allow the old rule or precedent to apply?
+
+Any conclusion has a scope of application: an experience worth referencing is not a
+binding rule for every case, and a rule worth respecting may still meet a real difference.
+A judgement whose basis cannot be named stays **to confirm**, not confirmed.
+
 ## How it connects to the rest of this skill
 
 - The readiness table sits beside the five-field confirmation table in `brief-<rid>.md`:
@@ -63,3 +78,5 @@ the deeper pass. The judgement of when to go deep and when to stay simple is the
 
 Distilled from the maintainer's collected articles (2026-12-16): 需求已经说清楚了吗？我会用这张检查表再确认一次,
 口头需求 vs 书面需求.
+Basis-of-judgement section added from 是什么→为什么→凭什么→要什么 (2026-12-17)
+https://mp.weixin.qq.com/s/qMRG_3BuoeYDIvmaP0l0LQ.

@@ -52,6 +52,30 @@ and a review date. Never average away a fatal line or "profit = 1".
 
 Calibration pairs: `requirement-examples.md`.
 
+## Pseudo-requirement disguises (compact)
+
+Name the disguise, ask its falsifying question, decide by evidence; evidence supplied →
+back to the three layers, otherwise "to be verified" (smallest check) or "not now".
+
+- **Benchmark anxiety** — "a competitor has it": how do our users solve it today, and why
+  is that not enough?
+- **Leader preference** — "the boss said so": which observable result must improve, and
+  will we stop if it does not?
+- **Technology-driven** — "we can build it": without it, what loss? with it, which result?
+- **Department power** — "our team needs its own tool": net effect on the company metric?
+- **Advance planning** — "might need it later": definite loss now? verifiable use case
+  within six months?
+- **Verbal want** — "users said they want it": how did they act last time, what workaround,
+  who pays?
+
+Repeated same disguise → write it under "not this round" with the reason.
+
+## Basis of a judgement (compact)
+
+Separate fact / feeling / guess, then name the basis: evidence (is it solid and traceable),
+precedent (does the past example match), situation (do current conditions allow it). A
+judgement without a nameable basis stays to confirm.
+
 ## Value sentence
 
 One sentence, two halves: what the user gets, and what the business gets. If either half is

@@ -73,6 +73,29 @@ polite answers, not verifiable facts.
 The LLM may organise remarks and cluster similar complaints. It cannot replace checking
 whether the most recent occurrence really happened.
 
+### Six disguises of a pseudo-requirement
+
+A pseudo-requirement is not a lie; it is a value claim that fails counter-evidence. It can
+sound like a real business problem — a scenario, supporters, a competitor and a feasible
+plan — yet it breaks on the evidence-chain questions ("most recent time", "current
+workaround", "loss if unsolved", "result after it ships"). Name the disguise, ask its
+falsifying question, then decide by the evidence:
+
+| Disguise | Typical wording | Falsifying question |
+|---|---|---|
+| Benchmark anxiety | a competitor has it; the industry is doing it | How do our users do this today, and what is not good enough to make them switch? |
+| Leader preference | the boss said it must be done | After it ships, which observable result must improve? If it does not, will we stop? |
+| Technology-driven | we can apply AI / a new architecture / a new platform | Without this technology, what loss do users or the business carry? With it, which result changes? |
+| Department power | our department needs its own dashboard / entry / process | What is the net effect on the company-level metric? Will other departments pay a cost or hold inconsistent data? |
+| Advance planning | we may need it later; do it just in case | What is the definite loss of not doing it now? Is there a verifiable use case within six months? |
+| Verbal want, no behaviour | users said they want it; many picked it in a survey | How did they actually handle it last time? Are they already using a workaround and accepting it? Who will pay or invest time? |
+
+Handling (evidence-based, not a meeting conflict): (1) name the disguise type; (2) ask its
+falsifying question and give the requester a chance to supply evidence; (3) decide by the
+evidence — evidence supplied → return to the three layers and seven-dimension score;
+not supplied → mark to be verified with the smallest check, or not now; the same disguise
+raised again → write it under "not this round" with the reason.
+
 ## Layer 2 — can the result be perceived?
 
 Three common mismatches: an action substituted for a result (a dashboard ships while the
@@ -188,3 +211,5 @@ statement, acceptance condition, not doing, boundary and test case).
 
 Distilled from the maintainer's collected articles (2026-12-16): 需求价值三层判断 (第一、二、三层),
 把"接到需求"直接当成"有价值"，团队会付出什么代价, 一个简单可复用的需求价值打分模型.
+Six disguises added from 伪需求的六种常见伪装 (2026-12-17)
+https://mp.weixin.qq.com/s/vwwBw8r5xCIIJI0V0yfsdg.
