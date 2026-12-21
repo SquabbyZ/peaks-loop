@@ -10,6 +10,7 @@ import {
 } from './skill-evolution-types.js';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+const FAILURE_TYPE_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
 
 function isValidDate(value: unknown): boolean {
   return isNonEmptyString(value) && !Number.isNaN(Date.parse(value));
@@ -96,6 +97,15 @@ function checkCaseBasics(
   }
   if (!isNonEmptyString(record.symptom)) {
     errors.push(`${fileLabel}: symptom must be a non-empty string`);
+  }
+  if (
+    record.failureType !== undefined &&
+    !(typeof record.failureType === 'string' && FAILURE_TYPE_PATTERN.test(record.failureType))
+  ) {
+    errors.push(`${fileLabel}: failureType must be a lowercase slug when present`);
+  }
+  if (record.signature !== undefined && !isNonEmptyString(record.signature)) {
+    errors.push(`${fileLabel}: signature must be a non-empty string when present`);
   }
 }
 

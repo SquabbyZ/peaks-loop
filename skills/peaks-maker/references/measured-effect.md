@@ -64,6 +64,14 @@ file for a single skill). The scorer computes the effect score and a composite;
 the L1 baseline ratchet stays on the static score so a newly measured skill
 does not register as a regression.
 
+## Utility accounting
+
+A skill, case or experience earns its place by both frequency and outcome: track how often
+it fires and how often its outcome is accepted. One that fires often but rarely changes a
+verdict is a retirement candidate; one that reliably changes a verdict is promoted to a
+rule or a skill-evolution case. Pair the measurement with the pruning rule in
+`skill-evolution-loop.md`.
+
 ## Rules
 
 - Never fabricate a judge result or a generated output. A missing measurement is

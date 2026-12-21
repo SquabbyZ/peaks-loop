@@ -61,6 +61,8 @@ interface CaseRecord {
   source: string;
   createdAt: string;
   symptom: string;
+  failureType?: string;
+  signature?: string;
   trigger: { input: string; expected: string; actual: string };
   evidence: string[];
   regression: { prompt: string; expectation: string };
@@ -417,6 +419,35 @@ describe('(behavior) invalid records are refused with specific errors', () => {
     expect(errors).toContain('source must be one of');
     expect(errors).toContain('"golden"');
     expect(errors).toContain('"user"');
+  });
+
+  it('when a bad case carries a failureType slug and signature, should accept both', async () => {
+    // given: a real-failure case with the optional warning fields
+    // when: peaks evolution skill-validate runs
+    // then: it exits zero with no errors
+    const fixture = makeProject((records) => {
+      records.caseRecord.failureType = 'skipped-score';
+      records.caseRecord.signature = 'skill edited before running the deterministic score';
+    });
+    const result = await invokeEvolution(['skill-validate', '--skill', SKILL], fixture.root);
+    const envelope = validationOf(result);
+    expect(envelope.data.errors).toEqual([]);
+    expect(result.code).toBe(0);
+  });
+
+  it('when the optional warning fields are malformed, should refuse and name each field', async () => {
+    // given: a case whose failureType is not a lowercase slug and signature is blank
+    // when: peaks evolution skill-validate runs
+    // then: it exits one and names both fields
+    const fixture = makeProject((records) => {
+      records.caseRecord.failureType = 'Skipped Score';
+      records.caseRecord.signature = '';
+    });
+    const result = await invokeEvolution(['skill-validate', '--skill', SKILL], fixture.root);
+    const errors = validationOf(result).data.errors.join('\n');
+    expect(result.code).toBe(1);
+    expect(errors).toContain('failureType must be a lowercase slug');
+    expect(errors).toContain('signature must be a non-empty string');
   });
 
   it('when a case has no decision, should report the missing decision record', async () => {

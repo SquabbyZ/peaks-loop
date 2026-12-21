@@ -91,6 +91,21 @@ average cannot hide a red-line failure. `outcome: "kept"` still requires an
 empty `hardFindings` list **and** a score strictly greater than 92; this loop
 does not change the scoring weights or the threshold.
 
+## Warning cases, failure signature, and pruning
+
+A bad case may carry two optional fields so a repeat failure is recognisable across
+sessions (the validator checks them when present; older records still validate):
+`failureType` — a lowercase slug naming the failure class (for example `skipped-score`,
+`wrong-route`, `missing-evidence`) — and `signature` — the stable symptom shape with no
+dates, paths or names. Treat a warning case (a failure that almost passed) as a
+first-class case beside the golden set, and link the correction that fixed it in the
+decision's `diagnosis`.
+
+Keep the pools useful: record how often a case fires and how often its outcome is
+accepted (an evidence count), and retire cases that stay frequent but rarely change a
+verdict. An experience drawn from one project is validated against the target skill
+before reuse; cross-project failure patterns do not transfer for free.
+
 ## Decision record
 
 `.peaks/skills/evolution/<skill>/decisions/<decision-id>.json`:

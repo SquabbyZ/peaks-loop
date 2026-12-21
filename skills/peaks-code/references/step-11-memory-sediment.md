@@ -15,6 +15,25 @@ Code MUST NOT declare a workflow complete until Step 11 has produced ≥ 1 file 
 - If a session note was written to the IDE-side dir instead of `.peaks/memory/`, pull it in with `peaks memory ingest --apply` (LLM-run; read-only on the IDE side, normalizes frontmatter to `metadata.type`, idempotent by filename stem). Conflicts leave both copies in place — resolve by hand.
 - Never let a memory exist only in the IDE-side dir when the workflow claims the memory was sedimented.
 
+## Memory lifecycle — evidence, layering, and pruning
+
+- **Keep hard rules out of soft memory.** Operational constraints ("ask before deleting",
+  "never skip the gate") belong in `AGENTS.md` / `CLAUDE.md` and a memory note pinned in
+  `MEMORY.md` (tier A/B) — not in a soft observation that rotation may archive.
+- **Record the evidence level with the observation.** An observation that merges several
+  memories carries its source references and evidence count; a new observation strengthens,
+  weakens, or supplements an existing one instead of silently overwriting it. Keep the
+  evolution (for example "moved from MySQL to Postgres") rather than deleting the old fact.
+- **Keep the layers distinct.** Project/world facts, past experiences ("last time X fixed
+  Y"), and derived observations are different kinds; a precomputed answer or index belongs
+  in `.peaks/PROJECT.md` / `MEMORY.md`, not mixed into an experience note.
+- **Prune by utility, not only age.** Rotation archives unreferenced tier-C notes after the
+  retention window. A note that is frequently re-read but rarely changes a decision is a
+  review/retirement candidate instead of staying forever; a recurring failure is better
+  promoted into a rule or a skill-evolution case.
+- **Cross-project reuse is not free.** A lesson from one project or skill is a hypothesis
+  for another until a replay or holdout check accepts it.
+
 ## Substeps
 
 ### 11a — Gate A (txt/ inventory)
