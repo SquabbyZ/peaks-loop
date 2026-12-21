@@ -91,7 +91,7 @@ function claimsHeldBy(
   claims: readonly TerminalClaimView[]
 ): TerminalClaimView[] {
   return claims.filter((claim) => {
-    if (claim.holder.callerId !== null && claim.holder.callerId === callerId) return true;
+    if (claim.holder.callerId !== null) return claim.holder.callerId === callerId;
     return claim.holder.sessionId !== null && claim.holder.sessionId === sessionId;
   });
 }

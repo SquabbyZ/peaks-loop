@@ -293,4 +293,34 @@ describe('Scenario: integration — discovery reads caller bindings and claims',
     expect(callerB?.claims).toEqual(['rid-shared']);
     expect(callerB?.pid).toBeTypeOf('number');
   });
+
+  it('when another callerId shares the fallback sessionId, should not attribute its claim to the binding', () => {
+    // given: caller-a is bound to session S and the global session binding also names S
+    const root = makeRoot();
+    const recent = new Date().toISOString();
+    writeCallerBinding(root, 'caller-a', '2026-12-21-session-aaaaaa', recent);
+    mkdirSync(join(root, '.peaks', '_runtime'), { recursive: true });
+    writeFileSync(
+      join(root, '.peaks', '_runtime', 'session.json'),
+      JSON.stringify({
+        sessionId: '2026-12-21-session-aaaaaa',
+        createdAt: recent,
+        projectRoot: root
+      }),
+      'utf8'
+    );
+
+    // when: caller-x (no caller binding) claims and falls back to session S
+    asCaller('caller-x');
+    const claimed = claimTerminalKey(root, 'rid-x', { ttlSeconds: 600 });
+    asCaller('caller-a');
+    const result = discoverTerminals(root);
+
+    // then: caller-a's entry does not own the claim; caller-x appears as its own holder
+    expect(claimed.ok).toBe(true);
+    const callerA = result.terminals.find((terminal) => terminal.callerId === 'caller-a');
+    const callerX = result.terminals.find((terminal) => terminal.callerId === 'caller-x');
+    expect(callerA?.claims).toEqual([]);
+    expect(callerX?.claims).toEqual(['rid-x']);
+  });
 });
