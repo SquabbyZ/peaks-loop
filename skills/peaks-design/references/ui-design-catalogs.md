@@ -208,12 +208,33 @@ from the swatches; when text and colour disagree, trust the swatch and re-check 
 - License: check the notice in the repository before copying (MIT-style); keep the license
   notice when code is quoted or redistributed.
 
+## ThreeUI
+
+- Reference: ThreeUI community edition, repository `https://github.com/MengTo/threeui`, npm
+  package `@designcodeio/threeui` (MIT); checked 2026-12-21 from the linked WeChat article
+  夯爆了！首个 Three.js 组件库突然开源！160+ 3D 组件
+  (`https://mp.weixin.qq.com/s/o-if7Vpqowf347Fh3CfkuA`). The article's counts (164 browsable
+  entries from 50 parent components, 111 routes, 141 free variants and 23 standalone) and its
+  sample pieces (Sylva, Globe, Liquid Form, Typography Vortex, Character Carousel, Bookshelf,
+  Temple Night) are the author's and were not independently verified.
+- Scope: React + TypeScript 3D and motion page sections: landing pages, heroes, backgrounds,
+  buttons, text animation, blocks and UI elements. The community edition keeps the app shell,
+  search, theme and live renderer; Pro / Beta components are not in the open repository, and
+  some entries are Canvas2D or CSS rather than Three.js — read each entry's tech label.
+- Use it for one signature 3D/motion moment (a hero or showcase section); import the single
+  component from its sub-path with its `style.css` instead of pasting a whole 3D landing page
+  over product chrome. Need WebGL2 (headless rendering needs SwiftShader), and Three.js adds
+  bundle weight, so prefer sub-path imports. Never run an install automatically (rule 5 above);
+  map colours, type and motion to the project's tokens and `design/motion.json`.
+- License: MIT per the repository; keep the notice when code is copied or redistributed.
+
 ## Sources and freshness
 
 Catalog facts were checked on 2026-12-15 from the public sites and repositories; UI Layouts
 and the CMF palette cards were checked on 2026-12-16; Bklit UI was checked on 2026-12-17 from
 the linked WeChat article and repository; ObsidianUI, forever components and the ASCII
 repositories were checked on 2026-12-18 from their linked articles; Evil Buttons was checked
-on 2026-12-19 from the linked WeChat article, site and repository. Counts and component names
+on 2026-12-19 from the linked WeChat article, site and repository; ThreeUI was checked on
+2026-12-21 from the linked WeChat article and repository. Counts and component names
 may change; re-check the source before citing a specific entry. These are reference links only:
 no catalog dependency, MCP server or installer is bundled with peaks-loop.

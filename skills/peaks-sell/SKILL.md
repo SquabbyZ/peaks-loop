@@ -182,7 +182,10 @@ model (`增长 = 用户资产 × 内容化供给 × 全域触点 × 匹配效率
 匹配效率, classify each gap as 接不住 / 流转不通 / 效率不可比, and write
 `sell/growth-diagnosis-<rid>.md`. Diagnose first, choose one edge, record the
 baseline and re-measure; label unsourced numbers `假设`. This framework feeds
-the existing Learn/Sell gates and never replaces them.
+the existing Learn/Sell gates and never replaces them. When customers filter and
+summarise through AI tools, also run the AI-channel diagnosis section in the same
+file (marketing 7.0: unprompted recall, AI summary test, word of mouth → prepare
+→ place → accept).
 
 ## Hard rules
 

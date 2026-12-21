@@ -60,6 +60,49 @@ catch or flow breakpoint wearing a traffic costume.
    run one bounded change, compare before/after on the same definition. Do not
    fix four edges at once.
 
+## AI-channel diagnosis (营销 7.0)
+
+When customers filter content and let AI assistants summarise before they decide,
+"are we seen?" becomes "do the AI summary and customers repeat our position?". Run
+this lens on the 场 (touchpoints) edge; it uses the same evidence discipline and
+never replaces the 人货场 assessment.
+
+Three checks, before any spend:
+
+- **Unprompted recall.** Ask a few unrelated customers (not close contacts) what
+  first comes to mind when they hear the brand. Record their exact words. An
+  answer made only of "good quality / good service" is no position — it fits any
+  competitor.
+- **AI summary test.** Search three groups of terms (brand; brand + category; a
+  question customers really ask) in the AI tool they use, and ask: what does the
+  company do, how is it different, what evidence supports that? Four outcomes:
+  blank (not found), empty talk (correct but generic), mismatch (a rival's
+  strength attributed to you), negative (a real complaint — fix the business
+  issue first).
+- **Word of mouth.** Scan sales notes, customer chats and industry events for
+  people mentioning the brand; only mentions volunteered unprompted count.
+
+Then work in order — diagnose → prepare → place → accept:
+
+1. **Prepare** what can be quoted and verified: one position (a sentence a rival
+   cannot say about itself), three real cases (when, who, what problem, what was
+   done, what result — confirmed by the customer for external use), a customer
+   as the story's subject, and one vocabulary list (words that are ours, words
+   not to use, answers to challenges). A claim only we can prove does not travel.
+2. **Place** first on owned channels (website, public account, text documents —
+   AI reads text, not text inside images), then earned (customer technical
+   leads, industry veterans, vertical media, communities), then paid (only
+   amplify stories people already repeat). Keep product names and wording
+   consistent across channels.
+3. **Accept** by repeating the three checks one business cycle later; if nothing
+   moved, return to the failing step (diagnose, prepare, place) before adding
+   budget. No real cases → what enters the AI channel is empty talk.
+
+Source: 《营销7.0 | 认知营销时代方法论！》 华弈商略 2026-12-16
+https://mp.weixin.qq.com/s/hVZ6Fie-jcy-2X7wBXfeaw — adapts only the customer-filter
+and machine-summary premise of Kotler et al., Marketing 7.0; the four-step method
+is the author's. Treat its examples as method illustrations, not project facts.
+
 ## Discipline
 
 - Diagnose before prescribing: no tactic list until the breakpoint is named.
