@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-19T12:14:20.163Z",
+  "generatedAt": "2026-12-21T06:43:08.491Z",
   "unreferenced": [
     "ack",
     "acquire-ocr-18",
@@ -143,6 +143,7 @@
     "tech",
     "tech-plan",
     "tech-status",
+    "terminal",
     "uninit",
     "unregister",
     "upstream-check",

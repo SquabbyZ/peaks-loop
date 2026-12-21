@@ -63,6 +63,7 @@ import { registerPerfAuditCommands } from './perf-audit-commands.js';
 import { registerPerfCommands } from './perf-commands.js';
 import { registerQualityCommands } from './quality-commands.js';
 import { registerPlaywrightCommands } from './playwright-commands.js';
+import { registerTerminalCommands } from './terminal-commands.js';
 import { registerPolyrepoCommands } from './polyrepo-commands.js';
 import { registerPrdBlocksCommands } from './prd-blocks-commands.js';
 import { registerPrdCommands } from './prd-commands.js';
@@ -202,6 +203,7 @@ const REGISTRATIONS: readonly Registration[] = [
   ['race-commands', registerRaceCommands],
   ['test-commands', registerTestCommands],
   ['playwright-commands', registerPlaywrightCommands],
+  ['terminal-commands', registerTerminalCommands],
   ['code-commands', registerCodeCommands],
   ['code-gate-command', registerCodeGateCommand],
   ['dashboard-commands', registerDashboardCommands],

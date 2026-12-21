@@ -5,7 +5,6 @@
 // of `playwright-commands.ts`, which re-exports every symbol below so its
 // public surface is unchanged.
 
-import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import {
   existsSync,
@@ -26,11 +25,8 @@ export const MAX_PORT = 8949;
 export const MIN_PORT = 1024;
 /** The highest TCP port the `--port` flag accepts. */
 export const MAX_TCP_PORT = 65535;
-/** Hex characters kept from the sha256 of (ppid, tty) when deriving a terminal id. */
-const TERMINAL_HASH_CHARS = 16;
-/** Longest id `sanitizeTerminalId` will emit. */
-const TERMINAL_ID_MAX_CHARS = 64;
 export const BROWSERS = ['chromium', 'firefox', 'webkit'] as const;
+export { deriveTerminalId } from '../../services/terminal/terminal-id.js';
 export type Browser = (typeof BROWSERS)[number];
 
 export interface PlaywrightSession {
@@ -77,35 +73,6 @@ export function defaultUserDataDir(projectRoot: string, terminalId: string): str
     throw new Error(`Invalid terminal id: ${terminalId} (must be a single path segment)`);
   }
   return join(defaultStateRoot(projectRoot), PLAYWRIGHT_USERDATA_DIR, terminalId);
-}
-
-/**
- * Derive a stable terminal id from the process environment. Prefers
- * the platform's own terminal-session id (macOS Terminal, Windows
- * Terminal) and falls back to a hash of (ppid, tty).
- */
-export function deriveTerminalId(
-  env: NodeJS.ProcessEnv = process.env,
-  ppid: number = process.ppid
-): string {
-  const termSession = env.TERM_SESSION_ID;
-  if (termSession && termSession.length > 0) {
-    return sanitizeTerminalId(termSession);
-  }
-  const wtSession = env.WT_SESSION;
-  if (wtSession && wtSession.length > 0) {
-    return sanitizeTerminalId(`wt-${wtSession}`);
-  }
-  const tty = env.SSH_TTY ?? 'no-tty';
-  const hash = createHash('sha256')
-    .update(`${ppid}-${tty}`)
-    .digest('hex')
-    .slice(0, TERMINAL_HASH_CHARS);
-  return `tty-${hash}`;
-}
-
-function sanitizeTerminalId(raw: string): string {
-  return raw.replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, TERMINAL_ID_MAX_CHARS);
 }
 
 /**
