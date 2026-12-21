@@ -62,17 +62,15 @@ async function invoke(args: readonly string[], root: string): Promise<InvokeResu
 describe('Scenario: behavior — claim conflict and take-over through the CLI', () => {
   it('when caller A claims a key, should succeed with the claimed outcome', async () => {
     // given: a fresh project and caller A
+    // when: caller A claims a key through the CLI
+    // then: the envelope is ok and names caller A as the holder
     const root = makeRoot();
     process.env.PEAKS_CALLER_ID = 'caller-cli-a';
-
-    // when: caller A claims a key
     const result = await invoke(['claim', 'rid-cli-1'], root);
     const data = result.envelope.data as {
       outcome: string;
       claim: { holder: { callerId: string } };
     };
-
-    // then: the envelope is ok and names caller A as the holder
     expect(result.code).toBe(0);
     expect(result.envelope.ok).toBe(true);
     expect(result.envelope.command).toBe('terminal.claim');
@@ -82,15 +80,13 @@ describe('Scenario: behavior — claim conflict and take-over through the CLI', 
 
   it('when caller B claims a live key, should exit 1 with TERMINAL_CLAIM_CONFLICT', async () => {
     // given: caller A holds the claim
+    // when: caller B claims the same key
+    // then: the CLI refuses and envelopes the conflict
     const root = makeRoot();
     process.env.PEAKS_CALLER_ID = 'caller-cli-a';
     await invoke(['claim', 'rid-cli-2'], root);
     process.env.PEAKS_CALLER_ID = 'caller-cli-b';
-
-    // when: caller B claims the same key
     const result = await invoke(['claim', 'rid-cli-2'], root);
-
-    // then: the CLI refuses and envelopes the conflict
     expect(result.code).toBe(1);
     expect(result.envelope.ok).toBe(false);
     expect(result.envelope.code).toBe('TERMINAL_CLAIM_CONFLICT');
@@ -101,16 +97,14 @@ describe('Scenario: behavior — claim conflict and take-over through the CLI', 
 
   it('when caller B passes --take-over and then releases, should transfer and free the key', async () => {
     // given: caller A holds the claim and caller B takes it over
+    // when: caller B releases the claim
+    // then: the takeover is recorded and the release succeeds
     const root = makeRoot();
     process.env.PEAKS_CALLER_ID = 'caller-cli-a';
     await invoke(['claim', 'rid-cli-3'], root);
     process.env.PEAKS_CALLER_ID = 'caller-cli-b';
     const taken = await invoke(['claim', 'rid-cli-3', '--take-over'], root);
-
-    // when: caller B releases the claim
     const released = await invoke(['release', 'rid-cli-3'], root);
-
-    // then: the takeover is recorded and the release succeeds
     expect(taken.code).toBe(0);
     expect((taken.envelope.data as { outcome: string }).outcome).toBe('took-over');
     expect(released.code).toBe(0);
@@ -121,18 +115,16 @@ describe('Scenario: behavior — claim conflict and take-over through the CLI', 
 describe('Scenario: render — list shows claims and refuses an unknown release', () => {
   it('when a claim exists, should list it with its holder', async () => {
     // given: caller A holds a claim and runs list
+    // when: list runs as the same caller
+    // then: the envelope carries the claim and at least one terminal entry
     const root = makeRoot();
     process.env.PEAKS_CALLER_ID = 'caller-cli-a';
     await invoke(['claim', 'rid-cli-4'], root);
-
-    // when: list runs as the same caller
     const result = await invoke(['list'], root);
     const data = result.envelope.data as {
       claims: Array<{ key: string; holder: { callerId: string } }>;
       terminals: Array<{ claims: string[] }>;
     };
-
-    // then: the envelope carries the claim and at least one terminal entry
     expect(result.code).toBe(0);
     expect(result.envelope.command).toBe('terminal.list');
     expect(data.claims.map((claim) => claim.key)).toEqual(['rid-cli-4']);
@@ -142,13 +134,11 @@ describe('Scenario: render — list shows claims and refuses an unknown release'
 
   it('when releasing an unknown key, should exit 1 with TERMINAL_CLAIM_NOT_FOUND', async () => {
     // given: a project with no claims
+    // when: release runs for an unknown key
+    // then: the CLI fails with the named code
     const root = makeRoot();
     process.env.PEAKS_CALLER_ID = 'caller-cli-a';
-
-    // when: release runs for an unknown key
     const result = await invoke(['release', 'rid-missing'], root);
-
-    // then: the CLI fails with the named code
     expect(result.code).toBe(1);
     expect(result.envelope.ok).toBe(false);
     expect(result.envelope.code).toBe('TERMINAL_CLAIM_NOT_FOUND');

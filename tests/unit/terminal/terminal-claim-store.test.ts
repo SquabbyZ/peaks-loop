@@ -86,6 +86,8 @@ function writeCallerBinding(
 describe('Scenario: behavior — claim ownership is exclusive per holder', () => {
   it('when the same holder claims twice, should renew the expiry and keep claimedAt', () => {
     // given: a claim made by caller A
+    // when: the same caller claims the same key again
+    // then: the claim is renewed, the holder stays and claimedAt does not move
     const root = makeRoot();
     asCaller('caller-a');
     const first = claimTerminalKey(root, 'rid-1', {
@@ -96,9 +98,6 @@ describe('Scenario: behavior — claim ownership is exclusive per holder', () =>
       ttlSeconds: 120,
       now: new Date('2026-12-21T10:00:30Z')
     });
-
-    // when: the same caller claims the same key again
-    // then: the claim is renewed, the holder stays and claimedAt does not move
     expect(first.ok).toBe(true);
     expect(second.ok).toBe(true);
     if (!first.ok || !second.ok) return;
@@ -109,6 +108,8 @@ describe('Scenario: behavior — claim ownership is exclusive per holder', () =>
 
   it('when another holder claims a live key, should refuse with the existing holder', () => {
     // given: a live claim held by caller A
+    // when: caller B tries to claim the same key
+    // then: it is refused with CONFLICT and names caller A as the holder
     const root = makeRoot();
     asCaller('caller-a');
     const first = claimTerminalKey(root, 'rid-2', {
@@ -116,15 +117,11 @@ describe('Scenario: behavior — claim ownership is exclusive per holder', () =>
       now: new Date('2026-12-21T10:00:00Z')
     });
     expect(first.ok).toBe(true);
-
-    // when: caller B tries to claim the same key
     asCaller('caller-b');
     const second = claimTerminalKey(root, 'rid-2', {
       ttlSeconds: 600,
       now: new Date('2026-12-21T10:01:00Z')
     });
-
-    // then: it is refused with CONFLICT and names caller A as the holder
     expect(second.ok).toBe(false);
     if (second.ok) return;
     expect(second.code).toBe('CONFLICT');
@@ -133,19 +130,17 @@ describe('Scenario: behavior — claim ownership is exclusive per holder', () =>
 
   it('when --take-over is passed, should transfer the claim and record the previous holder', () => {
     // given: a live claim held by caller A
+    // when: caller B claims with takeOver
+    // then: ownership moves to caller B and the previous holder is recorded
     const root = makeRoot();
     asCaller('caller-a');
     claimTerminalKey(root, 'rid-3', { ttlSeconds: 600, now: new Date('2026-12-21T10:00:00Z') });
     asCaller('caller-b');
-
-    // when: caller B claims with takeOver
     const taken = claimTerminalKey(root, 'rid-3', {
       ttlSeconds: 600,
       takeOver: true,
       now: new Date('2026-12-21T10:01:00Z')
     });
-
-    // then: ownership moves to caller B and the previous holder is recorded
     expect(taken.ok).toBe(true);
     if (!taken.ok) return;
     expect(taken.outcome).toBe('took-over');
@@ -155,21 +150,19 @@ describe('Scenario: behavior — claim ownership is exclusive per holder', () =>
 
   it('when a claim has expired, should let another holder claim it without take-over', () => {
     // given: a claim from caller A that expired before now
+    // when: caller B claims it after expiry
+    // then: the expired claim is replaced and the old holder is recorded
     const root = makeRoot();
     asCaller('caller-a');
     claimTerminalKey(root, 'rid-4', {
       ttlSeconds: 60,
       now: new Date('2026-12-21T09:00:00Z')
     });
-
-    // when: caller B claims it after expiry
     asCaller('caller-b');
     const second = claimTerminalKey(root, 'rid-4', {
       ttlSeconds: 60,
       now: new Date('2026-12-21T10:00:00Z')
     });
-
-    // then: the expired claim is replaced and the old holder is recorded
     expect(second.ok).toBe(true);
     if (!second.ok) return;
     expect(second.outcome).toBe('took-over');
@@ -180,15 +173,13 @@ describe('Scenario: behavior — claim ownership is exclusive per holder', () =>
 describe('Scenario: behavior — release and validation guard the store', () => {
   it('when a non-holder tries to release, should refuse with NOT_HELD', () => {
     // given: caller A holds the claim
+    // when: caller B releases it
+    // then: the refusal names NOT_HELD and the claim file stays
     const root = makeRoot();
     asCaller('caller-a');
     claimTerminalKey(root, 'rid-5', { ttlSeconds: 600, now: new Date('2026-12-21T10:00:00Z') });
-
-    // when: caller B releases it
     asCaller('caller-b');
     const released = releaseTerminalClaim(root, 'rid-5');
-
-    // then: the refusal names NOT_HELD and the claim file stays
     expect(released.ok).toBe(false);
     if (released.ok) return;
     expect(released.code).toBe('NOT_HELD');
@@ -197,14 +188,12 @@ describe('Scenario: behavior — release and validation guard the store', () => 
 
   it('when the holder releases, should remove the claim file', () => {
     // given: caller A holds the claim
+    // when: the holder releases it
+    // then: the release succeeds and the claims dir is empty
     const root = makeRoot();
     asCaller('caller-a');
     claimTerminalKey(root, 'rid-6', { ttlSeconds: 600, now: new Date('2026-12-21T10:00:00Z') });
-
-    // when: the holder releases it
     const released = releaseTerminalClaim(root, 'rid-6');
-
-    // then: the release succeeds and the claims dir is empty
     expect(released.ok).toBe(true);
     expect(readdirSync(terminalClaimsDir(root)).filter((name) => name.endsWith('.json'))).toEqual(
       []
@@ -213,14 +202,12 @@ describe('Scenario: behavior — release and validation guard the store', () => 
 
   it('when the key or ttl is invalid, should refuse before touching disk', () => {
     // given: a project root and an invalid key / ttl
+    // when: the store is asked to claim them
+    // then: both are refused by code and no claim file is written
     const root = makeRoot();
     asCaller('caller-a');
-
-    // when: the store is asked to claim them
     const badKey = claimTerminalKey(root, '../escape');
     const badTtl = claimTerminalKey(root, 'rid-7', { ttlSeconds: 0 });
-
-    // then: both are refused by code and no claim file is written
     expect(badKey.ok).toBe(false);
     expect(badTtl.ok).toBe(false);
     if (badKey.ok || badTtl.ok) return;
@@ -231,6 +218,8 @@ describe('Scenario: behavior — release and validation guard the store', () => 
 
   it('when claims are listed, should mark an expired claim and keep active ones unexpired', () => {
     // given: one live claim and one expired claim on disk
+    // when: the claims are listed at a fixed now
+    // then: "old" is expired and "live" is not
     const root = makeRoot();
     asCaller('caller-a');
     claimTerminalKey(root, 'live', {
@@ -242,11 +231,7 @@ describe('Scenario: behavior — release and validation guard the store', () => 
       ttlSeconds: 60,
       now: new Date('2026-12-21T09:00:00Z')
     });
-
-    // when: the claims are listed at a fixed now
     const listed = listTerminalClaims(root, new Date('2026-12-21T10:05:00Z'));
-
-    // then: "old" is expired and "live" is not
     const byKey = Object.fromEntries(listed.claims.map((claim) => [claim.key, claim]));
     expect(byKey['old']?.expired).toBe(true);
     expect(byKey['live']?.expired).toBe(false);
@@ -257,17 +242,15 @@ describe('Scenario: behavior — release and validation guard the store', () => 
 describe('Scenario: integration — discovery reads caller bindings and claims', () => {
   it('when two callers are bound in one project, should list the active one and hide a stale one', () => {
     // given: a recent caller binding and a stale one in the same project
+    // when: discovery runs with default filtering and then with includeAll
+    // then: the recent terminal is visible and active, the stale one only under --all
     const root = makeRoot();
     const recent = new Date().toISOString();
     writeCallerBinding(root, 'caller-recent', '2026-12-21-session-aaaaaa', recent);
     writeCallerBinding(root, 'caller-stale', '2026-01-01-session-bbbbbb', '2026-01-01T00:00:00Z');
     asCaller('caller-recent');
-
-    // when: discovery runs with default filtering and then with includeAll
     const visible = discoverTerminals(root);
     const all = discoverTerminals(root, { includeAll: true });
-
-    // then: the recent terminal is visible and active, the stale one only under --all
     expect(visible.terminals.map((t) => t.callerId)).toEqual(['caller-recent']);
     expect(visible.terminals[0]?.active).toBe(true);
     expect(all.terminals.map((t) => t.callerId).sort()).toEqual(['caller-recent', 'caller-stale']);
@@ -276,18 +259,16 @@ describe('Scenario: integration — discovery reads caller bindings and claims',
 
   it('when another caller holds a claim, should show it in the list and on its terminal', () => {
     // given: caller B holds a claim in a project where both callers are bound
+    // when: caller A runs discovery
+    // then: the claim is listed and attached to caller B's terminal entry
     const root = makeRoot();
     const recent = new Date().toISOString();
     writeCallerBinding(root, 'caller-a', '2026-12-21-session-aaaaaa', recent);
     writeCallerBinding(root, 'caller-b', '2026-12-21-session-bbbbbb', recent);
     asCaller('caller-b');
     claimTerminalKey(root, 'rid-shared', { ttlSeconds: 600 });
-
-    // when: caller A runs discovery
     asCaller('caller-a');
     const result = discoverTerminals(root);
-
-    // then: the claim is listed and attached to caller B's terminal entry
     expect(result.claims.map((claim) => claim.key)).toEqual(['rid-shared']);
     const callerB = result.terminals.find((terminal) => terminal.callerId === 'caller-b');
     expect(callerB?.claims).toEqual(['rid-shared']);
@@ -296,6 +277,8 @@ describe('Scenario: integration — discovery reads caller bindings and claims',
 
   it('when another callerId shares the fallback sessionId, should not attribute its claim to the binding', () => {
     // given: caller-a is bound to session S and the global session binding also names S
+    // when: caller-x (no caller binding) claims and falls back to session S
+    // then: caller-a's entry does not own the claim; caller-x appears as its own holder
     const root = makeRoot();
     const recent = new Date().toISOString();
     writeCallerBinding(root, 'caller-a', '2026-12-21-session-aaaaaa', recent);
@@ -309,14 +292,10 @@ describe('Scenario: integration — discovery reads caller bindings and claims',
       }),
       'utf8'
     );
-
-    // when: caller-x (no caller binding) claims and falls back to session S
     asCaller('caller-x');
     const claimed = claimTerminalKey(root, 'rid-x', { ttlSeconds: 600 });
     asCaller('caller-a');
     const result = discoverTerminals(root);
-
-    // then: caller-a's entry does not own the claim; caller-x appears as its own holder
     expect(claimed.ok).toBe(true);
     const callerA = result.terminals.find((terminal) => terminal.callerId === 'caller-a');
     const callerX = result.terminals.find((terminal) => terminal.callerId === 'caller-x');
