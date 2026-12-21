@@ -43,4 +43,35 @@
 - **Strong:** "With filter = open and three pages of results, the downloaded file contains only the filtered rows from all pages, no rows from another merchant, and no file is created for an empty result."
 - Every case points to its confirmed acceptance item or boundary; when it cannot, the requirement is not settled yet — record it as an open question instead of guessing the expected result.
 
+**Risk-based test types and paired tests (beyond the happy path):**
+
+- **Basic** — clear input, complete information: can the core task be done?
+- **Equivalent rewrite** — same intent, different wording, order or colloquial phrasing: the result stays the same.
+- **Key-condition change** — change one decisive fact (for example the date moves outside the policy window): the answer changes as expected.
+- **Boundary and refusal** — missing permission, conflicting evidence, out-of-scope request: asks a clarifying question, refuses, or hands off.
+- **Tool and recovery** — timeout, duplicate receipt, invalid argument, partial success: checks the authoritative state and recovers safely.
+
+Paired testing changes only one important factor per comparison and writes the expected difference before running. When a rewrite is meant to preserve meaning, check that it really preserves it; do not treat every surface change as equivalent.
+
+**State and side effects, not only the final reply:**
+
+- Acceptance separates the final result from the execution trace. Record for each tool call: intent, arguments, time, caller, return value, retry reason and final state verification.
+- Verify the authoritative state directly: a delete is confirmed by querying the object, a payment by the order result, a generated file by reading it back. "Said it was done" is not a pass.
+- On write paths cover idempotency and permission boundaries (a duplicate retry must not create two effects; an unauthorized write must be blocked, and is never averaged into an overall score).
+
+**Async ordering and race conditions (frontend / Node):**
+
+- Control the completion order, not the business result: a scheduler such as fast-check's can resolve the same responses in any order — install the range the project pins and check its current API docs.
+- Assert what the user finally sees (last selection wins): `Promise.all` keeps input order but does not prove callbacks ran in that order.
+- Keep at least four paths: A then B with B returning first; A then B with A returning first; the same item refreshed twice; the new request fails while the old one succeeds later. The last path needs a product decision (which error to show, which old content stays, when loading ends) — the agent must not decide it just to make the test green.
+- Fix with a generation or request-id guard, or the project's existing cancel / state machine; do not change the expectation to "either result counts". Write-side requests still need separate permission, idempotency and side-effect checks.
+
+**Before attributing a failure, check the test's ground truth:**
+
+- Ask whether the expected behaviour is actually required by the requirement (or issue). A failing test that demands behaviour the requirement never asked for is a test defect, not a product failure — fix the test or mark it for human review.
+- Record the model and effort tier together with the verdict for review runs; a higher tier lowers the escape rate but is not a pass-the-review guarantee.
+- Quality, risk and cost thresholds are separate gates; a hard threshold (for example any unauthorized write) is never averaged into an overall rate.
+
+Sources: 《评估 Agent 时，别再只用“正确率”》 (2026-12-17) https://mp.weixin.qq.com/s/EQcZpKoF9jExHF0v-Nb8Xw ; 《AI 修好了异步页面，先把接口返回顺序倒过来》 (2026-12-20) https://mp.weixin.qq.com/s/LklAFmlpWx4BlGKS2kSr1Q ; 《AI审代码开高档少放错，32个补丁把结论推翻了》 (2026-12-16) https://mp.weixin.qq.com/s/DVLxBtcXMgImi_3fZ3LJNQ
+
 **Test-case execution**: Run the project's test command and record results against each generated test case. If the project uses Jest, run `npx jest --coverage` and link the coverage report. If the project uses Vitest, run `npx vitest run --changed --coverage` by default; use the full suite `npx vitest run --coverage` only when the slice warrants a deeper regression check. Record the coverage percentage for changed files in the test report.

@@ -15,6 +15,25 @@ QA must be involved before refactor implementation.
 - validation report;
 - residual risk report.
 
+## Failure attribution
+
+Every failed case records a mechanism label and the evidence to reproduce it — not just
+"failed". Minimum classes: understanding (negation, comparison, time range, multiple
+intents), evidence (not found, wrong version, citation mismatch), reasoning (rule or
+precondition missed), interaction (missing clarifying question or boundary explanation),
+tool (wrong tool, invalid arguments, timeout handling), permission / flow (unauthorized
+access, skipped approval, advice treated as executed), state confirmation (server result
+not verified, request sent reported as done). Record "cannot determine" when the evidence
+does not settle it instead of forcing a label.
+
+Before treating a failure as a product defect, check the test's ground truth: does the
+expected behaviour come from the requirement, or was it added by the test/contract? Tests
+that demand behaviour the requirement never asked for inflate the failure count and can
+erase a real difference between variants. Keep quality, risk and cost as separate gates
+(an unauthorized write is blocked outright, never averaged into an overall pass rate).
+
+Sources: 《评估 Agent 时，别再只用“正确率”》 (2026-12-17) https://mp.weixin.qq.com/s/EQcZpKoF9jExHF0v-Nb8Xw ; 《AI审代码开高档少放错，32个补丁把结论推翻了》 (2026-12-16) https://mp.weixin.qq.com/s/DVLxBtcXMgImi_3fZ3LJNQ
+
 ## Refactor threshold
 
 UT coverage below 95%, missing coverage, or unverifiable coverage blocks refactor implementation. For non-refactor work in legacy projects whose total coverage is already below the project target, QA may accept the legacy baseline only when new or changed code has focused unit-test coverage evidence.
