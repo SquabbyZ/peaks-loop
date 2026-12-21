@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.33 — 2026-12-22
+
+**版本级别**：**patch**（把终端发现与互斥认领的使用方法写入全部 30 个非 bee 级 skill；修正 peaks-code 参考文档中的冲突退出码与过期认领接管描述；新增共享块逐字节一致性测试。运行时代码、命令面与门禁退出码语义不变）。
+
+- **全量非 bee skill 接入终端发现**：在 30 个顶层 `skills/peaks-*/SKILL.md` 的 Concurrency 块之后统一加入 `## Terminal discovery` 共享块，说明 `peaks terminal list --project <repo> [--all] [--json]`、`peaks terminal claim <key> --project <repo> [--ttl <seconds>] [--take-over] [--json]`、`peaks terminal release <key> --project <repo> [--json]` 的用法：默认隐藏不活跃会话、TTL 默认 1800 秒（最大 604800）、活跃冲突返回 `TERMINAL_CLAIM_CONFLICT`（退出码 1）、过期认领由下一次认领自动接管、`--take-over` 接管活跃认领并记录 `takenOverFrom`、按 callerId 优先的归属规则，以及“用户不输入命令、由 LLM 代为执行”的约定。
+- **参考文档修正**：`skills/peaks-code/references/playwright-mcp-multi-terminal.md` 的冲突退出码由 2 更正为 1，并将“过期认领需 `--take-over`”更正为“过期认领下一次认领自动接管，活跃认领才需要 `--take-over`”。
+- **一致性测试与基线**：新增 `tests/unit/skills/terminal-block-parity.test.ts`（30 个非 bee skill 逐字节一致、位于 Concurrency 之后、bee skill 不携带，含删除/重复/改写/错位对照臂）；更新 `tests/unit/skills/peaks-front-door-census.test.ts` 允许改动清单；刷新 `.peaks/lint/skill-quality-baseline.json`（peaks-design 93 → 93.8、peaks-eli5 92.2 → 93.8、peaks-status 96.9 → 98.4，其余不变）。
+- **验证**：30 个技能逐项 `score.mjs` 均 >92 且无 hard findings；`peaks skill lint --category loop-engineering-readiness` 30 个技能无阻塞发现；`tests/unit/skills` **70 files / 617 passed**；相关 standards/lint 测试 **9 files / 167 passed**。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.155、peaks-loop-mut 0.1.169、peaks-loop-shared 0.0.204、peaks-loop-shared-channel 0.0.172、peaks-loop-workspace-runtime 0.0.89。
+- 无新增依赖；运行时与主流程命令、门禁退出码语义保持不变。
+
 ## 5.1.32 — 2026-12-22
 
 **版本级别**：**patch**（清理 legacy/占位命令与无流程引用的 v2.15 复审 CLI，收敛命令面并处理存量维护项；移除的旧命令不再注册，既有主流程命令语义不变）。
