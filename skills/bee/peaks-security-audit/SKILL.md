@@ -182,8 +182,11 @@ mismatch — see `readAndVerifyHandoff` / `readSecurityTemplate`):
 ### Step 3 — Audit (parent LLM judgement)
 
 The parent LLM (this skill) walks the diff against the 8 dimensions,
-applying the OWASP Top-10 anchors from the template. Output is a
-strict-shape envelope:
+applying the OWASP Top-10 anchors from the template. When the change touches an
+Agent loop, tool/MCP server, memory/knowledge store or prompt boundary, also walk
+`references/agent-and-mcp-security.md` (six-layer defense, MCP Server re-check and the
+six automated acceptance cases); its checklist is evidence for the same 8-dimension
+envelope, not a separate verdict. Output is a strict-shape envelope:
 
 ```typescript
 interface SecurityAuditEnvelope {
@@ -305,6 +308,7 @@ STOP — confirm with AskUserQuestion before any command that writes, deletes or
 - CLI: `src/cli/commands/security-audit-commands.ts`
 - Tests: none — the unit suite for the service was dropped in `f17aa377`.
 - Companion: `skills/bee/peaks-perf-audit/SKILL.md` (symmetric structure)
+- Agent and MCP security checklist: `references/agent-and-mcp-security.md`
 - Guidelines: `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this skill follows
 
 ## Karpathy alignment

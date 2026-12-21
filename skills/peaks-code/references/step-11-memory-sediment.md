@@ -34,6 +34,60 @@ Code MUST NOT declare a workflow complete until Step 11 has produced ≥ 1 file 
 - **Cross-project reuse is not free.** A lesson from one project or skill is a hypothesis
   for another until a replay or holdout check accepts it.
 
+## Memory types, read/write path and forgetting
+
+Use the four memory kinds deliberately; they have different write and retention rules:
+
+| Kind | Holds | Typical store |
+|---|---|---|
+| Working | system prompt, recent turns, tool results, injected memory | context window (not durable) |
+| Episodic | logs, trajectories, summaries of what happened | event log / summary note |
+| Semantic | facts, entities, relations with `valid_from`/`valid_to` | graph/relational + embeddings |
+| Procedural | rules, skills, tools, `CLAUDE.md`/`AGENTS.md` | repo files / skill references |
+
+- **Write path**: raw input → extract (subject/predicate/object, source, time,
+  importance) → resolve (deduplicate/disambiguate) → merge (overwrite, append or
+  supersede by time) → persist atomically with consolidation and forgetting. Keep the
+  old fact's validity window instead of silently erasing history.
+- **Read path**: route the query by type (person → graph, "what did we decide last
+  week" → time-filtered episodic, "how to deploy" → procedural) → hybrid retrieval
+  (vector + BM25 + graph, fused with RRF) → rank by relevance, recency, validity and
+  feedback → budget/trim → return with **source attribution**. Sending every query to
+  pure vector search is a common reason memory feels random.
+- **Scope and permissions**: organize by organization/project/agent/user scope with
+  row-level isolation; read, write, delete and share are separate permissions. A
+  deletion must clear graph, vector and log copies together; `forget` is an action,
+  not a soft flag.
+- **Evaluate memory as a subsystem**: compare success with memory on/off, retrieval
+  precision/recall, p95 retrieval latency, and stale/contradictory recall; a memory
+  that never changes a decision is a pruning candidate. Start with high-leverage
+  pieces: time validity → episodic summaries → hybrid routing → full-store forget.
+
+## Rules file hygiene (AGENTS.md)
+
+A large rules file can make a Coding Agent slower and less accurate; every rule must
+prove its value. Apply this order before adding another paragraph:
+
+1. **Delete duplicates** — if code, types or the build already express it, remove the
+   prose. Do not restate repository conventions in two files.
+2. **Turn text rules into program constraints** — `any` ban → ESLint; module boundary
+   → dependency check; regression guard → automated test. A rule that repeats a defect
+   belongs in the gate, not in a longer prompt.
+3. **Keep only project-specific knowledge** — unique business logic, design intent,
+   decision principles and facts that cannot be checked by code. Specialised workflows
+   load through a Skill on demand instead of sitting in every prompt.
+4. **Test a rules change** — compare (A) full rules + skills, (B) domain knowledge only
+   and (C) minimal base instructions, each run ≥3 times independently, scored by
+   automated tests plus a blind judge. Keep a rule only when the comparison supports it.
+5. **Record the result** — a rule promoted from a memory or experience notes its source
+   and evidence; the executable form lives in the corresponding check, and the memory
+   keeps the reason and link.
+
+Sources: 《AI Agent 记忆架构：组件、架构图与设计选择》 (2026-10-28)
+https://mp.weixin.qq.com/s/Oes33p0kK8bb52Ud6JuKIQ ; 《你的 AGENTS.md，可能正在让 AI 变笨》 (2026-12-17)
+https://mp.weixin.qq.com/s/CdKYUUTt3hBISJQdLV5dUA ; 《结构化 Prompt 设计》 (2026-12-20)
+https://mp.weixin.qq.com/s/LlIlS3TjMpSIhGLl4rURiw .
+
 ## Substeps
 
 ### 11a — Gate A (txt/ inventory)

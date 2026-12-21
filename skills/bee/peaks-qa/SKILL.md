@@ -222,6 +222,12 @@ Score against the target, not just "tests pass": use
 `../../peaks-methodology/references/evaluation-loop.md` (sensor, comparator,
 90-point scorecard, evidence rules). A missing run is an ERROR, never a pass.
 
+For an Agent, Skill, prompt or model-backed feature evaluation, also follow
+`references/agent-evaluation-calibration.md`: evaluation harness layers, Pass@k vs
+Pass^k, the three-way denominator (not applicable / unratable / valid failure), Judge
+calibration (human Kappa > 0.6 before the model judge), noise/shortcut controls and
+detection-gap self-checks. A single pass rate or LLM judge score is not an evaluation.
+
 The generic surface is
 `peaks evaluate --project <path> --preset <preset> --input <review.json>`
 (presets: product, design, engineering, data, ops, business). The LLM runs it and
@@ -345,6 +351,7 @@ Index of every `references/` file in this skill. Read on demand.
 | File | Coverage |
 |---|---|
 | `references/ai-api-testing.md` | AI-assisted API testing methodology: assertion practice, roles, PBT, real data. |
+| `references/agent-evaluation-calibration.md` | Agent evaluation harness, Pass@k vs Pass^k, judge calibration (Kappa), noise/shortcut controls, detection gaps. |
 | `references/artifact-contracts.md` | Sub-agent handoff artifact contracts. |
 | `references/artifact-per-request.md` | QA 3-file per-request artifact contract. |
 | `references/browser-validation-contracts.md` | Browser contracts (1) + (2) + AskUserQuestion. |

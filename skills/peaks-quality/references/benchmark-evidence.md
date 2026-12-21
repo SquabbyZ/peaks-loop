@@ -32,6 +32,15 @@ audit). Use the right tool for the question.
   the project. Prefer hyperfine's default no-shell execution (v2) and keep
   command arguments fixed in the evidence file. Never use hyperfine to run
   arbitrary user-supplied shell strings.
+- Hyperfine v2.0 can also record peak memory, CPU time and some hardware
+  counters; availability is platform-dependent and hardware counters are
+  disabled when shell mode is enabled. Use shell mode (`-S`) only when a pipe,
+  redirect or shell syntax is genuinely required, record the flags in the
+  evidence, and keep results exportable as Markdown/CSV/JSON. If a requested
+  metric is unavailable on this platform, mark it not measured rather than
+  silently reporting only wall clock.
+
+Source: 《Hyperfine：命令行性能基准工具》 (2026-12-09) https://mp.weixin.qq.com/s/vp_rWIpBCBSsW_L2ifQZrw .
 
 ## Measurement contract
 

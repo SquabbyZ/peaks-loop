@@ -219,7 +219,9 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
       'peaks-canvas',
       'peaks-race-canvas',
       // `peaks-txt` is named for moving its hard-rules section before the output contract.
-      'peaks-txt'
+      'peaks-txt',
+      // `peaks-security-audit` is named for its Agent/MCP security checklist reference pointer.
+      'peaks-security-audit'
     ]);
     const normalizeMarker = (text: string): string =>
       text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');

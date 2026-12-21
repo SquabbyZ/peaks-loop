@@ -456,7 +456,7 @@ Each bullet is a hard block; an exception needs an explicit `AskUserQuestion` co
 - **Never push intermediate artifacts** to a git-backed repository without explicit user authorization; keep the boundary local under `.peaks/_runtime/<session-id>/prd/`.
 - **Do not invent missing PRD fields**; a requirement that was never framed goes back to `peaks-idea`.
 
-Reference: `references/workflow.md`. Shared Loop Engineering red lines: `.peaks/standards/loop-engineering-guidelines.md` (RL-1 Human-NL-Choice-Only, RL-8 domain boundary).
+Reference: `references/workflow.md`, `references/rule-engine-design.md` (decision-heavy rule/policy PRDs: four modules, six-step checklist, gray rollout and acceptance cases). Shared Loop Engineering red lines: `.peaks/standards/loop-engineering-guidelines.md` (RL-1 Human-NL-Choice-Only, RL-8 domain boundary).
 
 ## L2 surface reference (post rid-l2-extended)
 

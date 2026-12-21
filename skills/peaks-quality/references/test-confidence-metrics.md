@@ -63,7 +63,34 @@ applies to the quality lane and the QA role together.
 - Human judgment remains for requirement boundaries, missing key risks, acceptable
   differences and regulated or financial acceptance.
 
+## Calibration, noise and detection gaps
+
+- **Calibrate the judge before trusting its score.** Two or three domain experts label
+  30–50 samples independently; people must agree at **Kappa > 0.6** before the model
+  judge is compared to them. The judge can answer `unknown`; show the unknown rate next
+  to the mean. Swap answer order, control style, cross-check a second model and
+  spot-check with people. Red-line checks are a veto and never averaged into a score.
+- **Report reliability, not one run.** State Pass@k vs Pass^k / Pass consecutive@k and
+  the denominator split (not applicable / unratable / valid failure). When a candidate
+  claims improvement, run independent repetitions and show the spread; check a held-out
+  task for a single-rule shortcut. Separate "proposer produced better candidates"
+  (Quality@K) from "selector picked the best" before keeping a change.
+- **Self-check the harness.** Run the same code twice: finding count and score must be
+  identical. A clean fixture must reach the documented clean score; removing one tool
+  must add exactly one named **detection gap**. List skipped tools, missing credentials,
+  timeouts and unreadable inputs; never convert a skip into a pass. Parse stderr
+  separately from stdout and treat non-zero exit codes as normal tool output instead of
+  a harness crash. Match findings by explicit rule ids, not string prefixes.
+- **Evidence-first release.** A natural-language "looks fine" is never a release
+  verdict; the report keeps evidence paths, environment hash, grader version and the
+  failure/unknown reasons. Fixed regression tasks and fresh dynamic tasks are scored
+  separately so memorising the fixed set cannot look like progress.
+
 ## Sources
 
 Distilled from the maintainer's collected article (2026-12-16): 阿里速卖通技术：【从固定巡检到可信测新，
-AI驱动的UI 测试实践】.
+AI驱动的UI 测试实践】. Calibration/noise/detection-gap additions (2026-12-21):
+《大厂 Agent 评测方法大揭秘》 https://mp.weixin.qq.com/s/n-gYhhNaRxaY-_3YEEviJw ;
+《为什么你的 AI Agent“越改越差”？Anthropic 总结了 8 步评测方法》 https://mp.weixin.qq.com/s/50hqeirjECbDTy4-hHu-uA ;
+《字节等团队实测 7 种 Agent 自进化方法》 https://mp.weixin.qq.com/s/50FtrWjW-HpDcnsjZ8LyUQ ;
+《同一份代码，为什么两次“体检”能给出两个分数？》 https://mp.weixin.qq.com/s/8DZXt_tvY-RwIJFi16Osow .

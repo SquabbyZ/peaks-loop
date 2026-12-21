@@ -72,6 +72,32 @@ Paired testing changes only one important factor per comparison and writes the e
 - Record the model and effort tier together with the verdict for review runs; a higher tier lowers the escape rate but is not a pass-the-review guarantee.
 - Quality, risk and cost thresholds are separate gates; a hard threshold (for example any unauthorized write) is never averaged into an overall rate.
 
-Sources: 《评估 Agent 时，别再只用“正确率”》 (2026-12-17) https://mp.weixin.qq.com/s/EQcZpKoF9jExHF0v-Nb8Xw ; 《AI 修好了异步页面，先把接口返回顺序倒过来》 (2026-12-20) https://mp.weixin.qq.com/s/LklAFmlpWx4BlGKS2kSr1Q ; 《AI审代码开高档少放错，32个补丁把结论推翻了》 (2026-12-16) https://mp.weixin.qq.com/s/DVLxBtcXMgImi_3fZ3LJNQ
+**Auditable test assets and roundtrip audit:**
+
+- Treat a generated case set as an **auditable asset**, not a list of titles. Keep one
+  canonical case model (case id, name, area, kind, flow type, test method, priority,
+  preconditions, actions, assertions, data, `source_refs`) and let Excel/Markdown/
+  JSON/XMind be renderings of the same model. Every conclusion points to its source
+  material; a fact that is not in the requirement, screenshot or API schema is an open
+  question, never an invented rule (for example a lockout threshold "from experience").
+- Generation order: preserve the facts first, apply the test methods second, choose the
+  delivery format last. Use the relevant family: functional (positive → scenario →
+  exception, including empty/permission/state/dependency failure/recovery), API
+  contract (method/path/request data/response assertions; legal, missing, wrong type/
+  format/enum, length/numeric boundary, auth, response contract), UI (layout/interaction/
+  loading/empty/error/disabled/responsive/accessibility; from a screenshot record only
+  visible facts), performance (baseline/stage/peak/soak/spike/degrade/recover; require
+  P50/P95/P99, throughput, error rate and resources; without an SLA do not invent a pass
+  line), automation candidates (a flag marks candidates for review, not a mandate to
+  write scripts).
+- Audit in separate layers — structure, standard, coverage, security, and a roundtrip
+  read-back. A warning needs an owner and a disposition; do not treat `valid=true` as
+  system acceptance or full coverage. Roundtrip checks that every rendered file opens,
+  the count matches, and ids/steps/data/expected results did not drift. Keep templates,
+  rules and generation separate so editing one does not silently change another.
+- Keep missing/ambiguous items as explicit pending questions; if the evidence is not
+  available, mark the case `not-run`/blocked rather than filling it with a guess.
+
+Sources: 《评估 Agent 时，别再只用“正确率”》 (2026-12-17) https://mp.weixin.qq.com/s/EQcZpKoF9jExHF0v-Nb8Xw ; 《AI 修好了异步页面，先把接口返回顺序倒过来》 (2026-12-20) https://mp.weixin.qq.com/s/LklAFmlpWx4BlGKS2kSr1Q ; 《AI审代码开高档少放错，32个补丁把结论推翻了》 (2026-12-16) https://mp.weixin.qq.com/s/DVLxBtcXMgImi_3fZ3LJNQ ; 《测试用例返工率降低 70%：lemon_testcase 如何把 PRD、截图、OpenAPI 统一成可审计的测试资产》 (2026-12-09) https://mp.weixin.qq.com/s/T8MxU7MiMl41GIUJbID8pQ ; 《35 岁测试人搭了个 AI 测试工作台：干掉 90% 重复活》 (2026-12-21) https://mp.weixin.qq.com/s/ZlrbBCo_fItuSkInCcstMw
 
 **Test-case execution**: Run the project's test command and record results against each generated test case. If the project uses Jest, run `npx jest --coverage` and link the coverage report. If the project uses Vitest, run `npx vitest run --changed --coverage` by default; use the full suite `npx vitest run --coverage` only when the slice warrants a deeper regression check. Record the coverage percentage for changed files in the test report.

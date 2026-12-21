@@ -171,6 +171,34 @@ ADR; project gates remain authoritative.
 - **Flag lifecycle:** Proposed ≤ 7 days (abandon if not wired) → Active (rollout < 100% ≤ 30
   days) → Permanent (full rollout ≤ 14 days, then remove the if/else) → Archived.
 
+## State layering and scope (small-to-large)
+
+Keep state where it is used; a global store is a container for truly shared state, not a
+second business-logic layer. Apply this before reaching for a state framework:
+
+- **Three layers** — local component state stays in the component; state read by two or
+  more pages/components goes into the shared store; persisted/session state goes through
+  the storage adapter. Put only the truly shared slice in the store (for example a
+  mini-program store of ~60 lines with Proxy `state`, `get`/`set`/`subscribe`/
+  `unsubscribe` is enough until a real need appears).
+- **Paired lifecycle** — subscribe on mount/`onLoad`, unsubscribe on unmount/`onUnload`;
+  a missing cleanup is a leak and can act on a destroyed page. Keep one source of truth
+  and mutate through `set` with a small traceable log (who changed what) so a wrong
+  update can be located.
+- **Keep `set` cheap** — no expensive derived computation inside the setter; derive or
+  debounce outside it. Do not auto-persist everything: choose the persisted fields
+  explicitly and keep single-page temporary state in the page.
+- **Escalate only on a trigger** — a framework for time-travel, middleware, complex
+  module dependencies or multi-source async state is justified only when one of those
+  appears. Record the trigger and a migration/rollback path; do not pre-pay complexity.
+- **State test cases** — cover: two pages subscribe and one updates; unmount stops
+  updates; re-entering the page reads current state; failed write keeps the old value;
+  a circular/derived dependency is rejected or documented. “Shared state works” is not
+  a test until the update and unsubscribe paths are verified.
+
+Source: 《小程序全局状态管理：60 行 store 的实现》 (2026-12-14)
+https://mp.weixin.qq.com/s/eURIncvOg-r1uA_H0pTTkA .
+
 ## How this fits the code lane
 
 - Write one decision record per structural choice (monorepo or not; rendering mode;

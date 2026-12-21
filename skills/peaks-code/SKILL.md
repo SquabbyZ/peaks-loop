@@ -586,6 +586,8 @@ Three CLI primitives: `peaks sub-agent share / shared-read / await` (last-write-
 Index of every `references/` file. Read on demand. There is no separate generated index — list `references/` directly (kept outside the SKILL.md byte cap). Top-5 by usage: `runbook.md`, `sub-agent-dispatch.md`, `micro-cycle.md`, `worktree-governance.md`, `workflow-gates-and-types.md`.
 
 - Control-loop declarations and evidence (`peaks code control`): `references/control-loop.md`.
+- Checkpoint resume, durable run contract, side-effect recovery (intent + idempotency key), and sub-agent context quarantine/async state: `references/checkpoint-resume.md`.
+- Memory types/provenance/forgetting and rules-file (AGENTS.md) hygiene: `references/step-11-memory-sediment.md`.
 - Architecture method (quality attributes, views, modeling triggers, domains, ADRs, fitness checks): `references/architecture-methodology.md`.
 - Frontend engineering: `references/frontend-toolchain-and-build.md` (package manager / Vite / lint / supply chain),
   `references/frontend-performance-and-observability.md` (Core Web Vitals / cache / bundle / Sentry / OTel), and

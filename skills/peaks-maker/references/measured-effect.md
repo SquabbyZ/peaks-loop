@@ -72,6 +72,31 @@ verdict is a retirement candidate; one that reliably changes a verdict is promot
 rule or a skill-evolution case. Pair the measurement with the pruning rule in
 `skill-evolution-loop.md`.
 
+## Reliability of a measured gain
+
+A paired win from one run is a candidate, not proof: benchmark scores mix real quality
+with sampling noise. Before keeping a skill edit:
+
+- **Report a variance estimate across independent runs**, not one score. In the
+  2026 study (7 evolution methods × 6 models × 4 benchmarks, 1030 runs), evaluation
+  noise was 1.0–4.5pp while many reported method edges were about 3.4pp; 80% power to
+  see 3.4pp needed roughly 5–23 independent runs depending on the benchmark. A gain
+  inside the noise band is `inconclusive`, not `kept`.
+- **Separate proposer from selector.** Improving a candidate pool (Quality@K at fixed
+  cost) is different from picking the best candidate; selection near random on noisy
+  scores is a known failure. Measure both when the change is about choosing a variant.
+- **Check for a shortcut.** One grader-pleasing rule or prompt fragment can capture
+  most of the apparent gain. Re-run a held-out task, a negative case and a
+  counter-example; in the same study, a shortcut fix moved a median gain from 17.6pp
+  to 0.8pp. Prefer fine-grained intermediate feedback (13–57× lower noise) for
+  diagnosis, while keeping the outcome metric for the verdict.
+- **Keep fixed regression cases and fresh dynamic cases apart**, and report both.
+  Do not lower a judge threshold or remove a hard finding to make a candidate pass.
+
+Sources: 《字节等团队实测 7 种 Agent 自进化方法，揭示 RSI 的评估瓶颈》 (2026-12-14)
+https://mp.weixin.qq.com/s/50FtrWjW-HpDcnsjZ8LyUQ ; 《阿里、浙大：让评测任务持续进化，找到智能体的能力边界》 (2026-12-05)
+https://mp.weixin.qq.com/s/kAcgFUpyddEiAuBr-TKyAw .
+
 ## Rules
 
 - Never fabricate a judge result or a generated output. A missing measurement is

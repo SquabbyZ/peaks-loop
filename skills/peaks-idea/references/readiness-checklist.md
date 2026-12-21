@@ -66,6 +66,31 @@ Any conclusion has a scope of application: an experience worth referencing is no
 binding rule for every case, and a rule worth respecting may still meet a real difference.
 A judgement whose basis cannot be named stays **to confirm**, not confirmed.
 
+## Decision layer and responsibility boundary
+
+Before the form is closed, check what decision the requirement asks the team to own:
+
+- **Three shifts** — problem: a one-sentence request → whose constraint is really
+  blocked; responsibility: "finish it" → "do it / how much / when"; time horizon: this
+  version → will it still be used in a year. A row that only describes a deliverable
+  without the judgement behind it is still an execution request.
+- **Three layers in parallel** — executor (clarify the interface and acceptance),
+  architect (make the problem small, generalise the solution, deliver the domain model,
+  capability map and reuse boundary), planner (choose where to spend capacity and deliver
+  a roadmap, trade-off ledger and shared understanding; owning a wrong bet is part of the
+  role). Do not silently do the planner's job in a task list.
+- **Three self-check signals** — "guessing what they want", "finishing someone else's
+  hand-off", "changing the details without changing the premise". Two signals mean the
+  conversation should return to the decision layer instead of polishing the deliverable.
+- **Evidence rule** — the basis for "should be done this way" and for "actually done
+  this way" is different: use first-hand, traceable evidence; do not reuse a stale or
+  third-hand statement. For a prototype/page, be able to say whose step it saves and what
+  happens without it; otherwise review becomes taste. Ask which decision the person is
+  actually making and what they would have to believe for it to be right.
+
+Do not add a new requirement or scope by reading this checklist; use it to challenge the
+premise and record the basis (or mark it to confirm) before moving to the PRD.
+
 ## How it connects to the rest of this skill
 
 - The readiness table sits beside the five-field confirmation table in `brief-<rid>.md`:
@@ -80,3 +105,5 @@ Distilled from the maintainer's collected articles (2026-12-16): 需求已经说
 口头需求 vs 书面需求.
 Basis-of-judgement section added from 是什么→为什么→凭什么→要什么 (2026-12-17)
 https://mp.weixin.qq.com/s/qMRG_3BuoeYDIvmaP0l0LQ.
+Decision-layer section added from 《大厂产品经理成长指南（上）：从执行到决策的认知升级》 (2026-12-09)
+https://mp.weixin.qq.com/s/Wm9TB6VRgVXx5WyOM25iOA.
