@@ -1,4 +1,4 @@
-// `peaks swarm plan | swarm-plan | swarm pipeline|dispatch|verify|loop` and the
+// `peaks swarm plan | swarm-plan | swarm dispatch|verify|loop` and the
 // `peaks recommend` facade. Owns the swarm parent, so it creates it here.
 import type { Command } from 'commander';
 import {
@@ -10,8 +10,6 @@ import {
 import { fail, ok } from 'peaks-loop-shared/result';
 import { createRecommendationPlan } from '../../services/recommendations/recommendation-service.js';
 import { readConfig } from '../../services/config/config-service.js';
-import { registerSwarmCommands } from './swarm-commands.js';
-// `registerTechCommands` registrations are byte-for-byte untouched.
 import { registerAutonomousSwarmCommands } from './autonomous-swarm-commands.js';
 // Slice 4.0.8 — workflow lifecycle (init / graph show / graph list / node
 // prepare / node ack / node mark-lost / terminalize). Registered as a
@@ -41,29 +39,6 @@ interface RecommendOpts {
   workflow: string;
   language?: string;
   json?: boolean;
-}
-
-/** The `13.2` pipeline placeholder action, lifted verbatim out of the registrar. */
-function runSwarmPipelinePlaceholder(options: SwarmProjectOpts, io: ProgramIO): void {
-  printResult(
-    io,
-    ok(
-      'swarm.pipeline',
-      {
-        project: options.project,
-        status: 'placeholder',
-        nextSteps: [
-          'For each sub-task in the plan, run `peaks sub-agent dispatch <role> --prompt <task>`.',
-          'The slice is read-only here; the sub-agent harness owns the runtime execution.'
-        ]
-      },
-      [],
-      [
-        'swarm.pipeline is a sequencing facade; today the LLM composes peaks sub-agent dispatch in series.'
-      ]
-    ),
-    options.json
-  );
 }
 
 /** The `13.3` speculative-dispatch placeholder action, lifted verbatim out of the registrar. */
@@ -179,17 +154,8 @@ function runRecommendAction(options: RecommendOpts, io: ProgramIO): void {
   );
 }
 
-/** The four slice-#13 placeholder subcommands of `peaks swarm`, lifted verbatim out of the registrar. */
+/** The slice-#13 placeholder subcommands of `peaks swarm` still on the surface. */
 function registerSwarmPlaceholderCommands(swarm: Command, io: ProgramIO): void {
-  addJsonOption(
-    swarm
-      .command('pipeline')
-      .description(
-        '13.2: sequential pipeline — wire to peaks sub-agent dispatch in series (placeholder)'
-      )
-      .requiredOption('--project <path>', 'target project root')
-  ).action((options: SwarmProjectOpts) => runSwarmPipelinePlaceholder(options, io));
-
   addJsonOption(
     swarm
       .command('dispatch')
@@ -221,9 +187,7 @@ function registerSwarmPlaceholderCommands(swarm: Command, io: ProgramIO): void {
 }
 
 export function registerWorkflowSwarmCommands(program: Command, io: ProgramIO): void {
-  // `registerSwarmCommands` (a thin wrapper around the new
-  // `planRdSwarmGraph` service). The legacy `peaks swarm plan` /
-  // `peaks swarm-plan` registrations above stay in-place for back-compat
+  // `peaks swarm plan` / `peaks swarm-plan` stay in place for back-compat.
   const swarm = program.command('swarm').description('Plan RD swarm dry-run graphs');
   addSwarmPlanOptions(swarm.command('plan'), true).action(async (options: SwarmPlanOptions) => {
     await runSwarmPlan(io, options);
@@ -233,8 +197,6 @@ export function registerWorkflowSwarmCommands(program: Command, io: ProgramIO): 
       await runSwarmPlan(io, options);
     }
   );
-  registerSwarmCommands(program, io);
-  // above are byte-for-byte untouched.
   registerAutonomousSwarmCommands(program, io);
 
   // Slice 4.0.8 — workflow lifecycle CLI (init / graph show / graph list /

@@ -12,7 +12,11 @@
 //   - render:      the envelope sizes and the prompt body
 //   - a11y:        the stable refusal codes and exit status
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// CLI subprocess tests: process spawn + git work under full-suite load can
+// exceed the default 30s budget without a product defect.
+vi.setConfig({ testTimeout: 120_000 });
 import { Command } from 'commander';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -12,14 +12,12 @@
  *
  *   `contract-write-command.ts`        `peaks contract write`
  *   `classify-run-command.ts`          `peaks classify run`
- *   `classify-downgrade-command.ts`    `peaks classify downgrade` (always refused)
  *   `classify-signals.ts`              the diff signals + the audit log
  */
 
 import type { Command } from 'commander';
 
 import type { ProgramIO } from '../cli-helpers.js';
-import { registerClassifyDowngradeCommand } from './classify-downgrade-command.js';
 import { registerClassifyRunCommand } from './classify-run-command.js';
 
 export { registerContractCommands } from './contract-write-command.js';
@@ -31,9 +29,6 @@ export { registerContractCommands } from './contract-write-command.js';
  *   - peaks classify run --project <path> [--override <level> --reason "<text>"]
  *     Classify the current diff via the heuristic + return a JSON envelope
  *     with the chosen level, gate set, and audit log.
- *   - peaks classify downgrade --level <level> --reason "<text>" --project <path>
- *     Always refused (per spec §4: "peaks classify downgrade" always errors
- *     out). LLM may ask; the CLI never grants.
  */
 export function registerClassifyCommands(program: Command, io: ProgramIO): void {
   const classify = program
@@ -43,5 +38,4 @@ export function registerClassifyCommands(program: Command, io: ProgramIO): void 
     );
 
   registerClassifyRunCommand(classify, io);
-  registerClassifyDowngradeCommand(classify, io);
 }

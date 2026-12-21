@@ -10,7 +10,7 @@
   },
   "totals": {
     "violatingFiles": 614,
-    "violations": 4789
+    "violations": 4787
   },
   "files": [
     {
@@ -279,7 +279,7 @@
     },
     {
       "path": "tests/integration/five-new-rids-e2e.test.ts",
-      "violations": 5,
+      "violations": 3,
       "reason": "description-no-should-when",
       "line": 77
     },

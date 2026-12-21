@@ -408,7 +408,7 @@ race-code 不写文书，但下列四件事必须**真实发生**，且必须在
 ### 6.3 升级单向——**对 LLM 单向；对用户不是**；且**按任务，不按 session**（2026-10-10 评审修正）
 
 - race-code 中途发现自己越界 ⇒ **停下、告知用户、升级到 peaks-code**。不得硬推。
-- peaks-code 已开车 ⇒ **不得中途"这挺简单的降级吧"**。既有原则直接复用：`peaks classify downgrade` 现在是 REFUSED 的（"peaks-loop never downgrades a classification"）。
+- peaks-code 已开车 ⇒ **不得中途"这挺简单的降级吧"**。既有原则直接复用：`peaks classify downgrade` 曾设计为 REFUSED（"peaks-loop never downgrades a classification"），该入口已于 2026-12-22 清理删除。
 
 **⚠️ "单向"的准确范围（第三轮评审）**：
 
@@ -673,7 +673,7 @@ gate 的放行条件只有一个事实——**解析出的驾驶者是不是 `pe
 | U10 | **时序基线取不到——`metrics/slices.jsonl` 的埋点支撑不了**（§5.5.1） | 41 条 `dispatch` 事件全部无 `sliceRid`、42% 记录无归属、2/4 session 才有该文件。**归到独立小 slice**：给 `dispatch` 补 `sliceRid` + 给每个任务补起止标记。本 spec 不依赖它（N1 已改为结构性指标） |
 | U11 | ~~驾驶者解析不可靠 + 提交闸在同信号上 fail-open~~ **已交付** | **S0 已完成并推送**（`main` 上 `98f314d6`；计划 `docs/superpowers/plans/2026-10-10-driver-resolution-and-commit-ban.md`）：传了 callerId、排序统一到共享比较器、删掉了 `if (skill !== null)` 那道守卫、失败方向定为保守 deny。**残留（未解决）**：两条路径都不查**租约年龄上界**——一个永不 terminalize 的 `status: "preparing"` lease 会让该项目 session 的**每一次** `git commit` 都被拦（`gcStalePresenceLeases` 存在但不被咨询）。修它要先定阈值，S0 有意留给单独立项。→ 见 U14 |
 | U12 | **共享规范文件的落点**（§4.4 / §2.5） | **已裁决（P1，用户 2026-10-10）**：规范放 `skills/peaks-code/references/`（`skills/**` 随 npm 包发、已在安装器覆盖范围内），race-code 用**相对路径**指过去。**核实过的事实**：安装器只链含 `SKILL.md` 的目录，所以 `skills/_shared/` 这类共享目录**不会**被安装；RL-8 的 `.peaks/standards/` 是**per-project** 规范而非 shipped 内容；仓库现有的唯一真正跨 skill 且装得上线的共享机制恰是 **loop-hygiene 的复制+逐字节测试**（§4.4 反对的那套）。**代价（已知并接受）**：race-code 耦合 peaks-code 的目录布局 |
-| U13 | **`fast-mode.md` 与 CLI 帮助里的 `change-id` 已不存在**（§2.5 末段） | **已裁决：S1 顺手修**（用户 2026-10-10）——改 `fast-mode.md` 的参数名 + `code-mode-gate-plan-command.ts:21/:26` 的帮助文本。**S1 执行时扩张了范围**：还改了同文件 `:35` 的 **stdout 标签**与 `code-commands.ts:2/:150` 的注释（终审指出这超出批准范围；用户 2026-10-10 裁决**保留并如实记为范围扩张**）。⚠️ **随之作废一句话**：S1 的提交信息说"change-id no longer exists"**是错的**——`code-run-command.ts:34` 的 `[change-id]`、`swarm-commands.ts`、`tech-commands.ts` 等仍在用 peaks 自己的 change-id。corrected scope: 只删掉了 `peaks code plan` 一处的旧命名 |
+| U13 | **`fast-mode.md` 与 CLI 帮助里的 `change-id` 已不存在**（§2.5 末段） | **已裁决：S1 顺手修**（用户 2026-10-10）——改 `fast-mode.md` 的参数名 + `code-mode-gate-plan-command.ts:21/:26` 的帮助文本。**S1 执行时扩张了范围**：还改了同文件 `:35` 的 **stdout 标签**与 `code-commands.ts:2/:150` 的注释（终审指出这超出批准范围；用户 2026-10-10 裁决**保留并如实记为范围扩张**）。⚠️ **随之作废一句话**：S1 的提交信息说"change-id no longer exists"**是错的**——`code-run-command.ts:34` 的 `[change-id]`、`swarm-commands.ts`、`tech-commands.ts` 等仍在用 peaks 自己的 change-id（其中两个 legacy 文件已于 2026-12-22 清理删除）。corrected scope: 只删掉了 `peaks code plan` 一处的旧命名 |
 | U14 | **提交闸在 Claude Code 上不存在**（§8.4 第三轮评审重写） | **三个问题必须由用户决定**，不许默认忽略：① **要不要把提交闸接进 `gate enforce`**，让 Claude Code 也有它？——S0 期间用户裁决过"先只修，不接"（Ruling 10），那是范围决定，不是这题已答。② **要不要在 `.husky/` 加 `commit-msg`**？——这会**推翻 `no-ai-co-author-trailer.test.ts:34-37` 记录的那条明确否决**，需要正面回答"为什么现在可以了"。③ 两者都不做的话，**§5 的完成证明 #3 必须明说它只有事后检测**，不能写成有拦截点。**已裁决（用户 2026-10-10）**：① **不接**——`gate enforce` 不加提交闸，Claude Code 保持现状；② 因此**不动** `.husky/`，那条已记录的决定维持不变；③ **§5 的完成证明 #3 已改写为明说"只有事后检测"**。⇒ 本条**已关闭**；S2 **不得**声称红规则被事前拦住。 |
 
 ---

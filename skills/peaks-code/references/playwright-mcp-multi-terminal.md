@@ -112,3 +112,30 @@ stopped playwright session on port 8931 (terminal=tty-aabb...)
 
 - slice 2.3.0 (workspace consolidate + session checkpoint/resume) — same `_runtime/` directory pattern.
 - slice 2.4.0 (cross-IDE byte-stability) — same "do not touch the IDE adapter files" rule; this command is CLI-only.
+
+## Terminal discovery and claims (`peaks terminal`)
+
+When two or more Claude terminals work in the same project, a terminal can see
+who else is active and reserve a shared resource before using it:
+
+```sh
+peaks terminal list --project <repo> [--all] [--json]
+peaks terminal claim <key> --project <repo> [--ttl <seconds>] [--take-over] [--json]
+peaks terminal release <key> --project <repo> [--json]
+```
+
+- `peaks terminal list` merges caller bindings, session metadata, active presence
+  leases and current claims, and marks the current terminal (`current`). Stale
+  sessions are hidden unless `--all` is passed.
+- `peaks terminal claim <key>` is a file-lock-backed mutual-exclusion claim. The
+  same holder renews idempotently; a live different holder returns
+  `TERMINAL_CLAIM_CONFLICT` (exit 2); an expired claim may be taken over only with
+  `--take-over`. TTL defaults to 1800 seconds (max 7 days).
+- `peaks terminal release <key>` releases only a claim held by the current caller.
+- Use a claim key for any shared resource two terminals could fight over (a port,
+  a dev server, a worktree, a fixture DB). `peaks terminal list` is read-only and
+  safe before claiming; the LLM runs these commands on the person's behalf, the
+  person never types them.
+- Claim ownership prefers `callerId` and falls back to `sessionId` only when the
+  claim has no caller, so two terminals sharing a default session id do not see
+  each other's claims as their own.

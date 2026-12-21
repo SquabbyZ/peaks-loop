@@ -70,7 +70,6 @@ import { registerPrdCommands } from './prd-commands.js';
 import { registerPreferencesCommands } from './preferences-commands.js';
 import { registerProjectCommands } from './project-commands.js';
 import { registerChangesetCommands } from './changeset-commands.js';
-import { registerQaBusinessReviewCommands } from './qa-business-review-commands.js';
 import { registerQaCommands } from './qa-commands.js';
 import { registerRaceCommands } from './race-commands.js';
 import { registerReleaseCommands } from './release-commands.js';
@@ -90,7 +89,6 @@ import { registerSkillConformanceCommands } from './skill-conformance-commands.j
 import { registerSkillLoopEngineeringReadinessCommands } from './skill-loop-engineering-readiness-commands.js';
 import { registerSliceCommands } from './slice-commands.js';
 import { registerSliceIntegrateCommands } from './slice-integrate-commands.js';
-import { registerSliceReviewCommands } from './slice-review-commands.js';
 import { registerSmokeCommands } from './smoke-commands.js';
 import { registerSopCommands } from './sop-commands.js';
 import { registerStatusLineCommands } from './statusline-commands.js';
@@ -157,8 +155,6 @@ const REGISTRATIONS: readonly Registration[] = [
   ['changeset-commands', registerChangesetCommands],
   ['prd-blocks-commands', registerPrdBlocksCommands],
   ['user-touchpoint-commands', registerUserTouchpointCommands],
-  ['slice-review-commands', registerSliceReviewCommands],
-  ['qa-business-review-commands', registerQaBusinessReviewCommands],
   ['slice-integrate-commands', registerSliceIntegrateCommands],
   ['doc-commands', registerDocCommands],
   ['legacy-commands', registerLegacyCommands],

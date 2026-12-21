@@ -16,9 +16,6 @@ const PICKED_RID = '2026-06-13-slice-decompose-impl';
 // parameter and delivered it with `JSON.parse(...) as CliEnvelope<T>` — a
 // claim about a check that never ran. `parseCliEnvelopeWith` runs the schema
 // instead, so the type is derived rather than asserted. (S15.)
-const techPlanPayload = z.looseObject({ available: z.boolean(), changeId: z.string() });
-const techStatusPayload = z.looseObject({ status: z.string(), changeId: z.string() });
-const swarmPlanPayload = z.looseObject({ available: z.boolean(), tasks: z.array(z.unknown()) });
 const autonomousPayload = z.looseObject({
   goalPackage: z.looseObject({ autonomyMode: z.string() }),
   workerQueue: z.array(z.unknown()),
@@ -128,66 +125,6 @@ describe('rid-010 fix-claude-settings-template-hook-node-wrapper', () => {
     // rather than pinning that the one is present.
     expect(commands.some((command) => /^node\s+"/.test(command))).toBe(false);
     expect(commands.some((command) => command.includes('process.argv[1]'))).toBe(false);
-  });
-});
-
-describe('rid-012 add-tech-dry-run-gate', () => {
-  test('plans and reports a change-id-keyed technical gate', () => {
-    const project = makeProject('peaks-rid-012-');
-    const changeId = 'e2e-tech-dry-run';
-
-    const planned = runCli(
-      [
-        'tech',
-        'plan-change-id',
-        '--change-id',
-        changeId,
-        '--goal',
-        'Verify the technical dry-run gate',
-        '--json'
-      ],
-      project
-    );
-    expect(planned.code).toBe(0);
-    const plan = parseCliEnvelopeWith(planned.stdout, techPlanPayload);
-    expect(plan.ok).toBe(true);
-    expect(plan.data.available).toBe(true);
-    expect(plan.data.changeId).toBe(changeId);
-
-    const checked = runCli(
-      ['tech', 'status-change-id', '--change-id', changeId, '--json'],
-      project
-    );
-    expect(checked.code).toBe(0);
-    const status = parseCliEnvelopeWith(checked.stdout, techStatusPayload);
-    expect(status.ok).toBe(true);
-    expect(status.data.status.length).toBeGreaterThan(0);
-    expect(status.data.changeId).toBe(changeId);
-  });
-});
-
-describe('rid-013 add-rd-swarm-dry-run-planner', () => {
-  test('returns a non-empty worker task queue for an RD change-id plan', () => {
-    const project = makeProject('peaks-rid-013-');
-    const planned = runCli(
-      [
-        'swarm',
-        'plan-change-id',
-        '--change-id',
-        'e2e-rd-swarm',
-        '--goal',
-        'Verify the RD swarm dry-run planner',
-        '--json'
-      ],
-      project
-    );
-
-    expect(planned.code).toBe(0);
-    const envelope = parseCliEnvelopeWith(planned.stdout, swarmPlanPayload);
-    expect(envelope.ok).toBe(true);
-    expect(envelope.data.available).toBe(true);
-    expect(Array.isArray(envelope.data.tasks)).toBe(true);
-    expect(envelope.data.tasks.length).toBeGreaterThan(0);
   });
 });
 

@@ -193,9 +193,7 @@ function addAutonomousPlanOptions(command: Command): Command {
 export function registerAutonomousSwarmCommands(program: Command, io: ProgramIO): void {
   // `peaks workflow autonomous-swarm` (the existing `peaks workflow
   // autonomous` registration owns the bare `autonomous` name and is
-  // untouched). The legacy `registerSwarmCommands` and
-  // `registerTechCommands` calls in `workflow-commands.ts` are
-  // byte-for-byte untouched.
+  // untouched).
   const workflow = program.commands.find((candidate) => candidate.name() === 'workflow');
   if (workflow) {
     addAutonomousPlanOptions(workflow.command('autonomous-swarm')).action(

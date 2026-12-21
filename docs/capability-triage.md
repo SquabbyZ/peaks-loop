@@ -17,6 +17,11 @@ Measured on 2026-12-01 after the `docs/` scope fix: **357 registered, 203 refere
 fix the same tree reported 232 referenced / 125 unreferenced: 29 names were referenced only
 by `docs/**` prose and correctly fell out of the count.
 
+Measured again on 2026-12-22 after removing the legacy change-id / downgrade / swarm-pipeline
+commands and archiving the v2.15 `qa-business-*` / `slice-*` review CLI, and wiring `terminal`
+into the multi-terminal reference: **378 registered, 244 referenced, 134 unreferenced,
+`matcher: OK`**.
+
 ## Classes
 
 | class           | meaning                                                                                                             |
@@ -38,8 +43,12 @@ these commands plan the same shape but do not execute it.
 | `peaks autonomous` (also `peaks workflow autonomous`)                                              | `diagnostic` | `src/cli/commands/workflow-planning-commands.ts:111-118` registers both; `runAutonomousWorkflow` at `src/cli/commands/workflow-tech-actions.ts:149-166` passes `dryRun: true` (line 162), and non-dry-run is refused at line 92.                                                                                                                 |
 | `peaks autonomous-resume init` (also `peaks workflow autonomous-resume init`)                      | `diagnostic` | `workflow-planning-commands.ts:120-131`; `runAutonomousResumeInit` at `src/cli/commands/workflow-swarm-actions.ts:86-118` writes only with `--apply`. Its option description still says "active change-id" (`workflow-swarm-actions.ts`, `addAutonomousResumeInitOptions`), an axis removed by the change-id slice.                              |
 | `peaks autonomous-swarm`                                                                           | `diagnostic` | `src/cli/commands/autonomous-swarm-commands.ts:41-49` returns `NON_DRY_RUN_UNSUPPORTED` when `--no-dry-run` is passed; registered at lines 194-199.                                                                                                                                                                                              |
-| `peaks swarm-plan-change-id` (and `peaks swarm plan-change-id`)                                    | `legacy`     | `src/cli/commands/swarm-commands.ts:109-127` requires `--change-id` and plans a change-id-keyed graph; `runSwarmPlan` hard-sets `dryRun: true` (`workflow-swarm-actions.ts:70-78`). The change-id root axis was removed in the `2026-06-30-v2-19-0-change-id-root-removal` slice (`.peaks/memory/2026-06-30-v2-19-0-change-id-root-removal.md`). |
-| `peaks tech plan-change-id` / `peaks tech status-change-id` (`plan-change-id`, `status-change-id`) | `legacy`     | `src/cli/commands/tech-commands.ts:270,273`; same removed change-id axis.                                                                                                                                                                                                                                                                        |
+
+The legacy change-id-keyed `swarm plan-change-id` / `swarm-plan-change-id` and
+`tech plan-change-id` / `tech status-change-id` commands were removed on 2026-12-22;
+the session-axis `swarm plan`, `swarm-plan`, `tech plan`, and `tech status` remain.
+The v2.15 `qa-business-*` and `slice-*` business-review CLI families were archived on the
+same date; `peaks terminal` was wired into the peaks-code multi-terminal reference.
 
 ## Scheduling
 
@@ -122,7 +131,7 @@ a real caller can still be invisible inside the corpus:
 
 **Expected output.** This section is under `docs/`, which the corpus excludes, so
 re-running the audit on the tree that contains it must still print
-`registered: 357`, `referenced: 203`, `unreferenced: 154`, `matcher: OK`. A moved number
+`registered: 378`, `referenced: 244`, `unreferenced: 134`, `matcher: OK`. A moved number
 means the prose leaked into the corpus, or the tree changed somewhere else.
 
 ## Ratchet

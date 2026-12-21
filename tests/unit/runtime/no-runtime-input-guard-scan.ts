@@ -240,8 +240,7 @@ export function parseSourceFile(absolutePath: string, source: string): ts.Source
 /**
  * The second half of rule D's reach. `src/cli/commands/**` is the layer where a
  * commander flag becomes an id; these service modules are where an id->path
- * escape was MEASURED (`qa-business-review-state.ts`, `slice-review-state.ts` —
- * RD sweep cases A17/A26; `handoff-service.ts` — security audit F2 of
+ * escape was MEASURED (`handoff-service.ts` — security audit F2 of
  * `2026-09-14-cli-id-escape-instrumentation`, the site `0536d5bd` INTRODUCED
  * while instrumenting this class and could not see, because the module was
  * outside the scanned layer). A NEW measured escape adds its module here
@@ -260,8 +259,6 @@ export function parseSourceFile(absolutePath: string, source: string): ts.Source
  * shape. Measured pre-fix, this list produced 8 findings; post-fix, 0.
  */
 export const MEASURED_ESCAPE_MODULES: readonly string[] = [
-  'src/services/qa/qa-business-review-state.ts',
-  'src/services/slice/slice-review-state.ts',
   'src/services/prd/handoff-service.ts',
   // Slice `b1-filesplit-campaign` wave 3: `handoffRelativePath` /
   // `resolveHandoffPath` and their guard moved VERBATIM out of

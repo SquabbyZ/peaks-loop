@@ -429,11 +429,10 @@ describe('peaks classify run round-trip (P2-D cross-cutting e2e)', () => {
     expect(Array.isArray(data.gateSet?.stages)).toBe(true);
   });
 
-  test('classify downgrade is REFUSED per spec §4 (drift pointer)', () => {
-    // classify.downgrade requires --level + --reason; without them the CLI
-    // surfaces a UNHANDLED_ERROR envelope with the COMMAND_NOT_FOUND combined
-    // header. Either way the contract is: it never returns ok:true, and the
-    // spec §4 refusal is the canonical code.
+  test('classify downgrade was removed from the CLI surface (drift pointer)', () => {
+    // The legacy downgrade verb was deleted with the 5.1.31 cleanup; the
+    // remaining classify surface only offers `run` and still refuses to
+    // downgrade through --override validation.
     const result = runCli(
       [
         'classify',
@@ -450,11 +449,8 @@ describe('peaks classify run round-trip (P2-D cross-cutting e2e)', () => {
     );
     expect(result.code).not.toBe(0);
     const envelope = parseCliEnvelope(result);
-    // The header envelope is `cli` because commander routes the refusal through
-    // the global error path; the structured code we want is the refusal reason.
     expect(envelope.ok).toBe(false);
-    expect(envelope.code).toBeTruthy();
     const combined = `${envelope.code} ${envelope.message}`.toLowerCase();
-    expect(combined).toMatch(/refus|downgrade|spec/);
+    expect(combined).toMatch(/unknown command|command_not_found|unknown option/);
   });
 });

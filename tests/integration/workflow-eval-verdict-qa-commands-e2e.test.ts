@@ -290,11 +290,11 @@ describe('peaks qa (top-level) (P2-B.5 qa e2e)', () => {
 });
 
 // ============================================================================
-// peaks qa-business-review (P2-B.5 qa e2e)
+// peaks qa-business-review (archived 2026-12-22) — no longer registered
 // ============================================================================
 
-describe('peaks qa-business-review (P2-B.5 qa e2e)', () => {
-  test('for an existing rid returns a structured 6-item business checklist envelope', () => {
+describe('peaks qa-business-review (archived)', () => {
+  test('subcommand is NOT registered', () => {
     const result = runCli(
       [
         'qa-business-review',
@@ -307,24 +307,9 @@ describe('peaks qa-business-review (P2-B.5 qa e2e)', () => {
       ],
       REPO
     );
-    expect(result.code).toBe(0);
-    const envelope = parseEnvelope(result);
-    expect(envelope.ok).toBe(true);
-    expect(envelope.command).toBe('qa.business-review');
-    const data = envelope.data as {
-      requestId?: string;
-      decision?: string;
-      items?: ReadonlyArray<{ id: string; question: string; score: number | null }>;
-    };
-    expect(data.requestId).toBe(EXISTING_RID);
-    expect(data.decision).toBeTruthy();
-    expect(Array.isArray(data.items)).toBe(true);
-    const items = data.items ?? [];
-    expect(items.length).toBeGreaterThanOrEqual(5);
-    const first = items[0];
-    expect(first).toBeDefined();
-    expect(first?.id).toBeTruthy();
-    expect(first?.question).toBeTruthy();
+    expect(result.code).not.toBe(0);
+    const combined = result.stdout + result.stderr;
+    expect(combined).toMatch(/unknown command|COMMAND_NOT_FOUND/i);
   });
 });
 

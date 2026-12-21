@@ -49,6 +49,43 @@
         }
       },
       {
+        "name": "quality-help",
+        "args": ["quality", "--help"],
+        "expect": {
+          "exitCode": 0,
+          "stdoutContains": ["Usage: peaks quality", "scope", "check"],
+          "stderrEmpty": true
+        }
+      },
+      {
+        "name": "skill-help",
+        "args": ["skill", "--help"],
+        "expect": {
+          "exitCode": 0,
+          "stdoutContains": ["Usage: peaks skill", "list", "lint"],
+          "stderrEmpty": true
+        }
+      },
+      {
+        "name": "sub-agent-help",
+        "args": ["sub-agent", "--help"],
+        "expect": {
+          "exitCode": 0,
+          "stdoutContains": ["Usage: peaks sub-agent", "dispatch", "verify-files"],
+          "stderrEmpty": true
+        }
+      },
+      {
+        "name": "terminal-list-json",
+        "args": ["terminal", "list", "--project", ".", "--json"],
+        "expect": {
+          "exitCode": 0,
+          "stdoutContains": ["\"command\": \"terminal.list\""],
+          "stdoutJsonPath": { "path": "ok", "equals": "true" },
+          "stderrEmpty": true
+        }
+      },
+      {
         "name": "unknown-command-envelope",
         "args": ["definitely-not-a-command"],
         "expect": {

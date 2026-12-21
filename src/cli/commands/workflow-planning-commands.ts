@@ -14,9 +14,6 @@ import {
   createRefactorDryRun,
   type RefactorMode
 } from '../../services/refactor/refactor-service.js';
-// `peaks tech status-change-id`). Additive; the existing session-axis
-// `peaks tech plan` / `peaks tech status` registrations are untouched.
-import { registerTechCommands } from './tech-commands.js';
 import {
   addTechPlanOptions,
   addTechStatusOptions,
@@ -95,9 +92,6 @@ export function registerWorkflowPlanningCommands(program: Command, io: ProgramIO
   addTechStatusOptions(program.command('tech-status')).action((options: TechStatusOptions) =>
     runTechStatus(io, options)
   );
-  // (`peaks tech plan-change-id` / `peaks tech status-change-id`).
-  // Additive; the session-axis registrations above are byte-for-byte untouched.
-  registerTechCommands(program, io);
 
   const workflow = program.command('workflow').description('Plan workflow routing dry-run graphs');
   addWorkflowRouteOptions(
