@@ -118,7 +118,7 @@ Peaks-Loop UI handles experience, interaction, visual direction, and UI-specific
 `peaks-design` (the governance/direction lane) dispatches this role through `peaks sub-agent
 dispatch ui` for direction prototypes, page states and the visual artifact; `peaks-race-design`
 (the single-page fast lane) cannot dispatch a sub-agent, so it applies this skill's rules
-in-window. Either way the two references below are the single source and a lane that proposes a
+in-window. Either way the references below are the single source and a lane that proposes a
 direction or restores a prototype without them is improvising:
 
 - `references/design-language-system.md` — colour / type / radius / elevation and the three token
@@ -126,6 +126,8 @@ direction or restores a prototype without them is improvising:
 - `references/anti-slop-hard-rules.md` — the default bans (hero copy cap, eyebrows, decorative
   numbering, banned palettes, AI vocabulary, pill clusters, card-in-card) and the mandatory
   desktop + mobile self-verification before "done".
+- `references/b-side-form-interaction.md` — B-side form SOP: validation timing, linkage matrix
+  with reverse rules, error localization, draft saving and step forms (reference only).
 
 `peaks-design`'s `../../peaks-design/references/implementation-fidelity-and-system.md` is the workflow that runs
 these rules end to end.
