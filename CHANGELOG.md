@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.32 — 2026-12-22
+
+**版本级别**：**patch**（清理 legacy/占位命令与无流程引用的 v2.15 复审 CLI，收敛命令面并处理存量维护项；移除的旧命令不再注册，既有主流程命令语义不变）。
+
+- **命令面清理**：移除 `peaks classify downgrade`、`peaks swarm plan-change-id`、`peaks swarm-plan-change-id`、`peaks tech plan-change-id`、`peaks tech status-change-id`（基于已移除 change-id 轴/恒拒绝入口）和 placeholder `peaks swarm pipeline`；归档 v2.15 的 `qa-business-review/score/accept/reject` 与 `slice-review/score/accept/reject` 共 8 个命令，删除对应的 7 个 CLI/服务文件与注册接线。`peaks terminal` 接入 `skills/peaks-code/references/playwright-mcp-multi-terminal.md`。审计结果从 391/243/148 收敛为 **378 registered / 244 referenced / 134 unreferenced**，`capability-usage-baseline.json` 同步更新。
+- **质量与门禁**：`.peaks/quality/config.json` 的自身 CLI 冒烟用例从 4 条扩到 **8 条**（新增 quality/skill/sub-agent help 与 terminal list JSON），全部通过；对加载敏感的 CLI 子进程测试加入 120s/240s 显式超时；`gate-baseline.json` 按 `--rescope` 重生成（文件 2395 → 2382，ESLint tolerated findings 804 → 790，其余 ceiling 不升高）。`docs/capability-triage.md` 计数同步更新。
+- **文档与 backlog**：原 8710 行 `.peaks/docs/backlog.md` 拆成 75 行活跃索引 + 28 个 `backlog-archive-*.md` 归档文件，索引指向各基线并记录当前开放项；更新 `docs/superpowers/specs/2026-10-10-peaks-race-code-design.md` 中已删除 legacy 命令的历史描述。
+- **验证**：全量单测 **1173 files / 12137 passed / 8 skipped**（4 workers，684s）；受影响集成测试 **30 passed**；runtime guard 测试 **33 passed**；standards/lint-leg **29 files / 329 passed**；`tsc --noEmit`、`pnpm build`、`pnpm lint`（2382 files / 790 findings / 0 errors，ratchet held）、capability audit `--check` 通过；quality CLI check **8/8 pass**。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.154、peaks-loop-mut 0.1.168、peaks-loop-shared 0.0.203、peaks-loop-shared-channel 0.0.171、peaks-loop-workspace-runtime 0.0.88。
+- 无新增依赖；主流程命令与门禁退出码语义保持不变。
+
 ## 5.1.31 — 2026-12-21
 
 **版本级别**：**patch**（将 2026-12-21 第二批文章的评测校准、持久执行/副作用恢复、记忆与规则卫生、测试资产与 Agent/MCP 安全，以及状态分层/规则引擎等最小补充融入技能参考；不改运行时代码、既有门禁或评分阈值）。
