@@ -31,6 +31,7 @@ import { DEFAULT_E2E, parseE2e } from './quality-e2e-config.js';
 import { DEFAULT_AI_EVAL, parseAiEval } from './quality-ai-eval-config.js';
 import { DEFAULT_LOAD, parseLoad } from './quality-load-config.js';
 import { DEFAULT_SIDE_EFFECTS, parseSideEffects } from './quality-side-effects-config.js';
+import { DEFAULT_CLI, parseCli } from './quality-cli-config.js';
 
 export const QUALITY_CONFIG_REL = '.peaks/quality/config.json';
 export const QUALITY_SCOPE_REL = '.peaks/quality/release-scope.json';
@@ -76,7 +77,8 @@ const DEFAULTS: QualityConfig = {
   load: DEFAULT_LOAD,
   e2e: DEFAULT_E2E,
   aiEval: DEFAULT_AI_EVAL,
-  sideEffects: DEFAULT_SIDE_EFFECTS
+  sideEffects: DEFAULT_SIDE_EFFECTS,
+  cli: DEFAULT_CLI
 };
 
 function asString(value: unknown): string | null {
@@ -215,7 +217,8 @@ function parseConfig(raw: Record<string, unknown>): QualityConfig {
     load: parseLoad(raw['load']),
     e2e: parseE2e(raw['e2e']),
     aiEval: parseAiEval(raw['aiEval']),
-    sideEffects: parseSideEffects(raw['sideEffects'])
+    sideEffects: parseSideEffects(raw['sideEffects']),
+    cli: parseCli(raw['cli'])
   };
 }
 

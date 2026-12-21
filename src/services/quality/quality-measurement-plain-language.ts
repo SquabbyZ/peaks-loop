@@ -82,6 +82,17 @@ export const SIDE_EFFECTS_CONTROL_LOOP: ControlLoop = {
     'Fix the row, message or endpoint the probe reads, or correct the probe, then re-run; never add a write to the probe or lower the expectation to pass.'
 };
 
+export const CLI_CONTROL_LOOP: ControlLoop = {
+  feedbackSource:
+    'Named invocations of the project command declared in config.cli, judged by exit code, separate stdout/stderr and a stdout JSON value; no model opinion decides a verdict.',
+  stability:
+    'Each case runs with stdin ignored and streams captured separately, so the same command produces the same verdict; a timeout, signal or spawn failure is not-run.',
+  observability:
+    'Each case records its status, expected value, bounded redacted stdout/stderr excerpts, exit code and duration; each mismatch is a finding.',
+  controllability:
+    'Fix the command behavior or the case expectation, then re-run; never replace an exact exit code or hide output to make a case pass.'
+};
+
 export type MeasurementRuleId =
   | 'QUALITY_API_P95_OVER_BUDGET'
   | 'QUALITY_API_P99_OVER_BUDGET'
@@ -93,7 +104,8 @@ export type MeasurementRuleId =
   | 'QUALITY_E2E_DETERMINISTIC_FAILED'
   | 'QUALITY_AI_EVAL_BELOW_THRESHOLD'
   | 'QUALITY_SIDE_EFFECT_MISMATCH'
-  | 'QUALITY_SIDE_EFFECT_WRITE_REFUSED';
+  | 'QUALITY_SIDE_EFFECT_WRITE_REFUSED'
+  | 'QUALITY_CLI_CASE_FAILED';
 
 const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage']> = {
   QUALITY_API_P95_OVER_BUDGET: {
@@ -150,6 +162,11 @@ const MEASUREMENT_PLAIN: Record<MeasurementRuleId, QualityFinding['plainLanguage
     what: '这次检查的探针里出现了写操作或 shell。',
     why: '检查只允许读取；一旦写入，检查本身就会改坏数据，结果也不可信。',
     how: '把探针改成只读的查询命令（去掉 INSERT/UPDATE/DELETE/SET 等）或换成只读账号，再重新检查。'
+  },
+  QUALITY_CLI_CASE_FAILED: {
+    what: '命令行用例的退出码、标准输出或标准错误和期望不一致。',
+    why: '命令行是脚本和用户直接调用的契约；退出码或输出变了，调用方就会出错。',
+    how: '按用例名核对退出码、标准输出和标准错误，修好命令或更新期望后再检查；不要把期望改成实际值来让它通过。'
   }
 };
 

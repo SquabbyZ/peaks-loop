@@ -12,6 +12,7 @@ import type { QualityE2eConfig } from './quality-e2e-types.js';
 import type { QualityAiEvalConfig } from './quality-ai-eval-types.js';
 import type { QualityLoadConfig } from './quality-load-types.js';
 import type { QualitySideEffectsConfig } from './quality-side-effects-types.js';
+import type { QualityCliConfig } from './quality-cli-types.js';
 import type {
   MeasurementSummary,
   QualityApiLatencyConfig,
@@ -31,10 +32,8 @@ export type QualityStage = 'build' | 'pre-release';
 export type RouteDecisionKind = 'production' | 'in-test' | 'blocked' | 'unknown';
 export type GateStatus = 'pass' | 'fail' | 'blocked';
 export type GateCheckStatus = 'pass' | 'fail' | 'waived' | 'blocked';
-
 export type RequirementStatus = 'accepted' | 'unaccepted';
 export type BugStatus = 'open' | 'verified' | 'closed';
-
 export type TicketRecord = {
   readonly id: string;
   readonly status: RequirementStatus | BugStatus;
@@ -42,7 +41,6 @@ export type TicketRecord = {
   readonly apis: readonly string[];
   readonly updatedAt: string | null;
 };
-
 export type RequirementTicket = {
   readonly id: string;
   readonly status: RequirementStatus;
@@ -161,7 +159,7 @@ export type QualityFinding = {
 };
 
 // prettier-ignore
-export type QualityCheckKind = 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design' | 'load' | 'e2e' | 'ai-eval' | 'side-effects';
+export type QualityCheckKind = 'routes' | 'style' | 'testcases' | 'api-latency' | 'web-perf' | 'contract' | 'design' | 'load' | 'e2e' | 'ai-eval' | 'side-effects' | 'cli';
 
 export type QualityCheckReport = {
   readonly checkId: string;
@@ -259,6 +257,7 @@ export type QualityConfig = {
   readonly e2e: QualityE2eConfig;
   readonly aiEval: QualityAiEvalConfig;
   readonly sideEffects: QualitySideEffectsConfig;
+  readonly cli: QualityCliConfig;
 };
 export type GateCheckResult = {
   readonly checkId: string;

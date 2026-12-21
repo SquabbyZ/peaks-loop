@@ -33,6 +33,7 @@ const MEASUREMENT_PREFIXES: Readonly<Record<string, string>> = {
   e2e: 'QUALITY_E2E',
   'ai-eval': 'QUALITY_AI_EVAL',
   'side-effects': 'QUALITY_SIDE_EFFECT',
+  cli: 'QUALITY_CLI',
   design: 'QUALITY_DESIGN'
 };
 
@@ -69,7 +70,8 @@ function isMeasurementKind(report: QualityCheckReport): boolean {
     report.kind === 'load' ||
     report.kind === 'e2e' ||
     report.kind === 'ai-eval' ||
-    report.kind === 'side-effects'
+    report.kind === 'side-effects' ||
+    report.kind === 'cli'
   );
 }
 
@@ -99,6 +101,9 @@ function nextActionFor(report: QualityCheckReport): string {
   }
   if (report.kind === 'side-effects') {
     return 'Compare the observed value with the expected one and fix the data, message or endpoint the probe reads, or correct the probe; a refused write means the probe must become a read-only query. Do not change the expected value just to pass.';
+  }
+  if (report.kind === 'cli') {
+    return 'Compare the failing case exit code, stdout and stderr with its expectation; fix the command or correct the case, then re-run. Do not loosen an exact exit code just to pass.';
   }
   if (isMeasurementKind(report)) {
     return 'Fix the budget breach, restore a stable environment, or provide the missing confirmed baseline, then re-run.';

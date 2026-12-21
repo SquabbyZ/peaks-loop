@@ -4,7 +4,7 @@
   "buildManifestPath": ".peaks/quality/build-manifest.json",
   "requirementsPath": ".peaks/quality/requirements.json",
   "bugsPath": ".peaks/quality/bugs.json",
-  "requiredChecks": ["routes"],
+  "requiredChecks": ["cli"],
   "freshnessHours": 24,
   "maxTicketAgeHours": 0,
   "style": {
@@ -14,5 +14,50 @@
     "includePageStyles": false,
     "tokenFiles": [],
     "allowlistPath": ".peaks/quality/style-allowlist.json"
+  },
+  "cli": {
+    "command": ["node", "--no-warnings", "bin/peaks.js"],
+    "timeoutMs": 60000,
+    "cases": [
+      {
+        "name": "help-surface",
+        "args": ["--help"],
+        "expect": {
+          "exitCode": 0,
+          "stdoutContains": ["Usage: peaks", "terminal"],
+          "stdoutNotContains": ["\u001b["],
+          "stderrEmpty": true
+        }
+      },
+      {
+        "name": "terminal-help",
+        "args": ["terminal", "--help"],
+        "expect": {
+          "exitCode": 0,
+          "stdoutContains": ["claim", "release"],
+          "stderrEmpty": true
+        }
+      },
+      {
+        "name": "quality-doctor-json",
+        "args": ["quality", "doctor", "--project", ".", "--json"],
+        "expect": {
+          "exitCode": 0,
+          "stdoutContains": ["\"status\": \"ready\""],
+          "stdoutJsonPath": { "path": "ok", "equals": "true" },
+          "stderrEmpty": true
+        }
+      },
+      {
+        "name": "unknown-command-envelope",
+        "args": ["definitely-not-a-command"],
+        "expect": {
+          "exitCode": 1,
+          "stdoutContains": ["COMMAND_NOT_FOUND"],
+          "stdoutJsonPath": { "path": "ok", "equals": "false" },
+          "stderrEmpty": true
+        }
+      }
+    ]
   }
 }

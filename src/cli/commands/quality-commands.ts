@@ -79,7 +79,8 @@ type CheckKind =
   | 'load'
   | 'e2e'
   | 'ai-eval'
-  | 'side-effects';
+  | 'side-effects'
+  | 'cli';
 
 const MEASUREMENT_KINDS: ReadonlySet<CheckKind> = new Set([
   'api-latency',
@@ -88,7 +89,8 @@ const MEASUREMENT_KINDS: ReadonlySet<CheckKind> = new Set([
   'load',
   'e2e',
   'ai-eval',
-  'side-effects'
+  'side-effects',
+  'cli'
 ]);
 
 function isMeasurementKind(kind: CheckKind): kind is MeasurementKind {
@@ -108,7 +110,8 @@ function resolveKind(raw: string | undefined): CheckKind {
     'load',
     'e2e',
     'ai-eval',
-    'side-effects'
+    'side-effects',
+    'cli'
   ];
   if ((kinds as readonly string[]).includes(kind)) return kind as CheckKind;
   throw new QualityInputError(
@@ -239,11 +242,11 @@ export function registerQualityCommands(program: Command, io: ProgramIO): void {
     quality
       .command('check')
       .description(
-        'Run a routes, style, testcases, api-latency, web-perf, contract, design, load, e2e, ai-eval or side-effects check'
+        'Run a routes, style, testcases, api-latency, web-perf, contract, design, load, e2e, ai-eval, side-effects or cli check'
       )
       .option(
         '--kind <kind>',
-        'check kind (routes | style | testcases | api-latency | web-perf | contract | design | load | e2e | ai-eval | side-effects)',
+        'check kind (routes | style | testcases | api-latency | web-perf | contract | design | load | e2e | ai-eval | side-effects | cli)',
         'routes'
       )
       .option('--stage <stage>', 'build | pre-release', 'build')

@@ -133,6 +133,13 @@ function sideEffectLines(sideEffects: NonNullable<Summary['sideEffects']>): stri
   });
 }
 
+function cliLines(cli: NonNullable<Summary['cli']>): string[] {
+  return cli.cases.map((entry) => {
+    const reason = entry.reasonCode === null ? '' : ` (${entry.reasonCode})`;
+    return `- ${entry.name} [${entry.args.join(' ')}]: ${entry.status}${reason}; expected ${entry.expected}; observed ${entry.observed ?? '—'}`;
+  });
+}
+
 const SUMMARY_RENDERERS: Readonly<Record<Summary['kind'], (summary: Summary) => string[]>> = {
   'api-latency': (summary) => apiLines(summary),
   'web-perf': (summary) => (summary.lighthouse === null ? [] : webLines(summary.lighthouse)),
@@ -144,7 +151,8 @@ const SUMMARY_RENDERERS: Readonly<Record<Summary['kind'], (summary: Summary) => 
   'side-effects': (summary) =>
     summary.sideEffects === null || summary.sideEffects === undefined
       ? []
-      : sideEffectLines(summary.sideEffects)
+      : sideEffectLines(summary.sideEffects),
+  cli: (summary) => (summary.cli === null || summary.cli === undefined ? [] : cliLines(summary.cli))
 };
 
 function summaryLines(summary: Summary): string[] {

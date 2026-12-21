@@ -257,6 +257,19 @@ describe('scope freeze and validation', () => {
     })();
     expect(error?.code).toBe('QUALITY_SCOPE_EMPTY');
   });
+
+  it('when routes are not a required check, should accept an empty route scope', () => {
+    // given: a CLI project whose only required check is cli
+    // when: a frozen scope with no route decisions loads
+    // then: the scope is accepted instead of refusing QUALITY_SCOPE_EMPTY
+    const root = ws().path;
+    const frozen = freezeScope(baseScope([]), 'SquabbyZ', '2026-12-12T00:00:00.000Z');
+    writeJson(join(root, QUALITY_SCOPE_REL), frozen);
+    configWith(root, { requiredChecks: ['cli'] });
+    const loaded = loadFrozenScope(root, loadQualityConfig(root));
+    expect(loaded.routeDecisions).toEqual([]);
+    expect(loaded.scopeHash).toBe(frozen.scopeHash);
+  });
 });
 
 describe('build-stage route fence', () => {

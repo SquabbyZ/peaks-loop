@@ -406,6 +406,33 @@ them.
   side effect was expected, what was observed, and whether it could be measured
   at all.
 
+## CLI command contract (available now)
+
+- `peaks quality check --kind cli` runs the project's own command-line contract.
+  The project `cli` config declares `command` (an argv prefix such as
+  `["node", "--no-warnings", "bin/peaks.js"]`; the literal `node` resolves to the
+  running Node executable), `timeoutMs` (default 30000, max 120000) and named
+  `cases`. Each case is `{ name, args, expect }` and needs at least one
+  expectation: exact `exitCode` (0–255), `stdoutContains` (`string` or array),
+  `stdoutNotContains` (for example an ANSI escape so piped output stays clean),
+  `stdoutJsonPath: { path, equals }`, `stderrContains`, or `stderrEmpty: true`.
+  A case with no expectation is a config refusal.
+- Each case spawns the real entry point with an argument array, never a shell;
+  stdin is ignored so a prompt cannot hang the check; stdout and stderr are
+  captured separately, never merged; output is redacted and bounded (4 MiB
+  buffer) before it is stored. The report records the expected and observed
+  values, exit code, duration and environment hash.
+- A mismatch fails the check with `QUALITY_CLI_CASE_FAILED`. A missing binary,
+  timeout, signal termination, oversized output or empty `cli.cases` is `not-run`
+  (`QUALITY_CLI_CASES_MISSING` when no case was declared), never a pass.
+- Golden/snapshot advice: assert the machine-readable `--json` channel or an
+  exact exit code, not only human prose; keep one logical flow per case; scrub
+  timestamps or paths before adding a golden. Changing a golden is a contract
+  change a person reviews, never an automatic update.
+- `loadFrozenScope` accepts an empty `routeDecisions` only when `requiredChecks`
+  does not include `routes`, so a CLI project can freeze and gate with zero
+  routes. A web project that keeps `routes` still gets `QUALITY_SCOPE_EMPTY`.
+
 ## Design fidelity (available now)
 
 - Compare a design-draft PNG with a rendered screenshot PNG through the

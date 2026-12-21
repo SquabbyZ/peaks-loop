@@ -74,7 +74,11 @@ export function readDraftScope(projectRoot: string, config: QualityConfig): Rele
 /** Load the frozen scope and refuse anything that is not confirmed and intact. */
 export function loadFrozenScope(projectRoot: string, config: QualityConfig): ReleaseScope {
   const scope = readScopeFile(projectRoot, config.scopePath);
-  if (!Array.isArray(scope.routeDecisions) || scope.routeDecisions.length === 0) {
+  const routesRequired = config.requiredChecks.includes('routes');
+  if (
+    !Array.isArray(scope.routeDecisions) ||
+    (routesRequired && scope.routeDecisions.length === 0)
+  ) {
     throw new QualityInputError(
       'QUALITY_SCOPE_EMPTY',
       `${config.scopePath} has no routeDecisions; 0 routes is not a clean release`

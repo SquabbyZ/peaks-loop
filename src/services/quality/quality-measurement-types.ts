@@ -7,6 +7,7 @@ import type { E2eMeasurements } from './quality-e2e-types.js';
 import type { AiEvalMeasurements } from './quality-ai-eval-types.js';
 import type { LoadMeasurements } from './quality-load-types.js';
 import type { SideEffectsMeasurements } from './quality-side-effects-types.js';
+import type { CliMeasurements } from './quality-cli-types.js';
 
 export type ApiLatencyEndpoint = {
   readonly id: string;
@@ -75,7 +76,7 @@ export type WebPerfMetric = {
 
 export type MeasurementSummary = {
   readonly kind:
-    'api-latency' | 'web-perf' | 'contract' | 'load' | 'e2e' | 'ai-eval' | 'side-effects';
+    'api-latency' | 'web-perf' | 'contract' | 'load' | 'e2e' | 'ai-eval' | 'side-effects' | 'cli';
   readonly toolVersion: string;
   readonly environmentHash: string;
   readonly endpoints: readonly ApiLatencyMeasurement[];
@@ -100,4 +101,6 @@ export type MeasurementSummary = {
   readonly aiEval?: AiEvalMeasurements | null;
   /** Set only by the side-effects check; absent from the other measurement evidence. */
   readonly sideEffects?: SideEffectsMeasurements | null;
+  /** Set only by the cli check; absent from the other measurement evidence. */
+  readonly cli?: CliMeasurements | null;
 };
