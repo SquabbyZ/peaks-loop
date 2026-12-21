@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.1.31 — 2026-12-21
+
+**版本级别**：**patch**（将 2026-12-21 第二批文章的评测校准、持久执行/副作用恢复、记忆与规则卫生、测试资产与 Agent/MCP 安全，以及状态分层/规则引擎等最小补充融入技能参考；不改运行时代码、既有门禁或评分阈值）。
+
+- **A 评测校准与 Harness**：新增 `skills/bee/peaks-qa/references/agent-evaluation-calibration.md`（186 行：harness 分层、Task/Trial/Grader/Transcript/Outcome、Pass@k vs Pass^k、三分类分母与 Unknown、Kappa > 0.6、噪声/捷径/选择器、检测缺口自检）；`skills/peaks-quality/references/test-confidence-metrics.md` 补校准与检测缺口；`skills/peaks-maker/references/measured-effect.md` 补方差/独立运行、proposer vs selector 与捷径检查；`peaks-qa/SKILL.md` 增加入口指向。
+- **B 子 Agent / 持久执行 / 副作用恢复**：`skills/peaks-code/references/checkpoint-resume.md` 增补 Session/Thread/Turn/Run/Step、Checkpoint/Commit、Brain–Hands、steer/cancel/审批、先写意图 + 幂等键 + 权威状态反查（附 20,000 次崩溃实验重复率）、子 Agent Context quarantine/异步状态通道；`peaks-code/SKILL.md` 增加引用。
+- **C 规则文件与记忆治理**：`skills/peaks-code/references/step-11-memory-sediment.md` 增补 Working/Episodic/Semantic/Procedural 四类记忆、读写/归并/遗忘路径、scope 与权限、记忆评估，以及 AGENTS.md 删重/程序约束/A-B-C 对照实验；`skills/bee/peaks-txt/references/context-capsule.md` 增补 memory kinds 与 provenance。
+- **D 测试资产与 MCP/Agent 安全**：`skills/bee/peaks-qa/references/test-case-generation.md` 增补 canonical 测试资产、`source_refs`、五类生成边界与五层回读审计；新增 `skills/bee/peaks-security-audit/references/agent-and-mcp-security.md`（130 行：Agent 六类风险与六层防护、MCP Server 独立二次校验、六类自动化验收用例）；`peaks-security-audit/SKILL.md` 增加入口指向。
+- **E 最小补充**：`skills/peaks-code/references/frontend-architecture-and-delivery.md` 增补状态分层与复杂度升级阈值；`skills/peaks-quality/references/benchmark-evidence.md` 补 Hyperfine v2 内存/CPU 指标与 `-S` 说明；`skills/peaks-idea/references/readiness-checklist.md` 增补决策层与责任边界；新增 `skills/bee/peaks-prd/references/rule-engine-design.md`（80 行：四模块、PRD 六步、灰度/回滚/审批、命中解释与验收用例）并在 `peaks-prd/SKILL.md` 链接。
+- **验证**：新增 `tests/unit/skills/evaluation-security-doc-contract.test.ts`（12 份参考文档 ≤250 行、关键标记与入口链接）；触及技能评分均 >92（peaks-qa 92.2、peaks-security-audit 100、peaks-txt 93.8、peaks-code 100、peaks-maker 100、peaks-quality 98.4、peaks-idea 100、peaks-prd 100），无 hard findings；readiness lint 无阻塞（peaks-prd 仅既有 plain-language advisory）；`tests/unit/skills` + `tests/unit/standards` 97 文件 / 924 通过；citation integrity 与 `pnpm lint` ratchet held；技能质量基线已刷新。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.153、peaks-loop-mut 0.1.167、peaks-loop-shared 0.0.202、peaks-loop-shared-channel 0.0.170、peaks-loop-workspace-runtime 0.0.87。
+- 无 breaking change；既有命令、检查种类、分数与门禁退出码保持不变。
+
 ## 5.1.30 — 2026-12-21
 
 **版本级别**：**patch**（为 peaks-quality 新增 CLI 项目契约检查 `cli`，并允许不要求路由的项目在冻结范围中保留 0 路由；不改既有检查语义与门禁退出码）。
