@@ -221,7 +221,22 @@ describe('(behavior) only the named skills and the hygiene-count marker may move
       // `peaks-txt` is named for moving its hard-rules section before the output contract.
       'peaks-txt',
       // `peaks-security-audit` is named for its Agent/MCP security checklist reference pointer.
-      'peaks-security-audit'
+      'peaks-security-audit',
+      // The shared terminal-discovery block now follows the concurrency block in
+      // every non-bee SKILL.md; these are the remaining top-level skills it touched.
+      'peaks-audit',
+      'peaks-doctor',
+      'peaks-feishu',
+      'peaks-final-review',
+      'peaks-ide',
+      'peaks-issue-fix-orchestrator',
+      'peaks-mut',
+      'peaks-ops',
+      'peaks-resume',
+      'peaks-slice-decompose',
+      'peaks-sop',
+      'peaks-status',
+      'peaks-test'
     ]);
     const normalizeMarker = (text: string): string =>
       text.replace(/edit one, edit all \d+/i, 'edit one, edit all N');
