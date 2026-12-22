@@ -38,21 +38,12 @@ function extractContext(allLines: readonly string[], hitLine: number): string {
  * deriveRuleName uses the all-caps MARKER_PATTERN so it doesn't strip a
  * mid-sentence "Red Line" reference.
  */
-const MARKER_PATTERN_CI = /\b(MANDATORY|BLOCKING|MUST NOT|RED LINE)\b/i;
+const MARKER_PATTERN_CI = /\b(?:MANDATORY|BLOCKING|MUST NOT|RED LINE)\b/i;
 
 export function detectMarker(lineText: string): RedLineMarker | null {
   const match = MARKER_PATTERN_CI.exec(lineText);
   if (!match) return null;
-  const raw = (match[1] ?? '').toUpperCase();
-  if (raw === 'MUST') {
-    // "MUST NOT" is two tokens in the regex; the match group only captures
-    // "MUST". Re-verify by checking the next character.
-    const after = lineText[match.index + match[0].length];
-    if (after === undefined || /\s/.test(after)) {
-      return 'MUST NOT';
-    }
-    return isMarker(raw) ? raw : null;
-  }
+  const raw = match[0].toUpperCase();
   return isMarker(raw) ? raw : null;
 }
 
@@ -90,15 +81,12 @@ export interface ClassifyResult {
 export function classifyFile(input: ClassifyFileInput): ClassifyResult {
   const entries: RedLineEntry[] = [];
   const warnings: string[] = [];
-  const seen = new Set<number>();
 
   for (let idx = 0; idx < input.lines.length; idx++) {
     const lineText = input.lines[idx] ?? '';
-    if (seen.has(idx + 1)) continue;
     const marker = detectMarker(lineText);
     if (marker === null) continue;
 
-    seen.add(idx + 1);
     const context = extractContext(input.lines, idx);
     const ruleName = deriveRuleName(lineText);
     const markers: RedLineMarker[] = [marker];

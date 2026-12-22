@@ -19,7 +19,15 @@
  * Default: dry-run. Pass `--apply` to actually move.
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { getSessionDir } from '../session/getSessionDir.js';
@@ -65,6 +73,27 @@ import { createHash } from 'node:crypto';
 
 function sha256(content: string): string {
   return createHash('sha256').update(content).digest('hex');
+}
+
+/** Remove `dir` only when it has no files left (recursing into empty subdirs). */
+function removeEmptyDirs(dir: string): boolean {
+  if (!existsSync(dir)) return true;
+  let empty = true;
+  for (const entry of readdirSync(dir)) {
+    const child = join(dir, entry);
+    if (statSync(child).isDirectory()) {
+      if (!removeEmptyDirs(child)) empty = false;
+    } else {
+      empty = false;
+    }
+  }
+  if (!empty) return false;
+  rmSync(dir, { recursive: true, force: true });
+  return true;
+}
+
+function cleanupLegacyRoot(legacyRoot: string): boolean {
+  return existsSync(legacyRoot) && removeEmptyDirs(legacyRoot);
 }
 
 function enumerateLegacySessions(projectRoot: string): string[] {
@@ -218,15 +247,14 @@ export function applyMigrate1_4_1(projectRoot: string): MigrationResult {
     }
   }
 
-  // After all moves, clean up legacy session dirs. They're now empty
-  // (all files moved; per-role subdirs are also empty). Force-remove the
-  // entire tree — if any non-empty dir remains it's a pre-existing file
-  // that wasn't part of the migrate plan, which is fine to keep.
+  // After all moves, clean up legacy session dirs. Remove only empty
+  // directories — a non-empty dir still holds a pre-existing file that
+  // wasn't part of the migrate plan (or a content-mismatch source kept
+  // for manual review), which is intentionally left to the user.
   for (const sid of new Set(plan.map((p) => p.sessionId))) {
     const legacyRoot = join(projectRoot, '.peaks', sid);
     try {
-      if (existsSync(legacyRoot)) {
-        rmSync(legacyRoot, { recursive: true, force: true });
+      if (cleanupLegacyRoot(legacyRoot)) {
         deletedEmptyDirs.push(legacyRoot);
       }
     } catch {

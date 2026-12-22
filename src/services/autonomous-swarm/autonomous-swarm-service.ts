@@ -74,6 +74,22 @@ interface BlockedPlanReason {
   readonly summary: string;
 }
 
+/** Build the goal package even when the blocked input itself is invalid. */
+function buildBlockedGoalPackage(
+  input: PlanAutonomousRdSwarmInput,
+  changeId: string,
+  goal: string
+): AutonomousRdPlan['goalPackage'] {
+  const safeChangeId = validateChangeId(input.changeId).ok ? input.changeId : 'blocked';
+  const safeGoal = input.goal.trim() ? input.goal : 'blocked';
+  const seed = buildAutonomousGoalPackage({
+    ...input,
+    changeId: safeChangeId,
+    goal: safeGoal
+  });
+  return { ...seed, changeId, goal };
+}
+
 /** A blocked plan shares one shape; only the reason/action/summary differ. */
 function buildBlockedPlan(
   input: PlanAutonomousRdSwarmInput,
@@ -87,7 +103,7 @@ function buildBlockedPlan(
     mode: input.mode,
     autonomyMode: 'dry-run',
     available: false,
-    goalPackage: buildAutonomousGoalPackage(input),
+    goalPackage: buildBlockedGoalPackage(input, changeId, goal),
     capabilityReuse: planCapabilityReuse({ workspaceRoot: input.workspaceRoot }),
     checkpoints: deriveCheckpoints(changeId, input.workspaceRoot),
     workerQueue: [],

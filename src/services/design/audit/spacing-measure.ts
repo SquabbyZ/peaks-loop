@@ -46,7 +46,7 @@ const SPACING_PROPERTY =
   '|padding-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?' +
   '|margin(?:Top|Right|Bottom|Left|Inline|Block)?' +
   '|margin-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?' +
-  '|gap|row-?Gap|column-?Gap';
+  '|gap|row-?[Gg]ap|column-?[Gg]ap';
 
 const PROPERTY_BY_UTILITY: Record<string, string> = {
   p: 'padding',

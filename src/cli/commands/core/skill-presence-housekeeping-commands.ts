@@ -139,10 +139,10 @@ function leaseGcData(
 // both stale predicates (24h start AND 1h heartbeat) for the
 // canonical project. Returns a typed envelope so the runner can
 // branch on the aggregate counters.
-// Note: `.command('lease gc')` implicitly creates the `lease`
-// parent under `skill`; we MUST NOT also call `.command('lease')`
-// separately, or Commander.js throws "cannot add command 'lease' as
-// already have command 'lease'" at startup.
+// Note: explicit two-step nesting. In Commander 15 `.command('lease gc')`
+// creates a `lease` command with a positional `<gc>` argument, so the action
+// receives the string 'gc' in place of its options bag and every flag is
+// ignored. Reuse an existing `lease` parent if one is already registered.
 async function runLeaseGc(options: LeaseGcOptions, io: ProgramIO): Promise<void> {
   const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
   try {
@@ -214,9 +214,12 @@ export function registerSkillPresenceHousekeepingCommands(skill: Command, io: Pr
       .option('--project <path>', PRESENCE_CLEAR_PROJECT_HELP)
   ).action((options: PresenceClearOptions) => runPresenceClear(options, io));
 
+  const lease =
+    skill.commands.find((c) => c.name() === 'lease') ??
+    skill.command('lease').description('Presence lease housekeeping');
   addJsonOption(
-    skill
-      .command('lease gc')
+    lease
+      .command('gc')
       .description(LEASE_GC_DESCRIPTION)
       .option('--project <path>', LEASE_GC_PROJECT_HELP)
       .option('--now <iso>', LEASE_GC_NOW_HELP)

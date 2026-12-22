@@ -118,6 +118,7 @@ function applyRunPairs(args: ApplyRunPairsArgs): SmokeState | null {
         ),
         json
       );
+      process.exitCode = 1;
       return null;
     }
     if (!isRunStatus(status)) {
@@ -132,6 +133,7 @@ function applyRunPairs(args: ApplyRunPairsArgs): SmokeState | null {
         ),
         json
       );
+      process.exitCode = 1;
       return null;
     }
     cur = recordRun(cur, id.trim(), status, notes);

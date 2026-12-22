@@ -26,8 +26,15 @@
 - **BDD test-style debt** — 614 files / 4787 violating calls recorded in
   `.peaks/lint/bdd-test-style-baseline.json` (shrink-only). New or edited tests must
   conform; legacy suites pay down one file at a time.
-- **Coverage floor** — 45.68% line floor over `src/**` in
-  `.peaks/lint/coverage-floor.json`; raise only from a measured report (`--raise`).
+- **Coverage floor** — line floor over `src/**` in `.peaks/lint/coverage-floor.json`
+  (read the artifact for the current value, population size and measurement date; the
+  2026-12-22 raises replaced the stale 45.68% seed with measured full-suite results over
+  2323 rows). Raise only from a measured report (`--raise`). Waves 1–23 (2026-12-22/23:
+  688 new test files / 8845 new cases across parsers, renderers, CLI commands, services
+  and shared helpers; 1862 files / 20995 tests passing) measured **94.89% lines / 94.10%
+  statements / 90.41% branches / 95.74% functions**; the line floor was raised to 94.39%
+  and the target set by the person (all four metrics at 90%+) is met. Branches have the
+  thinnest margin (0.41 pp) and remain the first backlog target for future coverage work.
 - **Test duration / load-sensitive suites** — ceiling in
   `.peaks/lint/test-duration-ceiling.json`; CLI subprocess suites carry explicit
   120–240s timeouts so a loaded host does not turn a real pass into a 30s timeout.

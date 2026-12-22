@@ -61,6 +61,15 @@ import {
 
 export type RunRunnerDeps = ResolveRunnerDeps & { spawnFn?: typeof spawn };
 
+type TestCommandOptions = TestOptions & { cacheResult?: boolean };
+
+function withBypassFlag(options: TestCommandOptions): TestOptions {
+  if (options.noCacheResult === true || options.cacheResult === false) {
+    return { ...options, noCacheResult: true };
+  }
+  return options;
+}
+
 export function runRunner(
   framework: TestFramework,
   argv: string[],
@@ -120,7 +129,7 @@ export function registerTestCommands(program: Command, _io: ProgramIO): void {
     .option('--framework <name>', `force a specific framework: ${FRAMEWORKS.join(', ')}`)
     .option('--project <path>', 'project root (defaults to current directory)', process.cwd())
     .option('--json', 'emit a JSON envelope { ok, data } to stdout')
-    .action(async (patterns: string[], options: TestOptions) => {
+    .action(async (patterns: string[], options: TestCommandOptions) => {
       try {
         const projectRoot = resolveCanonicalProjectRoot(options.project ?? process.cwd());
         if (options.clearCache === true) {
@@ -137,7 +146,13 @@ export function registerTestCommands(program: Command, _io: ProgramIO): void {
           cache: options.cache === true,
           passthrough: options.passthrough === true
         });
-        reportRunResult(options, framework, argv, await runRunner(framework, argv, projectRoot));
+        const reportOptions = withBypassFlag(options);
+        reportRunResult(
+          reportOptions,
+          framework,
+          argv,
+          await runRunner(framework, argv, projectRoot)
+        );
       } catch (error) {
         emitTestFailure(options, getErrorMessage(error));
       }

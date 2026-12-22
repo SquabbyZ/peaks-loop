@@ -76,6 +76,10 @@ function renderForPlatform(projectRoot: string): string {
   return `${projectRoot}/.peaks/standards`;
 }
 
+function renderCommonPath(renderedPath: string): string {
+  return process.platform === 'win32' ? `${renderedPath}\\common` : `${renderedPath}/common`;
+}
+
 function hasPopulatedMarkdown(dir: string): boolean {
   if (!existsSync(dir)) return false;
   const stat = statSync(dir);
@@ -176,7 +180,7 @@ export function detectMissingProjectStandards(
   } else {
     missing = true;
     const overlayName = diagnostic.language;
-    remediation = `⚠ common standards present at ${renderedPath}\\common but ${overlayName} language overlay is missing — run \`peaks standards init --project ${normalizedRoot} --apply\` to scaffold the ${overlayName} overlay (or pass --init-standards to peaks workspace init for one-shot auto-apply).`;
+    remediation = `⚠ common standards present at ${renderCommonPath(renderedPath)} but ${overlayName} language overlay is missing — run \`peaks standards init --project ${normalizedRoot} --apply\` to scaffold the ${overlayName} overlay (or pass --init-standards to peaks workspace init for one-shot auto-apply).`;
   }
 
   return {

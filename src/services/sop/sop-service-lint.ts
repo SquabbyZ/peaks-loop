@@ -136,7 +136,8 @@ export async function lintSop(options: SopLintOptions): Promise<SopLintResult | 
   const warnings: string[] = [];
   let manifest: SopManifest | null = null;
   try {
-    manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as SopManifest;
+    const parsed: unknown = JSON.parse(await readFile(manifestPath, 'utf8'));
+    manifest = (parsed ?? {}) as SopManifest;
   } catch (error) {
     pushError(
       findings,

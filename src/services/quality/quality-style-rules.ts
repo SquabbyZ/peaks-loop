@@ -101,7 +101,7 @@ const DURATION_PROPS = new Set([
 const FONT_SIZE_PROPS = new Set(['font-size']);
 const Z_INDEX_PROPS = new Set(['z-index']);
 
-const LENGTH_LITERAL = /-?\d*\.?\d+(?:px|rem|em|%|vh|vw|vmin|vmax|ch|ex|pt|pc|cm|mm|in)\b/gi;
+const LENGTH_LITERAL = /-?\d*\.?\d+(?:(?:px|rem|em|vh|vw|vmin|vmax|ch|ex|pt|pc|cm|mm|in)\b|%)/gi;
 const TIME_LITERAL = /-?\d*\.?\d+(?:ms|s)\b/gi;
 const URL_FUNCTION = /url\([^)]*\)/gi;
 const ALLOWED_KEYWORD = /^(?:0|auto|none|inherit|initial|unset|revert|transparent|currentcolor)$/i;

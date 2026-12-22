@@ -14,7 +14,7 @@ import {
   rmdirSync,
   unlinkSync
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { defaultStateRoot } from 'peaks-loop-workspace-runtime';
 // Call-time-only dependency on the sibling service: `migrateSubAgentState`
 // walks every discovered session via `discoverSessions`, which is invoked
@@ -220,7 +220,7 @@ export function migrateSubAgentState(projectRoot: string): {
           copyFileSync(oldPath, newPath);
           unlinkSync(oldPath);
         }
-        migratedFiles.push(join('.peaks', session.sessionId, 'system', fname));
+        migratedFiles.push(relative(root, oldPath));
       } catch (error) {
         errors.push({
           path: oldPath,

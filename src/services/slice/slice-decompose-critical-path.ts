@@ -83,8 +83,7 @@ function drainKahnQueue(
 ): string[] {
   const topoOrder: string[] = [];
   while (queue.length > 0) {
-    const n = queue.shift();
-    if (n === undefined) break;
+    const n = queue.shift() as string;
     topoOrder.push(n);
     for (const { to } of adj.get(n) ?? []) {
       indeg.set(to, (indeg.get(to) ?? 0) - 1);
@@ -160,8 +159,10 @@ function pickEndNode(topoOrder: readonly string[], dist: ReadonlyMap<string, num
 
 function backtrackPath(endNode: string, prev: ReadonlyMap<string, string | null>): string[] {
   const path: string[] = [];
+  const seen = new Set<string>();
   let cur: string | null = endNode;
-  while (cur !== null) {
+  while (cur !== null && !seen.has(cur)) {
+    seen.add(cur);
     path.unshift(cur);
     cur = prev.get(cur) ?? null;
   }

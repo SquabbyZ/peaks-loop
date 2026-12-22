@@ -46,7 +46,7 @@ export interface LegacyReport {
 const PATTERNS: ReadonlyArray<{ kind: LegacyKind; regex: RegExp }> = [
   { kind: 'todo', regex: /(?:\/\/|\/\*|<!--)\s*(?:TODO|FIXME|HACK|XXX)\b/i },
   { kind: 'console-log', regex: /\bconsole\.(log|debug|info)\s*\(/ },
-  { kind: 'any-type', regex: /\b(?:as\s+any|:\s*any\b|<any>)/ },
+  { kind: 'any-type', regex: /\b(?:as\s+any|:\s*any\b)|<any>/ },
   { kind: 'ts-ignore', regex: /@ts-(?:ignore|expect-error|nocheck)/ }
 ];
 

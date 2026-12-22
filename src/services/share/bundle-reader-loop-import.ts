@@ -67,7 +67,7 @@ export function importLoopBundle(
   manifest: BundleManifest,
   asName: string | undefined
 ): string {
-  const srcLoop = manifest.loop_release as Record<string, unknown>;
+  const srcLoop = (manifest.loop_release ?? {}) as Record<string, unknown>;
   const srcId = String((srcLoop.id as string | undefined) ?? '');
   if (!srcId) throw new BundleMalformedError('loop_release is missing id');
 

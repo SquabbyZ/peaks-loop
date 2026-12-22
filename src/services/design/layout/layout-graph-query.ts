@@ -108,12 +108,12 @@ function isElement(value: unknown): boolean {
 function isCapture(value: unknown): value is LayoutGeometry {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as Record<string, unknown>;
-  const viewport = record.viewport as Record<string, unknown> | undefined;
+  const viewport = recordOf(record.viewport);
   return (
     typeof record.route === 'string' &&
     Array.isArray(record.elements) &&
     record.elements.every(isElement) &&
-    viewport !== undefined &&
+    viewport !== null &&
     typeof viewport.width === 'number' &&
     typeof viewport.height === 'number'
   );

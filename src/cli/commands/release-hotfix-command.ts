@@ -48,6 +48,7 @@ function runReleaseHotfix(io: ProgramIO, version: string, opts: HotfixOptions): 
   const state = readReleaseState(projectRoot);
   const result = hotfixRelease(state, version, opts.note);
   if ('error' in result) {
+    process.exitCode = 1;
     printResult(
       io,
       fail('release.hotfix', 'HOTFIX_FAILED', result.error, { projectRoot }, []),

@@ -97,7 +97,9 @@ function toText(value: unknown, fallback: string): string {
 
 function toCodegraphQueryHit(entry: unknown): CodegraphQueryHit | null {
   if (entry && typeof entry === 'object' && 'node' in entry) {
-    const node = (entry as { node: Record<string, unknown> }).node;
+    const candidate = entry.node;
+    if (candidate === null || typeof candidate !== 'object') return null;
+    const node = candidate as Record<string, unknown>;
     return {
       id: toText(node.id, ''),
       kind: toText(node.kind, 'unknown'),
@@ -214,7 +216,16 @@ function runCodegraph(args: string[], projectRoot: string): string {
     if (err.code === 'ENOENT') {
       // Fallback: raw `codegraph` (won't accept --project, drop it), reached
       // through the npx resolver so the local `.bin` shim is never spawned.
-      const fallbackArgs = args.filter((a) => a !== '--project' && !a.startsWith('--project='));
+      const fallbackArgs: string[] = [];
+      for (let i = 0; i < args.length; i++) {
+        const arg = args[i] ?? '';
+        if (arg === '--project') {
+          i += 1;
+          continue;
+        }
+        if (arg.startsWith('--project=')) continue;
+        fallbackArgs.push(arg);
+      }
       const {
         command,
         args: npxArgs,

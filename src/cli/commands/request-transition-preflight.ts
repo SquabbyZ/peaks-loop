@@ -2,6 +2,8 @@
 // pre-transition refusals `peaks request transition` runs before it touches an
 // artifact — session-id resolution, the `--allow-incomplete` reason rule, and
 // the assisted/strict-mode bypass gate.
+import { mkdirSync } from 'node:fs';
+
 import { fail } from 'peaks-loop-shared/result';
 import { isUnsafePathInput } from '../../shared/path-safety.js';
 import { getSessionDir } from '../../services/session/getSessionDir.js';
@@ -148,6 +150,7 @@ async function applyRestrictedBypassGate(io: ProgramIO, ctx: BypassContext): Pro
     refuseBypassLimitReached(io, ctx);
     return false;
   }
+  mkdirSync(sessionRoot, { recursive: true });
   recordBypass(sessionRoot);
   return true;
 }

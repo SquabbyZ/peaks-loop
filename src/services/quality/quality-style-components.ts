@@ -72,8 +72,9 @@ function templateLiteral(value: AstNode): string | null {
   const first: unknown = quasis[0];
   if (!isNode(first)) return null;
   const cooked = first['value'];
-  if (!isNode(cooked)) return null;
-  return typeof cooked['cooked'] === 'string' ? cooked['cooked'] : null;
+  if (cooked === null || typeof cooked !== 'object') return null;
+  const cookedValue = (cooked as Record<string, unknown>)['cooked'];
+  return typeof cookedValue === 'string' ? cookedValue : null;
 }
 
 type Literal = {

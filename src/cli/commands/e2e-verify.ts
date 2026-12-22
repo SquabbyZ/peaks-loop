@@ -254,9 +254,15 @@ export async function runE2EVerify(input: E2EVerifyInput): Promise<E2EVerifyResu
 }
 
 export function registerE2EVerifyCommand(program: Command, io: ProgramIO): void {
+  // Explicit two-step nesting: `.command('e2e verify')` creates one command
+  // named `e2e` with a required positional argument named `verify`, which
+  // shifts the action callback's arguments and leaves every option undefined.
+  const e2e =
+    program.commands.find((cmd) => cmd.name() === 'e2e') ??
+    program.command('e2e').description('End-to-end verification commands');
   addJsonOption(
-    program
-      .command('e2e verify')
+    e2e
+      .command('verify')
       .description('Run a single end-to-end Playwright verification for the merged slice')
       .requiredOption('--slice <rid>', 'peaks request id of the slice that just merged')
       .option('--project <path>', 'project root (default: cwd)', '.')

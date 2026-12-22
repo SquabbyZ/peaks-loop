@@ -144,10 +144,18 @@ function assertRequiredOptions(options: CodegraphInvocationOptions): void {
   }
 }
 
-function assertInsideProject(projectRoot: string, absolutePath: string): void {
+function assertInsideProject(
+  projectRoot: string,
+  absolutePath: string,
+  allowProjectRoot: boolean
+): void {
   const relativePath = relative(projectRoot, absolutePath);
 
-  if (relativePath === '' || relativePath.startsWith('..') || isAbsolute(relativePath)) {
+  if (
+    (!allowProjectRoot && relativePath === '') ||
+    relativePath.startsWith('..') ||
+    isAbsolute(relativePath)
+  ) {
     throw new Error('Affected files must stay inside the project');
   }
 }
@@ -171,9 +179,9 @@ function resolveExistingBoundary(absoluteFilePath: string): string {
 function normalizeProjectRelativeFile(projectRoot: string, file: string): string {
   assertPositionalArgument(file, 'Affected files');
   const absoluteFilePath = resolve(projectRoot, file);
-  assertInsideProject(projectRoot, absoluteFilePath);
+  assertInsideProject(projectRoot, absoluteFilePath, false);
   const realBoundary = realpathSync.native(resolveExistingBoundary(absoluteFilePath));
-  assertInsideProject(projectRoot, realBoundary);
+  assertInsideProject(projectRoot, realBoundary, true);
 
   return relative(projectRoot, absoluteFilePath).split(sep).join('/');
 }

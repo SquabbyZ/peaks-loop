@@ -191,7 +191,7 @@ function parseGenericEnvelope(
       degraded: true
     };
   }
-  const obj = parsed.value as Record<string, unknown>;
+  const obj = (parsed.value ?? {}) as Record<string, unknown>;
   const data = (obj['data'] ?? obj) as Record<string, unknown>;
   return {
     kind: options.kind,

@@ -34,7 +34,6 @@ import {
   collapseMultiBlanks,
   computeSetextUnderlines,
   isDecorativeHorizontalRule,
-  isFenceCloseLine,
   isFenceOpenLine,
   isTableLine,
   splitFrontmatter
@@ -104,7 +103,7 @@ function computeProtection(lines: string[], opts: Required<FormatMdCompactOption
   let insideTable = false;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
-    if (opts.preserveCodeBlocks && isFenceOpenLine(line) && !isFenceCloseLine(line, insideFence)) {
+    if (opts.preserveCodeBlocks && isFenceOpenLine(line)) {
       insideFence = !insideFence;
       protection.push('fence');
       continue;

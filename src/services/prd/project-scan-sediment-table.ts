@@ -131,7 +131,9 @@ export function replacePlaceholderRow(
   const lines = body.split(/\r?\n/);
   const out: string[] = [];
   let headingSeen = false;
-  let inTable = false;
+  let tableRowIndex = 0;
+  let replaced = false;
+  const newRow = `| ${args.index} | ${escapeCell(args.row.value)} | ${escapeCell(args.row.sourceRid)} | ${escapeCell(args.row.source)} | ${escapeCell(args.row.status)} |`;
   for (const line of lines) {
     if (!headingSeen && line.trim() === `## ${tableHeading}`) {
       headingSeen = true;
@@ -139,21 +141,22 @@ export function replacePlaceholderRow(
       continue;
     }
     if (headingSeen && isTableLine(line)) {
-      // Skip the placeholder row (first data row we see after the
-      // separator); emit the new row instead.
-      inTable = true;
-      out.push(
-        `| ${args.index} | ${escapeCell(args.row.value)} | ${escapeCell(args.row.sourceRid)} | ${escapeCell(args.row.source)} | ${escapeCell(args.row.status)} |`
-      );
-      // Then skip the original placeholder by NOT pushing the current line.
+      tableRowIndex += 1;
+      // Keep the header row and separator row verbatim.
+      if (tableRowIndex <= 2) {
+        out.push(line);
+        continue;
+      }
+      const cells = splitTableRow(line);
+      if (!replaced && isPlaceholderRow(cells[1] ?? '')) {
+        out.push(newRow);
+        replaced = true;
+      } else {
+        out.push(line);
+      }
       continue;
     }
-    if (inTable) {
-      // Past the table — push lines verbatim.
-      out.push(line);
-    } else {
-      out.push(line);
-    }
+    out.push(line);
   }
   return out.join('\n');
 }

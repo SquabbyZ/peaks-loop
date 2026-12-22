@@ -15,7 +15,7 @@ import {
   unlinkSync
 } from 'node:fs';
 import net from 'node:net';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, sep } from 'node:path';
 import { defaultStateRoot } from 'peaks-loop-workspace-runtime';
 import { isUnsafePathInput } from '../../shared/path-safety.js';
 
@@ -190,12 +190,12 @@ export function spawnPlaywrightMcp(
  */
 export function resolveUserDataDir(raw: string, projectRoot: string): string {
   const resolved = resolve(projectRoot, raw);
-  const rootResolved =
-    resolve(projectRoot) + (projectRoot.endsWith('/') || projectRoot.endsWith('\\') ? '' : '/');
+  const rootBase = resolve(projectRoot);
+  const rootResolved = rootBase.endsWith(sep) ? rootBase : rootBase + sep;
   // Use the projectRoot + sep as the prefix; require either an exact
-  // match or a child path. The `+ '/'` guard prevents sibling-prefix
+  // match or a child path. The trailing-separator guard prevents sibling-prefix
   // collisions (e.g. /home/A/proj2 passes the check for /home/A/proj).
-  if (resolved !== resolve(projectRoot) && !resolved.startsWith(rootResolved)) {
+  if (resolved !== rootBase && !resolved.startsWith(rootResolved)) {
     throw new Error(
       `INVALID_USER_DATA_DIR: --user-data-dir must resolve to a path under project root ${projectRoot} (got ${resolved})`
     );

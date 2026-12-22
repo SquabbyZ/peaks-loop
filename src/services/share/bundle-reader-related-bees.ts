@@ -26,6 +26,7 @@ export function materialiseRelatedBees(
   const map = new Map<number, number>();
   if (relatedBees.length === 0) return map;
   for (const raw of relatedBees) {
+    if (raw === null || typeof raw !== 'object') continue;
     const entry = raw as BeeBundleEntry;
     const inserted = materialiseSingleRelatedBee(db, entry);
     if (inserted !== null) map.set(inserted.srcId, inserted.newId);

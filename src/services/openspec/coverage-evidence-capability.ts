@@ -56,6 +56,10 @@ export async function parseCapabilityMapping(proposalPath: string): Promise<{
       i += 1;
       continue;
     }
+    if (inFence) {
+      i += 1;
+      continue;
+    }
     const parsed = parseCapabilityRow(line);
     if (parsed !== null) {
       rows.push({ ...parsed, line: i + 1 });

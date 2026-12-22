@@ -44,9 +44,6 @@ export const ALLOWED_LEGACY_READ_PATHS: ReadonlyArray<string> = [
   // Intentional legacy read: the L2.2 audit gate must still read 2.8.0-era
   // design drafts from the legacy sibling dir when one exists.
   'src/services/audit/enforcers/design-draft-confirm.ts',
-  // Not a write target: the legacy string is pushed onto a `migratedFiles`
-  // report list describing where a file was moved FROM.
-  'src/services/workspace/reconcile-migrate.ts',
   // Intentional legacy read: `sessionRootsFor` builds tier 2 of the documented
   // pre-F3 back-compat fallback, which `resolvePrerequisiteAbsolutePathWithFallback`
   // then probes. Both the transition and the commit-leg expiry gate read it.

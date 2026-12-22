@@ -27,6 +27,7 @@ const TWO = 2;
 const THREE = 3;
 const SIX = 6;
 const ONE_SIXTH = 1 / SIX;
+const ONE_THIRD = 1 / THREE;
 const TWO_THIRDS = 2 / THREE;
 const HALF_TURN_DEGREES = 180;
 const GAMMA = 2.4;
@@ -162,9 +163,9 @@ function hslToChannels(hue: number, saturation: number, lightness: number): numb
   const q = l < HALF ? l * (1 + s) : l + s - l * s;
   const p = TWO * l - q;
   return [
-    hueToChannel(p, q, h + ONE_SIXTH),
+    hueToChannel(p, q, h + ONE_THIRD),
     hueToChannel(p, q, h),
-    hueToChannel(p, q, h - ONE_SIXTH)
+    hueToChannel(p, q, h - ONE_THIRD)
   ].map((channel) => channel * BYTE_MAX);
 }
 

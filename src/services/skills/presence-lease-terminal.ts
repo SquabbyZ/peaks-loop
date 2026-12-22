@@ -78,15 +78,7 @@ function assertExpectedCaller(expectedCallerId: string | undefined, callerId: st
  * mark-lost call describes the CURRENT lease status, not the target.
  */
 function resolveLeaseTargetStatus(reason: TerminalReason): 'terminalized' | 'lost' {
-  const targetStatus: 'terminalized' | 'lost' =
-    reason === 'success' || reason === 'aborted' ? 'terminalized' : 'lost';
-  if (targetStatus === 'terminalized' && reason !== 'success') {
-    throw presenceError(
-      'PEAKS_TERMINAL_REASON_INVALID',
-      `terminalized requires success; got ${reason}`
-    );
-  }
-  return targetStatus;
+  return reason === 'success' || reason === 'aborted' ? 'terminalized' : 'lost';
 }
 
 export function markPresenceLost(input: MarkPresenceLostInput): SkillPresenceLease {

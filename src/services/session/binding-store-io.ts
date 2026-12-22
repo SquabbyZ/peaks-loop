@@ -122,36 +122,50 @@ export function readBinding(projectRoot: string): Binding | null {
   }
 
   // Legacy schema (single-session): auto-migrate to one-instance registry.
-  const legacyShape = parsed as { sessionId?: unknown; createdAt?: unknown; projectRoot?: unknown };
-  if (
-    typeof legacyShape.sessionId === 'string' &&
-    typeof legacyShape.createdAt === 'string' &&
-    typeof legacyShape.projectRoot === 'string'
-  ) {
-    // Auto-migrate marks lastHeartbeat as `now` (not `createdAt`) so the
-    // Legacy bindings date from the pre-v2.16.0 single-session era;
-    // their createdAt predates the binding sentinel concept entirely.
-    const migratedAt = nowIso();
-    const binding: Binding = {
-      ownerHint: getCurrentCallerId(),
-      pid: process.pid,
-      lastHeartbeat: migratedAt,
-      scope: legacyShape.projectRoot,
-      instances: {
-        [legacyShape.sessionId]: {
-          startedAt: legacyShape.createdAt,
-          roles: [],
-          callerId: getCurrentCallerId(),
-          lastHeartbeat: migratedAt
-        }
-      }
-    };
-    return binding;
-  }
+  const migrated = migrateLegacyBinding(parsed);
+  if (migrated !== null) return migrated;
 
   // Unrecognised shape: back up and return null.
   backupCorruptFile(projectRoot);
   return null;
+}
+
+/**
+ * Auto-migrate a legacy single-session binding to the one-instance registry.
+ * Returns null for any non-object or missing-field shape (including JSON null).
+ */
+function migrateLegacyBinding(parsed: unknown): Binding | null {
+  if (parsed === null || typeof parsed !== 'object') return null;
+  const legacyShape = parsed as {
+    sessionId?: unknown;
+    createdAt?: unknown;
+    projectRoot?: unknown;
+  };
+  if (
+    typeof legacyShape.sessionId !== 'string' ||
+    typeof legacyShape.createdAt !== 'string' ||
+    typeof legacyShape.projectRoot !== 'string'
+  ) {
+    return null;
+  }
+  // Auto-migrate marks lastHeartbeat as `now` (not `createdAt`) so the
+  // Legacy bindings date from the pre-v2.16.0 single-session era;
+  // their createdAt predates the binding sentinel concept entirely.
+  const migratedAt = nowIso();
+  return {
+    ownerHint: getCurrentCallerId(),
+    pid: process.pid,
+    lastHeartbeat: migratedAt,
+    scope: legacyShape.projectRoot,
+    instances: {
+      [legacyShape.sessionId]: {
+        startedAt: legacyShape.createdAt,
+        roles: [],
+        callerId: getCurrentCallerId(),
+        lastHeartbeat: migratedAt
+      }
+    }
+  };
 }
 
 /**

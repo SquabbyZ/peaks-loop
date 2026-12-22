@@ -26,6 +26,7 @@
 // The envelope is on stdout in both of the latter cases; a git read that cannot be
 // completed throws with NO envelope, which is what the caller fails closed on.
 
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,8 +43,31 @@ const BASE_REF = 'HEAD';
 /** The population source string, so the envelope says where its file list came from. */
 const SCOPE_SOURCE = 'argv (the caller-supplied change set)';
 
+function readFilesFrom(argv: readonly string[]): { paths: string[]; rest: string[] } {
+  const paths: string[] = [];
+  const rest: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] ?? '';
+    if (arg === '--files-from') {
+      const listPath = argv[i + 1];
+      if (listPath !== undefined) {
+        const listed = readFileSync(listPath, 'utf8')
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter((line) => line !== '');
+        paths.push(...listed);
+        i += 1;
+      }
+      continue;
+    }
+    if (!arg.startsWith('--')) rest.push(arg);
+  }
+  return { paths, rest };
+}
+
 function main(): number {
-  const paths = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
+  const { paths: fromFile, rest } = readFilesFrom(process.argv.slice(2));
+  const paths = [...rest, ...fromFile];
   if (paths.length === 0) {
     process.stderr.write(
       `${TOOL}: pass the files to judge. A run with no paths measured nothing, and ` +

@@ -27,11 +27,7 @@ function parseNameStatusLine(line: string): NameStatusEntry | null {
   const tab = line.indexOf('\t');
   if (tab < 0) return null;
   const status = line.slice(0, tab);
-  const path =
-    line
-      .slice(tab + 1)
-      .split('\t')[0]
-      ?.split(' ')[0] ?? '';
+  const path = line.slice(tab + 1).split('\t')[0] ?? '';
   if (!path) return null;
   return { status, path };
 }

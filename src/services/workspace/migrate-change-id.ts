@@ -95,7 +95,7 @@ const H1_CHANGE_ID_PATTERNS: Array<{
  */
 const FRONTMATTER_RID_RE = /^-\s*rid\s*:\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*$/m;
 const FRONTMATTER_LINKED_RE =
-  /-\s*linked-(?:prd|rd|qa|sc|ui)\s*:\s*\.peaks\/[^/]+\/[^/]+\/\d+[-/]([A-Za-z0-9][A-Za-z0-9._-]*)\.md/m;
+  /-\s*linked-(?:prd|rd|qa|sc|ui)\s*:\s*\.peaks\/(?:[^/]+\/){2,}\d+[-/]([A-Za-z0-9][A-Za-z0-9._-]*)\.md/m;
 
 export interface ExtractedChangeId {
   sessionId: string;

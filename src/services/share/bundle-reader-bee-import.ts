@@ -25,6 +25,9 @@ export function importBeeBundle(
     throw new BundleMalformedError('bee_release payload missing from bee bundle');
   }
   const release = beeObj.bee_release;
+  if (!release || typeof release !== 'object') {
+    throw new BundleMalformedError('bee_release payload missing from bee bundle');
+  }
   const newBeeName = asName ?? String((release.bee_name as string | undefined) ?? '');
   if (!newBeeName) throw new BundleMalformedError('bee_release.bee_name missing');
   // Same hard rule: any non-candidate import is refused. The reader does not

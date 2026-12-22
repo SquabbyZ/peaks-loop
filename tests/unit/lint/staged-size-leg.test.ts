@@ -35,6 +35,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -363,11 +364,18 @@ describe('Scenario: integration — the leg is inert over this repository', () =
       const measurable = changed.filter(
         (file) => isPolicyMeasuredFile(file) && existsSync(join(REPO_ROOT, file))
       );
-      const spawned = spawnSync(
-        process.execPath,
-        ['node_modules/tsx/dist/cli.mjs', DELTA_TOOL_REL, '--json', ...changed],
-        { cwd: REPO_ROOT, encoding: 'utf8', windowsHide: true }
-      );
+      const listPath = join(tmpdir(), `peaks-staged-size-${process.pid}-${Date.now()}.txt`);
+      writeFileSync(listPath, changed.join('\n'), 'utf8');
+      let spawned;
+      try {
+        spawned = spawnSync(
+          process.execPath,
+          ['node_modules/tsx/dist/cli.mjs', DELTA_TOOL_REL, '--json', '--files-from', listPath],
+          { cwd: REPO_ROOT, encoding: 'utf8', windowsHide: true }
+        );
+      } finally {
+        rmSync(listPath, { force: true });
+      }
       if (spawned.error !== undefined) throw spawned.error;
       if (changed.length === 0) {
         // Exit 2 with no paths is the tool's misuse refusal; with paths it is 0 or 1.

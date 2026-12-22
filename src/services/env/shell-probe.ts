@@ -229,7 +229,12 @@ async function locateBashOnPath(
   runner: ShellProbeRunner,
   timeoutMs: number
 ): Promise<{ path: string; reason: string } | null> {
-  const where = await runner.run('where', ['bash'], { timeoutMs });
+  let where: { stdout: string } | null = null;
+  try {
+    where = await runner.run('where', ['bash'], { timeoutMs });
+  } catch {
+    where = null;
+  }
   if (where === null || where.stdout.trim().length === 0) return null;
   const first = where.stdout
     .split(/\r?\n/)
