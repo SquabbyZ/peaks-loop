@@ -18,6 +18,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { setPresenceLease } from '~/src/services/skills/presence-lease-service';
+import { cliInvocationArgv } from '../_setup/cli-invocation.js';
 
 const ROOT = resolve(__dirname, '..', '..', '..');
 const SESSION = '2026-10-10-session-s0test';
@@ -57,16 +58,7 @@ const COMMIT_PAYLOAD = JSON.stringify({
 function runHookHandle(root: string, stdin: string): { status: number | null; stdout: string } {
   const run = spawnSync(
     process.execPath,
-    [
-      '--import',
-      'tsx',
-      join(ROOT, 'src', 'cli', 'index.ts'),
-      'hook',
-      'handle',
-      '--project',
-      root,
-      '--json'
-    ],
+    cliInvocationArgv(['hook', 'handle', '--project', root, '--json']),
     {
       cwd: ROOT,
       encoding: 'utf8',

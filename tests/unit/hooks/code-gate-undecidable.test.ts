@@ -25,6 +25,7 @@ import { join, resolve } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { cliInvocationArgv } from '../_setup/cli-invocation.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
 
 const ROOT = resolve(__dirname, '..', '..', '..');
@@ -53,15 +54,7 @@ interface GateRun {
 function runWithInput(root: string, stdin: string): GateRun {
   const run = spawnSync(
     process.execPath,
-    [
-      '--import',
-      'tsx',
-      join(ROOT, 'src', 'cli', 'index.ts'),
-      'code-gate',
-      '--project',
-      root,
-      '--json'
-    ],
+    cliInvocationArgv(['code-gate', '--project', root, '--json']),
     { cwd: ROOT, encoding: 'utf8', windowsHide: true, input: stdin, env: { ...process.env } }
   );
   return { status: run.status, stdout: run.stdout ?? '', stderr: run.stderr ?? '' };
@@ -78,15 +71,7 @@ function runWithFileRedirect(root: string, payloadPath: string): GateRun {
   try {
     const run = spawnSync(
       process.execPath,
-      [
-        '--import',
-        'tsx',
-        join(ROOT, 'src', 'cli', 'index.ts'),
-        'code-gate',
-        '--project',
-        root,
-        '--json'
-      ],
+      cliInvocationArgv(['code-gate', '--project', root, '--json']),
       {
         cwd: ROOT,
         encoding: 'utf8',
@@ -189,16 +174,7 @@ describe('peaks code-gate — the dry-run envelope carries the recipe', () => {
 
       const run = spawnSync(
         process.execPath,
-        [
-          '--import',
-          'tsx',
-          join(ROOT, 'src', 'cli', 'index.ts'),
-          'code-gate',
-          '--project',
-          root,
-          '--dry-run',
-          '--json'
-        ],
+        cliInvocationArgv(['code-gate', '--project', root, '--dry-run', '--json']),
         { cwd: ROOT, encoding: 'utf8', windowsHide: true, input: '', env: { ...process.env } }
       );
 

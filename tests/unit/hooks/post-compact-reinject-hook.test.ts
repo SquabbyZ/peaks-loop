@@ -57,6 +57,7 @@ import {
 } from '~/src/services/skills/hooks-codegate-superpowers';
 import { applyHookInstall, removeHookInstall } from '~/src/services/skills/hooks-settings-service';
 import { POST_COMPACT_REINJECTION_BYTE_BUDGET } from '~/src/services/context/post-compact-reinjection';
+import { cliInvocationArgv } from '../_setup/cli-invocation.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
 
 /** Repo root — this file lives at `<root>/tests/unit/hooks/`. */
@@ -329,15 +330,7 @@ describe('behavior — the post-compact re-injection hook entry', () => {
       // when: the command the hook runs is executed against that project
       const run = spawnSync(
         process.execPath,
-        [
-          '--import',
-          'tsx',
-          join(ROOT, 'src', 'cli', 'index.ts'),
-          'session',
-          'reinject',
-          '--project',
-          tmpRoot
-        ],
+        cliInvocationArgv(['session', 'reinject', '--project', tmpRoot]),
         {
           cwd: ROOT,
           encoding: 'utf8',
@@ -373,15 +366,7 @@ describe('behavior — the post-compact re-injection hook entry', () => {
       // when: the command runs against it
       const run = spawnSync(
         process.execPath,
-        [
-          '--import',
-          'tsx',
-          join(ROOT, 'src', 'cli', 'index.ts'),
-          'session',
-          'reinject',
-          '--project',
-          tmpRoot
-        ],
+        cliInvocationArgv(['session', 'reinject', '--project', tmpRoot]),
         {
           cwd: ROOT,
           encoding: 'utf8',
@@ -407,15 +392,7 @@ describe('behavior — the post-compact re-injection hook entry', () => {
       // when: the command runs against it
       const run = spawnSync(
         process.execPath,
-        [
-          '--import',
-          'tsx',
-          join(ROOT, 'src', 'cli', 'index.ts'),
-          'session',
-          'reinject',
-          '--project',
-          missing
-        ],
+        cliInvocationArgv(['session', 'reinject', '--project', missing]),
         { cwd: ROOT, encoding: 'utf8', windowsHide: true }
       );
       // then: nothing on stdout at all — no error text for the model to read as

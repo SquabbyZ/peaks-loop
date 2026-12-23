@@ -52,6 +52,7 @@ import {
 import { applyHookInstall, removeHookInstall } from '~/src/services/skills/hooks-settings-service';
 import { writeCompactLifecycle } from '~/src/services/compact-statusline/compact-lifecycle-store';
 import { materializeClaudeSettingsLocal } from '~/src/services/workspace/workspace-claude-settings-materializer';
+import { cliInvocationArgv } from '../_setup/cli-invocation.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
 
 /** Repo root — this file lives at `<root>/tests/unit/hooks/`. */
@@ -140,15 +141,7 @@ function runSettleCommand(
 ): { status: number | null; stdout: string } {
   const run = spawnSync(
     process.execPath,
-    [
-      '--import',
-      'tsx',
-      join(ROOT, 'src', 'cli', 'index.ts'),
-      'compact',
-      'settle',
-      '--project',
-      root
-    ],
+    cliInvocationArgv(['compact', 'settle', '--project', root]),
     {
       cwd: ROOT,
       encoding: 'utf8',

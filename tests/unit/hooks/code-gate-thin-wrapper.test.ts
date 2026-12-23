@@ -48,6 +48,7 @@ import {
   withoutCliEnv
 } from '../_setup/code-gate-shell-harness.js';
 import { declareDimensions } from '../_setup/4dim-template.js';
+import { cliInvocationPrefix } from '../_setup/cli-invocation.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
 
 declareDimensions(
@@ -264,9 +265,9 @@ describe('integration — the wrapper finds the command in the sibling file', ()
           '#!/usr/bin/env node',
           "import { spawnSync } from 'node:child_process';",
           "process.stderr.write('FIXTURE-CLI-INVOKED\\n');",
-          `const child = spawnSync(process.execPath, [${JSON.stringify(
-            join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs')
-          )}, ${JSON.stringify(join(REPO_ROOT, 'src', 'cli', 'index.ts'))}, ...process.argv.slice(2)], { stdio: 'inherit' });`,
+          `const child = spawnSync(process.execPath, [${cliInvocationPrefix()
+            .map((part) => JSON.stringify(part))
+            .join(', ')}, ...process.argv.slice(2)], { stdio: 'inherit' });`,
           'process.exit(child.status ?? 1);',
           ''
         ].join('\n'),

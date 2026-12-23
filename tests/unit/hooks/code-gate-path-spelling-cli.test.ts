@@ -23,6 +23,7 @@ import { join, resolve } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { cliInvocationArgv } from '../_setup/cli-invocation.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
 
 const ROOT = resolve(__dirname, '..', '..', '..');
@@ -51,16 +52,7 @@ function payload(filePath: string): string {
 function runCodeGate(root: string, stdin: string): { status: number | null; stdout: string } {
   const run = spawnSync(
     process.execPath,
-    [
-      '--import',
-      'tsx',
-      join(ROOT, 'src', 'cli', 'index.ts'),
-      'code-gate',
-      '--project',
-      root,
-      '--dry-run',
-      '--json'
-    ],
+    cliInvocationArgv(['code-gate', '--project', root, '--dry-run', '--json']),
     { cwd: ROOT, encoding: 'utf8', windowsHide: true, input: stdin, env: { ...process.env } }
   );
   return { status: run.status, stdout: run.stdout ?? '' };
@@ -69,15 +61,7 @@ function runCodeGate(root: string, stdin: string): { status: number | null; stdo
 function runCodeGateLive(root: string, stdin: string): { status: number | null; stderr: string } {
   const run = spawnSync(
     process.execPath,
-    [
-      '--import',
-      'tsx',
-      join(ROOT, 'src', 'cli', 'index.ts'),
-      'code-gate',
-      '--project',
-      root,
-      '--json'
-    ],
+    cliInvocationArgv(['code-gate', '--project', root, '--json']),
     { cwd: ROOT, encoding: 'utf8', windowsHide: true, input: stdin, env: { ...process.env } }
   );
   return { status: run.status, stderr: run.stderr ?? '' };

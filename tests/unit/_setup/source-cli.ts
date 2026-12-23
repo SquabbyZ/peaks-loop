@@ -16,16 +16,10 @@
 // command, byte for byte — not a re-implementation of it.
 
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
 
-/** This repository's root. */
-export const REPO_ROOT = resolve(__dirname, '..', '..', '..');
+import { REPO_ROOT, cliInvocationArgv } from './cli-invocation.js';
 
-/** The source CLI entry point. */
-const SOURCE_CLI = resolve(REPO_ROOT, 'src', 'cli', 'index.ts');
-
-/** The TSX loader the source CLI is run through. */
-const TSX_LOADER = resolve(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+export { REPO_ROOT };
 
 /** What one run of the source CLI produced. */
 export interface SourceCliRun {
@@ -44,7 +38,7 @@ export function runSourceCli(
   args: readonly string[],
   options: { readonly input?: string; readonly cwd?: string } = {}
 ): SourceCliRun {
-  const run = spawnSync(process.execPath, [TSX_LOADER, SOURCE_CLI, ...args], {
+  const run = spawnSync(process.execPath, cliInvocationArgv(args), {
     cwd: options.cwd ?? REPO_ROOT,
     encoding: 'utf8',
     windowsHide: true,

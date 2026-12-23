@@ -26,6 +26,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decideGateAction, normalizeGatePath } from '~/src/services/hooks/pre-tool-code-gate';
 import { readToolCallCwd, resolveToolCallBaseDir } from '~/src/services/hooks/hook-payload-cwd';
 import { declareDimensions } from '../_setup/4dim-template.js';
+import { cliInvocationArgv } from '../_setup/cli-invocation.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
 
 declareDimensions(
@@ -83,15 +84,7 @@ function runCodeGate(
 ): { status: number | null; stdout: string } {
   const run = spawnSync(
     process.execPath,
-    [
-      join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
-      join(ROOT, 'src', 'cli', 'index.ts'),
-      'code-gate',
-      '--project',
-      root,
-      '--dry-run',
-      '--json'
-    ],
+    cliInvocationArgv(['code-gate', '--project', root, '--dry-run', '--json']),
     { cwd, encoding: 'utf8', windowsHide: true, input: stdin, env: { ...process.env } }
   );
   return { status: run.status, stdout: run.stdout ?? '' };

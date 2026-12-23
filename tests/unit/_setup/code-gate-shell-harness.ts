@@ -26,17 +26,13 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 
 import { afterAll } from 'vitest';
 
+import { cliInvocationArgv, cliInvocationPrefix } from './cli-invocation.js';
+
 /** This repository's root. */
 export const REPO_ROOT = resolve(__dirname, '..', '..', '..');
 
 /** The hook script under test. */
 export const HOOK_SCRIPT = join(REPO_ROOT, 'src', 'services', 'hooks', 'pre-tool-code-gate.sh');
-
-/** The source CLI the shim runs. */
-const SOURCE_CLI = join(REPO_ROOT, 'src', 'cli', 'index.ts');
-
-/** The TSX loader the source CLI is run through. */
-const TSX_LOADER = join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 
 /** The coreutils the script itself calls. */
 const CORE_UTILS = ['grep', 'sed', 'tr', 'cat', 'dirname', 'basename', 'awk'];
@@ -113,9 +109,12 @@ export const SOURCE_CLI_MARKER = 'PEAKS-CODE-GATE-SOURCE-CLI';
  */
 function peaksShimDir(): string {
   if (shimDir !== null) return shimDir;
+  const cliArgs = cliInvocationPrefix()
+    .map((part) => `"${toPosix(part)}"`)
+    .join(' ');
   shimDir = writeShim('peaks', [
     `echo "${SOURCE_CLI_MARKER}" >&2`,
-    `exec "${toPosix(process.execPath)}" "${toPosix(TSX_LOADER)}" "${toPosix(SOURCE_CLI)}" "$@"`
+    `exec "${toPosix(process.execPath)}" ${cliArgs} "$@"`
   ]);
   return shimDir;
 }
@@ -210,15 +209,7 @@ export function runCodeGate(
 ): { status: number | null; stdout: string } {
   const run = spawnSync(
     process.execPath,
-    [
-      join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
-      join(REPO_ROOT, 'src', 'cli', 'index.ts'),
-      'code-gate',
-      '--project',
-      root,
-      '--dry-run',
-      '--json'
-    ],
+    cliInvocationArgv(['code-gate', '--project', root, '--dry-run', '--json']),
     { cwd, encoding: 'utf8', windowsHide: true, input: stdin, env: { ...process.env } }
   );
   return { status: run.status, stdout: run.stdout ?? '' };
