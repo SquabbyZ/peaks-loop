@@ -32,7 +32,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { getAdapter, listAdapterIds } from '../../../ide/ide-registry.js';
-import { foreignLinkChecks } from './skill-foreign-links.js';
+import { foreignLinkChecks } from '../skill-foreign-links.js';
 import type { DoctorCheck, DoctorCheckPlugin, DoctorContext } from '../types.js';
 
 /** One (IDE, skill) pair whose file set differs from the canonical store. */

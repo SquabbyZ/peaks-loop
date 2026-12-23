@@ -12,7 +12,7 @@
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 
-import type { DoctorCheck } from '../types.js';
+import type { DoctorCheck } from './types.js';
 
 export interface IdeSkillRoot {
   readonly ide: string;
