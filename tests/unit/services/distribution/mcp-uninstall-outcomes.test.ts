@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest';
 import {
   resolveMcpServerArgv,
   runMcpUninstallPlan,
-  spawnMcpInstallRunner,
+  spawnMcpInstallCommand,
   type McpInstallCommand,
   type McpInstallOutcome,
   type McpInstallRunner
@@ -135,12 +135,13 @@ describe('Scenario: behavior - the sweep separates "nothing was there" from "nev
 });
 
 describe('Scenario: integration - a REAL harness that never answers is not reported absent', () => {
-  // The production runner, a genuine spawned child, and the real deadline: the
-  // end-to-end shape of the defect with no injected fake runner. `@slow` because
-  // it waits `MCP_INSTALL_TIMEOUT_MS` out; the fast lane skips it.
+  // The production spawn command, a genuine spawned child, and a short test
+  // deadline: the end-to-end shape of the defect with no injected fake runner.
+  // `spawnMcpInstallCommand` takes `timeoutMs` exactly so a test can watch the
+  // real deadline kill a hanging child without waiting the production 30s.
   it('@slow when the production runner meets a hanging harness, should record the scope unknown', () => {
-    // given: the production runner and a removal that will never exit on its own
-    // when:  the uninstall runs (it waits out the real deadline)
+    // given: the production spawn command and a removal that will never exit on its own
+    // when:  the uninstall runs with a short deadline
     // then:  the scope is `unknown`, not `absent`, and `ok` is false — the harness
     //        was killed, so it rendered no verdict and never said "nothing was
     //        there" (AC-10)
@@ -155,7 +156,9 @@ describe('Scenario: integration - a REAL harness that never answers is not repor
         '<scope>'
       ]
     });
-    const report = runMcpUninstallPlan(hanging, SERVER_ARGV, spawnMcpInstallRunner);
+    const report = runMcpUninstallPlan(hanging, SERVER_ARGV, (command) =>
+      spawnMcpInstallCommand(command, 500)
+    );
     expect(report.unknown).toEqual(['one']);
     expect(report.absent).toEqual([]);
     expect(report.removed).toEqual([]);

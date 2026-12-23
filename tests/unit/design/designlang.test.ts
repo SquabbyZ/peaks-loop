@@ -289,7 +289,7 @@ describe('Scenario: integration — spawning the entry and reading grade output'
       // when: the run budget elapses
       // then: the result is marked timed out and the child is gone
       const pidFile = join(projectRoot, 'hang.pid');
-      const running = runDesignlang({ entryPath: hangScript, args: [pidFile], timeoutMs: 10_000 });
+      const running = runDesignlang({ entryPath: hangScript, args: [pidFile], timeoutMs: 2_000 });
       const pid = await readPid(pidFile, 9_000);
       pids.push(pid);
       const result = await running;
@@ -311,7 +311,7 @@ describe('Scenario: integration — spawning the entry and reading grade output'
       const running = runDesignlang({
         entryPath: treeScript,
         args: [pidFile, grandPidFile, grandchildScript],
-        timeoutMs: 10_000
+        timeoutMs: 2_000
       });
       const pid = await readPid(pidFile, 9_000);
       pids.push(pid);
