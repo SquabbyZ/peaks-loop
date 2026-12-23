@@ -454,6 +454,10 @@ Add only applicable flags: `--subapps`, `--shared-packages`, `--path-patterns`,
 verification; never invent values. Keep it local — send it only when the person asks.
 The person never types this command; the LLM runs it.
 
+## Pattern routing
+
+Default to direct edit for a single localized bug. Use a codemod only for a confirmed mechanical multi-file replacement, and hand off shared-contract/cross-layer scaffolds or shared-UI regression work to `peaks-code`. Cost guardrails and stop conditions live in `references/pattern-routing.md`.
+
 ## Output contract
 
 - Produces: the source change and one trace note at `.peaks/_runtime/<sessionId>/race/<rid>.md` with the four completion proofs

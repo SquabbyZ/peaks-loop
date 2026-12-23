@@ -24,6 +24,7 @@ import {
   renderTaskOutcomeMarkdown
 } from '../../../../src/services/observability/task-outcome-report.js';
 import { readObservabilityEvents } from '../../../../src/services/observability/observability-service.js';
+import { derivePathPatterns } from '../../../../src/services/observability/task-outcome-git.js';
 
 declareDimensions(
   'tests/unit/services/observability/task-outcome.test.ts',
@@ -198,7 +199,13 @@ describe('task-outcome report aggregation and rendering', () => {
       taskEvent('2026-12-23T00:00:02.000Z', 's2', {
         taskKind: 'bugfix',
         method: 'direct',
+        taskId: 'T-2',
+        commit: 'abcdef123456',
         templateId: 'tpl-a',
+        subApps: ['governance', 'ontologies'],
+        sharedPackages: ['shared-ui'],
+        pathPatterns: ['src/pages/**'],
+        testChanged: true,
         testOutcome: 'pass',
         typecheckOutcome: 'pass',
         filesChanged: 4,
@@ -250,6 +257,11 @@ describe('task-outcome report aggregation and rendering', () => {
     expect(markdown).toContain('- method: direct=1, template-generator=1');
     expect(markdown).toContain('| s1 |');
     expect(markdown).toContain('| s2 |');
+    expect(markdown).toContain('T-2');
+    expect(markdown).toContain('abcdef123456');
+    expect(markdown).toContain('governance, ontologies');
+    expect(markdown).toContain('shared-ui');
+    expect(markdown).toContain('src/pages/**');
   });
 
   it('when task details lack standard fields, should bucket them as unknown', () => {
@@ -284,5 +296,21 @@ describe('task-outcome report aggregation and rendering', () => {
     );
     const markdown = renderTaskOutcomeMarkdown(report);
     expect(markdown).toContain('a\\|b c');
+  });
+});
+
+describe('commit-derived task outcome fields', () => {
+  it('when changed paths span directories, should derive stable path patterns', () => {
+    // given: files in a service directory, a nested page area, a root file and a package
+    // when: derivePathPatterns runs
+    // then: each path collapses to its sorted directory prefix (root files stay whole)
+    expect(
+      derivePathPatterns([
+        'src/services/asset.ts',
+        'src/pages/data-manage/components/modal.tsx',
+        'mock/asset.ts',
+        'packages/shared/shared-ui/src/index.ts'
+      ])
+    ).toEqual(['mock', 'packages/shared/shared-ui', 'src/pages/data-manage', 'src/services']);
   });
 });

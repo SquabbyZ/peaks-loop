@@ -524,6 +524,10 @@ After `peaks-rd` finishes, Code MUST auto-route to `peaks-qa` without waiting fo
 
 > **Fast-mode exception.** Under `peaks code plan --fast` this loop is off — `repairLoop: !opts.fast` in `buildCodePlan`. Without this line the `MUST` above contradicts fast mode, which is reachable only through `references/fast-mode.md`; what a fast lane must still satisfy, and when a task is not a fast-lane task at all, is in **`references/fast-lane-norm.md`** (the single source).
 
+## Task-pattern routing
+
+Choose the cheapest reliable method by task shape — direct edit, codemod, shared contract adapter, API adapter, or cross-layer/shared-UI scaffold — before generating code. The routing table, measured break-even evidence, and reusable method cards live in `references/task-pattern-routing.md`.
+
 ## Default runbook
 
 The end-to-end CLI sequence for `full-auto` lives in `references/runbook.md`. `assisted`/`strict` pause at `[CONFIRM]`; `full-auto`/`24h` auto-proceed. At a `[CONFIRM]` gate the CLI never prompts: the transition throws `CONFIRMATION_REQUIRED`, so Code asks the user via `AskUserQuestion` and, on approval, re-runs the same command with `--confirm`. Never expect or ask for a terminal `y/N` prompt.
@@ -613,6 +617,7 @@ Index of every `references/` file. Read on demand. There is no separate generate
   `references/frontend-performance-and-observability.md` (Core Web Vitals / cache / bundle / Sentry / OTel), and
   `references/frontend-architecture-and-delivery.md`, `references/frontend-quality-and-governance.md`, `references/frontend-design-system-engineering.md`.
 - Optional visual explanations (diagrams and illustrations for proposals/reports): `references/visual-explanations.md`.
+- Task-pattern routing, measured template break-even, and reusable method cards: `references/task-pattern-routing.md`.
 - Package-and-tag procedure (bump → build → precheck → tag → registry): **gate** — confirm with the person before shipping — then follow `references/release-flow.md`.
 
 ## Output contract

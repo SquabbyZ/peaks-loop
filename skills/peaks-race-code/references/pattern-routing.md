@@ -1,0 +1,33 @@
+# Fast-lane pattern routing
+
+The fast lane defaults to a direct edit, not a template. Pick the method by
+task shape before writing code.
+
+| Shape | Method | Minimum proof |
+| --- | --- | --- |
+| One focused bug or small feature | Direct edit in this window | Targeted test/reproducer passes; scoped diff |
+| Same mechanical replacement in several files | Codemod with dry-run/apply + independent detector | Baseline transform reproduced; idempotent; exceptions preserved |
+| Repeated request/API contract or cross-layer generator work | Hand off to `peaks-code` with the pattern named | Shared contract fixture/scaffold and contract tests belong to the full lane |
+| Shared UI component behavior | Regression test first, then edit | Real theme/provider wrapper and interaction test; state visual limits |
+
+## Cost guardrails
+- Single bug fix: direct minimal edit beat template-first by about 2.5x in the
+  measured experiment. Do not open a template for one localized fix.
+- Structured multi-file generation: template/script payoff starts around
+  13–16 modules (~1,000–1,200 lines); below that direct generation is fine.
+- Template-first cut wall time about 42% mean / 52% median across new specs and
+  total tokens about 39%, but output tokens were not lower and authoring cost
+  needs roughly 3–4 wall-clock reuses.
+- A codemod is justified only when the old and new shapes are both confirmed
+  from real diffs and an independent detector can prove the leftover count.
+
+## Stop conditions
+- The pattern mixes a mechanical token change with new interaction/feature
+  behavior: split it; do not widen the codemod.
+- The backend contract or a product decision is missing: stop and ask; do not
+  reverse-engineer a fixture from mocks.
+- The task touches a risk surface in `references/fast-lane-norm.md`: hand off
+  to `peaks-code`.
+
+Record the finished task with `peaks observability task record` (use
+`--from-commit <rev>` to derive git stats) using the honest `method` value.

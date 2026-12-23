@@ -5,7 +5,8 @@
 //
 // Dimensions covered: behavior, render, integration, a11y.
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Command } from 'commander';
@@ -132,6 +133,37 @@ describe('(behavior) observability task record', () => {
     });
   });
 
+  it('when --from-commit is given, should derive commit stats while keeping explicit overrides', () => {
+    // given: a temp git repo with a source file and a test file committed
+    // when: runTaskRecord records the commit with an explicit files-changed override
+    // then: commit, taskId, insertions, testChanged and path patterns come from git
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    execFileSync('git', ['-C', root, 'config', 'user.email', 'test@example.com']);
+    execFileSync('git', ['-C', root, 'config', 'user.name', 'Test']);
+    mkdirSync(join(root, 'src', '__tests__'), { recursive: true });
+    writeFileSync(join(root, 'src', 'feature.ts'), 'line1\nline2\n', 'utf8');
+    writeFileSync(join(root, 'src', '__tests__', 'feature.test.ts'), 'test\n', 'utf8');
+    execFileSync('git', ['-C', root, 'add', '.']);
+    execFileSync('git', ['-C', root, 'commit', '-q', '-m', 'feat: add feature']);
+    const full = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], {
+      encoding: 'utf8'
+    }).trim();
+
+    const run = runRecord({ ...baseRecord(), fromCommit: 'HEAD', filesChanged: '99' });
+
+    expect(run.exitCode).toBe(0);
+    const events = readObservabilityEvents(root, '2026-12-23-session-taskcmd');
+    expect(events[0]?.detail).toMatchObject({
+      commit: full,
+      taskId: full.slice(0, 7),
+      filesChanged: 99,
+      insertions: 3,
+      deletions: 0,
+      testChanged: true,
+      pathPatterns: ['src', 'src/__tests__']
+    });
+  });
+
   it('when list options are blank, should omit them from the event detail', () => {
     // given: blank comma lists and no optional counts
     // when: runTaskRecord runs with the minimal required options
@@ -153,7 +185,8 @@ describe('(behavior) observability task record', () => {
       { ...baseRecord(), typecheckOutcome: 'maybe' },
       { ...baseRecord(), filesChanged: '-1' },
       { ...baseRecord(), durationMs: '1.5' },
-      { ...baseRecord(), turns: '9007199254740992' }
+      { ...baseRecord(), turns: '9007199254740992' },
+      { ...baseRecord(), fromCommit: '--help' }
     ];
     for (const options of invalid) {
       const run = runRecord(options);

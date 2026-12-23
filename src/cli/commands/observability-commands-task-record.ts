@@ -17,6 +17,10 @@ import {
   type TaskOutcomeDetail,
   type TaskOutcome
 } from '../../services/observability/task-outcome.js';
+import {
+  commitDerivationPatch,
+  deriveTaskOutcomeFromCommit
+} from '../../services/observability/task-outcome-git.js';
 import { getSessionIdCanonical } from '../../services/session/session-manager.js';
 import { resolveProjectRoot } from './observability-commands-queries.js';
 
@@ -43,6 +47,7 @@ export type TaskRecordOptions = {
   testOutcome?: string;
   typecheckOutcome?: string;
   commit?: string;
+  fromCommit?: string;
 };
 
 type MutableDetail = {
@@ -143,7 +148,17 @@ function applyOutcomes(detail: MutableDetail, options: TaskRecordOptions): void 
   }
 }
 
-function buildDetail(options: TaskRecordOptions): TaskOutcomeDetail {
+function applyCommitDerivation(
+  detail: MutableDetail,
+  options: TaskRecordOptions,
+  projectRoot: string
+): void {
+  if (options.fromCommit === undefined) return;
+  const summary = deriveTaskOutcomeFromCommit(projectRoot, options.fromCommit);
+  Object.assign(detail, commitDerivationPatch(summary, detail));
+}
+
+function buildDetail(options: TaskRecordOptions, projectRoot: string): TaskOutcomeDetail {
   const detail: MutableDetail = {
     taskKind: parseChoice(options.kind, TASK_KINDS, 'kind'),
     method: parseChoice(options.method, TASK_METHODS, 'method')
@@ -152,6 +167,7 @@ function buildDetail(options: TaskRecordOptions): TaskOutcomeDetail {
   applyLists(detail, options);
   applyNumbers(detail, options);
   applyOutcomes(detail, options);
+  applyCommitDerivation(detail, options, projectRoot);
   return detail;
 }
 
@@ -193,7 +209,7 @@ function printRecordSuccess(input: {
 export function runTaskRecord(io: ProgramIO, options: TaskRecordOptions): void {
   const projectRoot = resolveProjectRoot(options.project);
   try {
-    const detail = buildDetail(options);
+    const detail = buildDetail(options, projectRoot);
     const sessionId = options.session ?? getSessionIdCanonical(projectRoot) ?? null;
     if (sessionId === null) {
       failRecord({

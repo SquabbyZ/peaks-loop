@@ -136,6 +136,11 @@ function escapeCell(value: unknown): string {
   return cellText(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
 }
 
+function joinList(value: unknown): string {
+  if (!Array.isArray(value)) return cellText(value);
+  return value.filter((item): item is string => typeof item === 'string').join(', ');
+}
+
 /** Render the report as a short Markdown summary for humans and PR notes. */
 export function renderTaskOutcomeMarkdown(report: TaskOutcomeReport): string {
   const scope = report.scope.allSessions
@@ -167,16 +172,16 @@ export function renderTaskOutcomeMarkdown(report: TaskOutcomeReport): string {
     '',
     '## Tasks',
     '',
-    '| ts | session | kind | method | template | test | typecheck | files | durationMs | fixIters |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+    '| ts | session | taskId | commit | kind | method | template | testChanged | test | typecheck | files | durationMs | fixIters | subApps | sharedPackages | pathPatterns |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
   ];
   if (report.tasks.length === 0) {
-    lines.push('| (none) | | | | | | | | | |');
+    lines.push('| (none) | | | | | | | | | | | | | | | |');
   } else {
     for (const task of report.tasks) {
       const d = task.detail;
       lines.push(
-        `| ${escapeCell(task.ts)} | ${escapeCell(task.sessionId)} | ${escapeCell(d['taskKind'])} | ${escapeCell(d['method'])} | ${escapeCell(d['templateId'])} | ${escapeCell(d['testOutcome'])} | ${escapeCell(d['typecheckOutcome'])} | ${escapeCell(d['filesChanged'])} | ${escapeCell(d['durationMs'])} | ${escapeCell(d['fixIterations'])} |`
+        `| ${escapeCell(task.ts)} | ${escapeCell(task.sessionId)} | ${escapeCell(d['taskId'])} | ${escapeCell(d['commit'])} | ${escapeCell(d['taskKind'])} | ${escapeCell(d['method'])} | ${escapeCell(d['templateId'])} | ${escapeCell(d['testChanged'])} | ${escapeCell(d['testOutcome'])} | ${escapeCell(d['typecheckOutcome'])} | ${escapeCell(d['filesChanged'])} | ${escapeCell(d['durationMs'])} | ${escapeCell(d['fixIterations'])} | ${escapeCell(joinList(d['subApps']))} | ${escapeCell(joinList(d['sharedPackages']))} | ${escapeCell(joinList(d['pathPatterns']))} |`
       );
     }
   }

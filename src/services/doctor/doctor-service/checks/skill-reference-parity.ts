@@ -32,6 +32,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { getAdapter, listAdapterIds } from '../../../ide/ide-registry.js';
+import { foreignLinkChecks } from './skill-foreign-links.js';
 import type { DoctorCheck, DoctorCheckPlugin, DoctorContext } from '../types.js';
 
 /** One (IDE, skill) pair whose file set differs from the canonical store. */
@@ -237,6 +238,7 @@ function compareIdeSkillTrees(
       if (issue !== null) checks.push(toCheck(issue, canonicalRoot));
     }
   }
+  checks.unshift(...foreignLinkChecks(canonicalRoot, ideRoots));
   if (checks.length > 0) return checks;
   const clean =
     compared === 0
