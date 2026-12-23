@@ -445,7 +445,9 @@ hand the task to `peaks-code`.
 ## Task outcome record (local)
 
 STOP and record one local outcome after the task is verified: run
-`peaks observability task record --kind <bugfix|feature|refactor|generation|other> --method <direct|template-generator|scratch-generator|codemod|unknown> --test-outcome <pass|fail|not-run> --typecheck-outcome <pass|fail|not-run> --task-id <short-id> --scopes <areas> --files-changed <n> --fix-iterations <n> --commit <hash> --json`.
+`peaks observability task record --kind <task-kind> --method <task-method> --test-outcome <pass|fail|not-run> --typecheck-outcome <pass|fail|not-run> --task-id <short-id> --scopes <areas> --files-changed <n> --fix-iterations <n> --commit <hash> --json`.
+`task-kind` is bugfix, feature, refactor, generation or other; `task-method` is direct,
+template-generator, scratch-generator, codemod or unknown.
 Add only applicable flags: `--subapps`, `--shared-packages`, `--path-patterns`,
 `--insertions`, `--deletions`, `--duration-ms`, `--turns`, `--test-changed`,
 `--template-id`, `--template-version`. One record per task from the real diff and

@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.35 — 2026-12-23
+
+**版本级别**：**patch**（新增任务级本地使用观测与导出并接入代码技能；修复多项目根目录/嵌套 git 子应用场景下 macOS 的 statusline 变 empty 与 code-gate 拦截源码编辑问题。既有命令和门禁退出码语义保持兼容）。
+
+- **任务级本地观测**：新增 `peaks observability task record` 与 `peaks observability task export`；schema 增加 `task-outcome` 事件类别，记录任务类型（bugfix/feature/refactor/generation/other）、方式（direct/template-generator/scratch-generator/codemod/unknown）、模板/版本、影响范围、文件数/增删行/耗时/修复轮次/轮数、测试与类型检查结果及 commit；导出聚合为 JSON + Markdown（支持 `--session` 与 `--all-sessions`），数据仅存本机会话 metrics 流。
+- **技能接入**：`skills/peaks-code/SKILL.md` 与 `skills/peaks-race-code/SKILL.md` 在任务验证完成后记录一条本地任务结果（由 LLM 代执行，用户不输入命令，指标必须来自真实 diff 与验证）；`.peaks/docs/observability-category-audit.md` 同步加入 `task-outcome` 类别；`peaks-code` 评分 100、`peaks-race-code` 评分 98.4，readiness lint 无阻塞，技能质量基线已刷新。
+- **macOS / 多项目工作区 statusline 与 code-gate 修复**：statusline 与 code-gate 改为与 `peaks skill presence` 共用候选集，跨 session 树查找当前 caller 的活跃租约；payload 的 `session_id` 可经 caller binding 解析目标会话，不再依赖环境变量；新增 `findPeaksWorkspaceRoot` 优先识别祖先 `.peaks` 工作区标记并越过嵌套子应用的 `.git`；statusline 以 `workspace.project_dir` 为先、`current_dir` 兜底，code-gate 在没有有效 `--project` 时回退 payload `cwd`，并使用 driver 租约所在 session 判定 dispatch 窗口；presence 与 observability 命令统一通过工作区根解析。
+- **验证与基线**：`tests/unit/skills` + standards + workspace + 任务观测单测 **77 files / 694 tests passed**；presence/code-gate 回归 **5 files / 62 tests passed**；session/config/presence **23 files / 384 tests passed**；`tsc --noEmit` 与 `pnpm build` 通过；gate baseline 刷新到 **2388 files / 2078 findings / 1047 errors**（0 over-cap，全部 ceiling 保持不升）；新增 6 个源文件均已登记基线行。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.157、peaks-loop-mut 0.1.171、peaks-loop-shared 0.0.206、peaks-loop-shared-channel 0.0.174、peaks-loop-workspace-runtime 0.0.91。
+- 无新增依赖；主流程命令与门禁退出码语义保持不变。
+
 ## 5.1.34 — 2026-12-23
 
 **版本级别**：**patch**（补测把四项单测覆盖率全部提升到 90% 以上并抬高覆盖率地板；优化单文件测试耗时缩短全量单测时间；修复补测与跨平台 CI 暴露的源码缺陷与测试路径假设。命令面与门禁退出码语义不变）。
