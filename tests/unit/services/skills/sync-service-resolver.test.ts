@@ -59,6 +59,9 @@ declareDimensions(
 
 const originalArgv = [...process.argv];
 
+/** An absolute fixture root in the host's spelling: `C:/…` is relative on POSIX. */
+const FAKE_PEAKS_ROOT = process.platform === 'win32' ? 'C:/fake-peaks' : '/fake-peaks';
+
 function withArgv1<T>(value: string | undefined, action: () => T): T {
   const next = [...originalArgv];
   if (value === undefined) {
@@ -110,7 +113,7 @@ describe('behavior — installer path resolution branches', () => {
     // then: the argv candidate is checked and rejected, returning null
     fsControl.mode = 'argv-pkg';
 
-    const result = withArgv1('C:/fake-peaks/entry.js', () => resolvePeaksCliInstallerPath());
+    const result = withArgv1(`${FAKE_PEAKS_ROOT}/entry.js`, () => resolvePeaksCliInstallerPath());
 
     expect(result).toBeNull();
   });
@@ -121,9 +124,11 @@ describe('behavior — installer path resolution branches', () => {
     // then: the returned path is the argv candidate
     fsControl.mode = 'argv-script';
 
-    const result = withArgv1('C:/fake-peaks/bin/peaks.js', () => resolvePeaksCliInstallerPath());
+    const result = withArgv1(`${FAKE_PEAKS_ROOT}/bin/peaks.js`, () =>
+      resolvePeaksCliInstallerPath()
+    );
 
-    expect(result?.replace(/\\/g, '/')).toBe('C:/fake-peaks/bin/scripts/install-skills.mjs');
+    expect(result?.replace(/\\/g, '/')).toBe(`${FAKE_PEAKS_ROOT}/bin/scripts/install-skills.mjs`);
   });
 
   it('when both walks find nothing, should stop at the root and return null', () => {

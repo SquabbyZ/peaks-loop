@@ -256,7 +256,7 @@ describe('behavior — affected file containment', () => {
     mkdirSync(join(project, 'deep'), { recursive: true });
     mkdirSync(join(project, 'absolute'), { recursive: true });
     writeFileSync(join(project, 'b.ts'), 'export const b = 1;\n', 'utf8');
-    const absoluteInside = resolve(project, 'absolute', 'file.ts');
+    const absoluteInside = resolve(realpathSync.native(project), 'absolute', 'file.ts');
 
     const invocation = createCodegraphInvocation({
       subcommand: 'affected',
