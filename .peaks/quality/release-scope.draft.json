@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "releaseId": "5.1.36",
-  "baseCommit": "v5.1.35",
+  "releaseId": "5.1.37",
+  "baseCommit": "v5.1.36",
   "headCommit": "HEAD",
   "requirementTickets": [],
   "bugTickets": [],
@@ -29,24 +29,24 @@
       "source": "base-manifest",
       "kind": "build-manifest",
       "path": ".peaks/quality/base-manifest.json",
-      "hash": "c6531cb843bd7aa4c2321410427ed19c2ddd036fca4b1592f667a5f44e7777a2"
+      "hash": "e1f3ca8943b55bb5bfd69a49aaa21ca6e5a98b96c641736a85185da2a8241b12"
     },
     {
       "source": "head-manifest",
       "kind": "build-manifest",
       "path": ".peaks/quality/build-manifest.json",
-      "hash": "cf3da10dbcffac1bbe998df1118137f82ae313c5df3474a026d00b1ad6065b81"
+      "hash": "710c8da65c1a391bb0146d10fc94069c4b232cefd59a479af15479ec1eb7a6f8"
     },
     {
       "source": "git-diff",
       "kind": "changed-files",
-      "path": "v5.1.35...HEAD",
-      "hash": "48ff93d1b12dbb530a36fb4c79225ffff981661a143b4dc6db56d7918e9b5173"
+      "path": "v5.1.36...HEAD",
+      "hash": "4c2914469137635c53c7b88da08326fa6db67202ee507e8865bdbb9867aa4c50"
     }
   ],
   "confirmedBy": null,
   "confirmedAt": null,
   "frozenBy": null,
   "frozenAt": null,
-  "scopeHash": "16c86042ed8032761f4fd772148553e2c7f345864cea1c6b25394207300a5105"
+  "scopeHash": "ea58870f717eca2b16512cbd35bbc2b73b1ee00ee8a12b90e1833e8cc0d20b67"
 }
