@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.36 — 2026-12-24
+
+**版本级别**：**patch**（把真实 bug 数据验证出的任务路由、模板/codemod 规格与观测工具改进沉淀进 peaks-loop；增强任务级记录与导出；补齐升级后旧 skill 外链的 doctor 警告。命令面与门禁退出码语义保持兼容）。
+
+- **任务模式路由与模板沉淀**：`skills/peaks-code/references/task-pattern-routing.md` 与 `skills/peaks-race-code/references/pattern-routing.md` 记录 direct / codemod / shared contract / API adapter / cross-layer & shared-UI scaffold 的路由、验收清单与停止条件；包含模板收益边界（结构化多文件生成约 13–16 模块 / 1,000–1,200 行达到墙钟平衡；新规格模板相对从零平均墙钟 −42% / 中位 −52.5%、总 token −39%、轮次 −35%；单 bug 直接修复比模板优先快约 2.5 倍）。两个 skill 均保持评分 100 / 98.4，readiness lint 无阻塞。
+- **任务级观测增强**：`peaks observability task export` 的 Markdown 表新增 `taskId`、`commit`、`testChanged`、`subApps`、`sharedPackages`、`pathPatterns` 列；`peaks observability task record` 新增 `--from-commit <rev>`，可从 git 自动推导 commit、taskId、文件数、增删行、testChanged 与路径模式，显式参数仍优先覆盖；补充对应单测。
+- **技能同步诊断**：`peaks skill doctor` 的 skill-reference-parity 检查新增外链告警：当 IDE 下 `peaks-*` 是链接但目标位于 `~/.peaks/skills` 规范存储之外时给出 warning 与修复提示，避免升级后仍加载旧技能；补充单测。
+- **验证与基线**：观测/doctor 相关 48 files / 525 tests 通过；新增/更新功能测试 42 tests 通过；skills 套件 70 files / 619 tests 通过；standards/file-size/shadow/BDD/expired-grace/workspace 守卫 5 files / 58 tests 通过；`tsc --noEmit` 通过；gate baseline 刷新到 **2390 files / 2078 findings / 1047 errors**（0 over-cap，全部 ceiling 保持不升），skill 质量基线已刷新。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.158、peaks-loop-mut 0.1.172、peaks-loop-shared 0.0.207、peaks-loop-shared-channel 0.0.175、peaks-loop-workspace-runtime 0.0.92。
+- 无新增依赖；既有主流程命令与门禁退出码语义保持不变。
+
 ## 5.1.35 — 2026-12-23
 
 **版本级别**：**patch**（新增任务级本地使用观测与导出并接入代码技能；修复多项目根目录/嵌套 git 子应用场景下 macOS 的 statusline 变 empty 与 code-gate 拦截源码编辑问题。既有命令和门禁退出码语义保持兼容）。
