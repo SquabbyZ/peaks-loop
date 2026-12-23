@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.37 — 2026-12-24
+
+**版本级别**：**patch**（修复 5.1.36 发布门禁失败：把 doctor 外链检测辅助模块移出 check 插件目录，恢复插件注册表 J11 不变量；5.1.36 的全部功能随本版本发布到 npm。命令面与门禁退出码语义保持兼容）。
+
+- **发布门禁修复**：将 `src/services/doctor/doctor-service/checks/skill-foreign-links.ts` 移到 `src/services/doctor/doctor-service/skill-foreign-links.ts`，不再被 J11 插件注册表守卫计为一个 check 插件模块，恢复 27 plugins / 28 checks 不变量；外链告警行为不变，gate baseline 按 `--rescope` 刷新移动后的路径。
+- **包含 5.1.36 功能**：任务模式路由与模板方法卡（`task-pattern-routing.md` / `pattern-routing.md`）、task-outcome Markdown 报告新增 taskId/commit/scope/path 列、`peaks observability task record --from-commit <rev>` 从 git 推导统计、skill doctor 对外链 `peaks-*` 技能的告警。
+- **验证**：J11 契约守卫与 doctor/外链测试通过；`tsc --noEmit`、`pnpm build`、`release:preflight`、quality CLI check、`baseline audit` 通过；全量单测与门禁在 push 前钩子中验证。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.159、peaks-loop-mut 0.1.173、peaks-loop-shared 0.0.208、peaks-loop-shared-channel 0.0.176、peaks-loop-workspace-runtime 0.0.93。
+- 无新增依赖；既有主流程命令与门禁退出码语义保持不变。
+
 ## 5.1.36 — 2026-12-24
 
 **版本级别**：**patch**（把真实 bug 数据验证出的任务路由、模板/codemod 规格与观测工具改进沉淀进 peaks-loop；增强任务级记录与导出；补齐升级后旧 skill 外链的 doctor 警告。命令面与门禁退出码语义保持兼容）。
