@@ -137,16 +137,21 @@ describe('(behavior) observability task record', () => {
     // given: a temp git repo with a source file and a test file committed
     // when: runTaskRecord records the commit with an explicit files-changed override
     // then: commit, taskId, insertions, testChanged and path patterns come from git
-    execFileSync('git', ['-C', root, 'init', '-q']);
-    execFileSync('git', ['-C', root, 'config', 'user.email', 'test@example.com']);
-    execFileSync('git', ['-C', root, 'config', 'user.name', 'Test']);
+    execFileSync('git', ['-C', root, 'init', '-q'], { windowsHide: true });
+    execFileSync('git', ['-C', root, 'config', 'user.email', 'test@example.com'], {
+      windowsHide: true
+    });
+    execFileSync('git', ['-C', root, 'config', 'user.name', 'Test'], { windowsHide: true });
     mkdirSync(join(root, 'src', '__tests__'), { recursive: true });
     writeFileSync(join(root, 'src', 'feature.ts'), 'line1\nline2\n', 'utf8');
     writeFileSync(join(root, 'src', '__tests__', 'feature.test.ts'), 'test\n', 'utf8');
-    execFileSync('git', ['-C', root, 'add', '.']);
-    execFileSync('git', ['-C', root, 'commit', '-q', '-m', 'feat: add feature']);
+    execFileSync('git', ['-C', root, 'add', '.'], { windowsHide: true });
+    execFileSync('git', ['-C', root, 'commit', '-q', '-m', 'feat: add feature'], {
+      windowsHide: true
+    });
     const full = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], {
-      encoding: 'utf8'
+      encoding: 'utf8',
+      windowsHide: true
     }).trim();
 
     const run = runRecord({ ...baseRecord(), fromCommit: 'HEAD', filesChanged: '99' });

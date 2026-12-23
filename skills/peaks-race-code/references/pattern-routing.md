@@ -26,7 +26,7 @@ task shape before writing code.
   behavior: split it; do not widen the codemod.
 - The backend contract or a product decision is missing: stop and ask; do not
   reverse-engineer a fixture from mocks.
-- The task touches a risk surface in `references/fast-lane-norm.md`: hand off
+- The task touches a risk surface in `skills/peaks-race-code/references/fast-lane-norm.md`: hand off
   to `peaks-code`.
 
 Record the finished task with `peaks observability task record` (use
