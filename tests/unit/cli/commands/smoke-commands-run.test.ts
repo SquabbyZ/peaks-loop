@@ -6,7 +6,15 @@
 //
 // Dimensions covered: behavior, render, integration, a11y.
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Command } from 'commander';
@@ -51,7 +59,7 @@ let originalCwd = '';
 let savedExitCode: string | number | null | undefined;
 
 function makeRoot(): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-smoke-cmd-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-smoke-cmd-')));
   roots.push(root);
   return root;
 }

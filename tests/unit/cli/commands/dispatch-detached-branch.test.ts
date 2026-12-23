@@ -6,7 +6,7 @@
 //
 // Dimensions covered: behavior, render, integration, a11y.
 
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 function makeProject(): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-detached-branch-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-detached-branch-')));
   roots.push(root);
   return root;
 }

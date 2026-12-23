@@ -11,7 +11,7 @@
 // run in separate vitest forks (see vitest.config.ts: pool: 'forks') so two
 // files can never collide on the same tmp path.
 
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach } from 'vitest';
@@ -51,7 +51,7 @@ export function useTmpWorkspace(prefix = 'peaks-unit-'): TmpWorkspace {
     throw new Error('useTmpWorkspace() called twice without cleanup');
   }
   previousCwd.push(process.cwd());
-  const path = mkdtempSync(join(tmpdir(), prefix));
+  const path = realpathSync.native(mkdtempSync(join(tmpdir(), prefix)));
   const peaksDir = join(path, '.peaks');
   process.chdir(path);
   active = {

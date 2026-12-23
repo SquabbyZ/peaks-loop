@@ -6,7 +6,7 @@
 //
 // Dimensions covered: behavior, integration, render, a11y.
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 function makeProject(): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-migrate-standards-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-migrate-standards-')));
   roots.push(root);
   return root;
 }

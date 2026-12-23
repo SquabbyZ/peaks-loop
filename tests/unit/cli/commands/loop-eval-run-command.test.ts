@@ -6,7 +6,7 @@
 //
 // Dimensions covered: behavior, render, integration, a11y.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -44,7 +44,7 @@ const roots: string[] = [];
 let savedExitCode: string | number | null | undefined;
 
 function makeProject(): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-loop-run-cmd-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-loop-run-cmd-')));
   roots.push(root);
   return root;
 }

@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 function makeProject(withMarker = true): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-compact-force-cmd-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-compact-force-cmd-')));
   roots.push(root);
   if (withMarker) {
     mkdirSync(join(root, '.peaks'), { recursive: true });

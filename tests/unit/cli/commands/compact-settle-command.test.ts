@@ -62,7 +62,7 @@ const roots: string[] = [];
 let savedExitCode: string | number | null | undefined;
 
 function makeProject(): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-compact-settle-cmd-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-compact-settle-cmd-')));
   roots.push(root);
   return root;
 }

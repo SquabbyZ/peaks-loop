@@ -9,7 +9,7 @@
 // Omitted: render (returns a structured DoctorReport, no renderer) and a11y
 // (check messages are structured data with no terminal/UI surface).
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -61,7 +61,7 @@ declareDimensions(
 const roots: string[] = [];
 
 function tempDir(): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-doctor-index-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-doctor-index-')));
   roots.push(root);
   return root;
 }

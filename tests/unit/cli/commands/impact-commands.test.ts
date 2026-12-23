@@ -7,7 +7,7 @@
 //
 // Dimensions covered: behavior, render, integration, a11y.
 
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Command } from 'commander';
@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 function makeDir(prefix = 'peaks-impact-cmd-'): string {
-  const root = mkdtempSync(join(tmpdir(), prefix));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), prefix)));
   roots.push(root);
   return root;
 }

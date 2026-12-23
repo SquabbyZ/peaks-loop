@@ -7,7 +7,7 @@
 //
 // Dimensions covered: behavior, render, integration, a11y.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 function makeProject(): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-compact-history-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-compact-history-')));
   roots.push(root);
   return root;
 }

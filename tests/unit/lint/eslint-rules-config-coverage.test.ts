@@ -181,7 +181,15 @@ function eslintCli(files: readonly string[]): CliResult[] {
       [ESLINT_BIN, '--config', CONFIG_REL, '--format', 'json', ...files],
       // windowsHide is repo convention on every child_process call site; the
       // guard for it lives at tests/unit/spawn-windows-hide-guard.test.ts.
-      { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, windowsHide: true }
+      // The parserOptions.project program covers every tracked in-scope file,
+      // so give the child the same heap the CI repo gate gives ESLint on macOS.
+      {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+        maxBuffer: 512 * 1024 * 1024,
+        windowsHide: true,
+        env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=4096' }
+      }
     );
   } catch (err) {
     // eslint exits 1 whenever findings exist; the JSON report is still on stdout.

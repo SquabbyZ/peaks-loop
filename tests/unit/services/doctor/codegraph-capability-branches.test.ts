@@ -6,7 +6,7 @@
 //
 // Dimensions covered: render, behavior, integration, a11y.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -77,7 +77,7 @@ function makeContext(options: DoctorContext['options']): DoctorContext {
 }
 
 function newRoot(): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-cg-capability-branches-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-cg-capability-branches-')));
   roots.push(root);
   return root;
 }

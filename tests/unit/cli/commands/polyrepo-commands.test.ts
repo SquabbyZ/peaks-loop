@@ -7,7 +7,7 @@
 //
 // Dimensions covered: behavior, render, integration, a11y.
 
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Command } from 'commander';
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 function makeRoot(): string {
-  const root = mkdtempSync(join(tmpdir(), 'peaks-polyrepo-cmd-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'peaks-polyrepo-cmd-')));
   roots.push(root);
   return root;
 }
