@@ -22,8 +22,8 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defaultStateRoot } from 'peaks-loop-workspace-runtime';
-import { findProjectRoot } from '../config/config-safety.js';
-import { getSessionId } from '../session/session-manager.js';
+import { findPeaksWorkspaceRoot, findProjectRoot } from '../config/config-safety.js';
+import { getSessionId, getSessionIdCanonical } from '../session/session-manager.js';
 import { listPresenceLeases } from './presence-lease-service.js';
 import {
   explainInactivePresence,
@@ -40,7 +40,7 @@ import {
  */
 export function resolveProjectRoot(override?: string): string {
   if (override) return resolve(override);
-  return findProjectRoot(process.cwd()) ?? process.cwd();
+  return findPeaksWorkspaceRoot(process.cwd()) ?? findProjectRoot(process.cwd()) ?? process.cwd();
 }
 
 /**
@@ -48,10 +48,16 @@ export function resolveProjectRoot(override?: string): string {
  * bound. Never throws: an unresolvable caller id must not blind the
  * presence read.
  */
-export function resolveBoundSessionId(projectRoot: string): string | null {
+export function resolveBoundSessionId(
+  projectRoot: string,
+  callerId?: string | null
+): string | null {
   let sessionId: string | null = null;
   try {
-    sessionId = getSessionId(projectRoot);
+    sessionId =
+      typeof callerId === 'string' && callerId.length > 0
+        ? getSessionIdCanonical(projectRoot, callerId)
+        : getSessionId(projectRoot);
   } catch {
     // The caller id could not be resolved. That must NOT blind the
     // presence read: the cross-session fallback works without a bound
@@ -115,6 +121,24 @@ export function resolvePresenceLease(projectRoot: string): PresenceLeaseSelectio
   const boundSessionId = resolveBoundSessionId(projectRoot);
   const candidates = collectPresenceLeaseCandidates(projectRoot, boundSessionId);
   return selectActivePresenceLease(candidates, Date.now());
+}
+
+/**
+ * The active lease owned by one caller, across every session tree. Bound-tree
+ * precedence and the shared eligibility rules still apply; a caller with no
+ * lease of its own gets `null` (the gate never borrows another window's
+ * lease).
+ */
+export function findActivePresenceLeaseForCaller(
+  projectRoot: string,
+  callerId: string,
+  nowMs: number = Date.now()
+): PresenceLeaseSelection | null {
+  if (callerId.length === 0) return null;
+  const boundSessionId = resolveBoundSessionId(projectRoot, callerId);
+  const candidates = collectPresenceLeaseCandidates(projectRoot, boundSessionId);
+  const owned = candidates.filter((candidate) => candidate.lease.callerId === callerId);
+  return selectActivePresenceLease(owned, nowMs);
 }
 
 /**

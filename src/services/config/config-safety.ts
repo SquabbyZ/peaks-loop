@@ -20,6 +20,7 @@ import { writeConfigFileSafely } from './config-safety-io.js';
 export { isInsidePath } from './config-safety-marker.js';
 export {
   findProjectRoot,
+  findPeaksWorkspaceRoot,
   resolveProjectRootForConfig,
   resolveCanonicalProjectRoot,
   InvalidProjectRootError,

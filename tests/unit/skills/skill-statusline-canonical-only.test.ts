@@ -343,3 +343,61 @@ describe('Scenario: mutation check — `.peaks/_runtime/active-skill.json` is NO
     expect(model.presence).toBeNull();
   });
 });
+
+const OTHER_SID = '2026-08-06-session-othertree';
+
+function makeOtherSessionDir(projectRoot: string, sessionId: string): void {
+  mkdirSync(join(projectRoot, '.peaks', '_runtime', sessionId, 'leases'), { recursive: true });
+}
+
+describe('Scenario: behavior — cross-session leases reach the status line', () => {
+  it('when the bound tree has no lease and another tree holds the caller lease, should render active instead of empty', () => {
+    // given: a project bound to SID with no lease, and a live peaks-race-code lease in OTHER_SID
+    // when: buildStatusLineModel reads stdin carrying the lease callerId
+    // then: the model is active with that skill and names the lease session tree
+    const projectRoot = makeProjectRoot();
+    makeSessionBinding(projectRoot, SID);
+    makeOtherSessionDir(projectRoot, OTHER_SID);
+    writePresenceLease(projectRoot, OTHER_SID, CALLER_A, 'wf-race', 'peaks-race-code', '24h');
+    const stdin = {
+      workspace: { current_dir: projectRoot },
+      session_id: 'claude-code-outer-A',
+      caller_id: CALLER_A
+    };
+    const model = buildStatusLineModel(stdin, NOW_MS);
+    expect(model.state).toBe('active');
+    expect(model.presence?.skill).toBe('peaks-race-code');
+    expect(model.sessionId).toBe(OTHER_SID);
+  });
+
+  it('when the caller binding points at the lease tree and env has no session id, should still resolve the lease', () => {
+    // given: caller binding UUID -> OTHER_SID holding a live lease, project binding SID empty, env cleared
+    // when: buildStatusLineModel runs with stdin.session_id carrying the caller UUID
+    // then: the model is active — the payload id reaches the caller binding without the env var
+    const projectRoot = makeProjectRoot();
+    makeSessionBinding(projectRoot, SID);
+    makeOtherSessionDir(projectRoot, OTHER_SID);
+    writePresenceLease(projectRoot, OTHER_SID, CALLER_A, 'wf-race', 'peaks-race-code', '24h');
+    const callersDir = join(projectRoot, '.peaks', '_runtime', 'callers');
+    mkdirSync(callersDir, { recursive: true });
+    writeFileSync(
+      join(callersDir, `${CALLER_A}.json`),
+      JSON.stringify({ callerId: CALLER_A, peakSessionId: OTHER_SID, projectRoot }),
+      'utf8'
+    );
+    const prev = process.env['CLAUDE_CODE_SESSION_ID'];
+    delete process.env['CLAUDE_CODE_SESSION_ID'];
+    try {
+      const stdin = {
+        workspace: { current_dir: projectRoot },
+        session_id: CALLER_A
+      };
+      const model = buildStatusLineModel(stdin, NOW_MS);
+      expect(model.state).toBe('active');
+      expect(model.presence?.skill).toBe('peaks-race-code');
+      expect(model.sessionId).toBe(OTHER_SID);
+    } finally {
+      if (prev !== undefined) process.env['CLAUDE_CODE_SESSION_ID'] = prev;
+    }
+  });
+});

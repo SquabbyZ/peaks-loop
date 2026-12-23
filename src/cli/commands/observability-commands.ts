@@ -35,6 +35,7 @@ import { registerSessionRowCommand } from './observability-commands-session-row.
 import { registerHotspotsCommand } from './observability-commands-hotspots.js';
 import { registerFirstPassCommand } from './observability-commands-first-pass.js';
 import { registerBenchmarkCommands } from './observability-commands-benchmark.js';
+import { registerTaskCommands } from './observability-commands-task.js';
 
 /** The `--all-sessions` help text, ONE string for every command that carries it. */
 const ALL_SESSIONS_DESCRIPTION =
@@ -148,4 +149,5 @@ export function registerObservabilityCommands(program: Command, io: ProgramIO): 
   registerHotspotsCommand(observability, io);
   registerFirstPassCommand(observability, io);
   registerBenchmarkCommands(observability, io);
+  registerTaskCommands(observability, io);
 }

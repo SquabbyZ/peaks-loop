@@ -359,3 +359,27 @@ describe('peaks code-gate vs. the shell sibling — one call, two verdicts', () 
     }
   );
 });
+
+describe('peaks code-gate — cross-session lease ownership', () => {
+  it('when the caller fast-lane lease lives in another session tree, should allow the hard-blocked edit', () => {
+    // given: project bound to SESSION with no lease, and a live peaks-race-code lease in OTHER_SESSION
+    // when: a hard-blocked edit arrives with that caller id
+    // then: the gate resolves the caller lease across session trees and allows the edit
+    const root = makeProject();
+    const otherSession = '2026-10-11-session-othertree';
+    setPresenceLease({
+      projectRoot: root,
+      sessionId: otherSession,
+      callerId: 'caller-a',
+      workflowId: 'caller-a',
+      graphRef: 'graphs/caller-a.json',
+      skill: 'peaks-race-code'
+    });
+
+    const { status, stdout } = runCodeGate(root, payload(BLOCKED, 'caller-a'));
+
+    expect(status).toBe(0);
+    expect(stdout).toContain('"action": "allow"');
+    expect(stdout).not.toContain('PEAKS_CODE_PROHIBITED_DIRECT_EDIT');
+  });
+});

@@ -140,6 +140,36 @@ export function selectActivePresenceLease(
 }
 
 /**
+ * Pick the in-flight lease that should be shown for a caller, across every
+ * session tree. This is the read used by the status line and the code gate:
+ * unlike `selectActivePresenceLease`, it does not apply the 1h staleness
+ * window (the statusline renders its own age/stale state), and it prefers a
+ * lease owned by `callerId` anywhere before falling back to the bound tree's
+ * most recent lease. Terminal and skill-less leases are never selected.
+ */
+export function selectInFlightPresenceLeaseForCaller(
+  candidates: readonly PresenceLeaseCandidate[],
+  callerId: string | null
+): PresenceLeaseSelection | null {
+  const inFlight = candidates.filter(
+    (c) =>
+      (c.lease.status === 'preparing' || c.lease.status === 'running') &&
+      typeof c.lease.skill === 'string' &&
+      c.lease.skill.length > 0
+  );
+  if (inFlight.length === 0) return null;
+  const owned =
+    typeof callerId === 'string' && callerId.length > 0
+      ? inFlight.filter((c) => c.lease.callerId === callerId)
+      : [];
+  const base = owned.length > 0 ? owned : inFlight;
+  const bound = base.filter((c) => c.scope === 'bound');
+  const pool = bound.length > 0 ? bound : base;
+  const sorted = pool.slice().sort(compareCandidates);
+  return sorted[0] ?? null;
+}
+
+/**
  * Explain why the read found nothing active.
  *
  * Precondition: called only when `selectActivePresenceLease` returned

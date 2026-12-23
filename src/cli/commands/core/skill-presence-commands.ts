@@ -14,7 +14,6 @@ import {
   resolveProjectRoot
 } from '../../../services/skills/presence-lease-resolver.js';
 import type { PresenceInactiveDiagnostic } from '../../../services/skills/presence-lease-selection.js';
-import { findProjectRoot } from '../../../services/config/config-safety.js';
 import { probePresenceAfterWindow } from '../../../services/observability/after-window-probe.js';
 import { isEngaged } from '../../../services/24h-mode/driver.js';
 import { read24hState, stateFileExists } from '../../../services/24h-mode/store.js';
@@ -177,7 +176,7 @@ function refreshPresenceBestEffort(projectOption: string | undefined): SkillPres
 function runSkillPresence(options: PresenceOptions, io: ProgramIO): void {
   const projectOption = canonicalizeProjectOption(options.project);
   const verdictRoot = projectOption ?? process.cwd();
-  const projectRoot = projectOption ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const projectRoot = projectOption ?? resolveProjectRoot();
   const generatedConfig = generatedConfigNotice(projectRoot);
   const presence = refreshPresenceBestEffort(projectOption) ?? getSkillPresence(projectOption);
   if (presence === null) {

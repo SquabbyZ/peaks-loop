@@ -29,6 +29,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { getSessionIdCanonical } from '../../session/session-manager.js';
 import { getSessionDir } from '../../session/getSessionDir.js';
+import { resolveActiveSkillAcrossSessions } from './active-skill-cross-session.js';
 import { comparePresenceLeases } from '../../skills/presence-lease-order.js';
 import { readPresenceLease, listPresenceLeases } from '../../skills/presence-lease-service.js';
 import {
@@ -65,12 +66,22 @@ export interface ActiveSkillResolution {
  * `legacyPresence: true` — the legacy `.peaks/_runtime/<sid>/active-skill-*.json`
  * walk. Returns the first match.
  */
+function resolveExplicitOrCrossSession(
+  projectRoot: string,
+  opts?: { legacyPresence?: boolean; callerId?: string | null }
+): ActiveSkillResolution | null {
+  const envOverride = resolveEnvOverride();
+  if (envOverride !== null) return envOverride;
+  const callerId = opts?.callerId ?? '';
+  return callerId.length > 0 ? resolveActiveSkillAcrossSessions(projectRoot, callerId) : null;
+}
+
 export function resolveActiveSkillForCaller(
   projectRoot: string,
   opts?: { legacyPresence?: boolean; callerId?: string | null }
 ): ActiveSkillResolution {
-  const envOverride = resolveEnvOverride();
-  if (envOverride !== null) return envOverride;
+  const explicit = resolveExplicitOrCrossSession(projectRoot, opts);
+  if (explicit !== null) return explicit;
 
   let sessionId: string | null = null;
   try {
@@ -269,6 +280,7 @@ export function hasPeaksLeaseInSession(projectRoot: string): boolean {
  */
 export function hasLeaseForCaller(projectRoot: string, callerId: string): boolean {
   try {
+    if (resolveActiveSkillAcrossSessions(projectRoot, callerId) !== null) return true;
     const sessionId = getSessionIdCanonical(projectRoot);
     if (sessionId === null) return false;
     return listPresenceLeases(projectRoot, sessionId).some(

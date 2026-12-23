@@ -17,7 +17,7 @@ import {
   normalizePresenceGate
 } from '../../../services/skills/presence-gate.js';
 import { canonicalizeProjectOption } from './skill-generated-config-notice.js';
-import { findProjectRoot } from '../../../services/config/config-safety.js';
+import { resolveProjectRoot as resolvePresenceProjectRoot } from '../../../services/skills/presence-lease-resolver.js';
 import { getSessionId, setSessionMeta } from '../../../services/session/session-manager.js';
 import { fail, getErrorMessage, ok } from 'peaks-loop-shared/result';
 
@@ -222,7 +222,7 @@ export async function runSkillPresenceSet(
   io: ProgramIO
 ): Promise<void> {
   const projectOption = canonicalizeProjectOption(options.project);
-  const projectRoot = projectOption ?? findProjectRoot(process.cwd()) ?? process.cwd();
+  const projectRoot = projectOption ?? resolvePresenceProjectRoot();
   const fields = validateSetFields(io, options, name);
   if (!fields.ok) return;
   // `presence:set` is fail-closed. We refuse any write when (a) no peaks

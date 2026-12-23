@@ -32,8 +32,11 @@ export function getSessionId(projectRoot: string): string | null {
  * realpath). When `getSessionId` returns null, callers like `ensureSession`
  * create a brand-new session and overwrite the binding.
  */
-export function getSessionIdCanonical(projectRoot: string): string | null {
-  const { sessionId } = resolveCallerBoundSession(projectRoot);
+export function getSessionIdCanonical(
+  projectRoot: string,
+  callerIdOverride?: string | null
+): string | null {
+  const { sessionId } = resolveCallerBoundSession(projectRoot, callerIdOverride);
   if (sessionId !== null) return sessionId;
   const info = readSessionFileCanonical(projectRoot);
   return info?.sessionId ?? null;
@@ -62,10 +65,16 @@ export type CallerBoundSession = {
  * resolution fails, when no per-caller file exists, or when the file is
  * malformed.
  */
-export function resolveCallerBoundSession(projectRoot: string): CallerBoundSession {
+export function resolveCallerBoundSession(
+  projectRoot: string,
+  callerIdOverride?: string | null
+): CallerBoundSession {
   try {
-    const projection = resolveCallerProjection({ projectRoot, env: process.env });
-    const resolution = resolveCallerBinding(projectRoot, projection.callerId);
+    const callerId =
+      typeof callerIdOverride === 'string' && callerIdOverride.length > 0
+        ? callerIdOverride
+        : resolveCallerProjection({ projectRoot, env: process.env }).callerId;
+    const resolution = resolveCallerBinding(projectRoot, callerId);
     if (resolution.status === 'bound') {
       return { sessionId: resolution.binding.peakSessionId, staleSessionId: null };
     }

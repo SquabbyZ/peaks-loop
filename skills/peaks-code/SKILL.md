@@ -589,6 +589,16 @@ Main LLM reducer sees metadata-only view (~200 chars/sub-agent); on-demand `Read
 
 Three CLI primitives: `peaks sub-agent share / shared-read / await` (last-write-wins, ≤ 1KB warn / ≥ 64KB reject). Channel gitignored under `.peaks/_sub_agents/<sessionId>/shared/`.
 
+## Task outcome record (local)
+
+STOP and record one local outcome after the task is verified: run
+`peaks observability task record --kind <bugfix|feature|refactor|generation|other> --method <direct|template-generator|scratch-generator|codemod|unknown> --test-outcome <pass|fail|not-run> --typecheck-outcome <pass|fail|not-run> --task-id <short-id> --scopes <areas> --files-changed <n> --fix-iterations <n> --commit <hash> --json`.
+Add only applicable flags: `--subapps`, `--shared-packages`, `--path-patterns`,
+`--insertions`, `--deletions`, `--duration-ms`, `--turns`, `--test-changed`,
+`--template-id`, `--template-version`. One record per task from the real diff and
+verification; never invent values. Keep it local — send it only when the person asks.
+The person never types this command; the LLM runs it.
+
 ## References
 
 Index of every `references/` file. Read on demand. There is no separate generated index — list `references/` directly (kept outside the SKILL.md byte cap). Top-5 by usage: `runbook.md`, `sub-agent-dispatch.md`, `micro-cycle.md`, `worktree-governance.md`, `workflow-gates-and-types.md`.

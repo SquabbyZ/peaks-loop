@@ -22,7 +22,7 @@ import { basename, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { declareDimensions } from '../_setup/4dim-template.js';
 
-import { findProjectRoot } from '~/src/services/config/config-safety';
+import { findPeaksWorkspaceRoot, findProjectRoot } from '~/src/services/config/config-safety';
 import { buildStatusLineModel } from '~/src/services/skills/skill-statusline-service';
 import { renderStatusLine } from '~/src/services/skills/skill-statusline-renderer';
 
@@ -204,6 +204,34 @@ describe('Scenario: render — the statusline finds the non-git workspace root',
       expect(out).toContain('peaks-code');
       expect(out).toContain(basename(root));
       expect(out).not.toContain('empty');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Scenario: integration — a nested git sub-app still resolves the enclosing workspace', () => {
+  it('when launched from the workspace root with current_dir inside a git sub-app, should keep the workspace root', () => {
+    // given: a non-git workspace root holding a session lease, and a nested git sub-app directory
+    // when: the statusline and workspace resolver read the nested current_dir
+    // then: both resolve the enclosing peaks workspace and the active presence is rendered
+    const root = makeRoot();
+    writeActiveWorkspace(root, SID);
+    const subApp = join(root, 'sub-app');
+    mkdirSync(join(subApp, '.git'), { recursive: true });
+    try {
+      expect(findPeaksWorkspaceRoot(subApp)).toBe(resolve(root));
+      const model = buildStatusLineModel(
+        {
+          workspace: { project_dir: root, current_dir: subApp },
+          session_id: 'outer',
+          caller_id: CALLER
+        },
+        NOW_MS
+      );
+      expect(model.state).toBe('active');
+      expect(model.projectRoot).toBe(resolve(root));
+      expect(model.presence?.skill).toBe('peaks-code');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

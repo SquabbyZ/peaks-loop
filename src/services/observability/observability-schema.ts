@@ -53,7 +53,14 @@ export const OBSERVABILITY_CATEGORIES = [
   // ('file-size-ratchet' / 'declared-type-corroboration' / 'claim-table'),
   // `detail.outcome` says what it decided ('pass' / 'block' / 'bypass').
   // APPENDED, so no existing category's index shifts.
-  'gate'
+  'gate',
+  // Task-level local usage telemetry. Emitted by
+  // `peaks observability task record` for one finished bug fix / feature /
+  // refactor / generation task. Detail carries the task kind, the method
+  // used, optional template identity, affected scopes/files and outcomes;
+  // read back by `peaks observability task export`. APPENDED for the same
+  // index-stability reason as every category above.
+  'task-outcome'
 ] as const;
 export type ObservabilityCategory = (typeof OBSERVABILITY_CATEGORIES)[number];
 

@@ -69,6 +69,35 @@ export function findProjectRoot(startPath: string): string | null {
   return pkgRoot;
 }
 
+/**
+ * Find the nearest enclosing peaks workspace by its `.peaks/` marker,
+ * ignoring nested git repositories. This is what lets a session launched in a
+ * multi-repo workspace root keep one binding and one lease store even when the
+ * current directory sits in a sub-app that carries its own `.git`.
+ */
+export function findPeaksWorkspaceRoot(startPath: string): string | null {
+  const homeBoundaryPaths = getHomeBoundaryPaths();
+  let current = resolve(startPath);
+  let parent = dirname(current);
+  while (current !== parent && !homeBoundaryPaths.has(normalizeBoundaryPath(current))) {
+    if (
+      existsSync(resolve(current, '.peaks', 'config.json')) &&
+      isSafeProjectConfigMarker(current)
+    ) {
+      return current;
+    }
+    if (
+      existsSync(resolve(current, '.peaks', '_runtime')) &&
+      isSafeWorkspaceRuntimeMarker(current)
+    ) {
+      return current;
+    }
+    parent = current;
+    current = dirname(parent);
+  }
+  return null;
+}
+
 export function resolveProjectRootForConfig(startPath: string): string {
   const start = resolve(startPath);
   const homeBoundaryPaths = getHomeBoundaryPaths();

@@ -52,15 +52,16 @@ program ran.
 | `monotonic-trigger` | `src/services/observability/observability-service.ts` (`emitMonotonicTriggerEvent`), reached from `src/services/loop/loop-observability.ts` (`emitMonotonicReport`) and called by `src/services/loop/run-driver.ts` and `src/services/loop/monotonic-runner.ts` | the monotonic guard returns a report that is not `skip`; the guard's own code becomes the event's `action` | **no — 0** | ① conditional — fires only in the loop driver's monotonic guard |
 | `token-usage` | `src/services/observability/observability-service.ts` (`emitTokenUsageEvent`), called by `src/cli/commands/final-review-prepare-command.ts` | `peaks prepare-final-review <rid>` records an input/output token count; the event says whether the count came from the provider or from an estimate | **no — 0** | ① conditional — fires only in the final-review prepare flow |
 | `gate` | `src/services/artifacts/rd-gate-event.ts` (`emitRdGateEvent`), reached from the recorder built by `rdGateRecorder` and called by `src/services/artifacts/rd-transition-gates.ts` | an RD transition gate reaches a decision; the gate id, the phase, the declared type and the outcome (`pass` / `block` / `bypass`) are recorded | **no — 0** | ① conditional — fires only in the RD transition-gates flow |
+| `task-outcome` | `src/services/observability/task-outcome.ts` (`emitTaskOutcomeEvent`), reached from `src/cli/commands/observability-commands-task-record.ts` | `peaks observability task record` writes one local task-level outcome (kind, method, template identity, affected scopes/files, duration, outcomes) | **no — 0** | ① conditional — fires only on the explicit task-record flow |
 
-## The seven that have never fired
+## The eight that have never fired
 
-Seven of the eleven declared categories have **never** fired in this
+Eight of the twelve declared categories have **never** fired in this
 repository's recorded history: `mode-gate`, `context-trigger`, `post-compact`,
-`cycle`, `monotonic-trigger`, `token-usage`, and `gate`. Six of those are
-among the ten categories that predate the RD transition gates; the seventh,
-`gate`, is the newest one, and it is counted here for the reason given in
-the next section.
+`cycle`, `monotonic-trigger`, `token-usage`, `gate`, and `task-outcome`. Six
+of those are among the ten categories that predate the RD transition gates;
+`gate` and `task-outcome` are the newest ones, and they are counted here for
+the reason given in the next section.
 
 Each one has a live emitter and a reachable command behind it, so each is
 **① conditional** rather than ② or ③: the flow that produces it is one this
@@ -84,7 +85,7 @@ live evidence; it is a forward-looking declaration. Do not read a
 
 ## Two findings that are about a detail, not about a category
 
-The table above judges the eleven categories. Two smaller gaps sit underneath
+The table above judges the twelve categories. Two smaller gaps sit underneath
 one of them and are worth naming, because each is a declared thing with no
 producer — the same shape as the category-level problem, one level down.
 

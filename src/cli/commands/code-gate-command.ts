@@ -35,8 +35,6 @@
  */
 
 import type { Command } from 'commander';
-import { resolve } from 'node:path';
-
 import { type ProgramIO, addJsonOption, printResult } from '../cli-helpers.js';
 import { parsePayload, readPayload } from './code-gate-payload.js';
 import {
@@ -47,12 +45,12 @@ import {
   type GateVerdict
 } from '../../services/hooks/pre-tool-code-gate.js';
 import { resolveToolCallBaseDir } from '../../services/hooks/hook-payload-cwd.js';
+import { resolveGateRoots } from './code-gate-roots.js';
 import {
   hasLeaseForCaller,
   resolveActiveSkillForCaller
 } from '../../services/audit/enforcers/active-skill-resolver.js';
 import { isDispatchWindowOpen } from '../../services/dispatch/code-gate-dispatch-window.js';
-import { resolveCanonicalProjectRoot } from '../../services/config/config-service.js';
 import { getSessionIdCanonical } from '../../services/session/session-manager.js';
 import { pluckObject, pluckString } from '../../services/ide/hook-translator.js';
 import { fail, ok } from 'peaks-loop-shared/result';
@@ -96,11 +94,19 @@ function readToolInput(parsed: HookPayload): Readonly<Record<string, unknown>> {
  * yielded first, i.e. with another window's skill. Both cases resolve to
  * `null`, which leaves `decideGateAction` on its two-argument behaviour.
  */
-function resolveDriver(projectRoot: string, payload: HookPayload): string | null {
+function resolveDriver(
+  projectRoot: string,
+  payload: HookPayload
+): { skill: string | null; sessionId: string | null } {
   const callerId = payload.caller_id ?? payload.session_id;
-  if (typeof callerId !== 'string' || callerId.length === 0) return null;
-  if (!hasLeaseForCaller(projectRoot, callerId)) return null;
-  return resolveActiveSkillForCaller(projectRoot, { callerId }).skill;
+  if (typeof callerId !== 'string' || callerId.length === 0) {
+    return { skill: null, sessionId: null };
+  }
+  if (!hasLeaseForCaller(projectRoot, callerId)) {
+    return { skill: null, sessionId: null };
+  }
+  const resolved = resolveActiveSkillForCaller(projectRoot, { callerId });
+  return { skill: resolved.skill, sessionId: resolved.sessionId };
 }
 
 /**
@@ -262,15 +268,15 @@ async function runCodeGate(
   // the git root is exactly where the two would differ.
   // The tool call's OWN directory is a third fact: it is the base a
   // relative path is read against.
-  const namedRoot = resolve(opts.project ?? process.cwd());
-  const canonicalRoot = resolveCanonicalProjectRoot(namedRoot);
+  const { namedRoot, canonicalRoot } = resolveGateRoots(opts.project, parsed);
   const driver = resolveDriver(canonicalRoot, parsed);
   const toolCwd = resolveToolCallDir(parsed, namedRoot);
-  // The canonical resolver: the caller's live binding, else the project file.
-  const sessionId = getSessionIdCanonical(canonicalRoot);
+  // The canonical resolver: the driver's lease tree first, else the caller's
+  // live binding, else the project file.
+  const sessionId = driver.sessionId ?? getSessionIdCanonical(canonicalRoot);
   const dispatchWindowOpen = isDispatchWindowOpen(canonicalRoot, sessionId);
   const roots = { projectRoot: namedRoot, toolCwd, dispatchWindowOpen };
-  const verdict = decideGateAction(tool, input, driver, roots);
+  const verdict = decideGateAction(tool, input, driver.skill, roots);
   if (opts.dryRun === true) {
     printDryRunVerdict(io, opts.json === true, { tool, input, verdict, undecidable });
     return;

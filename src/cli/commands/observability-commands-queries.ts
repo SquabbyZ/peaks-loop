@@ -23,7 +23,7 @@
 
 import { fail, ok } from 'peaks-loop-shared/result';
 
-import { findProjectRoot } from '../../services/config/config-safety.js';
+import { resolveProjectRoot as resolvePresenceProjectRoot } from '../../services/skills/presence-lease-resolver.js';
 import { resolveCanonicalProjectRoot } from '../../services/config/config-service.js';
 import {
   aggregateFanout,
@@ -39,7 +39,7 @@ import { getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js'
 export function resolveProjectRoot(optionProject: string | undefined): string {
   return optionProject !== undefined
     ? resolveCanonicalProjectRoot(optionProject)
-    : (findProjectRoot(process.cwd()) ?? process.cwd());
+    : resolvePresenceProjectRoot();
 }
 
 /**

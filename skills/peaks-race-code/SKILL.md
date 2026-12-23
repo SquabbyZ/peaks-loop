@@ -442,6 +442,16 @@ The precondition this lane adds: the probe above must report `parallelWriteEligi
 `mustHandoff: true` with `parallelWriteEligible: false`, a risk surface was hit — stop and
 hand the task to `peaks-code`.
 
+## Task outcome record (local)
+
+STOP and record one local outcome after the task is verified: run
+`peaks observability task record --kind <bugfix|feature|refactor|generation|other> --method <direct|template-generator|scratch-generator|codemod|unknown> --test-outcome <pass|fail|not-run> --typecheck-outcome <pass|fail|not-run> --task-id <short-id> --scopes <areas> --files-changed <n> --fix-iterations <n> --commit <hash> --json`.
+Add only applicable flags: `--subapps`, `--shared-packages`, `--path-patterns`,
+`--insertions`, `--deletions`, `--duration-ms`, `--turns`, `--test-changed`,
+`--template-id`, `--template-version`. One record per task from the real diff and
+verification; never invent values. Keep it local — send it only when the person asks.
+The person never types this command; the LLM runs it.
+
 ## Output contract
 
 - Produces: the source change and one trace note at `.peaks/_runtime/<sessionId>/race/<rid>.md` with the four completion proofs
