@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.34 — 2026-12-23
+
+**版本级别**：**patch**（补测把四项单测覆盖率全部提升到 90% 以上并抬高覆盖率地板；优化单文件测试耗时缩短全量单测时间；修复补测与跨平台 CI 暴露的源码缺陷与测试路径假设。命令面与门禁退出码语义不变）。
+
+- **覆盖率治理（688 个新测试文件 / +8,845 新用例）**：全量单测 1,862 文件 / 21,003 用例通过，覆盖率 **Lines 94.89% / Statements 94.10% / Branches 90.41% / Functions 95.74%**；覆盖率行地板由 45.68% seed 经 23 波 `--raise` 抬升到 94.39%。
+- **源码缺陷修复（34 个 `src/**` 文件）**：包括 `presence-lease-terminal.ts`（aborted 终结租约）、`playwright-session-store.ts`（Windows `--user-data-dir` 子目录判定）、`css-color.ts`（HSL 色相偏移）、`spacing-measure.ts`（小写 `row-gap`/`column-gap`）、`quality-style-rules.ts`（`%` 字面量）、`slice-decompose-critical-path.ts`（环图死循环）、`request-transition-preflight.ts`（新会话 bypass 目录未创建）、`test-commands.ts`（`--no-cache-result` 生效）、`release-hotfix-command.ts`（失败设置 exitCode）、`binding-store-io.ts`（null binding）、`evaluator-dispatcher-kinds.ts` / `layout-graph-query.ts` / bundle reader 系列（null 数据崩溃）、`shell-probe.ts`、`orphan-diff.ts`（含空格路径）、`format-md-compact.ts` 等；并同步更新 `.peaks/lint/coverage-floor.json` 与 `.peaks/lint/gate-baseline.json`。
+- **单测提速**：两处故意超时等待改注入短 deadline（`designlang` 10s → 2s 两次，`mcp-uninstall` 30s → 0.5s）；hook 测试的 CLI 子进程在 `dist/` 与当前 `src/` 摘要一致时直接运行编译产物，否则回退 `tsx`（覆盖 `code-gate-*`、`compact-settle-hook`、`commit-ban-caller-scope`、`post-compact-reinject-hook` 及共享 harness）。同配置 2 workers 下全量墙钟由 1101.2s 降到 941s（−160.2s，−14.5%），单文件测试时间合计由 1697.7s 降到 1378.0s（−319.7s，−18.8%）。
+- **跨平台 CI 修复**：`sync-service-resolver` 按宿主平台构造绝对路径 fixture；`codegraph-service-invocation` 绝对路径按 `realpathSync.native(project)` 构造；共享 `tmp-workspace` 与 15 个测试的临时根 canonicalize（修复 macOS `/var`→`/private/var`）；`eslint-rules-config-coverage` 子进程补 `NODE_OPTIONS=--max-old-space-size=4096`；`file-size-delta.ts` 新增 `--files-from` 解决 Windows 命令行长度。CI run `51227339222` 全绿（ubuntu/windows/macos、coverage floor、duration ceiling、integration 等）。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.156、peaks-loop-mut 0.1.170、peaks-loop-shared 0.0.205、peaks-loop-shared-channel 0.0.173、peaks-loop-workspace-runtime 0.0.90。
+- 无新增依赖；运行时与主流程命令、门禁退出码语义保持不变。
+
 ## 5.1.33 — 2026-12-22
 
 **版本级别**：**patch**（把终端发现与互斥认领的使用方法写入全部 30 个非 bee 级 skill；修正 peaks-code 参考文档中的冲突退出码与过期认领接管描述；新增共享块逐字节一致性测试。运行时代码、命令面与门禁退出码语义不变）。
