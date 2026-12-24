@@ -106,6 +106,7 @@ the work moves to another skill, hand the state over; never reset it.
 ## Concurrency — parallel by default, serial only on a dependency
 
 - **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.
+- **Independent script operations run together.** When the runtime offers script execution/REPL, put independent checks, codemods, or detectors in one script and run them concurrently (for example `Promise.all`); otherwise issue independent Bash calls in the same turn. Keep anything sharing writes, git index, ports, or daemon state serial.
 - **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.
 - **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.
 - **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.
@@ -152,10 +153,12 @@ this fast lane.
    screenshot (or a plain description plus the command output if no browser is available), the
    current FPS/frame reading when the visual animates or has heavy interaction — including
    hover-only lag when the task is performance-related — and console errors. In a downstream
-   project with Playwright MCP, use `browser_navigate`, `browser_evaluate` (in-page rAF sampler /
-   PerformanceObserver) and `browser_take_screenshot` against the running app; save the returned
-   JSON and screenshots under the downstream `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/`
-   (no Playwright dependency is added to the app for MCP).
+   project, use the `agent-browser` skill first (fall back to Playwright MCP only when the user
+   explicitly requests it or `agent-browser` is unavailable/cannot complete the action) to
+   navigate, evaluate an in-page rAF/PerformanceObserver sampler and capture screenshots against
+   the running app; save the returned JSON and screenshots under the downstream
+   `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/` (no Playwright dependency is added to the
+   app for MCP).
 3. **Make one bounded change.** Input: the before snapshot. Output: the edited component and a
    one-line change note. Change one lever at a time (for example label placement, colour token,
    tooltip content, one interaction handler, one layout/force parameter, one state style). A

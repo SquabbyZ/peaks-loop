@@ -38,14 +38,20 @@ verified on the same fixture.
 
 ## Downstream + Playwright MCP measurement
 
+**Channel priority:** use the **`agent-browser` skill first** for browser inspection, sampling,
+screenshots and console/network checks; fall back to Playwright MCP only when the user explicitly
+requests it or `agent-browser` is unavailable/cannot complete the action (record the reason in
+`analysis-<rid>.md`). All disk-evidence and privacy rules apply equally to both channels.
+
 `peaks-canvas` is normally used in a **downstream project** that installed peaks-loop, not inside
 the peaks-loop repository itself. The monitoring runtime and its npm dependencies belong to that
 downstream app; the skill only writes plans, specs, evidence and feedback under the downstream
 `<project>/.peaks/_runtime/<sessionId>/canvas/...`.
 
-**Channel choice for sampling and evidence (MCP vs CLI).** Use Playwright MCP for a single-page
-snapshot/screenshot, one `browser_evaluate` sampler reading, or a first-time login/CAPTCHA/SSO
-headed handoff (user-confirmed). Use the optional user-consented official `@playwright/cli`
+**Channel choice for sampling and evidence (agent-browser first, MCP fallback vs CLI).** Use the
+`agent-browser` skill for a single-page snapshot/screenshot, an in-page sampler reading, or a
+first-time check; fall back to Playwright MCP only on the explicit conditions above. Use the
+optional user-consented official `@playwright/cli`
 (Apache-2.0, `microsoft/playwright-cli`, currently 0.1.27, binary `playwright-cli`) for repeated
 benchmark runs (>=2), multi-page flows (>~3 pages or >~10 steps), or when snapshots/tool schemas
 consume high context (measure with `peaks code context-audit`): write artifacts to disk with
@@ -58,18 +64,22 @@ canvas spec and QA report. Record the chosen channel and reason in `analysis-<ri
 snapshots under the runtime evidence dir, retaining the latest N per task (default N = 5); never
 persist auth/state files, cookies, localStorage or secrets, and redact screenshots before retention.
 
-When the session has Playwright MCP tools, they are the default dev-time sensor and screenshot
-tool for the running downstream app (no Playwright dependency is added to the app for MCP):
+Use the `agent-browser` skill first as the dev-time sensor and screenshot tool for the running
+downstream app; when it cannot complete the step or the user explicitly requests Playwright MCP,
+fall back to the Playwright MCP tools (record why; no Playwright dependency is added to the app
+for MCP):
 
-1. `browser_navigate` to the app URL/page (or the local dev server) and wait for it to render.
-2. `browser_evaluate` to install/invoke an in-page sampler: record rAF `now - last` deltas for a
-   fixed window and return `{ avgFps, p95FrameMs, longFrames, frames, dpr, viewport, webglRenderer }`;
-   also read `PerformanceObserver` long tasks if present, `performance.memory` where available,
-   and `WEBGL_debug_renderer_info`/context support. Trigger interactions with the MCP click/hover/
-   drag tools or a scripted loop; keep the data fixture and scenario identical before and after.
-3. `browser_take_screenshot` (fixed viewport/theme, paused animation/fixed camera) and
-   `browser_snapshot`/DOM check as appropriate; save the JSON and images returned by the MCP calls
-   under the downstream evidence folder.
+1. Open the app URL/page (or the local dev server) with the chosen browser channel and wait for it
+   to render.
+2. Evaluate an in-page sampler: record rAF `now - last` deltas for a fixed window and return
+   `{ avgFps, p95FrameMs, longFrames, frames, dpr, viewport, webglRenderer }`; also read
+   `PerformanceObserver` long tasks if present, `performance.memory` where available, and
+   `WEBGL_debug_renderer_info`/context support. Trigger interactions through the channel's
+   click/hover/drag actions or a scripted loop; keep the data fixture and scenario identical
+   before and after.
+3. Capture a screenshot (fixed viewport/theme, paused animation/fixed camera) with agent-browser
+   or the Playwright MCP fallback (`browser_take_screenshot`) and a snapshot/DOM check as
+   appropriate; save the JSON and images under the downstream evidence folder.
 4. When Chrome DevTools MCP or a CDP-capable browser session is available, capture the
    Performance trace / metrics per methodology §5.1–5.2 for root cause. With Playwright MCP only,
    bisect layers via `browser_evaluate` (toggle particles/bloom/edges/labels/animation/layout

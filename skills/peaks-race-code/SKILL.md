@@ -106,6 +106,7 @@ the work moves to another skill, hand the state over; never reset it.
 ## Concurrency — parallel by default, serial only on a dependency
 
 - **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.
+- **Independent script operations run together.** When the runtime offers script execution/REPL, put independent checks, codemods, or detectors in one script and run them concurrently (for example `Promise.all`); otherwise issue independent Bash calls in the same turn. Keep anything sharing writes, git index, ports, or daemon state serial.
 - **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.
 - **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.
 - **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.
@@ -461,7 +462,7 @@ types this command; the LLM runs it.
 
 ## Pattern routing
 
-Default to direct edit for a single localized bug. Use a codemod only for a confirmed mechanical multi-file replacement, and hand off shared-contract/cross-layer scaffolds or shared-UI regression work to `peaks-code`. Cost guardrails and stop conditions live in `references/pattern-routing.md`.
+Default to direct edit for a single localized bug. Use a codemod only for a confirmed mechanical multi-file replacement, and hand off shared-contract/cross-layer scaffolds or shared-UI regression work to `peaks-code`. Cost guardrails and stop conditions live in `references/pattern-routing.md`. For browser verification use the `agent-browser` skill first; fall back to Playwright MCP only when the user explicitly asks for it or `agent-browser` cannot complete the action.
 
 For frontend page performance, `peaks web open <url>` then `peaks web metrics --json` reports official web-vitals LCP/CLS/INP; use `peaks perf vitals script --endpoint <url> --out <file>` to generate a field reporter and `peaks perf vitals summary --input <file> --json` for p75 + rating. Adding `web-vitals` as a dependency to a target project needs the person's consent, and a missing measurement is a gap, never a pass.
 

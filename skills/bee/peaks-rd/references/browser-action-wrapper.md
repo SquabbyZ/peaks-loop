@@ -1,5 +1,10 @@
 # `peaks browser action` — slice 3 thin Playwright wrapper
 
+> **Browser priority:** use the `agent-browser` skill first for browser
+> verification/exploration; this Playwright MCP wrapper is a fallback only when
+> the user explicitly asks for it or `agent-browser` is unavailable/cannot
+> complete the action.
+
 For the common browser flow (navigate → click → fill → snapshot → extract),
 use `peaks browser action <intent>` instead of hand-shelling each MCP tool
 call. Five supported intents; each invocation triggers EXACTLY ONE MCP

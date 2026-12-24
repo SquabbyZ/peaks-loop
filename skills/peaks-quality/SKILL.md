@@ -108,6 +108,7 @@ the work moves to another skill, hand the state over; never reset it.
 ## Concurrency — parallel by default, serial only on a dependency
 
 - **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.
+- **Independent script operations run together.** When the runtime offers script execution/REPL, put independent checks, codemods, or detectors in one script and run them concurrently (for example `Promise.all`); otherwise issue independent Bash calls in the same turn. Keep anything sharing writes, git index, ports, or daemon state serial.
 - **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.
 - **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.
 - **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.
@@ -518,7 +519,12 @@ them.
 
 ## Browser evidence (available now)
 
-- Playwright MCP is for short exploration only. Every `browser_snapshot`,
+- **Browser channel priority:** use the `agent-browser` skill first for browser
+  verification, exploration, screenshots, console/network checks and form
+  interaction; fall back to Playwright MCP only when the user explicitly asks
+  for it or `agent-browser` is unavailable or cannot complete the action. The
+  evidence rules below apply to both channels.
+- Playwright MCP (fallback) is for short exploration only. Every `browser_snapshot`,
   `browser_take_screenshot` and large `browser_evaluate` writes to
   `.peaks/_runtime/<session-id>/quality/browser/` and returns one line plus the
   path; no full snapshot, image bytes, base64, cookie, token or PII enters the
@@ -607,7 +613,7 @@ path. A not-run is always written as "未运行（按失败处理）", never as 
 
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-1, RL-8) this skill is bound by.
 - `references/test-confidence-metrics.md` — execution vs system success, usage, result confidence; executable scope; pseudo-success and self-heal boundaries.
-- `references/browser-evidence.md` — the Playwright MCP evidence policy shared with the fast lane and peaks-code.
+- `references/browser-evidence.md` — the agent-browser-first browser evidence policy (Playwright MCP fallback) shared with the fast lane and peaks-code.
 - `references/clipy-screen-evidence.md` — optional Clipy screen-recording evidence: the `peaks quality screen` wrapper, recheck as a supplemental signal, consent and privacy boundaries.
 - `references/benchmark-evidence.md` — reproducible CLI/process benchmark protocol (hyperfine optional, warmup/runs, outliers, environment, export paths, safety).
 

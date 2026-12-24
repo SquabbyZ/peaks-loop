@@ -2,11 +2,11 @@
 
 > Body of `## Hard contracts for browser self-test` + `### Contract 1` + `### Contract 2`.
 
-For frontend or UI-affecting slices, RD's self-test uses the Playwright MCP headed browser to verify the implementation behaves correctly before handing off to QA. The two contracts below are identical in spirit to `peaks-qa`'s contracts — RD and QA share the same headed-browser path and the same evidence conventions; only the role differs.
+For frontend or UI-affecting slices, RD's self-test uses the `agent-browser` skill first to verify the implementation behaves correctly before handing off to QA; fall back to the Playwright MCP headed browser only when the user explicitly asks for it or `agent-browser` is unavailable/cannot complete the action (record the reason). The two contracts below are identical in spirit to `peaks-qa`'s contracts — RD and QA share the same browser path and evidence conventions; only the role differs.
 
 ## Contract 1 — Self-test screenshots must land under .peaks/_runtime/<sessionId>/qa/screenshots/
 
-Even though RD runs the self-test, **the screenshot evidence is QA's** by convention (the test report under `.peaks/_runtime/<sessionId>/qa/test-reports/` cites these paths). Therefore RD's Playwright screenshot tool calls (the LLM invokes `browser_take_screenshot` directly when the the Playwright MCP tools are present in the LLM's tool list) MUST pass `filename` (in the args object) whose absolute path is inside `.peaks/_runtime/<sessionId>/qa/screenshots/`, exactly the same contract QA enforces. Do not let Playwright fall back to the project root. If the the Playwright MCP tools are absent from the tool list, STOP and tell the user: `claude mcp add playwright -- npx @playwright/mcp@latest` (Claude Code) or consult the IDE's MCP install docs.
+Even though RD runs the self-test, **the screenshot evidence is QA's** by convention (the test report under `.peaks/_runtime/<sessionId>/qa/test-reports/` cites these paths). Therefore RD's browser screenshot calls (agent-browser first, or Playwright `browser_take_screenshot` when falling back to MCP) MUST write to an absolute path inside `.peaks/_runtime/<sessionId>/qa/screenshots/`, exactly the same contract QA enforces; for Playwright MCP pass that path as `filename`. Do not let the channel fall back to the project root. If falling back to Playwright MCP and its tools are absent from the tool list, STOP and tell the user: `claude mcp add playwright -- npx @playwright/mcp@latest` (Claude Code) or consult the IDE's MCP install docs.
 
 ## Contract 2 — Login / CAPTCHA / SSO / MFA wall is a hard block, not a skip
 

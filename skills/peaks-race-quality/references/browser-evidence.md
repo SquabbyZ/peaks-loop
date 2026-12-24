@@ -1,10 +1,18 @@
 # Browser evidence policy (three channels)
 
-Three channels, one policy. **Playwright MCP** is the short-exploration surface,
-the optional external **Playwright CLI** (`@playwright/cli`) is the long-flow /
-repeated-run agent surface, and the project's own **`@playwright/test` suite** is
-the durable regression/CI surface. None is a document store: the bytes land on
-disk, and the context receives only a one-line summary plus the path.
+**Channel priority:** use the **`agent-browser` skill first** for browser
+verification, exploration, screenshots, console/network checks and form
+interaction. Fall back to **Playwright MCP** only when the user explicitly asks
+for it, or when `agent-browser` is unavailable, fails or cannot complete the
+required action (record the reason in the evidence). The evidence rules below
+apply equally to both channels.
+
+Three channels, one policy. **Playwright MCP** is the fallback
+short-exploration surface, the optional external **Playwright CLI**
+(`@playwright/cli`) is the long-flow / repeated-run agent surface, and the
+project's own **`@playwright/test` suite** is the durable regression/CI surface.
+None is a document store: the bytes land on disk, and the context receives only
+a one-line summary plus the path.
 
 ## The `filename` rule (mandatory)
 
@@ -37,9 +45,13 @@ under:
 
 Soft heuristic, recorded in the evidence with the reason for the choice:
 
-- **Playwright MCP** — first exploration of an unfamiliar app, login / CAPTCHA /
-  SSO headed human handoff, or a single-page check (snapshot, screenshot, single
-  `browser_evaluate` sample).
+- **`agent-browser` skill (primary)** — first exploration of an unfamiliar app,
+  page verification, login / CAPTCHA / SSO handoff where supported, screenshots,
+  console/network checks, or a single-page check. Load its skill/CLI workflow
+  first.
+- **Playwright MCP (fallback)** — only when the user explicitly requests it, or
+  `agent-browser` is unavailable, fails or cannot complete the action (for
+  example a headed login/SSO handoff); record the fallback reason.
 - **Official `@playwright/cli`** — long multi-page flows (>~3 pages or >~10
   steps), repeated visual/performance benchmark runs (>=2), or high context from
   snapshots/tool schemas (measure with `peaks code context-audit`).
@@ -57,14 +69,17 @@ Soft heuristic, recorded in the evidence with the reason for the choice:
 - Never let a `browser_evaluate` return the document body, an image, storage
   state or a full response body.
 
-## Short exploration, one page (MCP)
+## Short exploration, one page (agent-browser first; Playwright MCP fallback)
 
-- Use the MCP for short exploration: confirm a page, a control, one console error
-  or one visual fact.
+- Use the `agent-browser` skill first for short exploration: confirm a page, a
+  control, one console error or one visual fact. Use Playwright MCP only on the
+  explicit fallback conditions above; with agent-browser, write captures directly
+  to the runtime evidence directory and keep a one-line summary plus path in
+  context.
 - Navigate once per task. Reuse the page; do not repeat navigation to "refresh"
   evidence. If the page state changed, reload once and say why.
-- Close the page with `browser_close` when the task ends. Do not leave a headed
-  browser running.
+- Close the page with `browser_close` or the agent-browser close command when the
+  task ends. Do not leave a headed browser running.
 - A long regression is not an MCP task. It belongs to the optional external
   Playwright CLI / the project's own `e2e` suite, run as a dev/CI option that
   writes its artifacts to disk. Playwright stays MCP-only for peaks-loop itself:

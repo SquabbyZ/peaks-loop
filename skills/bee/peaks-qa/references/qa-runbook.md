@@ -45,15 +45,18 @@ peaks openspec validate <change-id> --project <repo> --prefer-external --json   
 #    MUST contain actual execution results (pass/fail counts, coverage %, findings).
 
 # 7. frontend browser validation (when frontend is in scope)
-# Slice #016: peaks-loop no longer manages MCP install/dispatch. The LLM
+# Browser priority: use the agent-browser skill first; fall back to Playwright
+# MCP only when the user explicitly asks for it or agent-browser is unavailable/
+# cannot complete the action (record the reason). Slice #016: peaks-loop no
+# longer manages MCP install/dispatch. When using Playwright MCP, the LLM
 # checks its own tool list for any Playwright MCP entry. If absent,
 # QA reports the missing tool and tells the user the install command
 # (`claude mcp add playwright -- npx @playwright/mcp@latest`).
 # DEV-SERVER REQUIREMENT (BLOCKING): a running dev server is REQUIRED for browser E2E.
 # The same lifecycle applies to ANY service QA starts: capture PID on startup, validate, then kill.
 # NEVER substitute a production build for browser E2E. After browser validation completes, KILL the dev server.
-# Playwright MCP MUST simulate real user operations — not just take static screenshots.
-# The LLM invokes the tools by name from its own tool list.
+# The chosen browser channel MUST simulate real user operations — not just take static screenshots.
+# The LLM invokes the tools by name from its own tool list (agent-browser first, Playwright MCP fallback).
 
 # 8. write per-criterion acceptance results, regression matrix, security/performance findings,
 #    and the final verdict into the QA request artifact. Mark state=verdict-issued.

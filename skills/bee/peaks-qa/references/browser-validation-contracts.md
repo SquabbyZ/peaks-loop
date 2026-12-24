@@ -2,9 +2,11 @@
 
 > Body of `## Hard contracts for browser validation` + `### Contract 1` + `### Contract 2`. These two contracts are non-negotiable. The previous prose-only phrasing let the LLM skip the browser gate entirely when an auth wall appeared, and let screenshots land in the project root because the LLM forgot to pass `filename`. Both fail modes are blocking violations; the rules below are what a reviewer should hold the skill to.
 
+**Browser priority:** use the `agent-browser` skill first for browser validation and screenshots; fall back to Playwright MCP only when the user explicitly asks for it or `agent-browser` is unavailable/cannot complete the action (record the reason). The contracts below apply to both channels.
+
 ## Contract 1 — Screenshot path is mandatory and must land under .peaks/_runtime/<sessionId>/qa/screenshots/
 
-Every Playwright screenshot artifact — whether from a Playwright MCP tool call or the optional external `playwright-cli` — **MUST** pass an absolute output path **inside** `.peaks/_runtime/<sessionId>/qa/screenshots/`. For MCP, that is the `filename` argument (`browser_take_screenshot`); for the optional CLI, it is `--filename`. Concrete forms:
+Every browser screenshot artifact — whether from the `agent-browser` skill, a Playwright MCP tool call, or the optional external `playwright-cli` — **MUST** land at an absolute output path **inside** `.peaks/_runtime/<sessionId>/qa/screenshots/`. With agent-browser, pass that absolute path to its screenshot command; for Playwright MCP, that is the `filename` argument (`browser_take_screenshot`); for the optional CLI, it is `--filename`. Concrete forms:
 
 ```bash
 # MCP (the LLM invokes this directly; peaks-loop is not the dispatcher).
@@ -38,7 +40,7 @@ find . -maxdepth 1 -name '*.png' 2>&1
 
 ## Contract 2 — Login / CAPTCHA / SSO / MFA wall is a hard block, not a skip
 
-When the headed browser hits a login wall (Feishu / Lark SSO, GitHub OAuth, custom captcha, MFA push, anything that needs the human), QA **MUST NOT** silently downgrade to static screenshots, manual steps, or any other tool. The login handoff stays on the **Playwright MCP headed browser** (not the headless CLI, not a saved state file) and needs explicit user confirmation. The skill must surface the wall to the user with `AskUserQuestion` and pick one of three paths:
+When the headed browser hits a login wall (Feishu / Lark SSO, GitHub OAuth, custom captcha, MFA push, anything that needs the human), QA **MUST NOT** silently downgrade to static screenshots, manual steps, or any other tool. Use `agent-browser` first for the login handoff; fall back to the **Playwright MCP headed browser** only when agent-browser cannot complete the handoff (not the headless CLI, not a saved state file), and always with explicit user confirmation. The skill must surface the wall to the user with `AskUserQuestion` and pick one of three paths:
 
 ```
 AskUserQuestion({

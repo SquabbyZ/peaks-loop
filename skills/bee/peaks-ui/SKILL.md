@@ -134,11 +134,11 @@ these rules end to end.
 
 ## Hard contracts for browser inspection (BLOCKING)
 
-Inherits `peaks-qa`'s two browser contracts.
+Inherits `peaks-qa`'s two browser contracts. **Browser priority:** use the `agent-browser` skill first for browser inspection and screenshots; fall back to Playwright MCP only when the user explicitly asks for it or `agent-browser` is unavailable/cannot complete the action (record the reason).
 
 ### Contract 1 — Inspection screenshots must land under .peaks/_runtime/<sessionId>/qa/screenshots/
 
-Every Playwright `browser_take_screenshot` (invoked by name when the Playwright MCP is in the LLM tool list) **MUST** pass `filename` inside `.peaks/_runtime/<session-id>/qa/screenshots/`, named after the inspection target (e.g. `home-after-cta.png`, `empty-state-v2.png`). No project-root fallback. After every batch, run:
+Every browser screenshot (agent-browser first, or Playwright `browser_take_screenshot` when falling back to MCP) **MUST** land inside `.peaks/_runtime/<session-id>/qa/screenshots/`, named after the inspection target (e.g. `home-after-cta.png`, `empty-state-v2.png`). For Playwright MCP, pass the absolute path as `filename`. No project-root fallback. After every batch, run:
 
 ```bash
 ls .peaks/_runtime/<sessionId>/qa/screenshots/*.png 2>&1
@@ -188,7 +188,7 @@ What the sub-agent **MUST** still do:
 - Do NOT call `Skill(skill="...")`.
 - Do NOT call `peaks skill presence:set` — Code owns the presence lease.
 - Do NOT modify application code. UI is design-direction only.
-- Do NOT install MCP servers. If Playwright MCP is missing and headed browser is required, return `{"status":"blocked","blockedReason":"playwright-mcp-unavailable"}` for Code escalation. (peaks-loop no longer manages MCP install — user runs `claude mcp add playwright -- npx @playwright/mcp@latest` in Claude Code.)
+- Do NOT install MCP servers. Use the `agent-browser` skill first if available; if both `agent-browser` and Playwright MCP are unavailable and a headed browser is required, return `{"status":"blocked","blockedReason":"browser-unavailable"}` for Code escalation. (peaks-loop no longer manages MCP install — for the Playwright MCP fallback the user runs `claude mcp add playwright -- npx @playwright/mcp@latest` in Claude Code.)
 - **Stop before any version-control or hook change.** Do NOT commit, push, install hooks, or apply settings.json mutations.
 - Do NOT ask user questions; return `{"status":"blocked","blockedReason":"<text>"}` if blocked.
 
@@ -276,12 +276,15 @@ peaks request init --role ui --id <request-id> --project <repo> --json
 peaks request init --role ui --id <request-id> --project <repo> --apply --json
 peaks request show <request-id> --role prd --project <repo> --json   # read linked PRD scope
 
-# 2. ensure Playwright MCP is available for the visible browser check
-# Slice #016: peaks-loop no longer manages MCP install. The LLM checks
-# its own tool list for any Playwright MCP entry. If absent, the LLM
-# tells the user the install command (`claude mcp add playwright
-# -- npx @playwright/mcp@latest` in Claude Code) and reports the gate
-# as blocked. Do NOT silently downgrade or route through chrome-devtools-mcp.
+# 2. ensure a browser channel is available for the visible browser check:
+#    use the agent-browser skill first; fall back to Playwright MCP only
+#    when the user explicitly asks for it or agent-browser is unavailable/
+#    cannot complete the action. For the Playwright MCP fallback, Slice #016
+#    says peaks-loop no longer manages MCP install: the LLM checks its own
+#    tool list for any Playwright MCP entry; if absent, it tells the user
+#    the install command (`claude mcp add playwright -- npx @playwright/mcp@latest`
+#    in Claude Code) and reports the gate blocked. Do NOT silently downgrade
+#    or route through chrome-devtools-mcp.
 
 # 3. read project-scan for component library and CSS framework context
 #    check .peaks/project-scan/project-scan.md (blocking if missing for existing projects)
@@ -293,15 +296,18 @@ peaks request show <request-id> --role prd --project <repo> --json   # read link
 #    If NO  → proceed to full-auto visual quality path.
 #    See "Prototype fidelity gate" section for the full decision tree.
 
-# 5. drive the running page or prototype through Claude Code MCP tools
-#    (the LLM invokes these directly — no peaks-loop envelope)
-#    browser_navigate --args '{"url":"<url>"}' → URL (after allow-list), launches headed browser
-#    LOGIN GATE: after browser_navigate, check for login/CAPTCHA/SSO/MFA redirect.
+# 5. drive the running page or prototype through the chosen browser channel:
+#    use the agent-browser skill first; fall back to Playwright MCP only when
+#    the user explicitly asks or agent-browser is unavailable/cannot complete
+#    the action (Playwright tools are invoked directly by name — no peaks-loop
+#    envelope). For Playwright MCP: browser_navigate → URL (after allow-list),
+#    launches headed browser.
+#    LOGIN GATE: after navigation, check for login/CAPTCHA/SSO/MFA redirect.
 #    If detected → WAIT for user to complete login and explicitly confirm ("登录好了"
 #    or equivalent). Do NOT infer login from DOM. If user does not confirm → pause and ask.
-#    After confirmation: browser_take_screenshot, browser_snapshot (a11y tree),
-#    browser_console_messages (errors), browser_network_requests (failures), browser_close.
-# The skill body NEVER bakes in the Playwright MCP prefix; the LLM's runtime resolves the name.
+#    After confirmation: screenshot, snapshot (a11y tree), console errors,
+#    network failures and close the page with the chosen channel.
+# The skill body NEVER bakes in a vendor prefix; the LLM's runtime resolves the name.
 
 # 5. write design-draft artifact to .peaks/_runtime/<session-id>/ui/design-draft.md
 
@@ -310,8 +316,9 @@ peaks request show <request-id> --role prd --project <repo> --json   # read link
 #      dials, component tree, anti-template items rejected) and ask user to confirm
 #      before handing off to RD. In full-auto mode: if the design-draft passes the
 #      anti-template checklist and browser validation shows no regressions, auto-confirm.
-#      If browser validation was blocked (no Playwright MCP), always ask user to
-#      explicitly confirm the design-draft before proceeding.
+#      If browser validation was blocked (neither agent-browser nor Playwright MCP
+#      could perform the check), always ask user to explicitly confirm the
+#      design-draft before proceeding.
 
 # 6. record visual direction, rejected generic patterns, regression seeds in the request artifact
 
@@ -358,7 +365,7 @@ Use gstack as a design-review workflow reference for the `Plan → Review → Te
 - map browser walkthrough concepts to UI regression seeds when runtime validation is approved;
 - keep accessibility, performance, and visual direction as Peaks-Loop UI acceptance inputs.
 
-For frontend work, especially full-auto mode, use the Playwright MCP to inspect the running page or prototype before accepting the UI direction. The LLM checks its own tool list for any Playwright MCP entry in the LLM tool list; if present, it invokes the tools by name directly (browser_navigate / browser_snapshot / browser_take_screenshot / browser_console_messages / browser_network_requests / browser_close) — no peaks-loop envelope. Playwright MCP launches a headed browser on demand; if the tool list is empty, the user installs via `claude mcp add playwright -- npx @playwright/mcp@latest` (Claude Code) or the IDE's own MCP install path. (Chrome DevTools MCP is a secondary surface that connects to an already-running Chrome via `--remote-debugging-port=9222`; it does NOT launch a browser on its own.) If login, CAPTCHA, SSO, or MFA appears, the visible browser is already open; wait for the user to complete login and explicitly confirm completion before continuing. Capture only sanitized visible regressions as UI feedback for design/RD; do not keep login URLs, cookies, headers, tokens, storage state, browser traces, or screenshots/logs containing PII or SSO/MFA material. Canonical browser workflow: `../../peaks-code/references/browser-workflow.md`.
+For frontend work, especially full-auto mode, use the `agent-browser` skill first to inspect the running page or prototype before accepting the UI direction; fall back to Playwright MCP only when the user explicitly asks for it or `agent-browser` is unavailable/cannot complete the action (record the reason). When falling back to Playwright MCP, the LLM checks its own tool list for any Playwright MCP entry in the LLM tool list; if present, it invokes the tools by name directly (browser_navigate / browser_snapshot / browser_take_screenshot / browser_console_messages / browser_network_requests / browser_close) — no peaks-loop envelope. Playwright MCP launches a headed browser on demand; if the tool list is empty, the user installs via `claude mcp add playwright -- npx @playwright/mcp@latest` (Claude Code) or the IDE's own MCP install path. (Chrome DevTools MCP is a secondary surface that connects to an already-running Chrome via `--remote-debugging-port=9222`; it does NOT launch a browser on its own.) If login, CAPTCHA, SSO, or MFA appears, the visible browser is already open; wait for the user to complete login and explicitly confirm completion before continuing. Capture only sanitized visible regressions as UI feedback for design/RD; do not keep login URLs, cookies, headers, tokens, storage state, browser traces, or screenshots/logs containing PII or SSO/MFA material. Canonical browser workflow: `../../peaks-code/references/browser-workflow.md`.
 
 ## Prototype fidelity gate (MANDATORY — check BEFORE any design work)
 
@@ -424,7 +431,7 @@ In full-auto frontend design with NO prototype (verified above), default to the 
 2. define the design dials in the design-draft artifact: variance (conservative | moderate | bold) / motion (minimal | medium | rich) / density (sparse | comfortable | dense) / typography (one display + one body) / palette (5 tokens in oklch/hsl).
 3. list the rejected anti-patterns in the design-draft artifact: centered stock heroes, default card grids, unmodified library defaults, AI purple-blue gradients, generic three-card feature rows, safe gray-on-white.
 4. require 6 states per surface in the design-draft artifact: loading, empty, error, hover, focus, active.
-5. browser-check the running page with Playwright MCP, wait for user confirmation after any login challenge, record the observations in the design-draft artifact, and iterate.
+5. browser-check the running page with the `agent-browser` skill first (Playwright MCP fallback only when the user explicitly requests it or `agent-browser` cannot complete the action), wait for user confirmation after any login challenge, record the observations in the design-draft artifact, and iterate.
 
 **When external design skills ARE available** (confirm via `peaks capabilities --source access-repo --json` first, reference only):
 - `awesome-design-md`: layout composition, rhythm, atmosphere
@@ -465,7 +472,7 @@ The LLM runs `peaks capabilities --source access-repo --json` and `--source mcp-
 
 - In full-auto mode, prefer `awesome-design-md` + `taste-skill` / `design-taste-frontend` before shadcn/ui or generic component-library output (capability discovery first).
 - shadcn/ui, React Bits, awesome-design-md, taste-skill, ui-ux-pro-max-skill are UI references; do not treat unreviewed generated UI as finished design.
-- Chrome DevTools MCP and Agent Browser support runtime UI inspection only after user approval. (Slice #016: peaks-loop no longer auto-installs MCPs; user installs via IDE-native command; LLM invokes by name from tool list.)
+- Runtime UI inspection uses the `agent-browser` skill first; Playwright MCP or Chrome DevTools MCP is a fallback only when the user explicitly asks or agent-browser is unavailable/cannot complete the action, and only after user approval. (Slice #016: peaks-loop no longer auto-installs MCPs; user installs via IDE-native command; LLM invokes by name from tool list.)
 - Figma Context MCP and Penpot require user-authorized design access; do not persist tokens or private design data.
 - Check license, accessibility, and performance before translating external references into Peaks-Loop UI constraints.
 

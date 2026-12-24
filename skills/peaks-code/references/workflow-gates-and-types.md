@@ -41,7 +41,7 @@ When Peaks-Loop Code coordinates development in a code repository, keep this ord
    3c. QA test-case generation (skipped for docs/chore — no acceptance surface to validate);
 4. **Peaks-Loop RD implementation** — consumes the type-appropriate inputs: project-scan + standards + (if UI involved) UI design-draft + RD planning artifact + QA test-cases. Includes unit tests for new/changed behavior (TDD) unless `--type` is docs/chore;
 5. **Peaks-Loop Code review + security review** — CRITICAL/HIGH issues fixed before progression; marked-blocked issues only allow a blocked handoff;
-6. **Peaks-Loop QA validation** (auto-proceed from RD in full-auto) — execute test cases + API checks + Playwright MCP headed browser E2E for frontend + security/perf checks + test report;
+6. **Peaks-Loop QA validation** (auto-proceed from RD in full-auto) — execute test cases + API checks + browser E2E for frontend (use the `agent-browser` skill first; fall back to Playwright MCP only when the user explicitly requests it or `agent-browser` is unavailable/cannot complete the action) + security/perf checks + test report;
 7. **Peaks-Loop RD↔QA repair loop** — if QA verdict is `return-to-rd`, loop back to step 4 (RD implementation) and re-run through QA; max 3 repair cycles, then emit blocked TXT regardless;
 8. **Peaks-Loop SC phase** — change-control evidence: impact, retention, validate, boundary;
 9. **Peaks-Loop Workspace reconcile** — slate cleanup;

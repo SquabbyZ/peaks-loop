@@ -106,6 +106,7 @@ the work moves to another skill, hand the state over; never reset it.
 ## Concurrency — parallel by default, serial only on a dependency
 
 - **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.
+- **Independent script operations run together.** When the runtime offers script execution/REPL, put independent checks, codemods, or detectors in one script and run them concurrently (for example `Promise.all`); otherwise issue independent Bash calls in the same turn. Keep anything sharing writes, git index, ports, or daemon state serial.
 - **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.
 - **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.
 - **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.
@@ -209,10 +210,11 @@ for the library catalog before writing the spec.
    downstream project's `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/`: before/after
    screenshots (fixed data fixture, paused animation, fixed camera/viewport/DPR), data checks,
    state matrix, a11y check, performance numbers (FPS average and p95, long-frame share, layout
-   ms, heap), renderer fallback and micro-frontend cleanup check. In a downstream project with
-   Playwright MCP, drive the running app through its tools (`browser_navigate`,
-   `browser_evaluate` with an in-page rAF/PerformanceObserver sampler, `browser_take_screenshot`)
-   and save the returned JSON/screenshots to the evidence folder; use Chrome DevTools MCP or a
+   ms, heap), renderer fallback and micro-frontend cleanup check. In a downstream project, use
+   the `agent-browser` skill first (fall back to Playwright MCP only when the user explicitly
+   requests it or `agent-browser` is unavailable/cannot complete the action) to drive the running
+   app through its tools (navigate, evaluate an in-page rAF/PerformanceObserver sampler, capture
+   screenshots) and save the returned JSON/screenshots to the evidence folder; use Chrome DevTools MCP or a
    CDP trace when available for trace-level root cause, otherwise bisect layers via
    `browser_evaluate` (see `references/analysis-feedback.md`). No Playwright dependency is added
    to the app just for MCP measurement.

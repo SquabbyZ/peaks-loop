@@ -108,6 +108,7 @@ the work moves to another skill, hand the state over; never reset it.
 ## Concurrency — parallel by default, serial only on a dependency
 
 - **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.
+- **Independent script operations run together.** When the runtime offers script execution/REPL, put independent checks, codemods, or detectors in one script and run them concurrently (for example `Promise.all`); otherwise issue independent Bash calls in the same turn. Keep anything sharing writes, git index, ports, or daemon state serial.
 - **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.
 - **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.
 - **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.
@@ -322,10 +323,13 @@ Secrets, Cookies and PII are never sent.
 
 ## Browser evidence (available now)
 
-The fast lane keeps the same browser rule as the full lane. Playwright MCP is for
-short exploration only: every snapshot, screenshot and large evaluate passes a
-`filename` under `.peaks/_runtime/<session-id>/quality/browser/` and returns one
-line plus the path. Read only the targeted slice, close the page when done, never
+The fast lane keeps the same browser rule as the full lane: use the
+`agent-browser` skill first; fall back to Playwright MCP only when the user
+explicitly asks for it or `agent-browser` is unavailable/cannot complete the
+action. Playwright MCP (fallback) is for short exploration only: every snapshot,
+screenshot and large evaluate passes a `filename` under
+`.peaks/_runtime/<session-id>/quality/browser/` and returns one line plus the
+path. Read only the targeted slice, close the page when done, never
 repeat navigation, and send any evidence over 2 KB to disk. A long regression
 belongs to the project's own `e2e` suite on disk, not to the MCP. Read
 `references/browser-evidence.md` before driving the browser; measure the cost

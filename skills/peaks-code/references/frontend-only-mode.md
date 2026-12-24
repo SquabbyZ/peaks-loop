@@ -109,7 +109,7 @@ Code records the migration readiness in the TXT handoff capsule under a `## API 
 
 When the PRD source is a Feishu/Lark document that requires authentication:
 
-1. **Primary path**: Playwright MCP headed browser → user completes login → Code reads document content via `browser_snapshot`.
+1. **Primary path**: `agent-browser` skill → user completes login → Code reads document content; fall back to Playwright MCP headed browser (`browser_snapshot`) only when the user explicitly asks for it or `agent-browser` cannot complete the action.
 2. **Fallback A (user cannot login)**: Ask user to copy-paste the document content or export as Markdown/PDF. Code creates the PRD artifact from the pasted content.
 3. **Fallback B (user provides export)**: User drops a `.md` or `.pdf` export into `.peaks/_runtime/<sessionId>/prd/source/`. Code reads and processes it.
 4. **Fallback C (none of the above)**: Mark PRD as `blocked` with reason `doc-inaccessible`, list the exact next steps for the user, and pause the workflow.

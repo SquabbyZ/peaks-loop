@@ -34,9 +34,10 @@ change, stop and hand off to `peaks-canvas` (full visualization lane) or `peaks-
 
 - For animated, drag/zoom or hover-lag work, sample a few seconds: average FPS, p95 frame time,
   long frames (>33 ms / >100 ms). Use `stats.js` / `stats-gl` if already present or a small rAF
-  sampler (`now - last` deltas; record the values and fixture). In a downstream project with
-  Playwright MCP, run one sampler through `browser_evaluate` against the running app and save the
-  returned JSON + `browser_take_screenshot` under the downstream
+  sampler (`now - last` deltas; record the values and fixture). In a downstream project, use the
+  `agent-browser` skill first (fall back to Playwright MCP only when the user explicitly requests
+  it or `agent-browser` is unavailable/cannot complete the action), run one sampler against the
+  running app and save the returned JSON + screenshot under the downstream
   `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/` (no Playwright dependency added for MCP).
   For repeated runs (>=2), multi-page checks (>~3 pages or >~10 steps), or high context from
   snapshots/tool schemas (`peaks code context-audit`), use the optional user-consented official

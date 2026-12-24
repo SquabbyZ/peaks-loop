@@ -1,14 +1,32 @@
 # Browser workflow for Peaks skills
 
-Peaks skills use a **three-channel browser policy**. Each channel has a job; pick
-the cheapest one that still proves the observable fact, and record the reason for
-the choice in the evidence. Chrome DevTools MCP remains an optional secondary
-surface that **connects to an existing Chrome instance launched with
-`--remote-debugging-port=9222`** — it does not launch a browser on its own.
+## Channel priority — agent-browser first
+
+For browser verification, exploration, screenshots, console/network inspection,
+form interaction or web-app QA, use the **`agent-browser` skill first** (load and
+follow the `agent-browser` skill, e.g. its CLI workflow via
+`agent-browser skills get core`). Fall back to **Playwright MCP** only when:
+
+1. the user explicitly asks for Playwright MCP, or
+2. `agent-browser` is unavailable, fails, or cannot complete the required action
+   (record the reason in the evidence; this includes a headed login / SSO / MFA
+   handoff that `agent-browser` cannot complete).
+
+The evidence, disk-output, URL allow-list, login-handoff and privacy rules below
+apply equally to both channels. With `agent-browser`, write artifacts directly
+to the runtime evidence directory (for example `agent-browser screenshot
+<absolute-path>` under `.peaks/_runtime/<sessionId>/quality/browser/` or the QA
+`qa/screenshots/` directory) and keep only a one-line summary plus path in
+context.
+
+Peaks skills use **`agent-browser` skill first** with Playwright MCP fallback and the
+optional Playwright CLI / project `@playwright/test` channels. Chrome DevTools MCP is
+optional and only connects to a running Chrome on `--remote-debugging-port=9222`.
 
 | Need | Channel | Why |
 |---|---|---|
-| Short exploration, first-time unfamiliar app, login / CAPTCHA / SSO human handoff (headed), single-page snapshot / screenshot / one `browser_evaluate` sample | **Playwright MCP** | Spawns its own browser on demand; headed login handoff is a human confirmation step. |
+| Short exploration, page verification, screenshots, console/network inspection, form interaction, standard web-app QA | **`agent-browser` skill (primary)** | Fast CLI browser automation with snapshots, refs, screenshots and session state; load its workflow before driving it. |
+| Fallback when the user explicitly asks for Playwright MCP, or `agent-browser` is unavailable/fails/cannot complete the action | **Playwright MCP** | Spawns its own browser on demand; headed login handoff is a human confirmation step. |
 | Long multi-page flows, repeated visual/performance benchmark runs (>=2), agent-driven E2E evidence | **Official `@playwright/cli`** (optional external tool, Apache-2.0, `microsoft/playwright-cli`, currently 0.1.27, binary `playwright-cli`) | Token-efficient: snapshots/results are written to disk via `--filename`; named sessions `-s=<name>`. |
 | Durable regression / CI with assertions, traces, screenshots, videos on failure | **Project's own `@playwright/test` suite** | Stable, repeatable, assertion-bearing tests that gate CI. |
 | Drive console/network/performance inspection on a Chrome the user already has open | Chrome DevTools MCP | Connects via CDP to an existing Chrome on `:9222`. |
@@ -17,13 +35,17 @@ surface that **connects to an existing Chrome instance launched with
 
 > **Slice #016 (2026-06-09)**: peaks-loop no longer manages MCP install / dispatch. Skill bodies instruct the LLM to (a) check its own tool list for any Playwright MCP entry, (b) invoke the tool by name if present, (c) tell the user the install command if absent. There is no peaks-loop MCP indirection layer anymore. The optional Playwright CLI is discovered the same way (capability detection) and installed only after explicit user consent.
 
-## Switching heuristic — MCP vs CLI vs project suite
+## Switching heuristic — agent-browser vs MCP vs CLI vs project suite
 
 Soft heuristic; the chosen channel and its reason stay in the evidence.
 
-- **Playwright MCP** — first exploration of an unfamiliar app, a login / CAPTCHA /
-  SSO handoff (headed, user-confirmed), or a single-page check (snapshot,
-  screenshot, single `browser_evaluate` sample).
+- **`agent-browser` skill (primary)** — first exploration of an unfamiliar app,
+  page verification, screenshots, console/network checks, form interaction, or a
+  single-page check. Load its skill/CLI workflow first.
+- **Playwright MCP (fallback)** — only when the user explicitly requests it, or
+  `agent-browser` is unavailable, fails or cannot complete the action (for
+  example a headed login / CAPTCHA / SSO handoff that needs user confirmation).
+  Record the fallback reason in the evidence.
 - **Official `@playwright/cli`** — a flow over **~3 pages or ~10 steps**, repeated
   runs **>=2** (visual/performance benchmarks), or when snapshots/tool schemas are
   consuming high context (measure with `peaks code context-audit`).
@@ -171,7 +193,7 @@ The same allow-list applies to the optional `@playwright/cli` and the project te
 
 If the page redirects to a login challenge:
 
-1. Do not auto-fill credentials. Do not bypass authentication. Use the headed Playwright MCP browser; do not use the headless CLI or a saved state file for the handoff.
+1. Do not auto-fill credentials. Do not bypass authentication. Prefer the `agent-browser` skill first; if it cannot complete the headed login / SSO / MFA handoff, fall back to the headed Playwright MCP browser (record that reason in the evidence) — do not use the headless CLI or a saved state file for the handoff.
 2. The headed browser is already visible; surface that to the user and wait for explicit confirmation that they have completed authentication. Do not assume a state transition from any DOM signal alone.
 3. After the user confirms, resume with `browser_snapshot` / `browser_take_screenshot` / `browser_console_messages` / `browser_network_requests` as needed for the role artifact.
 4. If the user cannot complete authentication, mark the role artifact `blocked` with a sanitized reason category (`login-required`, `mfa-required`, `access-denied`) and the exact next user action.
@@ -211,11 +233,14 @@ If the page redirects to a login challenge:
 
 Redact sensitive values before retention. Store evidence as sanitized observations (e.g., "user reached settings page; first 3 list items had a missing-image regression") rather than raw captures. The same rule covers CLI `state-save` / `state-load` / `cookies` / `localStorage` output: never persist it in the project tree or git.
 
-## Fallback when Playwright MCP is not installed
+## Fallback when agent-browser cannot complete the action
 
-If the LLM tool list does not include `mcp__playwright__*`:
+If `agent-browser` is unavailable, fails, or cannot perform the required browser
+action, first check whether the user explicitly requested Playwright MCP or
+whether Playwright MCP (`mcp__playwright__*`) is present in the LLM tool list;
+record the fallback reason. If neither channel can perform the action:
 
-1. Surface the install command for the user's IDE (the Claude Code install is `claude mcp add playwright -- npx @playwright/mcp@latest`; other IDEs differ).
+1. Surface the missing capability and install command for the user's IDE (the Claude Code Playwright MCP install is `claude mcp add playwright -- npx @playwright/mcp@latest`; other IDEs differ).
 2. Do not silently fall back to unauthenticated fetch tools, screenshots-only, or manual transcription.
 3. Frontend QA workflows that require headed browser validation mark the gate `blocked` with the install command in the next action. Manual steps or text-only fetching do not substitute for the mandatory headed browser gate.
 4. Restart the IDE after install; the runtime picks up the new server only after a fresh process / window reload.
