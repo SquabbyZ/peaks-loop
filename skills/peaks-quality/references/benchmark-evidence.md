@@ -16,8 +16,9 @@ its own. A missing or noisy measurement is `not measured`, never a pass.
 - Recording a baseline for `peaks-perf-audit` (`EMPIRICAL` strategy).
 
 Not for: HTTP p95/p99 budget checks (autocannon), frontend Core Web Vitals
-(Lighthouse), or memory profiling (use the heap/profile tool named by the
-audit). Use the right tool for the question.
+(Lighthouse lab data or `peaks perf vitals summary` field p75), or memory
+profiling (use the heap/profile tool named by the audit). Use the right tool
+for the question.
 
 ## Tool and availability
 

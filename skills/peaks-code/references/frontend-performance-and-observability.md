@@ -12,6 +12,13 @@ size, error monitoring or observability. Project gates and QA symptoms remain au
 - **Collection:** `web-vitals` `onLCP` / `onCLS` / `onINP` / `onFCP` / `onTTFB`; send with
   `navigator.sendBeacon` (fallback keepalive fetch); include the metric `id` to dedupe;
   sample 10–20% on high-traffic sites; CLS and INP are final only when the page is hidden.
+- **Peaks toolkit:** `peaks web metrics --json` returns official web-vitals LCP/CLS/INP for
+  the current `peaks web open` page (observed numbers only, never fabricated zeros).
+  Generate a production reporter with `peaks perf vitals script --endpoint <url>
+  --format module|iife --out <path>` (module format requires `web-vitals` as a production
+  dependency in the target project; IIFE embeds the pinned bundle), and summarize field
+  JSON/JSONL by p75 + official rating with `peaks perf vitals summary --input <file> --json`.
+  These are measurement inputs, not a quality-gate pass; a missing observation is a gap.
 - **LCP has four parts:** TTFB → resource load delay → resource load duration → element
   render delay; locate the part in DevTools first. Fixes: SSR/ISR/Edge for TTFB; preload
   the LCP resource with `fetchpriority="high"`; `preconnect` / `dns-prefetch`; AVIF/WebP with

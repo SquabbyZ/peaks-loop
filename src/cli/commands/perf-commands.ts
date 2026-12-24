@@ -7,6 +7,7 @@ import {
 import { fail, ok } from 'peaks-loop-shared/result';
 
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
+import { registerPerfVitalsCommands } from './perf-vitals-commands.js';
 
 type PerfBaselineCommandOptions = PerfBaselineInitOptions & {
   project?: string;
@@ -78,4 +79,6 @@ export function registerPerfCommands(program: Command, io: ProgramIO): void {
         'human-readable reason for the baseline (recorded in the response data)'
       )
   ).action((options: PerfBaselineCommandOptions) => runPerfBaselineAction(io, options));
+
+  registerPerfVitalsCommands(perf, io);
 }

@@ -87,8 +87,10 @@ every task to hand-written generation.
 ## Recording the outcome
 
 After verification, record one local task outcome with
-`peaks observability task record` (or `--from-commit <rev>` to derive commit,
+`peaks observability task record` (prefer `--from-commit <rev>` to derive commit,
 changed-file count, insertions/deletions, test flag and path patterns from git).
 State the real method (`direct`, `template-generator`, `scratch-generator`,
-`codemod` or `unknown`) and omit fields you cannot verify; never invent
-duration, turns, fix iterations, or test/typecheck outcomes.
+`codemod` or `unknown`) and include measured `--duration-ms` (start to verified
+completion wall-clock) and `--turns` (main-session assistant turns) when
+available; omit fields you cannot verify and never invent or placeholder them.
+Never re-record one task to add fields — the stream is append-only and duplicates it.

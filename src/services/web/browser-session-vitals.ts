@@ -1,31 +1,26 @@
 /**
  * Core Web Vitals need observers registered BEFORE the page loads
  * (orchestrator decision C4), so this is installed as a context init script
- * rather than run after navigation.
+ * rather than run after navigation. The observers come from the official
+ * `web-vitals` bundle, injected ahead of the collector that stores the three
+ * contract metrics on `globalThis.__peaksWebVitals`.
  */
-export const VITALS_INIT_SCRIPT = `(() => {
+import { readWebVitalsIifeSource } from './web-vitals-package.js';
+
+const COLLECTOR_SCRIPT = `(() => {
   if (globalThis.__peaksWebVitals) return;
   const vitals = (globalThis.__peaksWebVitals = { lcp: null, cls: 0, inp: null });
   try {
-    new PerformanceObserver((list) => {
-      const entries = list.getEntries();
-      if (entries.length > 0) vitals.lcp = entries[entries.length - 1].startTime;
-    }).observe({ type: 'largest-contentful-paint', buffered: true });
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) {
-        if (!entry.hadRecentInput) vitals.cls += entry.value;
-      }
-    }).observe({ type: 'layout-shift', buffered: true });
-    new PerformanceObserver((list) => {
-      const entries = list.getEntries();
-      if (entries.length > 0) {
-        vitals.inp = Math.max(vitals.inp ?? 0, entries[entries.length - 1].duration);
-      }
-    }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
+    if (typeof webVitals !== 'object' || webVitals === null) return;
+    webVitals.onLCP((metric) => { vitals.lcp = metric.value; }, { reportAllChanges: true });
+    webVitals.onCLS((metric) => { vitals.cls = metric.value; }, { reportAllChanges: true });
+    webVitals.onINP((metric) => { vitals.inp = metric.value; }, { reportAllChanges: true });
   } catch {
     // Observer types unsupported by this engine: metrics stays unavailable.
   }
 })();`;
+
+export const VITALS_INIT_SCRIPT = `${readWebVitalsIifeSource()}\n${COLLECTOR_SCRIPT}`;
 
 /** The only vitals keys `metrics` reports (orchestrator decision C4's contract). */
 const VITALS_KEYS = ['lcp', 'cls', 'inp'] as const;

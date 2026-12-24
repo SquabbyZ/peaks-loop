@@ -187,6 +187,11 @@ The fast lane may skip work, but it may not skip a check the project config
 declares as required. If a required check has no fresh record, the gate is
 blocked exactly as in the full lane.
 
+For page-level Web Vitals, run `peaks web open <url>` then `peaks web metrics --json`
+(official web-vitals LCP/CLS/INP); `peaks perf vitals script|summary` generates a
+reporter or summarizes field JSON/JSONL by p75 + rating. Missing values are gaps,
+never passes; Lighthouse `web-perf` remains the budget check.
+
 ## Test knowledge base (available now)
 
 The project knowledge base under `.peaks/quality/knowledge/` routes a scenario

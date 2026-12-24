@@ -183,6 +183,10 @@ this fast lane.
 - **FPS / frame time:** when animation or drag/zoom is involved, sample rAF frame intervals for a
   few seconds (or use an existing `stats.js` / `stats-gl` panel); record average FPS, p95 frame time
   and long frames. If the change makes the reading worse, revert it.
+- **Page Web Vitals:** for page load/interaction around the visualization, `peaks web open <url>`
+  + `peaks web metrics --json` reports official web-vitals LCP/CLS/INP; use `peaks perf vitals
+  script|summary` for a field reporter or p75 summary. These supplement FPS/frame-time readings;
+  never invent a number when the browser or observation window is unavailable.
 - **Deterministic screenshot:** if the visual moves, pause the animation and fix the camera/seed for
   the after shot; do not compare a moving camera frame against a still.
 - **Canvas/WebGL pixel diff:** pixel diff is only a hint here; pair it with the data sample check,

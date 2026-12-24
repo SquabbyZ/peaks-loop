@@ -9,6 +9,7 @@ task shape before writing code.
 | Same mechanical replacement in several files | Codemod with dry-run/apply + independent detector | Baseline transform reproduced; idempotent; exceptions preserved |
 | Repeated request/API contract or cross-layer generator work | Hand off to `peaks-code` with the pattern named | Shared contract fixture/scaffold and contract tests belong to the full lane |
 | Shared UI component behavior | Regression test first, then edit | Real theme/provider wrapper and interaction test; state visual limits |
+| Frontend page performance evidence | `peaks web open` + `peaks web metrics --json`; `peaks perf vitals script\|summary` for reporters or field p75 | Real web-vitals LCP/CLS/INP or honest gap; no fabricated numbers |
 
 ## Cost guardrails
 - Single bug fix: direct minimal edit beat template-first by about 2.5x in the
@@ -29,5 +30,7 @@ task shape before writing code.
 - The task touches a risk surface in `skills/peaks-race-code/references/fast-lane-norm.md`: hand off
   to `peaks-code`.
 
-Record the finished task with `peaks observability task record` (use
-`--from-commit <rev>` to derive git stats) using the honest `method` value.
+Record the finished task with `peaks observability task record` (prefer
+`--from-commit <rev>` to derive git stats) using the honest `method` value; add
+measured `--duration-ms` and `--turns` when available and omit unmeasured fields.
+Never re-record the same task to add fields — the stream is append-only.

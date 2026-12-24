@@ -265,6 +265,11 @@ not restyle blindly. Run the loop in `references/analysis-feedback.md`:
   layout computation within the agreed bound, no unbounded memory growth. Measure with a fixed
   fixture; use `stats-gl` / `stats.js` / a `requestAnimationFrame` sampler / browser trace — never
   guess from the look. When a visual tweak lowers FPS beyond budget, return it to RD or revert it.
+- **Page Web Vitals beside canvas FPS:** for load and interaction cost around the visualization,
+  `peaks web open <url>` + `peaks web metrics --json` reports official web-vitals LCP/CLS/INP;
+  `peaks perf vitals script` generates a field reporter and `peaks perf vitals summary --input
+  <file> --json` summarizes JSON/JSONL by p75 + rating. These complement the rAF/FPS budget;
+  missing measurements stay gaps, never fabricated numbers.
 - **Never trade correctness for sparkle:** no flashing/hijacking motion, no colour-only encoding,
   no clipped or misleading axes/baselines.
 

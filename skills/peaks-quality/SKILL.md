@@ -277,6 +277,13 @@ them.
 - Frontend performance: Lighthouse with project budgets for LCP, CLS, TBT and
   total bytes, fixed device/network settings, median of several runs. A value
   just over its budget fails; Chrome or Lighthouse unavailable is `not-run`.
+- Page/field Web Vitals: `peaks web open <url>` then `peaks web metrics --json`
+  reports official web-vitals LCP/CLS/INP for that page; `peaks perf vitals script
+  --endpoint <url> --out <file>` generates a reporter (module format needs `web-vitals`
+  as a production dependency; `--format iife` embeds the pinned bundle) and
+  `peaks perf vitals summary --input <file> --json` computes p75 + official rating
+  from JSON/JSONL. A missing observation is a gap/`not-run`, never a pass, and this
+  evidence does not replace the Lighthouse `web-perf` check.
 - The page URL must be https, carry no credentials and use an approved host.
 - Contract: the existing `peaks api check --diff` comparison against a
   human-confirmed baseline; a breaking change fails, a missing baseline is

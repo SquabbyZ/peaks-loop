@@ -445,18 +445,25 @@ hand the task to `peaks-code`.
 ## Task outcome record (local)
 
 STOP and record one local outcome after the task is verified: run
-`peaks observability task record --kind <task-kind> --method <task-method> --test-outcome <pass|fail|not-run> --typecheck-outcome <pass|fail|not-run> --task-id <short-id> --scopes <areas> --files-changed <n> --fix-iterations <n> --commit <hash> --json`.
+`peaks observability task record --kind <task-kind> --method <task-method> --task-id <short-id> --scopes <areas> --test-outcome <pass|fail|not-run> --typecheck-outcome <pass|fail|not-run> --from-commit <rev> --json`.
 `task-kind` is bugfix, feature, refactor, generation or other; `task-method` is direct,
-template-generator, scratch-generator, codemod or unknown.
-Add only applicable flags: `--subapps`, `--shared-packages`, `--path-patterns`,
-`--insertions`, `--deletions`, `--duration-ms`, `--turns`, `--test-changed`,
-`--template-id`, `--template-version`. One record per task from the real diff and
-verification; never invent values. Keep it local — send it only when the person asks.
-The person never types this command; the LLM runs it.
+template-generator, scratch-generator, codemod or unknown. Prefer `--from-commit <rev>`
+when a commit exists so commit, filesChanged, insertions/deletions, testChanged and
+pathPatterns are derived from git; pass explicit flags to fill or override values (or
+`--files-changed <n>` when no revision exists). Also record measured `--duration-ms`
+(start to verified completion wall-clock) and `--turns` (main-session assistant turns)
+when measurable; add `--subapps`, `--shared-packages`, `--fix-iterations`, `--template-id`
+or `--template-version` only from real observations. Omit any unmeasured field — never
+invent values or record 0 as a placeholder. One record per task from the real diff and
+verification; never re-record the same task to add fields (the stream is append-only and
+duplicates the task). Keep it local — send it only when the person asks. The person never
+types this command; the LLM runs it.
 
 ## Pattern routing
 
 Default to direct edit for a single localized bug. Use a codemod only for a confirmed mechanical multi-file replacement, and hand off shared-contract/cross-layer scaffolds or shared-UI regression work to `peaks-code`. Cost guardrails and stop conditions live in `references/pattern-routing.md`.
+
+For frontend page performance, `peaks web open <url>` then `peaks web metrics --json` reports official web-vitals LCP/CLS/INP; use `peaks perf vitals script --endpoint <url> --out <file>` to generate a field reporter and `peaks perf vitals summary --input <file> --json` for p75 + rating. Adding `web-vitals` as a dependency to a target project needs the person's consent, and a missing measurement is a gap, never a pass.
 
 ## Output contract
 
