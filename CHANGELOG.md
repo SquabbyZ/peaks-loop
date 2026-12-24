@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.38 — 2026-12-24
+
+**版本级别**：**patch**（将 web-vitals 6.2.3 作为生产依赖内置到 peaks-loop，升级页面 Core Web Vitals 采集并提供上报脚本生成与字段数据 p75 汇总命令；补强任务记录指引并同步 6 个代码/质量/画布技能。既有命令与门禁退出码语义保持兼容）。
+
+- **内置 web-vitals 工具集**：新增生产依赖 `web-vitals@6.2.3`；`peaks web metrics` 改为注入官方 IIFE 采集 LCP/CLS/INP（保留仅三键、有限数值与不可伪造契约）；新增 `peaks perf vitals script --endpoint <url> [--format module|iife] [--sample-rate <0-100>] [--out <file>] [--force] [--json]` 生成生产上报脚本（sendBeacon + keepalive fetch，项目根内输出、默认不覆盖不同内容、幂等），以及 `peaks perf vitals summary --input <file> [--json]` 按最近排名法计算 JSON/JSONL 字段记录的 p75 与官方 good/needs-improvement/poor 评级。
+- **任务记录指引补强**：`peaks-code` 与 `peaks-race-code` 要求有提交时优先 `--from-commit <rev>` 自动推导 git 统计，记录实测 `--duration-ms` 与 `--turns`，未测量字段留空（禁止 0 占位或估算），并禁止重复 record 同一任务以免事件流重复。
+- **六个技能同步**：`peaks-code`、`peaks-race-code`、`peaks-quality`、`peaks-race-quality`、`peaks-canvas`、`peaks-race-canvas` 补充 `peaks web metrics` 与 `peaks perf vitals script|summary` 的使用边界；页面 Web Vitals 用于补充 FPS/Lighthouse 证据，缺失观测按 gap 处理，不能替代质量门禁。
+- **验证与基线**：web-vitals 定向测试 17 项、web + skills 套件 93 files / 891 passed（2 skipped）、citation 33、standards 23、build 与 `pnpm lint`（2395 files / 790 findings / 0 errors）通过；6 个技能评分 100/98.4/98.4/98.4/100/100，loop-engineering readiness 无 findings；gate baseline 新增 5 个零发现源文件行，技能质量基线保持达标。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.160、peaks-loop-mut 0.1.174、peaks-loop-shared 0.0.209、peaks-loop-shared-channel 0.0.177、peaks-loop-workspace-runtime 0.0.94。
+- 新增生产依赖 `web-vitals@6.2.3`；既有主流程命令、默认行为与门禁退出码语义保持不变。
+
 ## 5.1.37 — 2026-12-24
 
 **版本级别**：**patch**（修复 5.1.36 发布门禁失败：把 doctor 外链检测辅助模块移出 check 插件目录，恢复插件注册表 J11 不变量；5.1.36 的全部功能随本版本发布到 npm。命令面与门禁退出码语义保持兼容）。
