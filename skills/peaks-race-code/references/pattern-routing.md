@@ -23,12 +23,16 @@ task shape before writing code.
   from real diffs and an independent detector can prove the leftover count.
 
 ## Parallel script batches
-Run independent scripts concurrently (one script/REPL call with `Promise.all`, or
-several Bash calls in one turn); keep scripts that share writes, git index, ports
-or daemon state serial, and never count a failed script as a pass. For a reusable
-batch across frontend/backend toolchains, `peaks exec --manifest <file> --json`
-runs bounded concurrent tasks with per-task logs, timeouts and process-tree cleanup
-(Go runner preferred, Node fallback).
+Before launching scripts, evaluate Bash vs `peaks exec`:
+- **Harness Bash** — one command, a dependency chain, interactive/streaming
+  output, or shell syntax (pipes, loops, `cd`).
+- **`peaks exec --manifest <file> --json`** — a batch of independent checks,
+  codemods or detectors across frontend/backend toolchains and repos; bounded
+  concurrent tasks with per-task logs, timeouts and process-tree cleanup
+  (Go runner preferred, Node fallback; Windows `.cmd`/`.bat` wrapped).
+For ad-hoc work, one script/REPL call with `Promise.all` or several Bash calls
+in one turn is also fine. Keep scripts that share writes, git index, ports or
+daemon state serial, and never count a failed script as a pass.
 
 ## Stop conditions
 - The pattern mixes a mechanical token change with new interaction/feature

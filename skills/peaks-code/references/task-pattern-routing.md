@@ -18,20 +18,23 @@ every task to hand-written generation.
 
 ## Parallel script batches
 
-When more than one independent script is justified (separate checks, codemods,
-detectors or scaffolds), run them concurrently through the runtime's
-script-execution/REPL tool when available (for example `Promise.all` in one
-script) or several Bash calls in one turn. Serialize scripts that share writes,
-git index, ports, daemons or a dependency; collect every result and report a
-failing script as a gap, never as a pass.
+Before launching scripts, evaluate the two runners:
+- **Harness Bash** — one command, a dependency chain (for example click → wait →
+  snapshot), interactive or streaming output, or shell syntax (pipes, loops,
+  `cd`, globbing). Keep this default for exploration and single checks.
+- **`peaks exec --manifest <file> --json`** — a batch of independent checks,
+  codemods, detectors or scaffolds across frontend/backend toolchains (`tsc`,
+  `eslint`, `jest`, `go test`, `pytest`, `tsx`, `pnpm exec`), especially across
+  repos. It runs bounded OS-level concurrent processes with per-task `cwd`,
+  `argv`, timeout and log files; `serialGroup` keeps shared-state commands
+  ordered, and timeouts/cancels reap the whole process tree. The runner prefers
+  Go when usable and falls back to Node; Windows `.cmd`/`.bat` shims are wrapped.
+  Put shell syntax inside a task's script when it is needed.
 
-For a batch that should run as bounded OS-level concurrent processes across
-frontend or backend toolchains (`tsc`, `eslint`, `jest`, `go test`, `pytest`,
-`tsx`, codemods), use `peaks exec --manifest <file> --json` instead of serial
-shell loops. Each task has its own `cwd`, `argv`, timeout and log files;
-`serialGroup` keeps shared-state commands ordered, and timeouts/cancels reap
-the whole process tree. The runner prefers Go when usable and falls back to
-Node automatically; on Windows `.cmd`/`.bat` shims such as `pnpm` are wrapped.
+For ad-hoc work, one script/REPL call with `Promise.all` or parallel Bash calls
+in one turn is also fine. Serialize scripts that share writes, git index, ports
+or daemon state; collect every result and report a failing script as a gap,
+never as a pass.
 
 ## When a template or generator pays off
 
