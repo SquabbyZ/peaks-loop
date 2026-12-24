@@ -97,6 +97,7 @@
     "!skills/**/.DS_Store",
     "output-styles/**",
     "agents/**",
+    "tools/peaks-exec/**",
     "schemas/*.json",
     "contracts/readonly-argv-whitelist.json",
     ".claude-plugin/**",

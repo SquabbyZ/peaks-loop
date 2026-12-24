@@ -22,6 +22,14 @@ task shape before writing code.
 - A codemod is justified only when the old and new shapes are both confirmed
   from real diffs and an independent detector can prove the leftover count.
 
+## Parallel script batches
+Run independent scripts concurrently (one script/REPL call with `Promise.all`, or
+several Bash calls in one turn); keep scripts that share writes, git index, ports
+or daemon state serial, and never count a failed script as a pass. For a reusable
+batch across frontend/backend toolchains, `peaks exec --manifest <file> --json`
+runs bounded concurrent tasks with per-task logs, timeouts and process-tree cleanup
+(Go runner preferred, Node fallback).
+
 ## Stop conditions
 - The pattern mixes a mechanical token change with new interaction/feature
   behavior: split it; do not widen the codemod.

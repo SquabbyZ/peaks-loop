@@ -16,6 +16,23 @@ every task to hand-written generation.
 | Shared UI component regression (multiple apps consume it) | Cross-theme RTL regression test scaffold before changing behavior | Classic/v2 wrappers use the real provider; interaction/state regression has a test; visual/e2e limits stated explicitly |
 | Subjective design/layout change with no mechanical pattern | Direct edit + screenshot or review evidence | Before/after evidence recorded; do not invent a codemod for a one-off layout judgement |
 
+## Parallel script batches
+
+When more than one independent script is justified (separate checks, codemods,
+detectors or scaffolds), run them concurrently through the runtime's
+script-execution/REPL tool when available (for example `Promise.all` in one
+script) or several Bash calls in one turn. Serialize scripts that share writes,
+git index, ports, daemons or a dependency; collect every result and report a
+failing script as a gap, never as a pass.
+
+For a batch that should run as bounded OS-level concurrent processes across
+frontend or backend toolchains (`tsc`, `eslint`, `jest`, `go test`, `pytest`,
+`tsx`, codemods), use `peaks exec --manifest <file> --json` instead of serial
+shell loops. Each task has its own `cwd`, `argv`, timeout and log files;
+`serialGroup` keeps shared-state commands ordered, and timeouts/cancels reap
+the whole process tree. The runner prefers Go when usable and falls back to
+Node automatically; on Windows `.cmd`/`.bat` shims such as `pnpm` are wrapped.
+
 ## When a template or generator pays off
 
 - For structured multi-file generation, a template generator cuts output tokens

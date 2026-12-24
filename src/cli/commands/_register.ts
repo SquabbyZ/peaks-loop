@@ -58,6 +58,7 @@ import { registerWorkflowEvalCommands } from './loop-eval-commands.js';
 import { registerMutCommands } from './mut-commands.js';
 import { registerObservabilityCommands } from './observability-commands.js';
 import { registerOpenSpecCommands } from './openspec-commands.js';
+import { registerExecCommands } from './exec-commands.js';
 import { registerOuterCacheCommands } from './outer-cache-commands.js';
 import { registerPerfAuditCommands } from './perf-audit-commands.js';
 import { registerPerfCommands } from './perf-commands.js';
@@ -128,6 +129,7 @@ const REGISTRATIONS: readonly Registration[] = [
   ['capability-worker-config-sc-commands', registerCapabilityWorkerConfigAndSCCommands],
   ['codegraph-commands', registerCodegraphCommands],
   ['openspec-commands', registerOpenSpecCommands],
+  ['exec-commands', registerExecCommands],
   ['perf-commands', registerPerfCommands],
   ['quality-commands', registerQualityCommands],
   ['preferences-commands', registerPreferencesCommands],
