@@ -27,6 +27,9 @@ import path from 'node:path';
 import { runCli } from '../integration/_cli-helper.js';
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
+// `slice check` runs the repo's tsc twice (build + baseline-wide); macOS CI
+// measured ~66s under load, above the config's generic 60s e2e timeout.
+const SLICE_CHECK_TEST_TIMEOUT_MS = 180_000;
 let tmpRoot = '';
 
 beforeAll(() => {
@@ -72,22 +75,26 @@ describe('Phase 2 critical paths', () => {
   // documented behavior (see slice-check-service.ts); we assert on
   // the non-zero exit + the JSON envelope shape, NOT on per-stage
   // pass/fail (that belongs to slice-check-service.test.ts).
-  test('peaks slice check', async () => {
-    const result = await runCli(
-      ['slice', 'check', '--rid', 'rid-008-e2e-probe', '--skip-tests', '--project', PROJECT_ROOT],
-      tmpRoot
-    );
+  test(
+    'peaks slice check',
+    async () => {
+      const result = await runCli(
+        ['slice', 'check', '--rid', 'rid-008-e2e-probe', '--skip-tests', '--project', PROJECT_ROOT],
+        tmpRoot
+      );
 
-    expect(result.code).toBe(1);
-    expect(result.stdout).toContain('"rid"');
-    expect(result.stdout).toContain('rid-008-e2e-probe');
-    expect(result.stdout).toContain('"stages"');
-    // Stage names from src/cli/commands/slice.ts boundary pipeline.
-    expect(result.stdout).toContain('"typecheck"');
-    expect(result.stdout).toContain('"unit-tests"');
-    expect(result.stdout).toContain('"review-fanout"');
-    expect(result.stdout).toContain('"gate-verify-pipeline"');
-  });
+      expect(result.code).toBe(1);
+      expect(result.stdout).toContain('"rid"');
+      expect(result.stdout).toContain('rid-008-e2e-probe');
+      expect(result.stdout).toContain('"stages"');
+      // Stage names from src/cli/commands/slice.ts boundary pipeline.
+      expect(result.stdout).toContain('"typecheck"');
+      expect(result.stdout).toContain('"unit-tests"');
+      expect(result.stdout).toContain('"review-fanout"');
+      expect(result.stdout).toContain('"gate-verify-pipeline"');
+    },
+    SLICE_CHECK_TEST_TIMEOUT_MS
+  );
 
   // 3. peaks workflow plan read — reads the project-level plan
   // envelope. We use --type perf because the actual perf-baseline
