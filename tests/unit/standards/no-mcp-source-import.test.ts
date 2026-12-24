@@ -39,6 +39,10 @@ declareDimensions('tests/unit/standards/no-mcp-source-import.test.ts', [
 ]);
 
 const MCP_SERVER_SOURCE = 'export const startServer = 1;\n';
+// The real-tree arm parses every source file under src/scripts/tests/bin/packages
+// with the TypeScript parser; under the coverage run it exceeded the 30s global
+// hang detector, so give this whole-tree scan an explicit measured budget.
+const REPO_SCAN_TIMEOUT_MS = 120_000;
 
 /** Every file the repo-wide scan walks, as repo-relative POSIX paths. */
 function walkedFiles(): string[] {
@@ -52,15 +56,19 @@ function walkedFiles(): string[] {
 }
 
 describe('Scenario: render - the real tree carries no forbidden edge', () => {
-  it('when the repository is scanned, should report no module importing MCP source or the whitelist artifact', () => {
-    // given: the working tree
-    // when:  every source file under src/, scripts/ and tests/ is scanned
-    // then:  there are no findings - the invariant holds today, which is what makes the plant arms meaningful
-    const findings = scanForbiddenImports(REPO_ROOT);
-    expect(
-      findings.map((finding) => `${finding.rule}:${finding.file}:${finding.specifier}`)
-    ).toEqual([]);
-  });
+  it(
+    'when the repository is scanned, should report no module importing MCP source or the whitelist artifact',
+    { timeout: REPO_SCAN_TIMEOUT_MS },
+    () => {
+      // given: the working tree
+      // when:  every source file under src/, scripts/ and tests/ is scanned
+      // then:  there are no findings - the invariant holds today, which is what makes the plant arms meaningful
+      const findings = scanForbiddenImports(REPO_ROOT);
+      expect(
+        findings.map((finding) => `${finding.rule}:${finding.file}:${finding.specifier}`)
+      ).toEqual([]);
+    }
+  );
 });
 
 describe('Scenario: behavior - a planted forbidden edge is reported, and its absence is not', () => {
