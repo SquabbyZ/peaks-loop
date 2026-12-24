@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.1.39 — 2026-12-25
+
+**版本级别**：**patch**（新增通用并行脚本执行器 `peaks exec`：Go 优先、Node 自动回退，支持有界并发、串行组、每任务日志/超时与进程树回收；同时沉淀 agent-browser 优先与 Bash/`peaks exec` 选型指引到技能。既有命令与门禁退出码语义保持兼容）。
+
+- **并行脚本执行器**：新增 `peaks exec --manifest <file> [--project <path>] [--jobs <n>] [--runner auto|go|node] [--dry-run] [--json]`。清单声明 `schemaVersion: 1`、`jobs`、`tasks`（`id`/`cwd`/`argv`/`timeoutMs`，可选 `serialGroup`/`env`）；cwd 限制在项目内，任务按有界并发运行，`serialGroup` 保持共享状态串行，每个任务输出独立 stdout/stderr 日志，超时/中止/正常退出都会回收整个进程树（Windows Job Object + `taskkill` 兜底，POSIX 进程组）。计划、日志与汇总写入 `.peaks/_runtime/<sessionId>/exec/<runId>/`；任一任务非通过则命令退出 1。
+- **Go 优先与 Node 回退**：自动使用 Go runner（`PEAKS_EXEC_BIN`、包内 `dist/native` 或会话缓存构建 `tools/peaks-exec`），Go 不可用时自动回退 Node 实现并记录 `fallbackReason`；显式 `--runner go` 无 Go 时报 `EXEC_GO_UNAVAILABLE`。Windows 下自动解析 `PATHEXT` 并将 `pnpm` 等 `.cmd`/`.bat` 通过 verbatim `cmd.exe` 包装；`tools/peaks-exec/**` 随 npm 包发布。
+- **技能指引更新**：浏览器验证统一优先使用 `agent-browser` skill，仅在用户明确要求或不可用/失败时回退 Playwright MCP（保留原有证据与隐私边界）；共享并发块与 `peaks-code`/`peaks-race-code` 路由参考改为执行前先评估 Bash 与 `peaks exec`：单条命令、依赖链、交互/流式或 shell 语法用 Bash，多条独立命令/跨仓工具链批处理用 `peaks exec`。
+- **测试稳定性**：`cancel-detached` 集成测试的墙钟断言增加 500ms 调度抖动容忍，`waitDead` 仍保持 2000ms 生产等待预算。
+- **验证与基线**：exec 定向测试 31 项、真实仓库/多仓库 dogfood 通过（真实仓库 5 任务并发墙钟 21.2s vs 合计 44.9s；多仓 6 任务 3.06s vs 5.73s）、全量单测 1871 files / 21069 passed（8 skipped）、集成 surface smoke 20 项通过、`tsc --noEmit`、`pnpm build`、严格 ESLint、gate baseline 与 capability audit 通过；30 个受影响 skill 评分均 >92 且无 hard findings，loop-readiness lint 无 blocking findings。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.161、peaks-loop-mut 0.1.175、peaks-loop-shared 0.0.210、peaks-loop-shared-channel 0.0.178、peaks-loop-workspace-runtime 0.0.95。
+- 无新增 npm 依赖；既有主流程命令、默认行为与门禁退出码语义保持不变。
+
 ## 5.1.38 — 2026-12-24
 
 **版本级别**：**patch**（将 web-vitals 6.2.3 作为生产依赖内置到 peaks-loop，升级页面 Core Web Vitals 采集并提供上报脚本生成与字段数据 p75 汇总命令；补强任务记录指引并同步 6 个代码/质量/画布技能。既有命令与门禁退出码语义保持兼容）。
