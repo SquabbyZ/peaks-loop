@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "releaseId": "5.1.40",
-  "baseCommit": "v5.1.39",
+  "releaseId": "5.1.41",
+  "baseCommit": "v5.1.40",
   "headCommit": "HEAD",
   "requirementTickets": [],
   "bugTickets": [],
@@ -29,24 +29,24 @@
       "source": "base-manifest",
       "kind": "build-manifest",
       "path": ".peaks/quality/base-manifest.json",
-      "hash": "9c8ca01fd91c8125923750a921bfdf1626afa251f9457da9b8780527988cd023"
+      "hash": "3f7e205c6d0dbe298dcd1a8448b802487ce93213a3937956ffac58cfd039f288"
     },
     {
       "source": "head-manifest",
       "kind": "build-manifest",
       "path": ".peaks/quality/build-manifest.json",
-      "hash": "56fd1ed1696c4e4b24521637e5a49542db4709e2b4b3a6cdc6e24fed87791487"
+      "hash": "92c223f10a978046efc7574fd3e16962398af16c46aad1fc3d7145cf70aaf69b"
     },
     {
       "source": "git-diff",
       "kind": "changed-files",
-      "path": "v5.1.39...HEAD",
-      "hash": "ec611ad89e6c4508d397077fcc9feae529f40432646feed840ad1bce1022b1fd"
+      "path": "v5.1.40...HEAD",
+      "hash": "47123a16f4be53f7baeeed7e0170c007d29a182192c260d479ae3557eee169d1"
     }
   ],
   "confirmedBy": "SquabbyZ",
-  "confirmedAt": "2026-12-25T01:34:46.318Z",
+  "confirmedAt": "2026-12-25T04:31:12.291Z",
   "frozenBy": "SquabbyZ",
-  "frozenAt": "2026-12-25T01:34:46.318Z",
-  "scopeHash": "a99d5c52e26df9e8a356c36065d329a13f2ce51b8127a9d7ffdbc23c1ef187b7"
+  "frozenAt": "2026-12-25T04:31:12.291Z",
+  "scopeHash": "c86d7bece9d76a66d4d4d1713cb60c8c348a35eb977d36277776a863cf2ef59c"
 }
