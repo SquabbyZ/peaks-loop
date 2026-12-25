@@ -30,9 +30,18 @@ Before launching scripts, evaluate Bash vs `peaks exec`:
   codemods or detectors across frontend/backend toolchains and repos; bounded
   concurrent tasks with per-task logs, timeouts and process-tree cleanup
   (Go runner preferred, Node fallback; Windows `.cmd`/`.bat` wrapped).
-For ad-hoc work, one script/REPL call with `Promise.all` or several Bash calls
-in one turn is also fine. Keep scripts that share writes, git index, ports or
-daemon state serial, and never count a failed script as a pass.
+Evaluate the batch first. For multiple independent commands, checks, codemods or
+detectors — especially across repos or toolchains — prefer
+`peaks exec --manifest <file> --json`. Fall back to the harness Bash tool when
+`peaks exec` is unsuitable: a single command, a dependency chain,
+interactive/streaming output, shell syntax, or a quick one-off where manifest
+overhead is not justified. If you do run independent shell commands in Bash,
+keep them in ONE Bash call (`&`/`wait`, `xargs -P`, or a script) — never several
+Bash tool calls in one turn (Claude Code queues them, so they do not run
+concurrently). Use parallel `Read` / `Grep` / `Glob` tools for read-only probes
+and scope any shell `grep` (exclude `node_modules`, `.umi`, `dist`). Keep
+scripts that share writes, git index, ports or daemon state serial, and never
+count a failed script as a pass.
 
 ## Stop conditions
 - The pattern mixes a mechanical token change with new interaction/feature

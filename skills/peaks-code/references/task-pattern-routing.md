@@ -31,10 +31,18 @@ Before launching scripts, evaluate the two runners:
   Go when usable and falls back to Node; Windows `.cmd`/`.bat` shims are wrapped.
   Put shell syntax inside a task's script when it is needed.
 
-For ad-hoc work, one script/REPL call with `Promise.all` or parallel Bash calls
-in one turn is also fine. Serialize scripts that share writes, git index, ports
-or daemon state; collect every result and report a failing script as a gap,
-never as a pass.
+Evaluate the batch first. For multiple independent commands, checks, codemods or
+detectors — especially across repos or toolchains — prefer
+`peaks exec --manifest <file> --json`. Fall back to the harness Bash tool when
+`peaks exec` is unsuitable: a single command, a dependency chain,
+interactive/streaming output, shell syntax, or a quick one-off where manifest
+overhead is not justified. If you do run independent shell commands in Bash,
+keep them in ONE Bash call (`&`/`wait`, `xargs -P`, or a script) — never several
+Bash tool calls in one turn (Claude Code queues them, so they do not run
+concurrently). Use parallel `Read` / `Grep` / `Glob` tools for read-only probes
+and scope any shell `grep` (exclude `node_modules`, `.umi`, `dist`). Serialize
+scripts that share writes, git index, ports or daemon state; collect every
+result and report a failing script as a gap, never as a pass.
 
 ## When a template or generator pays off
 

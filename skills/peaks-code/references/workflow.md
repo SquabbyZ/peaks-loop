@@ -23,7 +23,7 @@ A code workflow is not complete until Code has linked or summarized:
 6. security-review evidence;
 7. RD post-check dry-run evidence;
 8. QA API validation when applicable;
-9. sanitized QA browser E2E evidence for frontend projects (use the `agent-browser` skill first; fall back to Playwright MCP only when the user explicitly requests it or `agent-browser` is unavailable/cannot complete the action), with mandatory visible-browser confirmation and without login URLs, cookies, headers, tokens, storage state, browser traces, or PII/SSO/MFA screenshots/logs;
+9. sanitized QA browser E2E evidence for frontend projects (use the `agent-browser` skill first; Playwright MCP automatic fallback — switch immediately, no explicit request needed, when `agent-browser` is unavailable/fails/cannot complete the action; never leave a code-only item unverified while Playwright MCP browser tools remain available), with mandatory visible-browser confirmation and without login URLs, cookies, headers, tokens, storage state, browser traces, or PII/SSO/MFA screenshots/logs;
 10. QA security, performance, and validation report evidence;
 11. RD repair evidence for every failed, blocked, missing, or unverified QA item;
 12. final QA report showing all acceptance items passed, or a blocked TXT handoff;

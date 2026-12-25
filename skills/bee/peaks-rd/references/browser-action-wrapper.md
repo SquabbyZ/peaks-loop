@@ -1,8 +1,9 @@
 # `peaks browser action` — slice 3 thin Playwright wrapper
 
 > **Browser priority:** use the `agent-browser` skill first for browser
-> verification/exploration; this Playwright MCP wrapper is a fallback only when
-> the user explicitly asks for it or `agent-browser` is unavailable/cannot
+> verification/exploration; this Playwright MCP wrapper is the automatic
+> fallback default — use it immediately, with no explicit user request needed,
+> when the user explicitly asks for it or `agent-browser` is unavailable/fails/cannot
 > complete the action.
 
 For the common browser flow (navigate → click → fill → snapshot → extract),

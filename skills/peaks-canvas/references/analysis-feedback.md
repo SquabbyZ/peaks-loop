@@ -39,9 +39,13 @@ verified on the same fixture.
 ## Downstream + Playwright MCP measurement
 
 **Channel priority:** use the **`agent-browser` skill first** for browser inspection, sampling,
-screenshots and console/network checks; fall back to Playwright MCP only when the user explicitly
-requests it or `agent-browser` is unavailable/cannot complete the action (record the reason in
-`analysis-<rid>.md`). All disk-evidence and privacy rules apply equally to both channels.
+screenshots and console/network checks; **Playwright MCP is the automatic fallback default** —
+switch immediately, with no explicit user request needed, when the user explicitly asks for it or
+`agent-browser` is unavailable/fails/cannot complete the action (including upload, dialogs, dynamic
+panels, downloads, headed login/SSO/MFA, MCP-only console/network inspection; record the reason in
+`analysis-<rid>.md`). Detect ANY Playwright MCP browser tool in the LLM tool list under
+`mcp__playwright__*` OR plugin-namespaced variants such as `mcp__plugin_playwright_playwright__*`.
+All disk-evidence and privacy rules apply equally to both channels.
 
 `peaks-canvas` is normally used in a **downstream project** that installed peaks-loop, not inside
 the peaks-loop repository itself. The monitoring runtime and its npm dependencies belong to that
@@ -50,7 +54,7 @@ downstream app; the skill only writes plans, specs, evidence and feedback under 
 
 **Channel choice for sampling and evidence (agent-browser first, MCP fallback vs CLI).** Use the
 `agent-browser` skill for a single-page snapshot/screenshot, an in-page sampler reading, or a
-first-time check; fall back to Playwright MCP only on the explicit conditions above. Use the
+first-time check; use Playwright MCP as the automatic fallback on the conditions above. Use the
 optional user-consented official `@playwright/cli`
 (Apache-2.0, `microsoft/playwright-cli`, currently 0.1.27, binary `playwright-cli`) for repeated
 benchmark runs (>=2), multi-page flows (>~3 pages or >~10 steps), or when snapshots/tool schemas
@@ -66,8 +70,8 @@ persist auth/state files, cookies, localStorage or secrets, and redact screensho
 
 Use the `agent-browser` skill first as the dev-time sensor and screenshot tool for the running
 downstream app; when it cannot complete the step or the user explicitly requests Playwright MCP,
-fall back to the Playwright MCP tools (record why; no Playwright dependency is added to the app
-for MCP):
+switch immediately to the Playwright MCP tools — automatic fallback, no explicit request needed
+(record why; no Playwright dependency is added to the app for MCP):
 
 1. Open the app URL/page (or the local dev server) with the chosen browser channel and wait for it
    to render.

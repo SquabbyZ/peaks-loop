@@ -1,32 +1,18 @@
 # Browser workflow for Peaks skills
 
-## Channel priority — agent-browser first
+## Channel priority — agent-browser first, Playwright MCP automatic fallback
 
-For browser verification, exploration, screenshots, console/network inspection,
-form interaction or web-app QA, use the **`agent-browser` skill first** (load and
-follow the `agent-browser` skill, e.g. its CLI workflow via
-`agent-browser skills get core`). Fall back to **Playwright MCP** only when:
+For browser verification, exploration, screenshots, console/network inspection, form interaction or web-app QA, use the **`agent-browser` skill first** (load and follow the `agent-browser` skill, e.g. its CLI workflow via `agent-browser skills get core`).
+**Playwright MCP is the automatic fallback default:** switch **immediately** — without waiting for an explicit user request — when the user explicitly asks for Playwright MCP, or when `agent-browser` is unavailable, fails or cannot complete the required action (record the fallback reason in the evidence). Capability gaps that trigger the fallback include file chooser / upload (`browser_file_upload`), native dialogs, dynamic panels or AI dialog flows that need MCP multi-step interaction / event dispatch, downloads, a headed login / CAPTCHA / SSO / MFA handoff `agent-browser` cannot do, and MCP-only console / network inspection. Do not stop at "code changed / unverified" or mark a browser-gated item unverified while Playwright MCP browser tools are present in the LLM tool list; a real service/build blocker (e.g. an endpoint returning 102 unavailable) is still recorded as a named blocker — Playwright MCP fallback does not hide it.
 
-1. the user explicitly asks for Playwright MCP, or
-2. `agent-browser` is unavailable, fails, or cannot complete the required action
-   (record the reason in the evidence; this includes a headed login / SSO / MFA
-   handoff that `agent-browser` cannot complete).
+The evidence, disk-output, URL allow-list, login-handoff and privacy rules below apply equally to both channels. With `agent-browser`, write artifacts directly to the runtime evidence directory (for example `agent-browser screenshot <absolute-path>` under `.peaks/_runtime/<sessionId>/quality/browser/` or the QA `qa/screenshots/` directory) and keep only a one-line summary plus path in context.
 
-The evidence, disk-output, URL allow-list, login-handoff and privacy rules below
-apply equally to both channels. With `agent-browser`, write artifacts directly
-to the runtime evidence directory (for example `agent-browser screenshot
-<absolute-path>` under `.peaks/_runtime/<sessionId>/quality/browser/` or the QA
-`qa/screenshots/` directory) and keep only a one-line summary plus path in
-context.
-
-Peaks skills use **`agent-browser` skill first** with Playwright MCP fallback and the
-optional Playwright CLI / project `@playwright/test` channels. Chrome DevTools MCP is
-optional and only connects to a running Chrome on `--remote-debugging-port=9222`.
+Peaks skills use **`agent-browser` skill first** with Playwright MCP fallback and the optional Playwright CLI / project `@playwright/test` channels. Chrome DevTools MCP is optional and only connects to a running Chrome on `--remote-debugging-port=9222`.
 
 | Need | Channel | Why |
 |---|---|---|
 | Short exploration, page verification, screenshots, console/network inspection, form interaction, standard web-app QA | **`agent-browser` skill (primary)** | Fast CLI browser automation with snapshots, refs, screenshots and session state; load its workflow before driving it. |
-| Fallback when the user explicitly asks for Playwright MCP, or `agent-browser` is unavailable/fails/cannot complete the action | **Playwright MCP** | Spawns its own browser on demand; headed login handoff is a human confirmation step. |
+| Automatic fallback when the user explicitly asks for Playwright MCP, or `agent-browser` is unavailable/fails/cannot complete the action (incl. upload, dialogs, dynamic panels, downloads, MCP-only console/network) | **Playwright MCP** | Spawns its own browser on demand; headed login handoff is a human confirmation step. |
 | Long multi-page flows, repeated visual/performance benchmark runs (>=2), agent-driven E2E evidence | **Official `@playwright/cli`** (optional external tool, Apache-2.0, `microsoft/playwright-cli`, currently 0.1.27, binary `playwright-cli`) | Token-efficient: snapshots/results are written to disk via `--filename`; named sessions `-s=<name>`. |
 | Durable regression / CI with assertions, traces, screenshots, videos on failure | **Project's own `@playwright/test` suite** | Stable, repeatable, assertion-bearing tests that gate CI. |
 | Drive console/network/performance inspection on a Chrome the user already has open | Chrome DevTools MCP | Connects via CDP to an existing Chrome on `:9222`. |
@@ -42,10 +28,11 @@ Soft heuristic; the chosen channel and its reason stay in the evidence.
 - **`agent-browser` skill (primary)** — first exploration of an unfamiliar app,
   page verification, screenshots, console/network checks, form interaction, or a
   single-page check. Load its skill/CLI workflow first.
-- **Playwright MCP (fallback)** — only when the user explicitly requests it, or
-  `agent-browser` is unavailable, fails or cannot complete the action (for
-  example a headed login / CAPTCHA / SSO handoff that needs user confirmation).
-  Record the fallback reason in the evidence.
+- **Playwright MCP (automatic fallback default)** — switch immediately when the
+  user explicitly requests it, or `agent-browser` is unavailable, fails or cannot
+  complete the action (including the capability gaps above and a headed login /
+  CAPTCHA / SSO handoff that needs user confirmation). Record the fallback reason
+  in the evidence.
 - **Official `@playwright/cli`** — a flow over **~3 pages or ~10 steps**, repeated
   runs **>=2** (visual/performance benchmarks), or when snapshots/tool schemas are
   consuming high context (measure with `peaks code context-audit`).
@@ -79,9 +66,9 @@ Never open a browser to bypass authentication, run arbitrary URLs the user has n
 
 ## Playwright MCP — install + detect (short / headed / handoff channel)
 
-The LLM runtime exposes Playwright's tools under the `mcp__playwright__*` namespace when the user has installed the MCP. Skill bodies MUST NOT bake the prefix into a SKILL.md or reference; the prefix is owned by the LLM runtime.
+The LLM runtime exposes Playwright's tools under a Playwright MCP namespace when the user has installed the MCP. Skill bodies MUST NOT bake one exact prefix into a SKILL.md or reference; the prefix is owned by the LLM runtime.
 
-**Detect**: the LLM checks its own tool list for any `mcp__playwright__*` entry. If present, the MCP is installed; the LLM invokes the tool by name (e.g. `browser_navigate`, `browser_take_screenshot`).
+**Detect (namespace-agnostic)**: the LLM checks its own tool list for ANY Playwright MCP browser tool (`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_file_upload`, `browser_take_screenshot`, `browser_evaluate`, `browser_console_messages`, `browser_network_requests`, `browser_close`, ...) under `mcp__playwright__*` OR a plugin-namespaced variant such as `mcp__plugin_playwright_playwright__*`. Never require one exact prefix; the tool list is the source of truth. If present, the MCP is installed; the LLM invokes the tool by name.
 
 **Install (if absent)**: skill bodies surface the install command to the user. The user runs it themselves — peaks-loop does not hand-edit `~/.claude/settings.json`.
 
@@ -149,7 +136,7 @@ Chrome DevTools tools fail with "Could not connect to Chrome" if no Chrome is ru
 
 ## Tool mapping for the "open a browser on demand" path (Playwright MCP)
 
-The LLM invokes these tools directly from its `mcp__playwright__*` namespace. Peaks skill bodies describe the args shape; the LLM supplies them.
+The LLM invokes these tools directly from its Playwright MCP namespace (for example `mcp__playwright__browser_navigate` or `mcp__plugin_playwright_playwright__browser_navigate`). Peaks skill bodies describe the args shape; the LLM supplies them.
 
 | Verb | Direct invocation (LLM tool list) | Notes |
 |---|---|---|
@@ -162,7 +149,7 @@ The LLM invokes these tools directly from its `mcp__playwright__*` namespace. Pe
 | Resize viewport for responsive checks | `browser_resize --args '<args>'` | |
 | Capture a full-page screenshot | `browser_take_screenshot --args '{"filename":"<abs-path>","fullPage":true}'` | Sanitize before retention. |
 | Close the session cleanly | `browser_close --args '{}'` | End-of-task. |
-| **Runtime prefix (LLM-owned, do not bake into skills)** | `mcp__playwright__<toolName>` | The Claude Code / Trae / etc. runtime prefix; the LLM resolves this from the registered server. |
+| **Runtime prefix (LLM-owned, resolve from tool list)** | `mcp__playwright__<toolName>` or `mcp__plugin_playwright_playwright__<toolName>` | Namespace varies by runtime (plugin-namespaced variants included); never require one exact prefix. |
 
 ## Tool mapping for the "connect to running Chrome" path (Chrome DevTools MCP, optional)
 
@@ -236,12 +223,19 @@ Redact sensitive values before retention. Store evidence as sanitized observatio
 ## Fallback when agent-browser cannot complete the action
 
 If `agent-browser` is unavailable, fails, or cannot perform the required browser
-action, first check whether the user explicitly requested Playwright MCP or
-whether Playwright MCP (`mcp__playwright__*`) is present in the LLM tool list;
-record the fallback reason. If neither channel can perform the action:
+action — or a capability gap above applies — switch **immediately** to
+Playwright MCP with no explicit user request needed and record the fallback
+reason. **Namespace-agnostic detection:** check the LLM tool list for ANY
+Playwright MCP browser tool (`browser_navigate`, `browser_snapshot`,
+`browser_click`, `browser_file_upload`, `browser_take_screenshot`,
+`browser_evaluate`, `browser_console_messages`, `browser_network_requests`,
+`browser_close`, ...) under a Playwright MCP namespace — `mcp__playwright__*` OR
+plugin-namespaced variants such as `mcp__plugin_playwright_playwright__*`. Never
+require one exact prefix; the tool list is the source of truth. Only when no
+Playwright MCP browser tool exists in the tool list:
 
 1. Surface the missing capability and install command for the user's IDE (the Claude Code Playwright MCP install is `claude mcp add playwright -- npx @playwright/mcp@latest`; other IDEs differ).
-2. Do not silently fall back to unauthenticated fetch tools, screenshots-only, or manual transcription.
+2. Do not silently fall back to unauthenticated fetch tools, screenshots-only, or manual transcription; never mark a browser-gated item unverified while Playwright MCP browser tools remain available, and never downgrade to API-only or manual observation.
 3. Frontend QA workflows that require headed browser validation mark the gate `blocked` with the install command in the next action. Manual steps or text-only fetching do not substitute for the mandatory headed browser gate.
 4. Restart the IDE after install; the runtime picks up the new server only after a fresh process / window reload.
 5. A user-consented optional `@playwright/cli` or the project's own `@playwright/test` suite may cover long/stable flows, but neither substitutes for the headed login handoff or a missing headed-browser gate.

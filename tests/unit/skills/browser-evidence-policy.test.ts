@@ -73,6 +73,16 @@ const POLICY_MARKERS = [
   'no new cli verb'
 ] as const;
 
+/** The automatic-fallback markers every shipped copy must carry. */
+const AUTOMATIC_FALLBACK_MARKERS = [
+  'automatic fallback default',
+  'immediately',
+  'without waiting',
+  'plugin-namespaced',
+  'mcp__plugin_playwright_playwright__*',
+  'browser_file_upload'
+] as const;
+
 function policyPath(skill: string): string {
   return join(REPO_ROOT, 'skills', skill, 'references', 'browser-evidence.md');
 }
@@ -116,6 +126,18 @@ describe('(render) every shipped policy copy carries every marker', () => {
       expect(reference, `peaks-code copy must contain "${marker}"`).toContain(marker);
     }
   });
+
+  it('when each shipped policy copy is read, should carry the automatic fallback markers', () => {
+    // given: the three shipped browser-evidence copies
+    // when: each is normalized and searched for the automatic fallback rule
+    // then: every copy switches immediately without waiting and detects plugin-namespaced tools
+    for (const skill of POLICY_SKILLS) {
+      const reference = normalized(policyPath(skill));
+      for (const marker of AUTOMATIC_FALLBACK_MARKERS) {
+        expect(reference, `${skill} copy must contain "${marker}"`).toContain(marker);
+      }
+    }
+  });
 });
 
 describe('(behavior) the skill workflows reference the shared policy', () => {
@@ -144,6 +166,32 @@ describe('(behavior) the skill workflows reference the shared policy', () => {
     const workflow = read(BROWSER_WORKFLOW);
     expect(workflow).toContain('browser-evidence.md');
     expect(workflow).toContain('filename');
+  });
+
+  it('when the browser workflow is read, should pin namespace-agnostic detection and automatic fallback', () => {
+    // given: the peaks-code headed-browser workflow reference
+    // when: its Playwright MCP detection text is read
+    // then: plugin-namespaced tools are accepted and fallback needs no explicit user request
+    const workflow = read(BROWSER_WORKFLOW);
+    expect(workflow).toContain('mcp__plugin_playwright_playwright__*');
+    expect(workflow).toContain('automatic fallback default');
+    expect(workflow).toContain('plugin-namespaced');
+    expect(workflow).toContain('immediately');
+  });
+
+  it('when the canonical browser guidance is scanned, should not keep the explicit-request-only gate', () => {
+    // given: the canonical workflow and the three evidence policy copies
+    // when: each source is searched for stale explicit-request-only phrasing
+    // then: the stale gate phrases are absent so the automatic default cannot regress
+    const sources = [
+      read(BROWSER_WORKFLOW),
+      ...POLICY_SKILLS.map((skill) => read(policyPath(skill)))
+    ];
+    for (const source of sources) {
+      expect(source).not.toContain('fall back to Playwright MCP only when the user');
+      expect(source).not.toContain('Playwright MCP fallback only');
+      expect(source).not.toContain('Fall back to **Playwright MCP** only');
+    }
   });
 
   it('when the filename rule is read, should require the session quality directory', () => {

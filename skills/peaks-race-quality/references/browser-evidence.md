@@ -2,10 +2,13 @@
 
 **Channel priority:** use the **`agent-browser` skill first** for browser
 verification, exploration, screenshots, console/network checks and form
-interaction. Fall back to **Playwright MCP** only when the user explicitly asks
-for it, or when `agent-browser` is unavailable, fails or cannot complete the
-required action (record the reason in the evidence). The evidence rules below
-apply equally to both channels.
+interaction. **Playwright MCP is the automatic fallback default:** switch
+**immediately** — without waiting for an explicit user request — when the user
+explicitly asks for Playwright MCP, or when `agent-browser` is unavailable,
+fails or cannot complete the required action (record the reason in the
+evidence). Do not stop at "code changed / unverified" or mark a browser-gated
+item unverified while Playwright MCP browser tools are present in the LLM tool
+list. The evidence rules below apply equally to both channels.
 
 Three channels, one policy. **Playwright MCP** is the fallback
 short-exploration surface, the optional external **Playwright CLI**
@@ -41,6 +44,31 @@ under:
   `screenshot --filename --full-page --hires`); the same one-file-per-capture,
   summary-plus-path rule applies.
 
+## Automatic Playwright MCP fallback (default)
+
+When `agent-browser` cannot complete the required action, switch **immediately**
+to Playwright MCP; no explicit user request is needed. Capability gaps that
+trigger the fallback (non-exhaustive): file chooser / upload
+(`browser_file_upload`), native dialogs, dynamic panels or AI dialog flows that
+need MCP multi-step interaction / event dispatch, downloads, a headed
+login / CAPTCHA / SSO / MFA handoff `agent-browser` cannot do, and MCP-only
+console / network inspection. A real service or build blocker (for example an
+endpoint returning 102 unavailable) is still recorded as a named blocker;
+Playwright MCP fallback does not hide it. Record the fallback reason in the
+evidence.
+
+**Namespace-agnostic detection:** check the LLM tool list for ANY Playwright MCP
+browser tool (`browser_navigate`, `browser_snapshot`, `browser_click`,
+`browser_file_upload`, `browser_take_screenshot`, `browser_evaluate`,
+`browser_console_messages`, `browser_network_requests`, `browser_close`, ...)
+under a Playwright MCP namespace — `mcp__playwright__*` or plugin-namespaced
+variants such as `mcp__plugin_playwright_playwright__*`. Never require one exact
+prefix; the tool list is the source of truth. Only when no Playwright MCP
+browser tool exists in the tool list: surface the install path
+(`claude mcp add playwright -- npx @playwright/mcp@latest` for Claude Code or
+the IDE-native install command) and mark the browser gate blocked / record the
+missing capability. Never silently downgrade to API-only or manual observation.
+
 ## Three-channel switching heuristic
 
 Soft heuristic, recorded in the evidence with the reason for the choice:
@@ -49,9 +77,10 @@ Soft heuristic, recorded in the evidence with the reason for the choice:
   page verification, login / CAPTCHA / SSO handoff where supported, screenshots,
   console/network checks, or a single-page check. Load its skill/CLI workflow
   first.
-- **Playwright MCP (fallback)** — only when the user explicitly requests it, or
-  `agent-browser` is unavailable, fails or cannot complete the action (for
-  example a headed login/SSO handoff); record the fallback reason.
+- **Playwright MCP (automatic fallback default)** — switch immediately when the
+  user explicitly requests it, or when `agent-browser` is unavailable, fails or
+  cannot complete the action (for example a headed login/SSO handoff, upload,
+  dialog, dynamic panel or download); record the fallback reason.
 - **Official `@playwright/cli`** — long multi-page flows (>~3 pages or >~10
   steps), repeated visual/performance benchmark runs (>=2), or high context from
   snapshots/tool schemas (measure with `peaks code context-audit`).
@@ -72,8 +101,9 @@ Soft heuristic, recorded in the evidence with the reason for the choice:
 ## Short exploration, one page (agent-browser first; Playwright MCP fallback)
 
 - Use the `agent-browser` skill first for short exploration: confirm a page, a
-  control, one console error or one visual fact. Use Playwright MCP only on the
-  explicit fallback conditions above; with agent-browser, write captures directly
+  control, one console error or one visual fact. Use Playwright MCP as the
+  automatic fallback when `agent-browser` cannot complete the action; with
+  agent-browser, write captures directly
   to the runtime evidence directory and keep a one-line summary plus path in
   context.
 - Navigate once per task. Reuse the page; do not repeat navigation to "refresh"

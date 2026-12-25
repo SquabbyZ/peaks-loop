@@ -48,7 +48,7 @@ Use the same `<request-id>` PRD assigned (`YYYY-MM-DD-<kebab-slug>`) so the PRD/
 ## Browser evidence
 
 - sanitized observations only — no login URLs, cookies, headers, tokens, storage state, browser traces, or screenshots/logs with PII / SSO / MFA material
-- where the browser evidence is stored (agent-browser first; Playwright MCP fallback when explicitly requested/unavailable, sanitized observations under the runtime screenshots directory)
+- where the browser evidence is stored (agent-browser first; Playwright MCP automatic fallback — switch immediately when agent-browser is unavailable/fails/cannot complete the action, no explicit request needed — sanitized observations under the runtime screenshots directory)
 
 ## Handoff
 

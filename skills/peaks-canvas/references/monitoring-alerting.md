@@ -33,14 +33,16 @@ through the project's package manager after an explicit yes, and keep the lockfi
 - The packages and monitor code belong to the **downstream project** that installed peaks-loop
   and invokes `peaks-canvas`; never add them to the peaks-loop repository itself as part of a
   downstream task. Install with that project's package manager (lockfile updated, explicit yes).
-- In a downstream session, use the `agent-browser` skill first (Playwright MCP fallback only
-  when the user explicitly asks for it or `agent-browser` is unavailable/cannot complete the
-  action) to observe the running app directly: navigate → evaluate an in-page sampler (rAF /
+- In a downstream session, use the `agent-browser` skill first (Playwright MCP is the automatic
+  fallback default — switch immediately, no explicit request needed, when the user explicitly asks
+  for it or `agent-browser` is unavailable/fails/cannot complete the action) to observe the
+  running app directly: navigate → evaluate an in-page sampler (rAF /
   PerformanceObserver / heap / WebGL renderer info / layer toggles) → screenshot; save the JSON and screenshots under
   `<project>/.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/`. Use the primary browser skill
-  for a single-page sample or screenshot; fall back to Playwright MCP only when the user
-  explicitly requests it or agent-browser is unavailable/cannot complete the action
-  (user-confirmed login handoff). Use the
+  for a single-page sample or screenshot; switch immediately to Playwright MCP when
+  agent-browser is unavailable/fails/cannot complete the action (including upload, dialogs,
+  dynamic panels, downloads, headed login/SSO/MFA handoff with explicit user confirmation,
+  MCP-only console/network inspection). Use the
   optional user-consented official `@playwright/cli` (`playwright-cli`) for repeated benchmark
   runs (>=2), multi-page flows (>~3 pages or >~10 steps), or high context from snapshots/tool
   schemas (measure with `peaks code context-audit`): write artifacts to disk with `--filename`
@@ -55,7 +57,7 @@ through the project's package manager after an explicit yes, and keep the lockfi
   or CDP when available for trace-level diagnosis.
 - The in-app monitor (one of the five packages or the zero-dep sampler) is still what watches
   real frames in staging/canary/production; browser verification (agent-browser first,
-  Playwright MCP fallback) is a dev-time observer, not a production sensor. `monitor-<rid>.md` and `spec-<rid>.md` live in the downstream project's
+  Playwright MCP automatic fallback) is a dev-time observer, not a production sensor. `monitor-<rid>.md` and `spec-<rid>.md` live in the downstream project's
   runtime workspace.
 - Any future CLI/SDK for monitoring or interception must target downstream projects (their URL,
   dev server, CI, or app dependency), shipped either with peaks-loop or as an explicit companion

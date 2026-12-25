@@ -6,7 +6,7 @@ For refactors, produce a focused product artifact package rather than a full pro
 
 When the product source is an authenticated Feishu/Lark/wiki document:
 
-1. Use the `agent-browser` skill first to render the document, not unauthenticated fetch; fall back to Playwright MCP only when the user explicitly asks for it or `agent-browser` is unavailable/cannot complete the action (then check the LLM tool list for `mcp__playwright__*`; if absent, the user installs via `claude mcp add playwright -- npx @playwright/mcp@latest` for Claude Code, or the IDE-native MCP install command otherwise — peaks-loop does not auto-install). Record the fallback reason.
+1. Use the `agent-browser` skill first to render the document, not unauthenticated fetch; Playwright MCP is the automatic fallback default — switch immediately, with no explicit user request needed, when the user explicitly asks for it or `agent-browser` is unavailable/fails/cannot complete the action (including upload, native dialogs, dynamic panels/AI dialog flows, downloads, or a headed login/SSO/MFA handoff). Check the LLM tool list for any Playwright MCP browser tool (`browser_navigate`, `browser_snapshot`, ...) under `mcp__playwright__*` OR plugin-namespaced variants such as `mcp__plugin_playwright_playwright__*`; if none exists, the user installs via `claude mcp add playwright -- npx @playwright/mcp@latest` for Claude Code, or the IDE-native MCP install command otherwise — peaks-loop does not auto-install. Record the fallback reason.
 2. Before navigation, verify the user-provided document URL uses `https:` and belongs to an approved Feishu/Lark tenant domain such as `*.feishu.cn`, `*.larksuite.com`, `*.larksuite.com.cn`, or a project-configured tenant. Reject `file:`, `data:`, `javascript:`, `http:`, localhost, loopback, link-local, private IP, and raw IP hosts unless the user explicitly approves a controlled local test target.
 3. Navigate with the chosen channel (agent-browser first; Playwright MCP `browser_navigate` fallback). Prefer a headed/visible browser when login is expected. If login, CAPTCHA, SSO, or MFA appears, do not bypass authentication; the headed browser is already visible — wait for the user to complete login and explicitly confirm completion.
 4. Verify a real visible browser opened by capturing a screenshot with the chosen channel (agent-browser first; Playwright `browser_take_screenshot` fallback); the screenshot or explicit user confirmation is the visible-browser evidence.
@@ -32,7 +32,7 @@ When the user says the target is a frontend project, PRD output must include:
 - field, enum, validation, permission, and copy changes;
 - browser-verifiable acceptance criteria;
 - RD handoff with target project path, OpenSpec expectations, standards preflight result, and test/CR/security/dry-run gates;
-- QA handoff with API checks, browser E2E checks (agent-browser first; Playwright MCP fallback only when the user explicitly requests it or agent-browser cannot complete the action), visible-browser confirmation, sanitized evidence, security/performance checks, and validation report requirements.
+- QA handoff with API checks, browser E2E checks (agent-browser first; Playwright MCP automatic fallback with no explicit request needed when agent-browser is unavailable/fails/cannot complete the action), visible-browser confirmation, sanitized evidence, security/performance checks, and validation report requirements.
 
 ## Required refactor artifacts
 

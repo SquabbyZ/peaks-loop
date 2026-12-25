@@ -6,10 +6,11 @@
 // immediately after the loop-hygiene closing marker with one blank line on each
 // side.
 //
-// WHY A TEST. Twenty-one hand-maintained copies drift. The block states a shared
-// operating rule, so a copy that falls behind is how the rule quietly stops
-// applying to whichever skill fell behind. There is no generator keeping the
-// copies equal; this file is the ratchet.
+// WHY A TEST. Thirty top-level skills each carry the block. The block states a
+// shared operating rule, so a copy that falls behind is how the rule quietly
+// stops applying to whichever skill fell behind. The canonical source is
+// `config/skill-blocks/concurrency.md`, synced into every SKILL.md by
+// `scripts/sync-skill-blocks.mjs`; this file stays the parity ratchet.
 //
 // THE CONTROL ARM. The matcher is driven over synthetic strings with the block
 // removed, duplicated, altered and mis-placed, and each must be REJECTED. A
@@ -32,12 +33,13 @@ const SKILLS_ROOT = join(REPO_ROOT, 'skills');
 const HYGIENE_END = '<!-- /peaks:loop-hygiene -->';
 
 // The single source of truth. Every top-level skill must carry this text
-// byte-for-byte; edit here and edit all 21 in the same change.
+// byte-for-byte; edit config/skill-blocks/concurrency.md, run
+// `node scripts/sync-skill-blocks.mjs --write`, and mirror it here.
 const CANONICAL = [
   '## Concurrency — parallel by default, serial only on a dependency',
   '',
-  '- **Independent reads run together.** Issue the probes in one turn (several Bash calls at once) or hand them to parallel read-only readers; one-after-another is the exception, not the habit.',
-  '- **Evaluate Bash vs `peaks exec` before running a script batch.** Use the harness Bash tool for one command, a dependency chain, interactive work, shell syntax, or streaming output; for a batch of independent checks, codemods, or detectors — especially across repos or toolchains — prefer `peaks exec --manifest <file> --json` when OS-level concurrency, per-task logs/timeouts, or process-tree cleanup helps. Use script-execution/REPL `Promise.all` or parallel Bash calls for ad-hoc work that does not need the runner. Keep anything sharing writes, git index, ports, or daemon state serial.',
+  '- **Independent reads run together — in parallel tools, not queued Bash.** Issue probes with parallel `Read` / `Grep` / `Glob` tool calls (or parallel read-only readers), never several `Bash` tool calls in one turn: Claude Code queues Bash calls (one Running, the rest Waiting) and runs the PreToolUse hooks on each one. Prefer the dedicated `Grep` / `Glob` tools over shell `grep` for code search; combine patterns over the same tree into one search and let it respect `.gitignore` (skipping `node_modules`, `.umi`, `dist`).',
+  '- **Evaluate Bash vs `peaks exec` — prefer `peaks exec`, fall back to Bash when it does not fit.** For multiple independent commands, checks, codemods, or detectors — especially across repos or toolchains — evaluate the batch first and prefer `peaks exec --manifest <file> --json` (bounded OS-level concurrency, per-task cwd/argv, logs, timeouts, process-tree cleanup; Go runner preferred, Node fallback). Use the harness Bash tool when `peaks exec` is not suitable: a single command, a dependency chain, interactive work, shell syntax/streaming output, or a quick one-off where writing a manifest costs more than it saves; if you do run independent shell commands in Bash, keep them in ONE Bash call (background subshells with `&` and `wait`, `xargs -P`, or a script) — never several Bash tool calls in one turn. If a shell `grep` is unavoidable, scope the path and exclude `node_modules`/`.umi`/`dist`. Keep anything sharing writes, git index, ports, or daemon state serial.',
   '- **Batch what the CLI batches.** `peaks mut asserts` over file batches, `peaks sub-agent dispatch --from-dag` waves, multi-pass decompositions: one call per batch, never one call per file.',
   '- **A referenced document does not block the fan-out.** Hand an external fetch to its own reader and keep the rest of the work moving.',
   '- **Serialise only on a real dependency:** a write after its read, an ordered step, shared mutable state, or a gate that must pass first.',
@@ -222,6 +224,19 @@ describe('Scenario: behavior — the matcher accepts the canonical placement and
       ok: false,
       defects: ['not-after-hygiene-marker']
     });
+  });
+
+  it('when the canonical guidance is read, should reject parallel Bash turns and require parallel tools or one Bash call', () => {
+    // given: the canonical concurrency block
+    // when: it is scanned for queued-Bash guidance
+    // then: stale parallel-Bash advice is absent and the accurate rule is present
+    expect(CANONICAL).not.toContain('several Bash calls at once');
+    expect(CANONICAL).not.toContain('parallel Bash calls');
+    expect(CANONICAL).toContain('queues Bash calls');
+    expect(CANONICAL).toContain('parallel `Read` / `Grep` / `Glob` tool calls');
+    expect(CANONICAL).toContain('ONE Bash call');
+    expect(CANONICAL).toContain('prefer `peaks exec`, fall back to Bash when it does not fit');
+    expect(CANONICAL).toContain('when `peaks exec` is not suitable');
   });
 });
 
