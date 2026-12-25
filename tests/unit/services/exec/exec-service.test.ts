@@ -405,7 +405,8 @@ describe('(integration) Go resolver and Go-first execution', () => {
       expect(await waitDead(Number(readFileSync(treePid, 'utf8')))).toBe(true);
       expect(await waitDead(Number(readFileSync(orphanPid, 'utf8')))).toBe(true);
     },
-    40000
+    // Cold `go build` on CI workers can exceed 40s under parallel load.
+    180000
   );
 });
 

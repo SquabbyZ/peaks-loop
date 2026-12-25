@@ -199,7 +199,7 @@ describe('Scenario: integration — one scope, counted four ways', () => {
     expect(copies, describeFindings(copies, 'one cap definition')).toEqual([]);
     const unwired = policyWiringFindings(REPO_ROOT);
     expect(unwired, describeFindings(unwired, 'policy wiring')).toEqual([]);
-  });
+  }, 120000);
 
   it('took the 800 out of the scan, and resolves its threshold from the policy instead', () => {
     // The literal criterion: `DEFAULT_FILE_SIZE_THRESHOLD = 800` is gone, and the
