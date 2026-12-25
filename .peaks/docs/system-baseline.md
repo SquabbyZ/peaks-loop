@@ -1,6 +1,6 @@
 # peaks-loop system baseline
 
-- Version: `5.1.39`
+- Version: `5.1.40`
 - Budget file: `.peaks/system-baseline-budget.json` (version 1)
 
 ## Metrics

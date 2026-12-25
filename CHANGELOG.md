@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.1.40 — 2026-12-25
+
+**版本级别**：**patch**（新增活体系统技术基线与容量预算、benchmark 统计置信区间与成对比较、门禁基线 ESLint 并行化、全内部角色观测、`peaks exec` 内存感知默认并发、任务结果人机决策字段及技能 canonical block 同步工具。既有命令、存储格式与门禁退出码语义保持兼容）。
+
+- **系统技术基线与容量预算**：新增 `scripts/system-baseline.mjs` / `system-baseline-lib.mjs` 与 `pnpm system:baseline`、`system:baseline:check`，确定性生成 `.peaks/docs/system-baseline.{json,md}`；新增 `.peaks/system-baseline-budget.json` 全局容量上限（registered 400、unreferenced 134、top-level skills 30、SKILL 39、references 217、backlog 28），超限与 capability matcher SUSPECT 均 fail-closed；新增 `docs/adr/` 与 ADR 0001-0009，`capability-overview.md` 标记为 v4.1.12 历史快照，`docs/capability-triage.md` 更新到 382/248/134。
+- **定量验证增强**：`peaks observability benchmark freeze|measure` JSON envelope 增加派生 `statistics`（Wilson 95% CI、未测量占比、evaluation≥30/holdout≥10/unmeasured≤20% 样本充足性、no-replay 局限说明）；`benchmark measure` 新增 `--compare <beforeMeasurementPath>` 按 `(rid, state)` 做重合 key 的成对比较（improved/regressed/netDeltaPp/discordant/exact two-sided McNemar p），存储记录与 contentHash 不变。
+- **反馈时延优化**：gate-baseline 的 ESLint 批次改为异步有界并发（默认 2，`PEAKS_BASELINE_ESLINT_CONCURRENCY` 1..4），保持输出与分类字节一致，实测完整刷新从十余分钟降至约 200-211 秒；本地 vitest 默认 workers 从 2 调整为 4（与 CI 对齐，历史同套件测量约 41% 提速），`PEAKS_VITEST_MAX_WORKERS` 覆盖仍生效。
+- **可观测性 / 自适应 / 接口治理 / 人机反馈**：事件 schema 补齐 `prd`/`ui`/`sc`/`txt` 内部角色；`peaks exec` 默认并发复用内存感知策略（`chooseDefaultJobs`/`assessMemory`），显式 manifest/`--jobs` 仍优先；task-outcome 新增可选 `userDecision`（accepted/reworked/false-stop/unknown）与 `humanInterventions` 及对应 `task record` 参数和 export 汇总列；新增 `config/skill-blocks/` 单一真源与 `scripts/sync-skill-blocks.mjs`（`skills:blocks:check` / `skills:blocks:sync`）。
+- **验证与基线**：优化批次定向测试 10 files / 105 tests、剩余切片定向测试 9 files / 97 tests、tree-tier 86 files / 845 tests、`tsc --noEmit`、Prettier、严格 ESLint、`system:baseline:check`、`sync-skill-blocks --check`、`pnpm build` 全部通过；QA 独立验证 PASS；gate baseline 刷新（并行后 200 秒）monotonic ceilings 保持；六个 workspace 包与 6 个 ADR 纳入基线。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.162、peaks-loop-mut 0.1.176、peaks-loop-shared 0.0.211、peaks-loop-shared-channel 0.0.179、peaks-loop-workspace-runtime 0.0.96。
+- 无新增 npm 依赖；既有主流程命令、默认行为与门禁退出码语义保持不变。
+
 ## 5.1.39 — 2026-12-25
 
 **版本级别**：**patch**（新增通用并行脚本执行器 `peaks exec`：Go 优先、Node 自动回退，支持有界并发、串行组、每任务日志/超时与进程树回收；同时沉淀 agent-browser 优先与 Bash/`peaks exec` 选型指引到技能。既有命令与门禁退出码语义保持兼容）。

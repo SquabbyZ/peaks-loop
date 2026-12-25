@@ -86,9 +86,13 @@ beforeEach(() => {
   process.exitCode = 0;
 });
 
+function removeRoot(root: string): void {
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
+
 afterEach(() => {
   process.exitCode = savedExitCode;
-  while (roots.length > 0) rmSync(roots.pop() as string, { recursive: true, force: true });
+  while (roots.length > 0) removeRoot(roots.pop() as string);
 });
 
 describe('(behavior) dry-run, runner override and fallback', () => {

@@ -78,8 +78,12 @@ writeFileSync(process.argv[2], String(child.pid));
 process.exit(0);
 `;
 
+function removeRoot(root: string): void {
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
+
 afterEach(() => {
-  while (roots.length > 0) rmSync(roots.pop() as string, { recursive: true, force: true });
+  while (roots.length > 0) removeRoot(roots.pop() as string);
 });
 
 describe('(behavior) dry-run, runner selection and refusal codes', () => {
