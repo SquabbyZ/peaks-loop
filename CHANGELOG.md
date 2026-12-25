@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.1.41 — 2026-12-25
+
+**版本级别**：**patch**（修复多命令并行执行与浏览器验证兜底：Claude Code 下禁止同轮多个 Bash 调用，独立命令批次先评估并优先 `peaks exec`、不适合再回退单次 Bash；`agent-browser` 不可用/失败/能力不足时立即自动切换 Playwright MCP，并接受插件命名空间工具；`peaks gate enforce` stdin 读取增加完成 JSON 快速返回与 2 秒超时；补全像素级检查能力矩阵与 pixelmatch / `@playwright/test` 配方。既有命令、存储格式与门禁退出码语义保持兼容）。
+
+- **并发执行引导（exec 优先）**：shared concurrency block 与 `peaks-code`/`peaks-race-code` routing 更新：同一轮不再发多个 Bash 工具调用（Claude Code 会排队并逐个运行 PreToolUse hooks）；多个独立命令、检查、codemod 或 detector 先评估并优先 `peaks exec --manifest <file> --json`，不适合（单一命令、依赖链、交互/流式输出、shell 语法或一次性小检查）时回退 harness Bash，并保持一次 Bash 调用内的 `&`/`wait`、`xargs -P` 或脚本；只读探测用并行 `Read`/`Grep`/`Glob`，shell grep 需限定路径并排除 `node_modules`/`.umi`/`dist`。同步 30 个顶层 skill 与 parity 测试。
+- **Playwright MCP 自动兜底**：`agent-browser` 保持首选；不可用、失败或无法完成动作（文件上传 `browser_file_upload`、原生对话框、动态面板/AI 对话多步交互、下载、headed 登录/CAPTCHA/SSO/MFA、MCP 专属 console/network 检查）时立即自动切换 Playwright MCP，无需用户额外确认；工具检测接受 `mcp__playwright__*` 及插件命名空间（如 `mcp__plugin_playwright_playwright__*`）；只要 Playwright MCP 浏览器工具存在，不得停留在“代码已改/未验证”，真实服务或构建阻塞（如端点返回 102 不可用）仍记录为具名 blocker。更新 `browser-workflow.md`、三份字节一致的 `browser-evidence.md`、QA 契约及 32 个涉及浏览器引导的 skill/role 文件，并更新策略测试。
+- **像素级检查配方**：在 `peaks-race-canvas/references/visual-quick.md` 增加能力矩阵（单页采样/截图、pixelmatch 一次性比对、`@playwright/test` `toHaveScreenshot`、可选 `@playwright/cli`、CDP trace），以及固定 fixture/viewport/DPR/主题下的 `pixelmatch + pngjs` 最小 diff 脚本与动态区域 mask 约束。
+- **`peaks gate enforce` hook 稳定性**：stdin 读到完整 JSON 立即结束，2 秒超时兜底，清理定时器并 pause stdin，避免父进程不关闭 stdin 时 hook 长时间等待；新增 `gate-commands-stdin-timeout.test.ts`。
+- **验证与基线**：相关测试 5 files / 57 tests、skill-block sync check、`system:baseline:check`、loop-engineering readiness lint（34 个受影响 skill 0 blocking）、skill quality baseline（最低 92.2，无 hard findings，`peaks-race-canvas` 100）、`pnpm lint` gate ratchet、release preflight（6 manifests/census 2409/2409）、build（dist digest `0f373ff4569f`）、strict release precheck、CLI quality check（pass）与 baseline audit（consistent）通过；全量集成测试 104 files / 504 passed / 2 skipped。
+- 五个 workspace 包随本次发布各升一个 patch：peaks-loop-internal-runtime 0.0.163、peaks-loop-mut 0.1.177、peaks-loop-shared 0.0.212、peaks-loop-shared-channel 0.0.180、peaks-loop-workspace-runtime 0.0.97。
+- 无新增 npm 依赖；既有主流程命令、默认行为与门禁退出码语义保持不变。
+
 ## 5.1.40 — 2026-12-25
 
 **版本级别**：**patch**（新增活体系统技术基线与容量预算、benchmark 统计置信区间与成对比较、门禁基线 ESLint 并行化、全内部角色观测、`peaks exec` 内存感知默认并发、任务结果人机决策字段及技能 canonical block 同步工具。既有命令、存储格式与门禁退出码语义保持兼容）。
