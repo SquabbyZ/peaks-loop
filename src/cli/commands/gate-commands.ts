@@ -41,11 +41,29 @@ export function registerGateCommands(program: Command, io: ProgramIO): void {
   registerGateBypassCommand(gate, io);
 }
 
+const HOOK_STDIN_TIMEOUT_MS = 2_000;
+
+/** True when the accumulated text is one complete JSON document. */
+function isCompleteJson(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return false;
+  try {
+    JSON.parse(trimmed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Read the PreToolUse hook payload. `PEAKS_HOOK_STDIN` is a test seam; production
  * reads stdin. The CLI-side stdin reader is intentionally kept here (not in
  * `hook-translator.ts`) because it owns the `process.stdin` lifecycle and the
  * test-seam env var. The translator operates on already-parsed payloads.
+ *
+ * A parent can leave the stdin pipe open after writing the payload. The timeout
+ * bounds that wait, and a complete JSON document resolves immediately so the
+ * hook does not block on EOF.
  */
 async function readHookPayload(): Promise<string> {
   const override = process.env.PEAKS_HOOK_STDIN;
@@ -57,12 +75,23 @@ async function readHookPayload(): Promise<string> {
   }
   return new Promise<string>((resolveStdin) => {
     let data = '';
+    let settled = false;
+    const finish = (value: string): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      process.stdin.pause();
+      resolveStdin(value);
+    };
+    const timer = setTimeout(() => finish(data), HOOK_STDIN_TIMEOUT_MS);
+    timer.unref();
     process.stdin.setEncoding('utf8');
     process.stdin.on('data', (chunk) => {
       data += String(chunk);
+      if (isCompleteJson(data)) finish(data);
     });
-    process.stdin.on('end', () => resolveStdin(data));
-    process.stdin.on('error', () => resolveStdin(data));
+    process.stdin.on('end', () => finish(data));
+    process.stdin.on('error', () => finish(data));
   });
 }
 

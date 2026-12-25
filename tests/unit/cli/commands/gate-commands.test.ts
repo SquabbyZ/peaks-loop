@@ -124,16 +124,17 @@ function bashPayload(command: string): string {
   return JSON.stringify({ tool_name: 'Bash', tool_input: { command } });
 }
 
-function fakeStdin(
-  emits: Array<[string, unknown[]]>,
-  isTTY = false
-): EventEmitter & { isTTY?: boolean; setEncoding: ReturnType<typeof vi.fn> } {
-  const fake = new EventEmitter() as EventEmitter & {
-    isTTY?: boolean;
-    setEncoding: ReturnType<typeof vi.fn>;
-  };
+type FakeStdin = EventEmitter & {
+  isTTY?: boolean;
+  setEncoding: ReturnType<typeof vi.fn>;
+  pause: ReturnType<typeof vi.fn>;
+};
+
+function fakeStdin(emits: Array<[string, unknown[]]>, isTTY = false): FakeStdin {
+  const fake = new EventEmitter() as FakeStdin;
   fake.isTTY = isTTY;
   fake.setEncoding = vi.fn();
+  fake.pause = vi.fn();
   const originalOn = fake.on.bind(fake);
   let scheduled = false;
   fake.on = ((event: string, listener: (...args: unknown[]) => void) => {
