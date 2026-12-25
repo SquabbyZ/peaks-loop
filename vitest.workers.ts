@@ -29,10 +29,10 @@
 //   on 16 cores), which produced 17 timeouts; the halved schedule took that to
 //   0 timeouts and 705 -> 722 passing.
 //
-// Current default: a FIXED 2, kept because a workstation buys more from
-// determinism than from wall clock. The load-shaped flakes this file used to
-// cite as the reason for the fixed 2 have NOT been reproduced at higher
-// concurrency, and that is now a measurement rather than a memory.
+// Current default: a FIXED 4. The default was 2 until 2026-12-25; it was
+// raised on the strength of the measurement below (4 workers cut the same
+// suite's wall clock by ~41% with no load-shaped flake). A fixed, bounded
+// count is still deliberate: it is not derived from the host's core count.
 //
 // MEASURED 2026-10-25, full unit suite (629 files, 6831 cases, vitest
 // 4.1.10, win32/16 cores): 854.74 s at 2 workers, and 505.3 s at 4 (489-534 s
@@ -45,15 +45,15 @@
 // compares against the value the import-time environment implies, and it
 // holds at 2 and at 4. So 4 workers introduced no load-shaped flake.
 //
-// The escape hatch is therefore USABLE, and CI uses it: the `test` job and
-// the `test-duration-ratchet` job both set `PEAKS_VITEST_MAX_WORKERS=4`.
+// The escape hatch remains USABLE, and CI sets it explicitly: the `test` job
+// and the `test-duration-ratchet` job both set `PEAKS_VITEST_MAX_WORKERS=4`.
 // What the suite costs in wall clock is no longer discovered when a CI job
 // times out — `.husky/test-duration-ratchet.mjs` measures it, compares it
 // against `.peaks/lint/test-duration-ceiling.json`, and fails when it grows.
 //
 // Override precedence: `PEAKS_VITEST_MAX_WORKERS` (if a positive integer),
 // else the fixed default below.
-export const DEFAULT_MAX_WORKERS = 2;
+export const DEFAULT_MAX_WORKERS = 4;
 
 function parseOverride(raw: string | undefined): number | null {
   if (raw === undefined || raw.trim() === '') return null;

@@ -51,9 +51,10 @@ export const CEILING_MARGIN_SECONDS = 300;
  *
  * A SECOND COPY of `DEFAULT_MAX_WORKERS` in `vitest.workers.ts`, for the same reason
  * `effectiveMaxWorkers` below is a second copy of `parseOverride`. Pinned by a unit test
- * that imports the TypeScript original and requires the two to agree.
+ * that imports the TypeScript original and requires the two to agree. Raised from 2 to 4
+ * on 2026-12-25 alongside the TypeScript original (and the ceiling seeded at 4 workers).
  */
-export const DEFAULT_MAX_WORKERS = 2;
+export const DEFAULT_MAX_WORKERS = 4;
 
 /** One decimal: the precision the artifact records, and the comparison is rendered at. */
 export const round1 = (value) => Math.round(value * 10) / 10;

@@ -7,14 +7,14 @@
 
 | Metric | Value |
 |---|---:|
-| trackedFiles | 6455 |
-| srcTsFiles | 2346 |
-| testFiles | 1982 |
+| trackedFiles | 6466 |
+| srcTsFiles | 2348 |
+| testFiles | 1985 |
 | skillTopLevel | 30 |
 | skillDocs | 39 |
 | referenceDocs | 217 |
 | backlogArchives | 28 |
-| adrFiles | 6 |
+| adrFiles | 9 |
 | capabilities.registered | 382 |
 | capabilities.referenced | 248 |
 | capabilities.unreferenced | 134 |

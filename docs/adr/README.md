@@ -25,3 +25,6 @@ recorded as ADR 0001.
 | [0004](0004-full-orchestration-role-observability.md) | Observe every orchestration role in the event stream | Accepted |
 | [0005](0005-adaptive-default-exec-concurrency.md) | Memory-aware adaptive default concurrency for peaks exec | Accepted |
 | [0006](0006-human-decision-task-outcome-fields.md) | Record human decision calibration in task outcomes | Accepted |
+| [0007](0007-paired-benchmark-comparison.md) | Paired benchmark comparison with exact McNemar boundary | Accepted |
+| [0008](0008-default-four-vitest-workers.md) | Use four vitest workers as the local default | Accepted |
+| [0009](0009-canonical-skill-block-sync.md) | Single source and sync/check tool for canonical skill blocks | Accepted |

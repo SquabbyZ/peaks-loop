@@ -181,9 +181,10 @@ jobs:
           # Suppress per-platform timing flake; tests stub Date where needed.
           TZ: UTC
           # 2026-10-25: CI runs the unit suite at 4 workers. The local default
-          # stays at 2 for determinism (see vitest.workers.ts); this job wants
-          # the wall clock back. Measured on the full suite: 854.74 s at 2
-          # workers, 489-534 s at 4, with no load-shaped flake reproduced.
+          # was 2 at the time and is 4 since 2026-12-25 (see vitest.workers.ts);
+          # this job sets it explicitly so CI's concurrency is pinned. Measured
+          # on the full suite: 854.74 s at 2 workers, 489-534 s at 4, with no
+          # load-shaped flake reproduced.
           PEAKS_VITEST_MAX_WORKERS: '4'
 
       - name: Test workspace packages

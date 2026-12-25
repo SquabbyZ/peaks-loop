@@ -151,7 +151,7 @@ describe('Scenario: integration — every vitest config on disk obeys the policy
     // The decisive evidence that the cap is READ, not decorative. The policy module
     // is evaluated once PER BUNDLE, so an override set here is observed by every
     // config load below, while this process still holds the constant it imported at
-    // collection time. A config that hard-coded 2 would keep reporting 2 here.
+    // collection time. A config that hard-coded 4 would keep reporting 4 here.
     const probe = '3';
     const previous = process.env.PEAKS_VITEST_MAX_WORKERS;
     process.env.PEAKS_VITEST_MAX_WORKERS = probe;

@@ -160,7 +160,9 @@
     "gate:staged": "node .husky/peaks-gate.mjs staged",
     "gate:repo": "node .husky/peaks-gate.mjs repo",
     "system:baseline": "node scripts/system-baseline.mjs --write",
-    "system:baseline:check": "node scripts/system-baseline.mjs --check"
+    "system:baseline:check": "node scripts/system-baseline.mjs --check",
+    "skills:blocks:check": "node scripts/sync-skill-blocks.mjs --check",
+    "skills:blocks:sync": "node scripts/sync-skill-blocks.mjs --write"
   },
   "prettier": {
     "singleQuote": true,

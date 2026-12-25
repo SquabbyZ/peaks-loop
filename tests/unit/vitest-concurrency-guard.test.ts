@@ -155,6 +155,15 @@ describe('Scenario: behavior — the worker cap value itself', () => {
     expect(policy.DEFAULT_MAX_WORKERS).toBeLessThanOrEqual(SANE_MAX_WORKERS);
     expect(policy.maxWorkers).toBe(policy.DEFAULT_MAX_WORKERS);
   });
+
+  it('when no override is set, should resolve the documented fixed default of 4 workers', async () => {
+    // given: PEAKS_VITEST_MAX_WORKERS is unset
+    // when: the single-source-of-truth policy module is evaluated
+    // then: the default is the fixed 4 the 2026-10-25 measurement supports
+    const policy = await loadWorkerPolicy(undefined);
+    expect(policy.DEFAULT_MAX_WORKERS).toBe(4);
+    expect(policy.maxWorkers).toBe(4);
+  });
 });
 
 // ── integration: the env override ────────────────────────────────────
@@ -172,6 +181,17 @@ describe('Scenario: integration — PEAKS_VITEST_MAX_WORKERS is honored', () => 
 
     expect(integer.maxWorkers, `override ${probe}`).toBe(probe);
     expect(decimal.maxWorkers, `override ${probe}.9`).toBe(probe);
+  });
+
+  it('when the override is below the default, should still use it instead of the default', async () => {
+    // given: the default resolved with no override, and a probe below it
+    // when: the module is evaluated with `<default - 1>`
+    // then: the override wins, so precedence is not `max(default, override)`
+    const baseline = await loadWorkerPolicy(undefined);
+    const probe = Math.max(SANE_MIN_WORKERS, baseline.DEFAULT_MAX_WORKERS - 1);
+    const policy = await loadWorkerPolicy(String(probe));
+
+    expect(policy.maxWorkers, `override ${probe}`).toBe(probe);
   });
 
   it('when the override is zero, negative, non-numeric, empty or unset, should fall back to the default', async () => {

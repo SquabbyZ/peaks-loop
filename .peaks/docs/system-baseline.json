@@ -1,14 +1,14 @@
 {
   "version": "5.1.39",
   "metrics": {
-    "trackedFiles": 6455,
-    "srcTsFiles": 2346,
-    "testFiles": 1982,
+    "trackedFiles": 6466,
+    "srcTsFiles": 2348,
+    "testFiles": 1985,
     "skillTopLevel": 30,
     "skillDocs": 39,
     "referenceDocs": 217,
     "backlogArchives": 28,
-    "adrFiles": 6,
+    "adrFiles": 9,
     "capabilities": {
       "registered": 382,
       "referenced": 248,

@@ -38,10 +38,11 @@ const jsToTsAlias = {
 // The fix at the time was `maxWorkers = floor(cpus/2)`, which took 17 timeouts
 // → 0 and 705 → 722 pass (wall 383.67 s → 362.21 s on the 16-core box).
 //
-// The live policy is now a FIXED 2, defined once in `vitest.workers.ts` and
+// The live policy is now a FIXED 4, defined once in `vitest.workers.ts` and
 // imported as `workerCount` by all four vitest configs. See that file for why
-// the number changed (load-shaped flakes at higher concurrency look exactly
-// like real failures) and for the `PEAKS_VITEST_MAX_WORKERS` escape hatch.
+// the default moved from 2 to 4 (the 2026-10-25 measurement: 854.74 s -> 505.3 s
+// on the full suite, no load-shaped flake reproduced) and for the
+// `PEAKS_VITEST_MAX_WORKERS` escape hatch.
 const maxWorkers = workerCount;
 
 export default defineConfig({
