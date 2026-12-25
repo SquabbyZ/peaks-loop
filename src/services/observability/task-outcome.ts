@@ -31,6 +31,9 @@ export type TaskMethod = (typeof TASK_METHODS)[number];
 export const TASK_OUTCOMES = ['pass', 'fail', 'not-run'] as const;
 export type TaskOutcome = (typeof TASK_OUTCOMES)[number];
 
+export const TASK_USER_DECISIONS = ['accepted', 'reworked', 'false-stop', 'unknown'] as const;
+export type TaskUserDecision = (typeof TASK_USER_DECISIONS)[number];
+
 export interface TaskOutcomeDetail {
   readonly taskKind: TaskKind;
   readonly method: TaskMethod;
@@ -50,6 +53,8 @@ export interface TaskOutcomeDetail {
   readonly turns?: number;
   readonly testOutcome?: TaskOutcome;
   readonly typecheckOutcome?: TaskOutcome;
+  readonly userDecision?: TaskUserDecision;
+  readonly humanInterventions?: number;
   readonly commit?: string;
 }
 
@@ -76,6 +81,7 @@ export interface TaskOutcomeReport {
     readonly byMethod: Record<string, number>;
     readonly byTestOutcome: Record<string, number>;
     readonly byTypecheckOutcome: Record<string, number>;
+    readonly byUserDecision: Record<string, number>;
     readonly byTemplateId: Record<string, number>;
   };
   readonly totals: {
@@ -85,9 +91,11 @@ export interface TaskOutcomeReport {
     readonly durationMs: number;
     readonly fixIterations: number;
     readonly turns: number;
+    readonly humanInterventions: number;
     readonly tasksWithDuration: number;
     readonly tasksWithFixIterations: number;
     readonly tasksWithTurns: number;
+    readonly tasksWithHumanInterventions: number;
   };
   readonly tasks: readonly TaskOutcomeRecord[];
   readonly warnings: readonly string[];
@@ -108,6 +116,14 @@ function cleanOptional(value: string | undefined): string | undefined {
 function cleanCount(value: number | undefined): number | undefined {
   if (value === undefined) return undefined;
   return Number.isFinite(value) && value >= 0 ? Math.trunc(value) : undefined;
+}
+
+function cleanUserDecision(value: string | undefined): TaskUserDecision | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  return (TASK_USER_DECISIONS as readonly string[]).includes(trimmed)
+    ? (trimmed as TaskUserDecision)
+    : undefined;
 }
 
 /** Flatten one detail object, dropping undefined values and trimming lists. */
@@ -140,14 +156,21 @@ export function normalizeTaskOutcomeDetail(detail: TaskOutcomeDetail): Record<st
     ['deletions', cleanCount(detail.deletions)],
     ['durationMs', cleanCount(detail.durationMs)],
     ['fixIterations', cleanCount(detail.fixIterations)],
-    ['turns', cleanCount(detail.turns)]
+    ['turns', cleanCount(detail.turns)],
+    ['humanInterventions', cleanCount(detail.humanInterventions)]
   ];
   for (const [key, value] of numbers) {
     if (value !== undefined) out[key] = value;
   }
-  if (detail.testChanged !== undefined) out['testChanged'] = detail.testChanged;
-  if (detail.testOutcome !== undefined) out['testOutcome'] = detail.testOutcome;
-  if (detail.typecheckOutcome !== undefined) out['typecheckOutcome'] = detail.typecheckOutcome;
+  const passthrough: readonly [string, unknown][] = [
+    ['userDecision', cleanUserDecision(detail.userDecision)],
+    ['testChanged', detail.testChanged],
+    ['testOutcome', detail.testOutcome],
+    ['typecheckOutcome', detail.typecheckOutcome]
+  ];
+  for (const [key, value] of passthrough) {
+    if (value !== undefined) out[key] = value;
+  }
   return out;
 }
 

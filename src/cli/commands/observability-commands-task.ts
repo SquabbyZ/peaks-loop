@@ -121,6 +121,11 @@ function registerTaskRecordCommand(task: Command, io: ProgramIO): void {
       .option('--test-changed', 'whether tests changed (flag = true)')
       .option('--test-outcome <outcome>', `test result: ${TASK_OUTCOMES.join(' | ')}`)
       .option('--typecheck-outcome <outcome>', `typecheck result: ${TASK_OUTCOMES.join(' | ')}`)
+      .option(
+        '--user-decision <decision>',
+        'user decision: accepted | reworked | false-stop | unknown'
+      )
+      .option('--human-interventions <n>', 'number of human interventions during the task')
       .option('--commit <hash>', 'commit hash associated with the task, when known')
       .option(
         '--session <sessionId>',

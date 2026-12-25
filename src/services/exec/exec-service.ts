@@ -6,9 +6,15 @@
 
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, freemem, totalmem } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 
+import {
+  HARD_CAP,
+  assessMemory,
+  systemSnapshot,
+  type SystemSnapshot
+} from '../dispatch/dispatch-waves.js';
 import { getSessionDir } from '../session/getSessionDir.js';
 import { getSessionIdCanonical } from '../session/session-manager.js';
 import { executePlanWithGo, resolveGoRunner } from './exec-go-runner.js';
@@ -26,8 +32,7 @@ import {
 } from './exec-types.js';
 
 const MAX_MANIFEST_BYTES = 1_048_576;
-const MAX_DEFAULT_JOBS = 8;
-const MIN_DEFAULT_JOBS = 2;
+const BYTES_PER_MEGABYTE = 1000 * 1000;
 const RUNTIME_FALLBACK_SESSION = 'unbound';
 const RUN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const RUN_ID_TIMESTAMP_LENGTH = 14;
@@ -44,6 +49,7 @@ export type ExecServiceOptions = {
   readonly env?: NodeJS.ProcessEnv;
   readonly goCommand?: string;
   readonly signal?: AbortSignal;
+  readonly systemSnapshot?: SystemSnapshot;
 };
 
 export type ExecRunResult = {
@@ -67,8 +73,26 @@ type PreparedPlan = {
 
 type SelectedRun = { readonly report: ExecReport; readonly fallbackReason: string | null };
 
-function defaultJobs(): number {
-  return Math.max(MIN_DEFAULT_JOBS, Math.min(MAX_DEFAULT_JOBS, availableParallelism()));
+/**
+ * Pick the default job count from a host snapshot through the shared
+ * memory-aware policy (`assessMemory`). Healthy hosts get the CPU-aware cap
+ * clamped to `HARD_CAP`; memory pressure lowers it, down to 1.
+ */
+export function chooseDefaultJobs(snapshot: SystemSnapshot): number {
+  const suggested = assessMemory(snapshot).suggestedMaxConcurrent;
+  return Math.max(1, Math.min(HARD_CAP, suggested));
+}
+
+function hostSnapshot(): SystemSnapshot {
+  return systemSnapshot(
+    freemem() / BYTES_PER_MEGABYTE,
+    totalmem() / BYTES_PER_MEGABYTE,
+    availableParallelism()
+  );
+}
+
+function defaultJobs(snapshot?: SystemSnapshot): number {
+  return chooseDefaultJobs(snapshot ?? hostSnapshot());
 }
 
 function makeRunId(now: Date = new Date()): string {
@@ -113,8 +137,12 @@ function readManifest(projectRoot: string, manifestPath: string): string {
   return readFileSync(absolute, 'utf8');
 }
 
-function normalizeJobs(optionJobs: number | undefined, manifestJobs: number | undefined): number {
-  const jobs = optionJobs ?? manifestJobs ?? defaultJobs();
+function normalizeJobs(
+  optionJobs: number | undefined,
+  manifestJobs: number | undefined,
+  snapshot: SystemSnapshot | undefined
+): number {
+  const jobs = optionJobs ?? manifestJobs ?? defaultJobs(snapshot);
   if (!Number.isInteger(jobs) || jobs < 1 || jobs > EXEC_MAX_JOBS) {
     throw new ExecInputError(
       'EXEC_MANIFEST_INVALID',
@@ -131,7 +159,7 @@ function resolveSessionId(projectRoot: string, override: string | undefined): st
 function preparePlan(options: ExecServiceOptions, projectRoot: string): PreparedPlan {
   const text = readManifest(projectRoot, options.manifestPath);
   const parsed = parseExecManifest(text, projectRoot);
-  const jobs = normalizeJobs(options.jobs, parsed.jobs);
+  const jobs = normalizeJobs(options.jobs, parsed.jobs, options.systemSnapshot);
   const runId = resolveRunId(options.runId);
   const sessionDir = getSessionDir(projectRoot, resolveSessionId(projectRoot, options.sessionId));
   const outDir = join(sessionDir, 'exec', runId);

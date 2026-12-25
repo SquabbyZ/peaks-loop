@@ -71,13 +71,21 @@ export type ObservabilityCategory = (typeof OBSERVABILITY_CATEGORIES)[number];
 // window keeps `security-reviewer` readable as a deprecated alias (see
 // the dispatcher in `src/services/rd/reviewer-dispatch-policy.ts`);
 // observability drops it because no new events carry that role tag.
+// The full internal sub-agent role set: the orchestration roles (prd / ui /
+// rd / qa / sc / txt) plus the review and audit roles. `prd`, `ui`, `sc` and
+// `txt` are appended so dispatch events for those roles are no longer dropped
+// by schema validation (the 2026-12-02 self-evolution gap report G4).
 export const OBSERVABILITY_SUBAGENT_ROLES = [
   'rd',
   'qa',
   'code-reviewer',
   'karpathy-reviewer',
   'peaks-security-audit',
-  'peaks-perf-audit'
+  'peaks-perf-audit',
+  'prd',
+  'ui',
+  'sc',
+  'txt'
 ] as const;
 export type ObservabilitySubagentRole = (typeof OBSERVABILITY_SUBAGENT_ROLES)[number];
 

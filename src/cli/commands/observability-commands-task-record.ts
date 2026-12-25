@@ -12,10 +12,12 @@ import {
   TASK_KINDS,
   TASK_METHODS,
   TASK_OUTCOMES,
+  TASK_USER_DECISIONS,
   emitTaskOutcomeEvent,
   normalizeTaskOutcomeDetail,
   type TaskOutcomeDetail,
-  type TaskOutcome
+  type TaskOutcome,
+  type TaskUserDecision
 } from '../../services/observability/task-outcome.js';
 import {
   commitDerivationPatch,
@@ -46,6 +48,8 @@ export type TaskRecordOptions = {
   testChanged?: boolean;
   testOutcome?: string;
   typecheckOutcome?: string;
+  userDecision?: string;
+  humanInterventions?: string;
   commit?: string;
   fromCommit?: string;
 };
@@ -69,6 +73,8 @@ type MutableDetail = {
   turns?: number;
   testOutcome?: TaskOutcome;
   typecheckOutcome?: TaskOutcome;
+  userDecision?: TaskUserDecision;
+  humanInterventions?: number;
   commit?: string;
 };
 
@@ -132,6 +138,8 @@ function applyNumbers(detail: MutableDetail, options: TaskRecordOptions): void {
   if (fixIterations !== undefined) detail.fixIterations = fixIterations;
   const turns = parseCount(options.turns, 'turns');
   if (turns !== undefined) detail.turns = turns;
+  const humanInterventions = parseCount(options.humanInterventions, 'human-interventions');
+  if (humanInterventions !== undefined) detail.humanInterventions = humanInterventions;
 }
 
 function applyOutcomes(detail: MutableDetail, options: TaskRecordOptions): void {
@@ -145,6 +153,9 @@ function applyOutcomes(detail: MutableDetail, options: TaskRecordOptions): void 
       TASK_OUTCOMES,
       'typecheck-outcome'
     );
+  }
+  if (options.userDecision !== undefined) {
+    detail.userDecision = parseChoice(options.userDecision, TASK_USER_DECISIONS, 'user-decision');
   }
 }
 

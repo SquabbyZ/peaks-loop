@@ -114,7 +114,7 @@ const anchor = guardAnchor();
 // measurement universe, so the out-of-scope debt stays MEASURED; the ceilings
 // enforce only the gated subset, and the rest ships as shadow rows.
 const measured = measureScope();
-const lint = measureEslintLeg({ scope: measured.files });
+const lint = await measureEslintLeg({ scope: measured.files });
 const format = await measurePrettierLeg({ scope: measured.gated });
 const tscErrors = measureTscErrors();
 // THE LEG MEASURES THE ENFORCED SCOPE, NOT ITS OWN WALK (§2.43): `measured.gated` is

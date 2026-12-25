@@ -5,7 +5,7 @@
 // and every failure-code next-action family (including non-benchmark errors).
 
 import { Command } from 'commander';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -309,6 +309,56 @@ describe('integration — measure window forwarding and failures', () => {
     expect(run.exitCode).toBe(1);
     expect(errorOf(run.stdout)).toMatchObject({ ok: false, code: 'BENCHMARK_NOT_FOUND' });
     expect(errorOf(run.stdout).nextActions).toEqual(DEFAULT_NEXT_ACTIONS);
+  });
+
+  it('when freeze and measure succeed, should add derived statistics to both envelopes without storing them', async () => {
+    // given: fifty passing keys in the project stream
+    // when: freeze runs and then measure runs in the before phase
+    // then: both envelopes carry statistics while the stored files keep only their original fields
+    seedStream(root, keyEvents({ count: 50 }));
+    const freezeRun = await runBenchmark(['freeze', '--id', 'bench-stats', '--project', root]);
+    expect(freezeRun.exitCode).toBe(0);
+    const freezeData = envelopeOf(freezeRun.stdout).data;
+    const freezeStats = freezeData['statistics'] as {
+      evaluation: { keys: number; score: number };
+      holdout: { keys: number };
+      sampleAdequacy: { adequate: boolean };
+      limitations: string[];
+    };
+    expect(freezeStats.evaluation.keys).toBe(40);
+    expect(freezeStats.evaluation.score).toBe(10);
+    expect(freezeStats.holdout.keys).toBe(10);
+    expect(freezeStats.sampleAdequacy.adequate).toBe(true);
+    expect(freezeStats.limitations).toEqual([
+      'no-replay: before and after are different time windows/key sets, not paired replay'
+    ]);
+    const storedArtifact = JSON.parse(
+      readFileSync(join(root, '.peaks', 'observability', 'benchmarks', 'bench-stats.json'), 'utf8')
+    ) as Record<string, unknown>;
+    expect(storedArtifact['statistics']).toBeUndefined();
+
+    const measureRun = await runBenchmark([
+      'measure',
+      '--benchmark',
+      'bench-stats',
+      '--phase',
+      'before',
+      '--project',
+      root
+    ]);
+    expect(measureRun.exitCode).toBe(0);
+    const measureData = envelopeOf(measureRun.stdout).data;
+    const measureStats = measureData['statistics'] as {
+      evaluation: { keys: number; firstPassRate: number };
+      unmeasured: { keys: number; events: number; share: number };
+    };
+    expect(measureStats.evaluation.keys).toBe(40);
+    expect(measureStats.evaluation.firstPassRate).toBe(1);
+    expect(measureStats.unmeasured).toEqual({ keys: 0, events: 0, share: 0 });
+    const storedMeasurement = JSON.parse(
+      readFileSync(measureData['measurementPath'] as string, 'utf8')
+    ) as Record<string, unknown>;
+    expect(storedMeasurement['statistics']).toBeUndefined();
   });
 
   it('when measure fails without --json, should print the code and action lines to stderr', async () => {

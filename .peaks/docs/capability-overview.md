@@ -1,3 +1,5 @@
+> **Historical snapshot (v4.1.12, 2026-10-20).** This document describes the v4.1.12 surface and is kept for reference. The living system baseline is `.peaks/docs/system-baseline.md` / `.peaks/docs/system-baseline.json`, refreshed by `pnpm system:baseline`.
+
 # peaks-loop 整体功能总览
 
 > **版本**: v4.1.12 (`package.json` / `peaks --version` 一致)

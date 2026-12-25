@@ -14,6 +14,7 @@ interface MutableBuckets {
   byMethod: Record<string, number>;
   byTestOutcome: Record<string, number>;
   byTypecheckOutcome: Record<string, number>;
+  byUserDecision: Record<string, number>;
   byTemplateId: Record<string, number>;
 }
 
@@ -24,9 +25,11 @@ interface MutableTotals {
   durationMs: number;
   fixIterations: number;
   turns: number;
+  humanInterventions: number;
   tasksWithDuration: number;
   tasksWithFixIterations: number;
   tasksWithTurns: number;
+  tasksWithHumanInterventions: number;
 }
 
 const NUMERIC_KEYS = [
@@ -35,7 +38,8 @@ const NUMERIC_KEYS = [
   'deletions',
   'durationMs',
   'fixIterations',
-  'turns'
+  'turns',
+  'humanInterventions'
 ] as const;
 
 function readString(detail: Record<string, unknown>, key: string): string | undefined {
@@ -53,7 +57,14 @@ function bump(counts: Record<string, number>, key: string): void {
 }
 
 function emptyBuckets(): MutableBuckets {
-  return { byKind: {}, byMethod: {}, byTestOutcome: {}, byTypecheckOutcome: {}, byTemplateId: {} };
+  return {
+    byKind: {},
+    byMethod: {},
+    byTestOutcome: {},
+    byTypecheckOutcome: {},
+    byUserDecision: {},
+    byTemplateId: {}
+  };
 }
 
 function emptyTotals(): MutableTotals {
@@ -64,9 +75,11 @@ function emptyTotals(): MutableTotals {
     durationMs: 0,
     fixIterations: 0,
     turns: 0,
+    humanInterventions: 0,
     tasksWithDuration: 0,
     tasksWithFixIterations: 0,
-    tasksWithTurns: 0
+    tasksWithTurns: 0,
+    tasksWithHumanInterventions: 0
   };
 }
 
@@ -75,6 +88,7 @@ function recordBuckets(detail: Record<string, unknown>, buckets: MutableBuckets)
   bump(buckets.byMethod, readString(detail, 'method') ?? 'unknown');
   bump(buckets.byTestOutcome, readString(detail, 'testOutcome') ?? 'not-recorded');
   bump(buckets.byTypecheckOutcome, readString(detail, 'typecheckOutcome') ?? 'not-recorded');
+  bump(buckets.byUserDecision, readString(detail, 'userDecision') ?? 'not-recorded');
   const templateId = readString(detail, 'templateId');
   if (templateId !== undefined) bump(buckets.byTemplateId, templateId);
 }
@@ -87,6 +101,9 @@ function recordTotals(detail: Record<string, unknown>, totals: MutableTotals): v
   if (readNumber(detail, 'durationMs') !== undefined) totals.tasksWithDuration += 1;
   if (readNumber(detail, 'fixIterations') !== undefined) totals.tasksWithFixIterations += 1;
   if (readNumber(detail, 'turns') !== undefined) totals.tasksWithTurns += 1;
+  if (readNumber(detail, 'humanInterventions') !== undefined) {
+    totals.tasksWithHumanInterventions += 1;
+  }
 }
 
 /** Aggregate task-outcome events into a portable, machine-readable report. */
@@ -141,6 +158,11 @@ function joinList(value: unknown): string {
   return value.filter((item): item is string => typeof item === 'string').join(', ');
 }
 
+function renderTaskRow(task: TaskOutcomeRecord): string {
+  const d = task.detail;
+  return `| ${escapeCell(task.ts)} | ${escapeCell(task.sessionId)} | ${escapeCell(d['taskId'])} | ${escapeCell(d['commit'])} | ${escapeCell(d['taskKind'])} | ${escapeCell(d['method'])} | ${escapeCell(d['templateId'])} | ${escapeCell(d['testChanged'])} | ${escapeCell(d['testOutcome'])} | ${escapeCell(d['typecheckOutcome'])} | ${escapeCell(d['filesChanged'])} | ${escapeCell(d['durationMs'])} | ${escapeCell(d['fixIterations'])} | ${escapeCell(d['userDecision'])} | ${escapeCell(d['humanInterventions'])} | ${escapeCell(joinList(d['subApps']))} | ${escapeCell(joinList(d['sharedPackages']))} | ${escapeCell(joinList(d['pathPatterns']))} |`;
+}
+
 /** Render the report as a short Markdown summary for humans and PR notes. */
 export function renderTaskOutcomeMarkdown(report: TaskOutcomeReport): string {
   const scope = report.scope.allSessions
@@ -159,6 +181,7 @@ export function renderTaskOutcomeMarkdown(report: TaskOutcomeReport): string {
     `- method: ${formatRecord(report.counts.byMethod)}`,
     `- testOutcome: ${formatRecord(report.counts.byTestOutcome)}`,
     `- typecheckOutcome: ${formatRecord(report.counts.byTypecheckOutcome)}`,
+    `- userDecision: ${formatRecord(report.counts.byUserDecision)}`,
     `- templateId: ${formatRecord(report.counts.byTemplateId)}`,
     '',
     '## Totals',
@@ -169,21 +192,17 @@ export function renderTaskOutcomeMarkdown(report: TaskOutcomeReport): string {
     `- durationMs: ${String(report.totals.durationMs)}`,
     `- fixIterations: ${String(report.totals.fixIterations)}`,
     `- turns: ${String(report.totals.turns)}`,
+    `- humanInterventions: ${String(report.totals.humanInterventions)}`,
     '',
     '## Tasks',
     '',
-    '| ts | session | taskId | commit | kind | method | template | testChanged | test | typecheck | files | durationMs | fixIters | subApps | sharedPackages | pathPatterns |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+    '| ts | session | taskId | commit | kind | method | template | testChanged | test | typecheck | files | durationMs | fixIters | userDecision | humanInterventions | subApps | sharedPackages | pathPatterns |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
   ];
   if (report.tasks.length === 0) {
-    lines.push('| (none) | | | | | | | | | | | | | | | |');
+    lines.push('| (none) | | | | | | | | | | | | | | | | |');
   } else {
-    for (const task of report.tasks) {
-      const d = task.detail;
-      lines.push(
-        `| ${escapeCell(task.ts)} | ${escapeCell(task.sessionId)} | ${escapeCell(d['taskId'])} | ${escapeCell(d['commit'])} | ${escapeCell(d['taskKind'])} | ${escapeCell(d['method'])} | ${escapeCell(d['templateId'])} | ${escapeCell(d['testChanged'])} | ${escapeCell(d['testOutcome'])} | ${escapeCell(d['typecheckOutcome'])} | ${escapeCell(d['filesChanged'])} | ${escapeCell(d['durationMs'])} | ${escapeCell(d['fixIterations'])} | ${escapeCell(joinList(d['subApps']))} | ${escapeCell(joinList(d['sharedPackages']))} | ${escapeCell(joinList(d['pathPatterns']))} |`
-      );
-    }
+    for (const task of report.tasks) lines.push(renderTaskRow(task));
   }
   if (report.warnings.length > 0) {
     lines.push('', '## Warnings', '');

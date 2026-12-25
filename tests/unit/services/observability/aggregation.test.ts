@@ -246,7 +246,11 @@ describe('(behavior) fanout, repair cycles and periods', () => {
       'code-reviewer': 0,
       'karpathy-reviewer': 0,
       'peaks-security-audit': 0,
-      'peaks-perf-audit': 0
+      'peaks-perf-audit': 0,
+      prd: 0,
+      ui: 0,
+      sc: 0,
+      txt: 0
     });
     expect(aggregateFanout([])).toEqual({ total: 0, perRole: { ...fanout.perRole, rd: 0, qa: 0 } });
   });

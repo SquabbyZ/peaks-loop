@@ -23,6 +23,7 @@ import {
   measureBenchmark,
   type BenchmarkMeasureResult
 } from '../../services/observability/benchmark-measurement.js';
+import { buildBenchmarkStatistics } from '../../services/observability/benchmark-statistics.js';
 import { BenchmarkError } from '../../services/observability/benchmark-types.js';
 import {
   PolicyCommitError,
@@ -142,7 +143,11 @@ function runFreeze(io: ProgramIO, options: FreezeOptions): void {
       io,
       ok(
         'observability.benchmark.freeze',
-        { artifactPath: result.artifactPath, benchmark: result.artifact },
+        {
+          artifactPath: result.artifactPath,
+          benchmark: result.artifact,
+          statistics: buildBenchmarkStatistics(result.artifact)
+        },
         []
       ),
       options.json
@@ -185,7 +190,11 @@ function runMeasure(io: ProgramIO, options: MeasureOptions): void {
       io,
       ok(
         'observability.benchmark.measure',
-        { measurementPath: result.measurementPath, measurement: result.measurement },
+        {
+          measurementPath: result.measurementPath,
+          measurement: result.measurement,
+          statistics: buildBenchmarkStatistics(result.measurement)
+        },
         []
       ),
       options.json

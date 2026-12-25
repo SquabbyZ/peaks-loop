@@ -131,7 +131,7 @@ export function registerObservabilityCommands(program: Command, io: ProgramIO): 
   registerScopedQuery(observability, io, {
     name: 'fanout',
     description:
-      'Fanout cost breakdown by sub-agent role (rd / qa / code-reviewer / karpathy-reviewer / peaks-security-audit / peaks-perf-audit; v2.12.0 collapse — `security-reviewer` removed from the role enum). Returns 0 per role until Slice C wires the `peaks sub-agent dispatch` hook.',
+      'Fanout cost breakdown by sub-agent role (prd / ui / rd / qa / sc / txt / code-reviewer / karpathy-reviewer / peaks-security-audit / peaks-perf-audit; v2.12.0 collapse — `security-reviewer` removed from the role enum). Returns 0 per role until Slice C wires the `peaks sub-agent dispatch` hook.',
     run: runFanout
   });
 

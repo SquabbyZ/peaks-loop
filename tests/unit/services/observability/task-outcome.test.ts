@@ -15,9 +15,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { declareDimensions } from '../../_setup/4dim-template.js';
 import type { ObservabilityEvent } from '../../../../src/services/observability/observability-schema.js';
 import {
+  TASK_USER_DECISIONS,
   emitTaskOutcomeEvent,
   normalizeTaskOutcomeDetail,
-  type TaskOutcomeDetail
+  type TaskOutcomeDetail,
+  type TaskUserDecision
 } from '../../../../src/services/observability/task-outcome.js';
 import {
   buildTaskOutcomeReport,
@@ -109,7 +111,9 @@ describe('task-outcome emit and normalization', () => {
       fixIterations: 2,
       turns: 5,
       testOutcome: 'pass',
-      typecheckOutcome: 'not-run'
+      typecheckOutcome: 'not-run',
+      userDecision: 'reworked',
+      humanInterventions: 2
     };
     expect(normalizeTaskOutcomeDetail(detail)).toEqual({
       taskKind: 'feature',
@@ -130,7 +134,9 @@ describe('task-outcome emit and normalization', () => {
       fixIterations: 2,
       turns: 5,
       testOutcome: 'pass',
-      typecheckOutcome: 'not-run'
+      typecheckOutcome: 'not-run',
+      userDecision: 'reworked',
+      humanInterventions: 2
     });
   });
 
@@ -154,13 +160,57 @@ describe('task-outcome emit and normalization', () => {
       deletions: Number.POSITIVE_INFINITY,
       durationMs: -5,
       fixIterations: 1.7,
-      turns: 0
+      turns: 0,
+      humanInterventions: -2
     });
     expect(normalized).toEqual({
       taskKind: 'other',
       method: 'unknown',
       fixIterations: 1,
       turns: 0
+    });
+  });
+
+  it('when a user decision is provided, should keep only vocabulary values', () => {
+    // given: every valid decision plus an invalid one
+    // when: each detail is normalized
+    // then: valid decisions survive trimmed and invalid decisions are omitted
+    for (const decision of TASK_USER_DECISIONS) {
+      expect(
+        normalizeTaskOutcomeDetail({ taskKind: 'bugfix', method: 'direct', userDecision: decision })
+          .userDecision
+      ).toBe(decision);
+    }
+    expect(
+      normalizeTaskOutcomeDetail({
+        taskKind: 'bugfix',
+        method: 'direct',
+        userDecision: ' maybe ' as unknown as TaskUserDecision
+      })
+    ).toEqual({ taskKind: 'bugfix', method: 'direct' });
+  });
+
+  it('when human feedback fields are emitted, should persist decision and intervention count', () => {
+    // given: a false-stop decision and an explicit zero intervention count
+    // when: the task outcome is emitted
+    // then: both fields are stored on the event detail, including the explicit zero
+    const dir = root();
+    emitTaskOutcomeEvent({
+      projectRoot: dir,
+      sessionId: SID,
+      detail: {
+        taskKind: 'feature',
+        method: 'direct',
+        userDecision: 'false-stop',
+        humanInterventions: 0
+      },
+      now: '2026-12-23T00:00:00.000Z'
+    });
+    expect(readObservabilityEvents(dir, SID)[0]?.detail).toEqual({
+      taskKind: 'feature',
+      method: 'direct',
+      userDecision: 'false-stop',
+      humanInterventions: 0
     });
   });
 });
@@ -208,6 +258,8 @@ describe('task-outcome report aggregation and rendering', () => {
         testChanged: true,
         testOutcome: 'pass',
         typecheckOutcome: 'pass',
+        userDecision: 'accepted',
+        humanInterventions: 2,
         filesChanged: 4,
         insertions: 20,
         deletions: 3,
@@ -221,6 +273,8 @@ describe('task-outcome report aggregation and rendering', () => {
         templateId: 'tpl-a',
         testOutcome: 'fail',
         typecheckOutcome: 'fail',
+        userDecision: 'reworked',
+        humanInterventions: 1,
         filesChanged: 'bad',
         insertions: -1,
         durationMs: 500
@@ -237,6 +291,7 @@ describe('task-outcome report aggregation and rendering', () => {
       byMethod: { direct: 1, 'template-generator': 1 },
       byTestOutcome: { pass: 1, fail: 1 },
       byTypecheckOutcome: { pass: 1, fail: 1 },
+      byUserDecision: { accepted: 1, reworked: 1 },
       byTemplateId: { 'tpl-a': 2 }
     });
     expect(report.totals).toEqual({
@@ -246,15 +301,19 @@ describe('task-outcome report aggregation and rendering', () => {
       durationMs: 1500,
       fixIterations: 1,
       turns: 3,
+      humanInterventions: 3,
       tasksWithDuration: 2,
       tasksWithFixIterations: 1,
-      tasksWithTurns: 1
+      tasksWithTurns: 1,
+      tasksWithHumanInterventions: 2
     });
     expect(report.tasks.map((task) => task.sessionId)).toEqual(['s1', 's2']);
     expect(report.warnings).toEqual([]);
     const markdown = renderTaskOutcomeMarkdown(report);
     expect(markdown).toContain('- kind: bugfix=1, feature=1');
     expect(markdown).toContain('- method: direct=1, template-generator=1');
+    expect(markdown).toContain('- userDecision: accepted=1, reworked=1');
+    expect(markdown).toContain('- humanInterventions: 3');
     expect(markdown).toContain('| s1 |');
     expect(markdown).toContain('| s2 |');
     expect(markdown).toContain('T-2');
@@ -279,10 +338,35 @@ describe('task-outcome report aggregation and rendering', () => {
       byMethod: { unknown: 1 },
       byTestOutcome: { 'not-recorded': 1 },
       byTypecheckOutcome: { 'not-recorded': 1 },
+      byUserDecision: { 'not-recorded': 1 },
       byTemplateId: {}
     });
     expect(report.totals.tasksWithDuration).toBe(0);
+    expect(report.totals.humanInterventions).toBe(0);
+    expect(report.totals.tasksWithHumanInterventions).toBe(0);
     expect(report.scope).toEqual({ allSessions: false, sessionId: 's1' });
+  });
+
+  it('when legacy events lack human feedback fields, should export without fabricating values', () => {
+    // given: an old-format task event carrying only kind and method
+    // when: the report is built and rendered
+    // then: the decision buckets as not-recorded, totals stay zero and row cells stay blank
+    const report = buildTaskOutcomeReport(
+      [taskEvent('2026-12-23T00:00:00.000Z', 's1', { taskKind: 'bugfix', method: 'direct' })],
+      { allSessions: false, sessionId: 's1' },
+      '2026-01-01T00:00:00.000Z'
+    );
+    expect(report.tasks[0]?.detail).toEqual({ taskKind: 'bugfix', method: 'direct' });
+    expect(report.counts.byUserDecision).toEqual({ 'not-recorded': 1 });
+    expect(report.totals.humanInterventions).toBe(0);
+    expect(report.totals.tasksWithHumanInterventions).toBe(0);
+    const markdown = renderTaskOutcomeMarkdown(report);
+    expect(markdown).toContain('| userDecision | humanInterventions |');
+    expect(markdown).toContain('- userDecision: not-recorded=1');
+    const row = markdown.split('\n').find((line) => line.startsWith('| 2026-12-23'));
+    const cells = row?.split('|').map((cell) => cell.trim()) ?? [];
+    expect(cells[14]).toBe('');
+    expect(cells[15]).toBe('');
   });
 
   it('when a cell contains pipes or newlines, should escape them in the Markdown table', () => {

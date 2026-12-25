@@ -120,6 +120,30 @@ describe('(behavior) dry-run, runner override and fallback', () => {
     expect(existsSync(data.planPath)).toBe(true);
   });
 
+  it('when --jobs is passed without manifest jobs, should override the adaptive default', async () => {
+    // given: a manifest with no jobs field
+    // when: exec runs with --dry-run --jobs 7
+    // then: plan.jobs is the explicit 7 rather than an adaptive default
+    const root = makeRoot();
+    const manifest = writeManifest(root, {
+      schemaVersion: 1,
+      tasks: [{ id: 'cli-jobs', argv: ['nonexistent-tool-xyz'], timeoutMs: 1000 }]
+    });
+    const { captured, exitCode } = await runExec([
+      '--manifest',
+      manifest,
+      '--project',
+      root,
+      '--dry-run',
+      '--jobs',
+      '7'
+    ]);
+    const envelope = parseEnvelope(captured);
+    const data = envelope.data as RunData;
+    expect(exitCode).toBe(0);
+    expect(data.plan.jobs).toBe(7);
+  });
+
   it('when auto has no Go toolchain, should fall back to Node and warn once', async () => {
     // given: a fresh project with Go pointed at a missing command
     // when: exec runs with --runner auto

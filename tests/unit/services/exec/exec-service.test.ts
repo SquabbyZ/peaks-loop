@@ -12,8 +12,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { declareDimensions } from '../../_setup/4dim-template.js';
+import { HARD_CAP } from '../../../../src/services/dispatch/dispatch-waves.js';
 import { resolveGoRunner } from '../../../../src/services/exec/exec-go-runner.js';
-import { executeExecRun } from '../../../../src/services/exec/exec-service.js';
+import { chooseDefaultJobs, executeExecRun } from '../../../../src/services/exec/exec-service.js';
 import { ExecInputError, ExecRunnerError } from '../../../../src/services/exec/exec-types.js';
 
 declareDimensions('tests/unit/services/exec/exec-service.test.ts', [
@@ -227,6 +228,108 @@ describe('(behavior) dry-run, runner selection and refusal codes', () => {
   });
 });
 
+describe('(behavior) adaptive default jobs from host memory', () => {
+  it('when memory is healthy, should use the CPU-aware cap up to HARD_CAP', () => {
+    // given: healthy snapshots with 4 cores and 16 cores
+    // when: chooseDefaultJobs runs
+    // then: the CPU count caps the default and HARD_CAP bounds it
+    const fourCore = chooseDefaultJobs({ freeMemMb: 32768, totalMemMb: 65536, cpuCount: 4 });
+    const manyCore = chooseDefaultJobs({ freeMemMb: 32768, totalMemMb: 65536, cpuCount: 16 });
+    expect(fourCore).toBe(4);
+    expect(manyCore).toBe(HARD_CAP);
+  });
+
+  it('when memory is tight, should lower jobs below the CPU-aware cap', () => {
+    // given: a 16-core host with 5 GB free and then 1 GB free
+    // when: chooseDefaultJobs runs on each snapshot
+    // then: the memory headroom lowers the job count, down to 1 under reserve
+    const tight = chooseDefaultJobs({ freeMemMb: 5120, totalMemMb: 16384, cpuCount: 16 });
+    const critical = chooseDefaultJobs({ freeMemMb: 1024, totalMemMb: 16384, cpuCount: 16 });
+    expect(tight).toBe(3);
+    expect(critical).toBe(1);
+  });
+
+  it('when manifest or CLI jobs are given, should override the adaptive default', async () => {
+    // given: a tight host snapshot and manifests with and without explicit jobs
+    // when: dry-run resolves the plan with a manifest jobs value and an option jobs value
+    // then: the explicit jobs win over the adaptive default of 3
+    const root = makeRoot();
+    const tightSnapshot = { freeMemMb: 5120, totalMemMb: 16384, cpuCount: 16 };
+    const withJobs = writeManifest(
+      root,
+      {
+        schemaVersion: 1,
+        jobs: 5,
+        tasks: [{ id: 'x', argv: ['nonexistent-tool-xyz'], timeoutMs: 1000 }]
+      },
+      'with-jobs.json'
+    );
+    const withoutJobs = writeManifest(
+      root,
+      {
+        schemaVersion: 1,
+        tasks: [{ id: 'x', argv: ['nonexistent-tool-xyz'], timeoutMs: 1000 }]
+      },
+      'without-jobs.json'
+    );
+    const fromManifest = await executeExecRun({
+      projectRoot: root,
+      manifestPath: withJobs,
+      dryRun: true,
+      runId: 'manifest-jobs',
+      sessionId: 'test-session',
+      systemSnapshot: tightSnapshot
+    });
+    const fromOption = await executeExecRun({
+      projectRoot: root,
+      manifestPath: withoutJobs,
+      dryRun: true,
+      jobs: 6,
+      runId: 'option-jobs',
+      sessionId: 'test-session',
+      systemSnapshot: tightSnapshot
+    });
+    expect(fromManifest.plan.jobs).toBe(5);
+    expect(fromOption.plan.jobs).toBe(6);
+  });
+
+  it('when no jobs are declared, should write a concrete integer jobs value into the plan', async () => {
+    // given: a manifest without jobs and a tight host snapshot
+    // when: the service runs dry-run and a forced Node run
+    // then: plan.json and the Node report carry the adaptive integer within 1..HARD_CAP
+    const root = makeRoot();
+    const manifest = writeManifest(root, {
+      schemaVersion: 1,
+      tasks: [{ id: 'x', argv: [process.execPath, '-e', '1'], timeoutMs: 5000 }]
+    });
+    const tightSnapshot = { freeMemMb: 5120, totalMemMb: 16384, cpuCount: 16 };
+    const dry = await executeExecRun({
+      projectRoot: root,
+      manifestPath: manifest,
+      dryRun: true,
+      runId: 'adaptive-dry',
+      sessionId: 'test-session',
+      systemSnapshot: tightSnapshot
+    });
+    const plan = JSON.parse(readFileSync(dry.planPath, 'utf8')) as Record<string, unknown>;
+    expect(plan).toMatchObject({ schemaVersion: 1, jobs: 3 });
+    expect(Number.isInteger(dry.plan.jobs)).toBe(true);
+    expect(dry.plan.jobs).toBeGreaterThanOrEqual(1);
+    expect(dry.plan.jobs).toBeLessThanOrEqual(HARD_CAP);
+    const run = await executeExecRun({
+      projectRoot: root,
+      manifestPath: manifest,
+      runner: 'node',
+      env: cleanEnv,
+      runId: 'adaptive-node',
+      sessionId: 'test-session',
+      systemSnapshot: tightSnapshot
+    });
+    expect(run.plan.jobs).toBe(3);
+    expect(run.report?.jobs).toBe(3);
+  }, 20000);
+});
+
 describe('(integration) Go resolver and Go-first execution', () => {
   it('when PEAKS_EXEC_BIN is set, should resolve that binary without invoking Go', async () => {
     // given: an existing fake binary path and PEAKS_EXEC_BIN pointing at it
@@ -288,6 +391,8 @@ describe('(integration) Go resolver and Go-first execution', () => {
       });
       expect(result.runner).toBe('go');
       expect(result.fallbackReason).toBeNull();
+      expect(result.plan.jobs).toBe(2);
+      expect(result.report?.jobs).toBe(2);
       expect(result.report?.status).toBe('fail');
       expect(result.report?.summary).toMatchObject({ total: 4, passed: 3, timedOut: 1 });
       const starts = [Number(readFileSync(aStart, 'utf8')), Number(readFileSync(bStart, 'utf8'))];

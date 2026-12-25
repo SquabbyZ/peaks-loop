@@ -127,7 +127,11 @@ export const ZERO_FANOUT: Record<ObservabilitySubagentRole, number> = {
   'code-reviewer': 0,
   'karpathy-reviewer': 0,
   'peaks-security-audit': 0,
-  'peaks-perf-audit': 0
+  'peaks-perf-audit': 0,
+  prd: 0,
+  ui: 0,
+  sc: 0,
+  txt: 0
 };
 
 export type Period = 'day' | 'week' | 'month';

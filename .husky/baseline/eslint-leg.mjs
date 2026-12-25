@@ -9,35 +9,80 @@
  * fills, and the artifact assembly calls it again per file. Returning the pair
  * keeps both call sites byte-for-byte HEAD's and keeps the set it closes over out
  * of reach of a caller that might refill it.
+ *
+ * Batches run asynchronously with bounded concurrency. `PEAKS_BASELINE_ESLINT_CONCURRENCY`
+ * is an integer 1..4 (anything unset or invalid falls back to 2). Results are assembled in
+ * batch order, so output is identical to the sequential run regardless of completion order.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
 import { BATCH, COVERAGE_GAP, ESLINT_CONFIG, PHANTOM_DEF, ROOT, rel } from './paths.mjs';
 
+const execFileAsync = promisify(execFile);
+const ESLINT_OPTIONS = {
+  cwd: ROOT,
+  encoding: 'utf8',
+  maxBuffer: 512 * 1024 * 1024,
+  windowsHide: true
+};
+
+/** Parse `PEAKS_BASELINE_ESLINT_CONCURRENCY` as an integer in 1..4; default 2. */
+export function eslintConcurrency(raw = process.env.PEAKS_BASELINE_ESLINT_CONCURRENCY) {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 4 ? n : 2;
+}
+
+/** Run `worker` over `items` with at most `concurrency` in flight; results keep input order. */
+export async function runBatchesBounded(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  let failed = false;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (!failed && next < items.length) {
+      const index = next;
+      next += 1;
+      try {
+        results[index] = await worker(items[index]);
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+/** One eslint batch; non-zero exit output is used when stdout is usable, otherwise it fails closed. */
+export async function runEslintBatch(batch, run = execFileAsync) {
+  const args = [
+    'node_modules/eslint/bin/eslint.js',
+    '--config',
+    ESLINT_CONFIG,
+    '--no-ignore',
+    '--format',
+    'json',
+    ...batch
+  ];
+  try {
+    const { stdout } = await run('node', args, ESLINT_OPTIONS);
+    return stdout;
+  } catch (err) {
+    if (typeof err?.stdout === 'string' && err.stdout.length > 0) return err.stdout;
+    throw err;
+  }
+}
+
 /** Every row the eslint block produced, in one record; the prints stay here. */
-export function measureEslintLeg({ scope }) {
+export async function measureEslintLeg({ scope }) {
   // ---- eslint ----------------------------------------------------------------
   console.error('running eslint over explicit paths with --no-ignore...');
+  const batches = [];
+  for (let i = 0; i < scope.length; i += BATCH) batches.push(scope.slice(i, i + BATCH));
+  const raws = await runBatchesBounded(batches, eslintConcurrency(), runEslintBatch);
   const messagesByFile = {};
-  for (let i = 0; i < scope.length; i += BATCH) {
-    let raw;
-    try {
-      raw = execFileSync(
-        'node',
-        [
-          'node_modules/eslint/bin/eslint.js',
-          '--config',
-          ESLINT_CONFIG,
-          '--no-ignore',
-          '--format',
-          'json',
-          ...scope.slice(i, i + BATCH)
-        ],
-        { cwd: ROOT, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 }
-      );
-    } catch (err) {
-      raw = err.stdout;
-    }
+  for (const raw of raws) {
     for (const f of JSON.parse(raw)) messagesByFile[rel(f.filePath)] = f.messages;
   }
 

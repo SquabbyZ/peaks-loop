@@ -22,6 +22,13 @@ commands and archiving the v2.15 `qa-business-*` / `slice-*` review CLI, and wir
 into the multi-terminal reference: **378 registered, 244 referenced, 134 unreferenced,
 `matcher: OK`**.
 
+Measured again on 2026-12-25 after the `peaks exec` work and the living system baseline:
+**382 registered, 248 referenced, 134 unreferenced, `matcher: OK`**. The unreferenced count is
+now a global capacity ceiling in `.peaks/system-baseline-budget.json` (134, checked by
+`pnpm system:baseline:check`); the system baseline also tracks duplicate-copy counters
+(`concurrencySkills` 30, `loopHygieneSkills` 39, `browserEvidenceDocs` 3) so entropy growth
+is visible. A new command still needs either a workflow reference or a classified row here.
+
 ## Classes
 
 | class           | meaning                                                                                                             |

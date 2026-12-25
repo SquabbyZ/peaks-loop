@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "note": "Capacity ceilings for the living system baseline (.peaks/docs/system-baseline.json). A metric above its ceiling fails both --write and --check; ceilings change only through a reviewed edit of this file, never silently.",
+  "ceilings": {
+    "capabilities": {
+      "registered": 400,
+      "unreferenced": 134
+    },
+    "skills": {
+      "topLevel": 30,
+      "skillDocs": 39,
+      "referenceDocs": 217
+    },
+    "docs": {
+      "backlogArchives": 28
+    }
+  }
+}

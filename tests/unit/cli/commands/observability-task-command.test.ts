@@ -102,6 +102,8 @@ describe('(behavior) observability task record', () => {
       testChanged: true,
       testOutcome: 'pass',
       typecheckOutcome: 'pass',
+      userDecision: 'accepted',
+      humanInterventions: '2',
       commit: 'abc1234'
     });
     expect(run.exitCode).toBe(0);
@@ -129,8 +131,39 @@ describe('(behavior) observability task record', () => {
       turns: 6,
       testChanged: true,
       testOutcome: 'pass',
-      typecheckOutcome: 'pass'
+      typecheckOutcome: 'pass',
+      userDecision: 'accepted',
+      humanInterventions: 2
     });
+  });
+
+  it('when human feedback options are omitted, should not write placeholder values', () => {
+    // given: a minimal record with no user-decision or human-interventions options
+    // when: runTaskRecord runs
+    // then: the stored detail has neither key, so no zero or unknown placeholder is written
+    const run = runRecord(baseRecord());
+    expect(run.exitCode).toBe(0);
+    const detail = readObservabilityEvents(root, '2026-12-23-session-taskcmd')[0]?.detail;
+    expect(detail).toEqual({ taskKind: 'bugfix', method: 'direct' });
+    expect(detail).not.toHaveProperty('userDecision');
+    expect(detail).not.toHaveProperty('humanInterventions');
+  });
+
+  it('when human feedback options are provided, should persist the decision and explicit zero count', () => {
+    // given: a false-stop decision and an explicit zero intervention count
+    // when: runTaskRecord runs
+    // then: both fields are stored, including the explicit zero
+    const run = runRecord({ ...baseRecord(), userDecision: 'false-stop', humanInterventions: '0' });
+    expect(run.exitCode).toBe(0);
+    const detail = readObservabilityEvents(root, '2026-12-23-session-taskcmd')[0]?.detail;
+    expect(detail).toEqual({
+      taskKind: 'bugfix',
+      method: 'direct',
+      userDecision: 'false-stop',
+      humanInterventions: 0
+    });
+    const event = (run.envelope.data as { event: { detail: Record<string, unknown> } }).event;
+    expect(event.detail).toEqual(detail);
   });
 
   it('when --from-commit is given, should derive commit stats while keeping explicit overrides', () => {
@@ -191,6 +224,11 @@ describe('(behavior) observability task record', () => {
       { ...baseRecord(), filesChanged: '-1' },
       { ...baseRecord(), durationMs: '1.5' },
       { ...baseRecord(), turns: '9007199254740992' },
+      { ...baseRecord(), userDecision: 'maybe' },
+      { ...baseRecord(), humanInterventions: '-1' },
+      { ...baseRecord(), humanInterventions: '1.5' },
+      { ...baseRecord(), humanInterventions: 'abc' },
+      { ...baseRecord(), humanInterventions: '9007199254740992' },
       { ...baseRecord(), fromCommit: '--help' }
     ];
     for (const options of invalid) {
@@ -293,6 +331,29 @@ describe('(behavior) observability task export', () => {
     };
     expect(explicitData.outPaths.json.endsWith('explicit.json')).toBe(true);
     expect(explicitData.outPaths.markdown.endsWith('explicit.md')).toBe(true);
+  });
+
+  it('when legacy events lack human feedback fields, should export without fabricated fields', () => {
+    // given: an old-format task event carrying only kind and method
+    // when: runTaskExport writes JSON and Markdown reports
+    // then: the JSON task detail is unchanged and the Markdown shows blank new columns
+    emitTaskOutcomeEvent({
+      projectRoot: root,
+      sessionId: 's1',
+      detail: { taskKind: 'bugfix', method: 'direct' }
+    });
+    const run = runExport({ project: root, session: 's1', out: 'reports/legacy' });
+    expect(run.exitCode).toBe(0);
+    const data = run.envelope.data as { outPaths: { json: string; markdown: string } };
+    const report = JSON.parse(readFileSync(data.outPaths.json, 'utf8')) as {
+      tasks: { detail: Record<string, unknown> }[];
+      counts: { byUserDecision: Record<string, number> };
+    };
+    expect(report.tasks[0]?.detail).toEqual({ taskKind: 'bugfix', method: 'direct' });
+    expect(report.counts.byUserDecision).toEqual({ 'not-recorded': 1 });
+    const markdown = readFileSync(data.outPaths.markdown, 'utf8');
+    expect(markdown).toContain('| userDecision | humanInterventions |');
+    expect(markdown).toContain('- userDecision: not-recorded=1');
   });
 
   it('when there are no task outcomes, should warn instead of reporting a silent zero', () => {

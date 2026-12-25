@@ -1,0 +1,62 @@
+{
+  "version": "5.1.39",
+  "metrics": {
+    "trackedFiles": 6455,
+    "srcTsFiles": 2346,
+    "testFiles": 1982,
+    "skillTopLevel": 30,
+    "skillDocs": 39,
+    "referenceDocs": 217,
+    "backlogArchives": 28,
+    "adrFiles": 6,
+    "capabilities": {
+      "registered": 382,
+      "referenced": 248,
+      "unreferenced": 134
+    },
+    "concurrencySkills": 30,
+    "loopHygieneSkills": 39,
+    "browserEvidenceDocs": 3
+  },
+  "budget": {
+    "version": 1,
+    "usage": [
+      {
+        "metric": "capabilities.registered",
+        "value": 382,
+        "ceiling": 400,
+        "status": "ok"
+      },
+      {
+        "metric": "capabilities.unreferenced",
+        "value": 134,
+        "ceiling": 134,
+        "status": "ok"
+      },
+      {
+        "metric": "skills.topLevel",
+        "value": 30,
+        "ceiling": 30,
+        "status": "ok"
+      },
+      {
+        "metric": "skills.skillDocs",
+        "value": 39,
+        "ceiling": 39,
+        "status": "ok"
+      },
+      {
+        "metric": "skills.referenceDocs",
+        "value": 217,
+        "ceiling": 217,
+        "status": "ok"
+      },
+      {
+        "metric": "docs.backlogArchives",
+        "value": 28,
+        "ceiling": 28,
+        "status": "ok"
+      }
+    ]
+  }
+}
