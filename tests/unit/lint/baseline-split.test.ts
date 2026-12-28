@@ -186,10 +186,19 @@ describe('Scenario: behavior — the generator set is a walk, so it cannot go st
       expect(readFileSync(join(REPO_ROOT, rel), 'utf8').length, rel).toBeGreaterThan(0);
     }
     // The shared measurement path is reached from the set, never restated in it.
+    // Two pooled legs are legitimate callers: the whole-tree census leg and the
+    // incremental `--add-new-files` leg; neither defines the measurement itself.
     const pool = generatorModuleTextUnder(REPO_ROOT);
     expect(pool).toContain('measureFileSizeOverCap(');
     expect(pool).not.toMatch(/function measureFileSizeOverCap/);
-    expect(pool.match(/measureFileSizeOverCap\(/g)?.length).toBe(1);
+    const censusLeg = readFileSync(join(REPO_ROOT, `${GENERATOR_DIR_REL}census-leg.mjs`), 'utf8');
+    const incrementalLeg = readFileSync(
+      join(REPO_ROOT, `${GENERATOR_DIR_REL}incremental.mjs`),
+      'utf8'
+    );
+    expect(censusLeg).toContain('measureFileSizeOverCap(');
+    expect(incrementalLeg).toContain('measureFileSizeOverCap(');
+    expect(pool.match(/measureFileSizeOverCap\(/g) ?? []).toHaveLength(2);
   });
 
   it('every sibling the entry imports loads, and the refusal shape is one function', async () => {

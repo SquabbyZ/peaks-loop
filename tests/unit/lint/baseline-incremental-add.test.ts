@@ -132,14 +132,13 @@ describe('Scenario: behavior — a clean new gated file is appended without touc
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     () => {
       // given: a seeded fixture and one new clean gated file, staged
+      // when: the fast path runs
+      // then: exit 0, the row is added in scope order, counters bump, ceilings and old rows hold
       const fixture = seededFixture('incremental-a');
       const before = artifact(fixture);
       addTracked(fixture, CLEAN_GATED, CLEAN_FILE_TEXT);
-
-      // when: the fast path runs
       const runOut = run(fixture);
 
-      // then: exit 0, the row is added in scope order, counters bump, ceilings and old rows hold
       expect(runOut.code, runOut.out).toBe(0);
       expect(runOut.out).toContain('added 1 gated row(s)');
       const after = artifact(fixture);
@@ -183,12 +182,13 @@ describe('Scenario: a11y — a new gated file that would raise a ceiling is refu
     'when a new gated file has a finding, unformatted text, narrative comment, empty catch or over-cap size, should refuse and leave the artifact untouched',
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS * 3 },
     () => {
+      // given: a seeded fixture and stubs surfacing exactly one ceiling violation shape
+      // when: each case stages a new gated file and the fast path runs
+      // then: refused, the file and the would-be-raised row are named, bytes untouched
       const fixture = seededFixture('incremental-b');
       const before = readFileSync(fixture.artifactPath, 'utf8');
 
       for (const [label, rel, text, key] of cases) {
-        // given: a new gated file whose shape would raise one ceiling row, and stubs that
-        //        surface exactly that violation for this case
         installStubs(
           fixture,
           label === 'eslint finding' ? 'bad-eslint' : null,
@@ -196,11 +196,8 @@ describe('Scenario: a11y — a new gated file that would raise a ceiling is refu
           label === 'empty catch' ? 1 : 0
         );
         addTracked(fixture, rel, text);
-
-        // when: the fast path runs
         const result = run(fixture);
 
-        // then: refused, the file and the would-be-raised row are named, bytes untouched
         expect(result.code, `${label}: ${result.out}`).toBe(1);
         expect(result.out, label).toContain('REFUSING');
         expect(result.out, label).toContain(rel);
@@ -219,15 +216,14 @@ describe('Scenario: behavior — a new shadow test file updates the shadow block
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     () => {
       // given: a seeded fixture, a new tracked shadow test file that has one eslint error
+      // when: the fast path runs
+      // then: no files[] row, shadow population and counts move, ceilings and rows hold
       const fixture = seededFixture('incremental-c');
       const before = artifact(fixture);
       installStubs(fixture, 'new-shadow');
       addTracked(fixture, 'tests/unit/new-shadow.test.ts', 'export const shadow = 1;\n');
-
-      // when: the fast path runs
       const result = run(fixture);
 
-      // then: no files[] row, shadow population and counts move, ceilings and rows hold
       expect(result.code, result.out).toBe(0);
       expect(result.out).toContain('added 0 gated row(s) and 1 shadow file(s)');
       const after = artifact(fixture);
@@ -250,13 +246,12 @@ describe('Scenario: behavior — no new files is a no-op and a deleted row refus
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     () => {
       // given: a seeded fixture with no new tracked files
+      // when: the fast path runs
+      // then: a clear no-op message, exit 0, bytes untouched (including generatedAt)
       const fixture = seededFixture('incremental-d');
       const before = readFileSync(fixture.artifactPath, 'utf8');
-
-      // when: the fast path runs
       const result = run(fixture);
 
-      // then: a clear no-op message, exit 0, bytes untouched (including generatedAt)
       expect(result.code, result.out).toBe(0);
       expect(result.out).toMatch(/no new tracked files/);
       expect(result.out).not.toContain('wrote');
@@ -269,14 +264,13 @@ describe('Scenario: behavior — no new files is a no-op and a deleted row refus
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     () => {
       // given: a seeded fixture and a tracked gated file removed from the index
+      // when: the fast path runs
+      // then: refused with the full-regeneration instruction, artifact untouched
       const fixture = seededFixture('incremental-e');
       const before = readFileSync(fixture.artifactPath, 'utf8');
       removeTracked(fixture, 'src/tidy.ts');
-
-      // when: the fast path runs
       const result = run(fixture);
 
-      // then: refused with the full-regeneration instruction, artifact untouched
       expect(result.code, result.out).toBe(1);
       expect(result.out).toContain('REFUSING');
       expect(result.out).toContain('src/tidy.ts');

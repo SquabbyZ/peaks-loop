@@ -143,13 +143,12 @@ function parseFailure(raw: string) {
 describe('Scenario: behavior — per-node prompts built from each handoff', () => {
   it('when an rd node names a verified goal handoff, should build the role prompt and publish handoff metadata', async () => {
     // given: a verified goal handoff at rid r-node and a DAG node naming it
+    // when: dispatch runs with --from-handoff
+    // then: the prompt carries the goal, steps, output contract and scratch block
     seedHandoff('r-node', [{ id: 'goal', owner: 'prd', body: GOAL_A }]);
     const dag = writeDag([{ id: 'A', role: 'rd', requestId: 'r-node' }]);
-
-    // when: dispatch runs with --from-handoff
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: the prompt carries the goal, steps, output contract and scratch block
     const envelope = parseSuccess(raw);
     expect(envelope.data.toolCalls).toHaveLength(1);
     const prompt = envelope.data.toolCalls[0]?.args.prompt ?? '';
@@ -167,13 +166,12 @@ describe('Scenario: behavior — per-node prompts built from each handoff', () =
 
   it('when an rd node has no requestId, should fall back to the node id as its rid', async () => {
     // given: a handoff stored under the node id and a node without requestId
+    // when: dispatch runs with --from-handoff
+    // then: the handoff at rid A is the one read and verified
     seedHandoff('A', [{ id: 'goal', owner: 'prd', body: GOAL_A }]);
     const dag = writeDag([{ id: 'A', role: 'rd' }]);
-
-    // when: dispatch runs with --from-handoff
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: the handoff at rid A is the one read and verified
     const envelope = parseSuccess(raw);
     const prompt = envelope.data.toolCalls[0]?.args.prompt ?? '';
     expect(prompt).toContain(GOAL_A);
@@ -183,17 +181,16 @@ describe('Scenario: behavior — per-node prompts built from each handoff', () =
 
   it('when two first-level nodes own different handoffs, should keep each prompt on its own handoff and the wave plan', async () => {
     // given: two independent nodes, each with its own verified goal and declared files
+    // when: dispatch runs with --from-handoff
+    // then: both prompts exist, neither leaks the sibling goal, and the wave plan is kept
     seedHandoff('r-a', [{ id: 'goal', owner: 'prd', body: GOAL_A }]);
     seedHandoff('r-b', [{ id: 'goal', owner: 'prd', body: GOAL_B }]);
     const dag = writeDag([
       { id: 'A', role: 'rd', requestId: 'r-a', files: ['src/a.ts'] },
       { id: 'B', role: 'rd', requestId: 'r-b', files: ['src/b.ts'] }
     ]);
-
-    // when: dispatch runs with --from-handoff
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: both prompts exist, neither leaks the sibling goal, and the wave plan is kept
     const envelope = parseSuccess(raw);
     expect(envelope.data.toolCalls).toHaveLength(2);
     const prompts = envelope.data.toolCalls.map((call) => call.args.prompt);
@@ -212,13 +209,12 @@ describe('Scenario: behavior — per-node prompts built from each handoff', () =
 
   it('when node.prompt is present alongside a handoff, should place it under Extra context', async () => {
     // given: a verified goal handoff and a node with its own free-text prompt
+    // when: dispatch runs with --from-handoff
+    // then: the role prompt is the task body and the node text sits under Extra context
     seedHandoff('r-a', [{ id: 'goal', owner: 'prd', body: GOAL_A }]);
     const dag = writeDag([{ id: 'A', role: 'rd', requestId: 'r-a', prompt: EXTRA_NOTE }]);
-
-    // when: dispatch runs with --from-handoff
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: the role prompt is the task body and the node text sits under Extra context
     const envelope = parseSuccess(raw);
     const prompt = envelope.data.toolCalls[0]?.args.prompt ?? '';
     expect(prompt.startsWith('# RD — implementation')).toBe(true);
@@ -228,16 +224,15 @@ describe('Scenario: behavior — per-node prompts built from each handoff', () =
 
   it('when a qa node has verified goal and changes, should verify both sections and build the qa prompt', async () => {
     // given: a qa node whose handoff holds verified goal and changes sections
+    // when: dispatch runs with --from-handoff
+    // then: the qa contract prompt carries both slices and its own output owner
     seedHandoff('r-qa', [
       { id: 'goal', owner: 'prd', body: GOAL_A },
       { id: 'changes', owner: 'rd', body: CHANGES_MARKER }
     ]);
     const dag = writeDag([{ id: 'Q', role: 'qa', requestId: 'r-qa' }]);
-
-    // when: dispatch runs with --from-handoff
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: the qa contract prompt carries both slices and its own output owner
     const envelope = parseSuccess(raw);
     const prompt = envelope.data.toolCalls[0]?.args.prompt ?? '';
     expect(prompt).toContain('QA — independent verification');
@@ -249,12 +244,11 @@ describe('Scenario: behavior — per-node prompts built from each handoff', () =
 
   it('when a non-contract role node runs with --from-handoff, should keep its legacy prompt body', async () => {
     // given: a prd node, which has no role contract, carrying a free-text prompt
-    const dag = writeDag([{ id: 'P', role: 'prd', prompt: LEGACY_BODY }]);
-
     // when: dispatch runs with --from-handoff
+    // then: the legacy prompt is emitted and no role prompt wraps it
+    const dag = writeDag([{ id: 'P', role: 'prd', prompt: LEGACY_BODY }]);
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: the legacy prompt is emitted and no role prompt wraps it
     const envelope = parseSuccess(raw);
     expect(envelope.data.toolCalls).toHaveLength(1);
     const prompt = envelope.data.toolCalls[0]?.args.prompt ?? '';
@@ -266,13 +260,12 @@ describe('Scenario: behavior — per-node prompts built from each handoff', () =
 
   it('when --from-handoff is absent, should emit the legacy DAG prompt unchanged', async () => {
     // given: a node with a free-text prompt and a handoff that V0.4 would otherwise read
+    // when: dispatch runs without --from-handoff
+    // then: the legacy prompt and scratch block stay, the handoff is not read
     seedHandoff('A', [{ id: 'goal', owner: 'prd', body: GOAL_A }]);
     const dag = writeDag([{ id: 'A', role: 'rd', prompt: LEGACY_BODY }]);
-
-    // when: dispatch runs without --from-handoff
     const raw = await runDag(dag);
 
-    // then: the legacy prompt and scratch block stay, the handoff is not read
     const envelope = parseSuccess(raw);
     const prompt = envelope.data.toolCalls[0]?.args.prompt ?? '';
     expect(prompt).toContain(LEGACY_BODY);
@@ -286,12 +279,11 @@ describe('Scenario: behavior — per-node prompts built from each handoff', () =
 describe('Scenario: integration — real handoff store and refusal before dispatch', () => {
   it('when a node handoff file is missing, should refuse with HANDOFF_NOT_FOUND and no toolCalls', async () => {
     // given: a DAG node naming a rid with no handoff on disk
-    const dag = writeDag([{ id: 'A', role: 'rd', requestId: 'r-missing' }]);
-
     // when: dispatch runs with --from-handoff
+    // then: the refusal names the node and init command, exits 1, emits nothing
+    const dag = writeDag([{ id: 'A', role: 'rd', requestId: 'r-missing' }]);
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: the refusal names the node and init command, exits 1, emits nothing
     const failure = parseFailure(raw);
     expect(failure.code).toBe('HANDOFF_NOT_FOUND');
     expect(failure.nodes).toEqual([{ sliceId: 'A', rid: 'r-missing', code: 'HANDOFF_NOT_FOUND' }]);
@@ -301,13 +293,12 @@ describe('Scenario: integration — real handoff store and refusal before dispat
 
   it('when a node goal section is still draft, should refuse with HANDOFF_VERIFY_FAILED naming the node', async () => {
     // given: a draft goal section in the real temp handoff
+    // when: dispatch runs with --from-handoff
+    // then: verification fails for node A with structured errors and exits 1
     seedHandoff('r-draft', [{ id: 'goal', owner: 'prd', body: GOAL_A, status: 'draft' }]);
     const dag = writeDag([{ id: 'A', role: 'rd', requestId: 'r-draft' }]);
-
-    // when: dispatch runs with --from-handoff
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: verification fails for node A with structured errors and exits 1
     const failure = parseFailure(raw);
     expect(failure.code).toBe('HANDOFF_VERIFY_FAILED');
     expect(failure.nodes[0]?.sliceId).toBe('A');
@@ -323,16 +314,15 @@ describe('Scenario: integration — real handoff store and refusal before dispat
 describe('Scenario: render — additive handoffs metadata', () => {
   it('when one node is handoff-backed and another is not, should publish only the handoff-backed node', async () => {
     // given: an rd node with a verified handoff and a prd node with no contract
+    // when: dispatch runs with --from-handoff
+    // then: handoffs names only A with path, bytes and sections
     seedHandoff('r-a', [{ id: 'goal', owner: 'prd', body: GOAL_A }]);
     const dag = writeDag([
       { id: 'A', role: 'rd', requestId: 'r-a' },
       { id: 'P', role: 'prd', prompt: LEGACY_BODY }
     ]);
-
-    // when: dispatch runs with --from-handoff
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: handoffs names only A with path, bytes and sections
     const envelope = parseSuccess(raw);
     expect(Object.keys(envelope.data.handoffs ?? {})).toEqual(['A']);
     const info = envelope.data.handoffs?.['A'];
@@ -345,16 +335,15 @@ describe('Scenario: render — additive handoffs metadata', () => {
 describe('Scenario: a11y — named refusal with per-node nextActions', () => {
   it('when two nodes fail differently, should report each node code and action in one refusal', async () => {
     // given: one node with a draft goal and one with no handoff file at all
+    // when: dispatch runs with --from-handoff
+    // then: both failures are listed with their own codes and init/fix actions
     seedHandoff('r-draft', [{ id: 'goal', owner: 'prd', body: GOAL_A, status: 'draft' }]);
     const dag = writeDag([
       { id: 'A', role: 'rd', requestId: 'r-draft' },
       { id: 'B', role: 'qa', requestId: 'r-missing' }
     ]);
-
-    // when: dispatch runs with --from-handoff
     const raw = await runDag(dag, { fromHandoff: true });
 
-    // then: both failures are listed with their own codes and init/fix actions
     const failure = parseFailure(raw);
     expect(failure.nodes.map((node) => [node.sliceId, node.code])).toEqual([
       ['A', 'HANDOFF_VERIFY_FAILED'],
