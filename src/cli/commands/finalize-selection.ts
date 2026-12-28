@@ -58,6 +58,49 @@ export interface FinalizeOptions {
   project?: string;
   sessionId?: string;
   json?: boolean;
+  promptTokens?: string;
+  completionTokens?: string;
+}
+
+/** Observed token counts accepted by `finalize --prompt-tokens/--completion-tokens`. */
+export interface FinalizeTokenUsage {
+  readonly promptTokens: number;
+  readonly completionTokens: number;
+}
+
+function parseTokenCount(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/**
+ * Resolve the optional token-usage pair: both flags absent → ok/null, either
+ * flag missing or any non-negative-integer value → refusal.
+ */
+export function parseFinalizeTokenUsage(
+  options: FinalizeOptions
+):
+  | { readonly ok: true; readonly tokenUsage: FinalizeTokenUsage | null }
+  | { readonly ok: false; readonly message: string } {
+  const hasPrompt = options.promptTokens !== undefined;
+  const hasCompletion = options.completionTokens !== undefined;
+  if (!hasPrompt && !hasCompletion) return { ok: true, tokenUsage: null };
+  if (hasPrompt !== hasCompletion) {
+    return {
+      ok: false,
+      message: '--prompt-tokens and --completion-tokens must be passed together.'
+    };
+  }
+  const promptTokens = parseTokenCount(options.promptTokens as string);
+  const completionTokens = parseTokenCount(options.completionTokens as string);
+  if (promptTokens === null || completionTokens === null) {
+    return {
+      ok: false,
+      message: '--prompt-tokens and --completion-tokens must be non-negative integers.'
+    };
+  }
+  return { ok: true, tokenUsage: { promptTokens, completionTokens } };
 }
 
 /**

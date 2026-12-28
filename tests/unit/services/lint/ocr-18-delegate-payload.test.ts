@@ -23,18 +23,21 @@ const seam = vi.hoisted(() => ({
   next: [] as unknown[]
 }));
 
-vi.mock('../../../../src/services/lint/ocr-multilang-adapter.js', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>(
-    '../../../../src/services/lint/ocr-multilang-adapter.js'
-  );
-  return {
-    ...actual,
-    invokeOcr: (args: string[], cwd: string) => {
-      seam.invocations.push({ args, cwd });
-      return seam.next.shift() ?? { ok: true, stdout: '{}', stderr: '' };
-    }
-  };
-});
+vi.mock(
+  '../../../../packages/peaks-loop-mut/dist/services/agent/ocr/ocr-multilang-adapter.js',
+  async () => {
+    const actual = await vi.importActual<Record<string, unknown>>(
+      '../../../../packages/peaks-loop-mut/dist/services/agent/ocr/ocr-multilang-adapter.js'
+    );
+    return {
+      ...actual,
+      invokeOcr: (args: string[], cwd: string) => {
+        seam.invocations.push({ args, cwd });
+        return seam.next.shift() ?? { ok: true, stdout: '{}', stderr: '' };
+      }
+    };
+  }
+);
 
 import {
   buildDelegatePreviewArgs,

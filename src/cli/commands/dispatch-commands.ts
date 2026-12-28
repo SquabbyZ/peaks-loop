@@ -41,7 +41,7 @@ import type { AuditPlan } from '../../services/rd/stack-dimensions.js';
 import { writeDispatchRecord, type DispatchRecordWrite } from './dispatch-record-write.js';
 import { type DispatchContext } from './dispatch-envelope.js';
 import { emitDispatchPipelineResult } from './dispatch-pipeline-emit.js';
-import { rejectHandoffFromDagConflict, resolvePipelineHandoff } from './dispatch-handoff-mode.js';
+import { resolvePipelineHandoff } from './dispatch-handoff-mode.js';
 
 interface ComposePhaseInput {
   prompt: string;
@@ -153,7 +153,8 @@ function writeRecordPhase(
     auditPlan: input.auditPlan,
     warnings: input.composed.warnings,
     rdPolicy: input.composed.rdPolicy,
-    recordPath: input.recordPath
+    recordPath: input.recordPath,
+    handoff: input.composed.handoff ?? null
   });
 }
 
@@ -214,7 +215,6 @@ async function runDispatchAction(
   rootCommand: Command
 ): Promise<void> {
   const asJson = options.json === true;
-  if (rejectHandoffFromDagConflict(io, role, options, asJson)) return;
   // explicitly requested, lazy-import the detached handler and short-
   // circuit before the warm-path in-process pipeline runs. Branch
   // lives in the existing action handler (NOT a sibling `peaks

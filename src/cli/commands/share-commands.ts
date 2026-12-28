@@ -130,6 +130,14 @@ export function registerFinalizeCommand(parent: Command, io: ProgramIO): void {
       )
       .option('--project <path>', 'target project root (defaults to cwd)')
       .option('--session-id <sid>', 'override active session id')
+      .option(
+        '--prompt-tokens <n>',
+        'observed prompt tokens for this in-process dispatch (requires --completion-tokens)'
+      )
+      .option(
+        '--completion-tokens <n>',
+        'observed completion tokens for this in-process dispatch (requires --prompt-tokens)'
+      )
   ).action((options: FinalizeOptions) => {
     void runFinalize(options, io);
   });

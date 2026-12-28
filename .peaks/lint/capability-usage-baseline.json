@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-28T13:23:14.347Z",
+  "generatedAt": "2026-12-28T15:02:40.162Z",
   "unreferenced": [
     "ack",
     "acquire-ocr-18",
@@ -86,7 +86,6 @@
     "polyrepo",
     "primer",
     "profile",
-    "prompt",
     "prose-ratio",
     "proxy",
     "prune",

@@ -41,6 +41,7 @@ import {
   buildBindingFields,
   buildBorderFields,
   buildIsolationFields,
+  buildObservabilityFields,
   buildTelemetryFields,
   type InitialRecord
 } from './dispatch-record-writer-initial.js';
@@ -204,6 +205,7 @@ function buildInitialDispatchRecord(
     ...buildBindingFields(input),
     ...buildTelemetryFields(input),
     ...buildBorderFields(input),
+    ...buildObservabilityFields(input),
     // Each decision-chain field is spread only when the caller defined it, so
     // an absent field never lands in the JSON and a legacy record keeps its shape.
     ...pickControlFields(input)

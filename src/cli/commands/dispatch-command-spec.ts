@@ -54,7 +54,7 @@ function applyDispatchPromptOptions(command: Command): Command {
     )
     .option(
       '--from-handoff',
-      'build the task prompt from the single handoff via buildRolePrompt (rd|qa only; --request-id required; --prompt becomes extra context)'
+      'build the task prompt from the single handoff via buildRolePrompt (rd|qa only; with --from-dag each rd/qa node reads its own handoff at node.requestId ?? node.id; --prompt becomes extra context)'
     )
     .option(
       '--handoff-error-file <path>',

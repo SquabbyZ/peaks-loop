@@ -103,6 +103,14 @@ describe('validateDag', () => {
     invalid({ nodes: [{ ...base, files: 'src/a.ts' }], edges: [] }, /files must be an array/);
     invalid({ nodes: [{ ...base, files: [1] }], edges: [] }, /files must be an array/);
     invalid({ nodes: [{ ...base, files: [''] }], edges: [] }, /files must be an array/);
+    invalid(
+      { nodes: [{ ...base, requestId: '' }], edges: [] },
+      /requestId must be a non-empty string/
+    );
+    invalid(
+      { nodes: [{ ...base, requestId: 7 }], edges: [] },
+      /requestId must be a non-empty string/
+    );
     expect(() =>
       validateDag({
         nodes: [
@@ -111,7 +119,8 @@ describe('validateDag', () => {
             foundation: false,
             upstreamSync: true,
             complexity: 'trivial',
-            files: ['src/a.ts']
+            files: ['src/a.ts'],
+            requestId: 'rid-a'
           }
         ],
         edges: []
@@ -291,7 +300,8 @@ describe('serializeDag and hashDag', () => {
           foundation: true,
           upstreamSync: true,
           complexity: 'complex',
-          files: ['f2', 'f1']
+          files: ['f2', 'f1'],
+          requestId: 'rid-b'
         },
         { id: 'a', role: 'ra' },
         { id: 'c', role: 'rc' }
@@ -317,7 +327,8 @@ describe('serializeDag and hashDag', () => {
       foundation: true,
       upstreamSync: true,
       complexity: 'complex',
-      files: ['f2', 'f1']
+      files: ['f2', 'f1'],
+      requestId: 'rid-b'
     });
     expect(parsed.edges).toEqual([
       { from: 'a', to: 'c' },

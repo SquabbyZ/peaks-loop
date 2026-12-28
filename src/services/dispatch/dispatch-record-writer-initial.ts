@@ -6,6 +6,7 @@
  * unchanged.
  */
 import type { DispatchRecord, WriteInitialDispatchInput } from './dispatch-record-types.js';
+import { parseHandoffField } from './dispatch-record-observability.js';
 
 export type InitialRecord = Omit<DispatchRecord, 'auditPlan'>;
 
@@ -75,6 +76,12 @@ export function buildBorderFields(
   input: WriteInitialDispatchInput
 ): Pick<InitialRecord, 'borders'> {
   return input.borders !== undefined ? { borders: input.borders } : {};
+}
+
+export function buildObservabilityFields(
+  input: WriteInitialDispatchInput
+): Pick<InitialRecord, 'handoff' | 'durationMs'> {
+  return { handoff: parseHandoffField(input.handoff), durationMs: null };
 }
 
 export function buildTelemetryFields(

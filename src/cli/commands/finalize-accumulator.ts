@@ -13,6 +13,8 @@ interface FinalizedEntry {
   recordPath: string;
   requestId: string;
   status: string;
+  /** Present only when `finalize` was given `--prompt-tokens/--completion-tokens`. */
+  tokenUsage?: { readonly promptTokens: number; readonly completionTokens: number };
 }
 
 interface SkippedEntry {

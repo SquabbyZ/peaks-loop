@@ -18,7 +18,7 @@ const { invocation } = vi.hoisted(() => ({
   invocation: { command: 'npx', args: [] as readonly string[], baseEnv: {} }
 }));
 
-vi.mock('../../../../src/services/lint/npx-resolver.js', () => ({
+vi.mock('../../../../packages/peaks-loop-mut/dist/shared/npx-resolver.js', () => ({
   resolveNpxInvocation: (npxArgs: readonly string[]) => ({
     command: invocation.command,
     args: [...invocation.args, ...npxArgs],

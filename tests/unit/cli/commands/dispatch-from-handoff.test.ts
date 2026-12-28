@@ -318,18 +318,28 @@ describe('Scenario: a11y — named refusals with exit 1', () => {
     expect(failure.nextActions.join(' ')).toMatch(/rd.*qa|qa.*rd/);
   });
 
-  it('when --from-handoff is combined with --from-dag, should refuse with HANDOFF_FROM_DAG_CONFLICT', async () => {
-    // given: a verified goal handoff and both flags
+  it('when --from-handoff is combined with --from-dag, should enter the DAG path instead of being refused', async () => {
+    // given: a verified goal handoff and a DAG node whose requestId names it
     // when: dispatch runs with --from-handoff --from-dag
-    // then: the conflict is refused and exits 1
+    // then: the DAG path runs and emits a toolCall built from that handoff
     seedHandoff([{ id: 'goal', owner: 'prd', body: GOAL_MARKER }]);
+    const dagPath = join(project, 'dag.json');
+    writeFileSync(
+      dagPath,
+      JSON.stringify({ nodes: [{ id: 'A', role: 'rd', requestId: RID }], edges: [] }),
+      'utf8'
+    );
 
-    const failure = await dispatchFailure('rd', [
-      '--from-handoff',
-      '--from-dag',
-      join(project, 'dag.json')
-    ]);
+    const raw = await dispatchRaw('rd', ['--from-handoff', '--from-dag', dagPath]);
+    const envelope = parseCliEnvelopeWith(
+      raw,
+      z.looseObject({
+        toolCalls: z.array(z.object({ args: z.object({ prompt: z.string() }).loose() }).loose())
+      })
+    );
 
-    expect(failure.code).toBe('HANDOFF_FROM_DAG_CONFLICT');
+    expect(envelope.ok).toBe(true);
+    expect(process.exitCode ?? 0).toBe(0);
+    expect(envelope.data.toolCalls[0]?.args.prompt).toContain(GOAL_MARKER);
   });
 });

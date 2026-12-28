@@ -23,7 +23,7 @@ const { SENTINEL_COMMAND, SENTINEL_PREFIX } = vi.hoisted(() => ({
   SENTINEL_PREFIX: ['/sentinel/npx-cli.js']
 }));
 
-vi.mock('../../../../src/services/lint/npx-resolver.js', () => ({
+vi.mock('../../../../packages/peaks-loop-mut/dist/shared/npx-resolver.js', () => ({
   resolveNpxInvocation: (npxArgs: readonly string[]) => ({
     command: SENTINEL_COMMAND,
     args: [...SENTINEL_PREFIX, ...npxArgs],

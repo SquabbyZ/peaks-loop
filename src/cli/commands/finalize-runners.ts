@@ -17,13 +17,19 @@ import { printResult, type ProgramIO } from '../cli-helpers.js';
 import { getCurrentSessionId } from '../../services/skills/skill-presence-service.js';
 import { isSinglePathSegment } from '../../services/session/getSessionDir.js';
 import type { DispatchRecord } from '../../services/dispatch/dispatch-record-writer.js';
-import type { FinalizeOptions, FinalizeSelection } from './finalize-selection.js';
+import {
+  parseFinalizeTokenUsage,
+  type FinalizeOptions,
+  type FinalizeSelection,
+  type FinalizeTokenUsage
+} from './finalize-selection.js';
 import {
   OUTCOME_MAP,
   buildFinalizeHints,
   makeAccumulator,
   tryReadRecord,
-  type FinalizeAccumulator
+  type FinalizeAccumulator,
+  type MappedOutcome
 } from './finalize-accumulator.js';
 import { finalizeAllStale, finalizeByBatch, finalizeByRequestId } from './finalize-branches.js';
 import { finalizeBorderPrecheck } from './finalize-borders.js';
@@ -81,6 +87,14 @@ function targetProblem(options: FinalizeOptions, sessionId: string): TargetProbl
       hints: ['Pass the session id alone, or omit --session-id to use the active session.']
     };
   }
+  const tokens = parseFinalizeTokenUsage(options);
+  if (!tokens.ok) {
+    return {
+      code: 'INVALID_TOKEN_USAGE',
+      message: tokens.message,
+      hints: ['Pass both --prompt-tokens and --completion-tokens as non-negative integers.']
+    };
+  }
   if (options.allStale && options.allQuiet) {
     return {
       code: 'CONFLICTING_TARGETS',
@@ -96,21 +110,21 @@ function targetProblem(options: FinalizeOptions, sessionId: string): TargetProbl
   };
 }
 
-function createFinalizeApply(
-  projectRoot: string,
-  acc: FinalizeAccumulator,
-  mapped: {
-    readonly status: 'done' | 'failed' | 'cancelled';
-    readonly outcome: 'success' | 'failed' | 'cancelled';
-  },
+function createFinalizeApply(input: {
+  projectRoot: string;
+  acc: FinalizeAccumulator;
+  mapped: MappedOutcome;
   markCompleted: (input: {
     recordPath: string;
     now: () => Date;
     status: 'done' | 'failed' | 'cancelled';
     outcome: 'success' | 'failed' | 'cancelled';
     projectRoot: string;
-  }) => unknown
-): (recordPath: string, rid: string) => Promise<void> {
+    tokenUsage?: FinalizeTokenUsage;
+  }) => unknown;
+  tokenUsage: FinalizeTokenUsage | null;
+}): (recordPath: string, rid: string) => Promise<void> {
+  const { projectRoot, acc, mapped, markCompleted, tokenUsage } = input;
   return async (recordPath, rid) => {
     if (mapped.outcome === 'success') {
       const precheck = await finalizeBorderPrecheck({ recordPath, projectRoot });
@@ -124,9 +138,15 @@ function createFinalizeApply(
       now: () => new Date(),
       status: mapped.status,
       outcome: mapped.outcome,
-      projectRoot
+      projectRoot,
+      ...(tokenUsage !== null ? { tokenUsage } : {})
     });
-    acc.finalized.push({ recordPath, requestId: rid, status: mapped.status });
+    acc.finalized.push({
+      recordPath,
+      requestId: rid,
+      status: mapped.status,
+      ...(tokenUsage !== null ? { tokenUsage } : {})
+    });
   };
 }
 
@@ -144,16 +164,18 @@ async function runFinalizeSweep(input: {
     'done' | 'failed' | 'cancelled';
   const writerMod = await import('../../services/dispatch/dispatch-record-writer.js');
   const { readRecord, markCompleted, readActiveDispatchIndex } = writerMod;
-  const mapped = OUTCOME_MAP[outcome] ?? OUTCOME_MAP['done']!;
+  const mapped: MappedOutcome = OUTCOME_MAP[outcome] ?? { status: 'done', outcome: 'success' };
+  const tokenCheck = parseFinalizeTokenUsage(options);
+  const tokenUsage = tokenCheck.ok ? tokenCheck.tokenUsage : null;
   const acc = makeAccumulator();
   const readOne = (recordPath: string): DispatchRecord | null =>
     tryReadRecord(recordPath, readRecord, acc);
-  const apply = createFinalizeApply(projectRoot, acc, mapped, markCompleted);
+  const apply = createFinalizeApply({ projectRoot, acc, mapped, markCompleted, tokenUsage });
   let selection: FinalizeSelection | null = null;
   if (options.allStale) {
     await finalizeAllStale({ readActiveDispatchIndex, projectRoot, sessionId, apply, acc });
   } else if (options.allQuiet) {
-    await runQuietSweep({ options, projectRoot, sessionId, readOne, acc });
+    await runQuietSweep({ options, projectRoot, sessionId, readOne, acc, tokenUsage });
   } else if (options.requestId) {
     const result = await finalizeByRequestId({
       projectRoot,

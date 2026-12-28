@@ -55,7 +55,7 @@ export type DispatchOptions = {
   prompt?: string;
   /** Read the prompt from this UTF-8 file (multi-line/large); mutually exclusive with `prompt`. */
   promptFile?: string;
-  /** Build the task prompt from the single handoff via `buildRolePrompt` (warm path only). */
+  /** Build the task prompt from the single handoff via `buildRolePrompt` (warm path or `--from-dag`). */
   fromHandoff?: boolean;
   /** File listing previous verify errors, one per line (only with `fromHandoff`). */
   handoffErrorFile?: string;

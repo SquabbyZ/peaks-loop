@@ -1,6 +1,7 @@
 import type { SubAgentToolCall } from './sub-agent-dispatcher.js';
 import type { AuditPlan } from '../rd/stack-dimensions.js';
 import type { BorderViolation, DispatchBorders } from './borders-types.js';
+import type { DispatchHandoffMeta } from './dispatch-record-observability.js';
 
 /** G6.3 Heartbeat entry — single update written by a running sub-agent. */
 export interface Heartbeat {
@@ -214,6 +215,10 @@ export interface DispatchRecord {
    * dispatched before the plan existed.
    */
   readonly auditPlan: AuditPlan | null;
+  /** Handoff prompt metadata for a `--from-handoff` dispatch; `null` on legacy records. */
+  readonly handoff?: DispatchHandoffMeta | null;
+  /** Derived at finalize (`completedAt - createdAt`, non-negative integer ms). */
+  readonly durationMs?: number | null;
   /**
    * S2 decision-chain ledger. All four are optional and additive, so a record
    * written without them keeps the 4.1.0 shape and reads back unchanged:
@@ -249,6 +254,7 @@ export interface DispatchRecord {
  * and is re-exported here so every importer keeps resolving it at this path.
  */
 export type { WriteInitialDispatchInput } from './dispatch-record-input-types.js';
+export type { LifecycleInput } from './dispatch-record-input-types.js';
 
 /** Heartbeat write input. */
 export type AppendHeartbeatInput = {
@@ -262,22 +268,6 @@ export type AppendHeartbeatInput = {
   /** Cumulative observed cost in USD written to `tokenUsage.totalCostUsd`. */
   costUsd?: number;
   /** Trusted project root for stop side effects (index/lease/detached). */
-  projectRoot?: string;
-};
-
-/** Lifecycle transition input. */
-export type LifecycleInput = {
-  recordPath: string;
-  outcome: DispatchOutcome;
-  status: DispatchRecordStatus;
-  artifactPaths?: readonly string[];
-  now?: () => Date;
-  /**
-   * so the active-dispatches index can be updated without deriving
-   * the root from the recordPath (the same anti-pattern that
-   * audit-3rd #1 fixed for heartbeat). The CLI / LLM-side runner
-   * passes this from `--project` or `process.cwd()`.
-   */
   projectRoot?: string;
 };
 

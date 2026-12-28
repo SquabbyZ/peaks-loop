@@ -56,6 +56,13 @@ export interface SliceNode {
    * byte-identical to before this slice.
    */
   readonly files?: readonly string[];
+  /**
+   * v0.4: request id selecting this node's single handoff
+   * (`.peaks/_runtime/<sid>/handoff/<rid>.md`) on the `--from-handoff` DAG
+   * path. Effective node rid is `requestId ?? id`. Optional; absent keeps
+   * the DAG hash and legacy envelopes byte-identical.
+   */
+  readonly requestId?: string;
 }
 
 export interface DependsOn {

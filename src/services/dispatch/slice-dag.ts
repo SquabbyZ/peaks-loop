@@ -92,6 +92,14 @@ function validateOptionalNodeFields(nodes: SliceDag['nodes']): void {
         `node ${n.id} files must be an array of non-empty strings when present`
       );
     }
+    if (
+      n.requestId !== undefined &&
+      (typeof n.requestId !== 'string' || n.requestId.length === 0)
+    ) {
+      throw new InvalidSliceDagError(
+        `node ${n.id} requestId must be a non-empty string when present`
+      );
+    }
   }
 }
 
@@ -242,7 +250,8 @@ export function serializeDag(dag: SliceDag): string {
       ...(n.upstreamSync !== undefined ? { upstreamSync: n.upstreamSync } : {}),
       ...(n.complexity !== undefined ? { complexity: n.complexity } : {}),
       // file-less DAG is unchanged.
-      ...(n.files !== undefined ? { files: [...n.files] } : {})
+      ...(n.files !== undefined ? { files: [...n.files] } : {}),
+      ...(n.requestId !== undefined ? { requestId: n.requestId } : {})
     }));
   const edges = [...dag.edges]
     .sort((a, b) => {

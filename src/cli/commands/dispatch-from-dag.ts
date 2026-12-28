@@ -38,6 +38,7 @@ import {
 import { loadDispatchCriteria } from './dispatch-criteria-source.js';
 import { buildDagSuccessEnvelope } from './dispatch-dag-envelope.js';
 import { emitDagFailure } from './dispatch-dag-failure.js';
+import { resolveDagHandoffs, type DagHandoffResolution } from './dispatch-dag-handoff.js';
 import {
   assertFastLaneFiles,
   assertGraphNodesMapped,
@@ -71,6 +72,8 @@ type DagRun = {
   readonly lane: 'fast' | undefined;
   /** `--max-concurrent`, resolved from the string flag; absent → old envelope. */
   readonly maxConcurrent: number | undefined;
+  /** `--from-handoff` prompts + metadata; absent when the flag is not passed. */
+  readonly handoff: DagHandoffResolution | undefined;
 };
 
 /**
@@ -197,7 +200,7 @@ export async function runDispatchFromDag(
   if (levelArr === null) return;
   const dispatched = resolveSupportedDispatcherOrNull(scope.role, ids, asJson, io);
   if (dispatched === null) return;
-  await runLevels({
+  await runLevelsWithHandoff({
     runtime,
     dag,
     levelArr,
@@ -206,8 +209,19 @@ export async function runDispatchFromDag(
     scope,
     fromDag: options.fromDag,
     lane: fastLaneOf(lane),
-    maxConcurrent: resolveWaveConcurrency(options)
+    maxConcurrent: resolveWaveConcurrency(options),
+    fromHandoff: options.fromHandoff === true
   });
+}
+
+/** Resolve `--from-handoff` node prompts, then run the levels; refusal stops here. */
+async function runLevelsWithHandoff(
+  input: Omit<DagRun, 'handoff'> & { readonly fromHandoff: boolean }
+): Promise<void> {
+  const { fromHandoff, ...rest } = input;
+  const handoff = fromHandoff ? resolveDagHandoffs(input.dag, input.ids, input.scope) : undefined;
+  if (handoff === null) return;
+  await runLevels({ ...rest, handoff });
 }
 
 /**
@@ -219,23 +233,22 @@ export async function runDispatchFromDag(
 async function runLevels(run: DagRun): Promise<void> {
   const { runtime, dag, levelArr, dispatched, ids, scope, fromDag, lane, maxConcurrent } = run;
   const existingContracts = runtime.listContracts(ids.projectRoot, ids.sid);
-  const firstLevelIds = new Set<string>(levelArr[0] ?? []);
   const emissions: DagEmissions = { toolCalls: [], sliceIds: [], appliedCriteria: {} };
   const runSlice = makeCliRunner({
-    firstLevelIds,
+    firstLevelIds: new Set<string>(levelArr[0] ?? []),
     dispatcher: dispatched.dispatcher,
     ids,
     emissions,
-    criteria: loadDispatchCriteria(ids.projectRoot, lane)
+    criteria: loadDispatchCriteria(ids.projectRoot, lane),
+    ...(run.handoff !== undefined ? { handoffPrompts: run.handoff.prompts } : {})
   });
-  const writeContractFn = makeNoopWriter(runtime.hashContract, ids.sid);
   try {
     await runtime.runLayeredDag(dag, {
       projectRoot: ids.projectRoot,
       sessionId: ids.sid,
       existingContracts,
       runSlice,
-      writeContractFn
+      writeContractFn: makeNoopWriter(runtime.hashContract, ids.sid)
     });
   } catch (err) {
     emitLayeredFailure(scope, fromDag, err);
@@ -261,7 +274,8 @@ async function runLevels(run: DagRun): Promise<void> {
       isSliceComplexity: runtime.isSliceComplexity,
       ...(lane !== undefined ? { lane } : {}),
       memory,
-      ...(concurrency !== undefined ? { concurrency } : {})
+      ...(concurrency !== undefined ? { concurrency } : {}),
+      ...(run.handoff !== undefined ? { handoffs: run.handoff.handoffs } : {})
     }),
     scope.asJson
   );

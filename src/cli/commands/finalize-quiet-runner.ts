@@ -14,7 +14,7 @@ import {
 import { finalizeAllQuiet } from './finalize-branches.js';
 import { OUTCOME_MAP, type FinalizeAccumulator } from './finalize-accumulator.js';
 import { finalizeBorderPrecheck } from './finalize-borders.js';
-import type { FinalizeOptions } from './finalize-selection.js';
+import type { FinalizeOptions, FinalizeTokenUsage } from './finalize-selection.js';
 
 export async function runQuietSweep(input: {
   options: FinalizeOptions;
@@ -22,7 +22,9 @@ export async function runQuietSweep(input: {
   sessionId: string;
   readOne: (recordPath: string) => DispatchRecord | null;
   acc: FinalizeAccumulator;
+  tokenUsage?: FinalizeTokenUsage | null;
 }): Promise<void> {
+  const tokenUsage = input.tokenUsage ?? null;
   const { markCompleted } = await import('../../services/dispatch/dispatch-record-writer.js');
   await finalizeAllQuiet({
     projectRoot: input.projectRoot,
@@ -46,9 +48,15 @@ export async function runQuietSweep(input: {
         now: () => new Date(),
         status: mapped.status,
         outcome: mapped.outcome,
-        projectRoot: input.projectRoot
+        projectRoot: input.projectRoot,
+        ...(tokenUsage !== null ? { tokenUsage } : {})
       });
-      input.acc.finalized.push({ recordPath, requestId: rid, status: mapped.status });
+      input.acc.finalized.push({
+        recordPath,
+        requestId: rid,
+        status: mapped.status,
+        ...(tokenUsage !== null ? { tokenUsage } : {})
+      });
     },
     acc: input.acc
   });

@@ -127,7 +127,9 @@ describe('Scenario: behavior — migration, stall, workflow and merge-back field
       mode: 'in-process',
       autoCompactEvents: [],
       tokenUsage: null,
-      auditPlan: null
+      auditPlan: null,
+      handoff: null,
+      durationMs: null
     });
   });
 
@@ -162,7 +164,9 @@ describe('Scenario: behavior — migration, stall, workflow and merge-back field
       mode: 'in-process',
       autoCompactEvents: [],
       tokenUsage: null,
-      auditPlan: null
+      auditPlan: null,
+      handoff: null,
+      durationMs: null
     });
   });
 
@@ -338,7 +342,9 @@ describe('Scenario: behavior — legacy state and assembled record shape', () =>
       vendor: null,
       autoCompactEvents: [],
       tokenUsage: null,
-      auditPlan: null
+      auditPlan: null,
+      handoff: null,
+      durationMs: null
     });
     expect(Object.keys(record)).toEqual([
       'version',
@@ -369,7 +375,9 @@ describe('Scenario: behavior — legacy state and assembled record shape', () =>
       'vendor',
       'autoCompactEvents',
       'tokenUsage',
-      'auditPlan'
+      'auditPlan',
+      'handoff',
+      'durationMs'
     ]);
   });
 

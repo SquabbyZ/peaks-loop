@@ -11,6 +11,7 @@ import { buildArtifactMeta, type ArtifactMeta } from '../../services/context/art
 import { assertSafeArtifactPath } from 'peaks-loop-shared-channel';
 import { type SubAgentToolCall } from '../../services/dispatch/sub-agent-dispatcher.js';
 import type { AuditPlan } from '../../services/rd/stack-dimensions.js';
+import type { DispatchHandoffMeta } from '../../services/dispatch/dispatch-record-observability.js';
 import { type DispatchOptions } from './sub-agent-shared.js';
 
 export interface WriteDispatchRecordInput {
@@ -33,6 +34,8 @@ export interface WriteDispatchRecordInput {
   rdPolicy?: { readonly policyVersion: string; readonly blockHash: string } | null;
   /** Planned record path from the pipeline; omitted for direct callers. */
   recordPath?: string;
+  /** Handoff prompt metadata when the dispatch was built with `--from-handoff`. */
+  handoff?: DispatchHandoffMeta | null;
 }
 
 export interface DispatchRecordWrite {
@@ -152,6 +155,7 @@ export function writeDispatchRecord(input: WriteDispatchRecordInput): DispatchRe
     isolationStartedAt: isolationMode !== null ? new Date().toISOString() : null,
     auditPlan: input.auditPlan,
     borders: borderResolution.declaration,
+    handoff: input.handoff ?? null,
     ...(input.recordPath !== undefined ? { recordPath: input.recordPath } : {}),
     // Omitted on every non-rd dispatch, so the record keeps its legacy shape.
     ...(input.rdPolicy !== undefined ? { rdPolicy: input.rdPolicy } : {}),

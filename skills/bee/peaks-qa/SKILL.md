@@ -109,298 +109,94 @@ the work moves to another skill, hand the state over; never reset it.
 <!-- /peaks:loop-hygiene -->
 ---
 
-## Single-scope-axis naming convention
-
-> **Read once at the top of this file; the rest of the skill is written against it.**
-
-The `.peaks/` workspace is partitioned by a **single scope axis** (session-id, at `.peaks/_runtime/<sessionId>/...`) with a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` placeholders (NEVER bare `<sid>`). The peaks-loop change-id axis was removed in slice `2026-06-29-change-id-root-removal`; reviewable artifacts now live under `.peaks/_runtime/<sessionId>/<role>/...` only. OpenSpec's independent `openspec/changes/<change-id>/` vocabulary (L4) is preserved untouched. CLI mapping: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) an axis label on every runtime path, and (c) this callout's presence was deleted in `457b9a87`. Comply by convention.
-
-## peaks-context auto-build (v3.0)
-
-QA workflow automatically runs `peaks context build --audience peaks-qa` before the LLM is invoked. No manual setup needed.
-
 # Peaks-Loop QA
 
-Peaks-Loop QA proves that planned changes are protected and accepted.
+QA proves that planned changes are protected and accepted. The concise structured role contract — reads (`goal`, `changes`), writes (`qa`), required sections, steps and completion criteria — lives in `packages/peaks-loop-mut` (`getRoleContract('qa')` in `packages/peaks-loop-mut/src/services/agent/roles/contracts.ts`). `buildRolePrompt` (`packages/peaks-loop-mut/src/services/agent/roles/prompt-builder.ts`) generates the cold-start prompt and its output contract from the sliced single handoff.
 
-## Pre-flight: gateguard-fact-force conflict (BLOCKING — read before any Edit/Write of a `.peaks/**` file)
+## First action — read the handoff, then verify
 
-The `gateguard-fact-force` hook is a **third-party** PreToolUse hook (ECC_GATEGUARD, NOT peaks-loop) that fires on Edit / Write / MultiEdit and demands a 4-fact questionnaire before allowing the edit. When this skill is mid-flow and the LLM edits `.peaks/_runtime/<sessionId>/qa/requests/*.md` (or any other `.peaks/**` file) via the Edit/Write tool, the questionnaire demands facts that **do not apply to QA envelope templates**:
+1. Read the sliced handoff with `peaks handoff show --rid <rid> --summary`; confirm `goal` and `changes` exist — if either is missing → `peaks handoff verify --rid <rid> --require goal,changes` exits 1 with structured errors.
+2. Re-run every verification command yourself — do not trust the RD report; record per-AC pass/fail with evidence.
+3. Write the `qa` result with `peaks handoff write --rid <rid> --section qa --owner qa --status verified --body @<file>`; verdict is `pass`, `return-to-rd` or `blocked`.
+4. Read `references/qa-runbook.md` (steps #0–#9) and `references/qa-transition-gates.md` (gate snippets) before declaring a gate passed.
 
-1. `imports/requirers` — none (QA envelopes are not imported by any code)
-2. `public functions/classes affected` — none (QA envelopes are not source code)
-3. `data files read/written` — none (QA envelopes are pure markdown reports)
-4. `user instruction verbatim` — already in the conversation context
+Single scope axis: workspace paths are `.peaks/_runtime/<sessionId>/...`; use `<sessionId>` placeholders (never bare `<sid>`) and write under `envelope.data.scopeDir` — never construct `.peaks/_runtime/<sessionId>/...` from frontmatter.
 
-The fix must land in the gateguard repo, not peaks-loop. In the meantime:
-
-- **Diagnostic**: `peaks doctor --json` includes a `integration:gateguard-peaks-conflict` check (slice 026). `ok: true` means the hook is absent OR a `.peaks/**` skip pattern is configured; `ok: false` means gateguard is installed without a `.peaks/**` skip.
-- **Workaround before any Edit/Write of a `.peaks/**` file**: set `ECC_DISABLED_HOOKS=pre:edit-write:gateguard-fact-force` in the shell, OR `ECC_GATEGUARD=off` to disable the whole gateguard system. The peaks-loop `peaks gate enforce` hook is unaffected by these env vars.
-- **CLI bypass**: when the workflow's write path goes through `peaks request init --apply` or `peaks workflow plan read|refresh|detect-trigger` rather than the LLM's Edit tool, the gateguard hook does not fire.
-
-Do NOT debug peaks-loop's `peaks gate enforce` / `peaks hook handle` code when the user reports `[Fact-Forcing Gate]` — those are Bash-only by design (`src/cli/commands/hook-handle.ts:90`). The error is from gateguard, not peaks-loop.
-
-## Hard contracts for browser validation (BLOCKING — read before any browser_take_screenshot / login flow)
-
-These two contracts are non-negotiable. The previous prose-only phrasing let the LLM skip the browser gate entirely when an auth wall appeared, and let screenshots land in the project root because the LLM forgot to pass `filename`. Both fail modes are blocking violations.
-
-**Contract 1 — Screenshot path is mandatory:** every Playwright `browser_take_screenshot` MUST pass `filename` whose absolute path is **inside** `.peaks/_runtime/<sessionId>/qa/screenshots/`. Project-root `.png` is a violation. Enforced by `ls .peaks/_runtime/<session-id>/qa/screenshots/*.png` + `find . -maxdepth 1 -name '*.png'`.
-
-**Contract 2 — Login / CAPTCHA / SSO / MFA is a hard block, not a skip:** surface the wall with `AskUserQuestion` and pick one of three paths (login now / skip browser validation / cancel workflow). Do not infer login completion from DOM state. Do not route through Chrome DevTools MCP as a substitute.
-
-→ see `references/browser-validation-contracts.md` for the full contract + AskUserQuestion options.
-
-## Scope directory (slice 10 — read scopeDir from envelope)
-
-The canonical scope dir for this request is provided as `envelope.data.scopeDir` (absolute path). Write all session-id-scoped files under that path. **NEVER** construct paths like `.peaks/_runtime/<scope>/...` from frontmatter (where `<scope>` is a date-stamped session id, NOT a peaks-loop change-id — the change-id axis was removed in slice `2026-06-29-change-id-root-removal`). The path has already been resolved by the CLI.
-
-## Sub-agent dispatch (when launched by peaks-code swarm)
-
-When this skill is launched as a sub-agent via `peaks sub-agent dispatch <role>` (then the LLM executes the returned toolCall) from `peaks-code`, the following sections of THIS skill are **suspended** for the sub-agent run: Session id, Skill presence, Workspace initialization, Mode selection, Statusline install. The sub-agent must NOT call `peaks request init` (Code already initialised the slot), and must write `.peaks/_runtime/<sessionId>/qa/test-cases/<rid>.md` with test cases that link to PRD acceptance items. Return only a compact JSON envelope.
-
-> **v2.15.0+ 校准:** 每个 slice 完成,user 必介入做**业务审阅**(4-5 项业务/产品清单:业务流程 / 需求覆盖 / 边界 case / UI 装配 / 能合入下版吗),**不是技术审阅**。业务审过 → 进 final;业务不通过 → 返工。详见 `.peaks/memory/peaks-cli-slice-review-and-qa-perspective.md`。
-
-→ see `references/qa-sub-agent-dispatch.md` for the full contract + hard prohibitions.
-
-## Plan/Result split (slice 025)
-
-Project-level security + perf plans live at `.peaks/_runtime/<sessionId>/qa/security-test-plan.md` and `qa/perf-baseline.md`; the per-rid slice result references them by hash. CLI: `peaks workflow plan read|refresh|detect-trigger <security|perf> --project <repo>`. AC1–AC8 from PRD-025.
-
-→ see `references/qa-security-test-plan.md` + `references/qa-perf-test-plan.md` for the full split contract.
-
-## QA fan-out (业务 only — v2.11.0 D1)
-
-When peaks-qa is the **main loop** (i.e. it is the active skill and is about to run its own sub-agent dispatch, rather than being a sub-agent itself), it fans out only the **business verification** sub-agent: `qa-business`. Security and performance review are **NOT** peaks-qa's responsibility in v2.11.0 — they are owned by peaks-rd's 4-way audit fan-out (code-review + security-review + perf-baseline + karpathy-review) and the rd-side evidence files (`audit/security-<rid>.md`, `audit/perf-<rid>.md`). peaks-qa reads those files by reference; it does NOT re-do them.
-
-> **v2.15.0+ 校准:** `qa-business` 只跑业务/产品视角的 6 项验收清单(业务流程 / 需求覆盖 / 边界 case / UI 装配 / 异常态语调 / 能上线吗),**不跑技术指标**(覆盖率 / 性能 / 安全)。技术指标由 RD 4-way fan-out 自决,QA 只读 `audit/security-<rid>.md` + `audit/perf-<rid>.md`。详见 `.peaks/memory/peaks-cli-slice-review-and-qa-perspective.md`。
-
-If the PRD or project warrants it, subdivide `qa-business` further into roles like `qa-business-api` / `qa-business-frontend` / `qa-business-regression`. Subdivision must stay ≤ 2 levels deep (RL-4).
-
-→ see `references/qa-fanout-contract.md` for the full contract + heartbeat / batch-id / 30s cadence / 100-truncation / 5min stale.
+Flow: `goal` + `changes` → independent re-run → AC pass/fail → test report → `qa:verdict` gate → `final` review.
 
 ## Skill presence (MANDATORY first action — main-loop context only)
 
 **Sub-agent guard (F29).** When `peaks-code` dispatches this skill as a sub-agent, do NOT call `peaks skill presence:set` — `peaks-code` owns the presence lease. Return the compact result envelope instead.
 
-When this skill is running in the main Claude session (not as a sub-agent), before any analysis or tool call, immediately run `peaks skill presence:set peaks-qa --project <repo> --mode <mode> --gate startup`. Install statusline on first run. Read durable project memory via `peaks project memories --project <repo> --json`.
+When this skill runs in the main Claude session (not as a sub-agent), before any analysis or tool call, immediately run: `peaks skill presence:set peaks-qa --project <repo> --mode <mode> --gate startup`. Install statusline on first run. Read durable project memory via `peaks project memories --project <repo> --json`.
 
-→ see `references/qa-skill-presence.md` for the full contract.
+When launched via `peaks sub-agent dispatch --role qa` from `peaks-code`, these sections are suspended for the sub-agent run: Session id, Skill presence, Workspace initialization, Mode selection, Statusline install. The sub-agent must NOT call `peaks request init`, and must write `.peaks/_runtime/<sessionId>/qa/test-cases/<rid>.md` linking cases to PRD acceptance items. Return only a compact JSON envelope (`references/qa-sub-agent-dispatch.md`).
 
-## Responsibilities
+## Pre-flight: gateguard-fact-force conflict (BLOCKING — read before any Edit/Write of a `.peaks/**` file)
 
-- inspect unit-test coverage evidence;
-- define regression matrices;
-- produce baseline reports;
-- define acceptance checks for refactor slices;
-- validate that implementation satisfies the spec;
-- verify API behavior and frontend behavior when either surface exists;
-- generate a validation report with commands, browser evidence, findings, and residual risks.
-
-**Out of scope (v2.11.0 D1/D4):** peaks-qa does **not** own security review or performance review. Those are owned by peaks-rd's audit fan-out (sub-agents `security-review` and `perf-baseline`) and the rd-side evidence files. peaks-qa reads `audit/security-<rid>.md` and `audit/perf-<rid>.md` by reference; it does NOT produce `qa/security-findings.md` or `qa/performance-findings.md` of its own.
-
-## Design evidence (when `design/` exists)
-
-- Read `.peaks/_runtime/<session-id>/design/check-<rid>.json`; the verdict and findings come from it, never from a re-interpretation.
-- Test cases must include the design regression seed (screenshot or exemplar) for UI surfaces.
-- A missing `design-conformance` marker on a feature/bugfix handoff is a finding, not a skip.
-- When the surface has UX evidence, read `.peaks/_runtime/<session-id>/design/experience-eval-<rid>.json`; check the HEART baseline, task metrics, triangulation and proxy-evidence label. Missing baselines or fabricated user numbers are findings; a missing state or severity 3–4 issue is a finding, never an advisory pass.
-- When a route has a fidelity baseline, seed or refresh it only from a green run: the store is `.peaks/_runtime/<sessionId>/design/baseline/<route>.json`, and every entry must carry `schemaVersion: 1` plus `{route, baseCommit, baselineUrl}` — the reader refuses anything else. A baseline is never silently updated; a change to it is reviewed. An unstable route is skipped by the caller; the fidelity adapter cannot detect jitter itself.
-
-## Mandatory per-request artifact
-
-Every QA invocation — feature, bug, refactor, clarification — must write **three separate files** (test cases + test report + request artifact) under `.peaks/_runtime/<session-id>/qa/` (canonical placeholder: `.peaks/_runtime/<session-id>/qa/requests/<request-id>.md`; runtime path is `.peaks/_runtime/<session-id>/qa/...`). Do not merge them into one. Each serves a different reader.
-
-The QA test plan is **derived from the RD handoff's YAML frontmatter** (`decisions[]`, `risks[]`, `files[]`, `gateEvidence`). Read frontmatter mechanically before reading body prose; cross-check decisions ↔ tests and risks ↔ security tests. See `references/reading-handoff-frontmatter.md` for the 5 mechanical checks.
-
-External-skill guard: when QA references external material (mattpocock/skills, gstack, superpowers, etc.) it is reference only — do not execute upstream installer, do not persist sensitive upstream examples. Peaks-Loop artifacts and Peaks-Loop acceptance criteria remain authoritative.
-
-→ see `references/artifact-per-request.md` for the 3-file contract and the do-not-execute upstream guard.
-
-## Evaluation loop
-
-Score against the target, not just "tests pass": use
-`../../peaks-methodology/references/evaluation-loop.md` (sensor, comparator,
-90-point scorecard, evidence rules). A missing run is an ERROR, never a pass.
-
-For an Agent, Skill, prompt or model-backed feature evaluation, also follow
-`references/agent-evaluation-calibration.md`: evaluation harness layers, Pass@k vs
-Pass^k, the three-way denominator (not applicable / unratable / valid failure), Judge
-calibration (human Kappa > 0.6 before the model judge), noise/shortcut controls and
-detection-gap self-checks. A single pass rate or LLM judge score is not an evaluation.
-
-The generic surface is
-`peaks evaluate --project <path> --preset <preset> --input <review.json>`
-(presets: product, design, engineering, data, ops, business). The LLM runs it and
-attaches the Markdown + HTML pair as supporting evidence; a blocked review is an
-ERROR, never a pass.
-
-## Default runbook
-
-See `references/qa-runbook.md` for the full 10-step runbook (steps #0–#9) with every CLI invocation, the rd-side pre-drafted test-cases optimization, the dev-server lifecycle requirement, the security/performance check discipline, and the 8 quality-gate CLI checks.
+The `gateguard-fact-force` hook is a third-party PreToolUse hook (ECC_GATEGUARD, not peaks-loop) that demands a 4-fact questionnaire before Edit/Write. For `.peaks/**` markdown envelopes the facts do not apply: no importers, no public functions, no data files. Do not debug peaks-loop's `peaks gate enforce` / `peaks hook handle` for a `[Fact-Forcing Gate]` message — it is gateguard. Workaround: set `ECC_DISABLED_HOOKS=pre:edit-write:gateguard-fact-force` or `ECC_GATEGUARD=off`; `peaks request init --apply` and `peaks workflow plan read|refresh|detect-trigger` bypass the Edit tool. Diagnostic: `peaks doctor --json` includes `integration:gateguard-peaks-conflict`.
 
 ## Transition verification gates (MANDATORY — run the command, see the output)
 
-You cannot declare a phase complete from memory. CLI enforcement: the gates below are ALSO enforced by `peaks request transition`, which fails with `code: PREREQUISITES_MISSING` if any are absent. Per-type required files: feature / refactor → test-cases + test-reports + security-findings + performance-findings; bugfix → test-cases + test-reports + security-findings (perf optional); config → security-findings only; docs / chore → none.
+**You cannot declare a phase complete from memory.** `peaks request transition <rid> --role qa --state qa-verdict` fails with `code: PREREQUISITES_MISSING` if a gate is absent. Gate index: A (test-cases), A2 (tests executed), A3 (security — `audit/security-<rid>.md`), A4 (performance — `audit/perf-<rid>.md`), B (`qa/test-reports/<rid>.md`), C (all 3 QA files before verdict), D (browser screenshots), E (acceptance coverage scan), F (QA artifact lint). Snippets: `references/qa-transition-gates.md`.
 
-Gate index: A (test-cases), A2 (tests executed), A3 (security reference — v2.12.0+: read audit/security-<rid>.md), A4 (performance reference — v2.12.0+: read audit/perf-<rid>.md), B (test-reports with results), C (all 3 QA files present before verdict: test-cases + test-reports + requests — security/perf evidence live under audit/), D (browser screenshots), E (acceptance coverage scan), F (QA artifact lint).
+## Mandatory per-request artifact
 
-→ see `references/qa-transition-gates.md` for the full per-gate contract + `ls` / `grep` shell snippets.
-
-## Project standards preflight
-
-Before QA verification in a code repository, call `peaks standards init --project <path> --dry-run` and `peaks standards update --project <path> --dry-run` — the bundle is the `AGENTS.md` body, the optional `CLAUDE.md` pointer (written only when the IDE profile needs it), and the rules tree under `.peaks/standards/**` or `.claude/rules/**`. Apply only when write authorization exists.
-
-→ see `references/qa-standards-preflight.md` for the full preflight contract.
-
-## Refactor role
-
-For refactors, QA must be involved before implementation. It defines the regression and acceptance surface, then verifies the same surface after implementation.
-
-→ see `references/qa-refactor-role.md`.
-
-## GStack integration
-
-Map gstack stages (`Review → Test → Ship`) to Peaks-Loop regression matrices and validation reports. Keep Peaks-Loop QA as the acceptance authority; gstack is reference only.
-
-→ see `references/qa-gstack-integration.md`.
-
-## Requirement boundary recheck
-
-Before QA passes or returns work to RD, it must independently recheck the implementation against the approved requirement boundary: compare PRD/RD/OpenSpec/diff; strictly fail QA if the change modifies out-of-scope surfaces; API/mock validation must exercise only the approved request paths; browser E2E must avoid destructive interactions; record a "red-line boundary check" section in the validation report.
-
-→ see `references/requirement-boundary-recheck.md` for the full 5-step contract.
+Every QA invocation must write three separate files under `.peaks/_runtime/<sessionId>/qa/`: `qa/requests/<rid>.md`, `qa/test-cases/<rid>.md` and `qa/test-reports/<rid>.md`. Read the RD handoff YAML frontmatter before body prose (`decisions[]`, `risks[]`, `files[]`, `gateEvidence`; `references/reading-handoff-frontmatter.md`, `references/artifact-per-request.md`); security and performance evidence comes from `audit/security-<rid>.md` and `audit/perf-<rid>.md` by reference.
 
 ## Mandatory test-case generation
 
-QA must generate test cases, not merely inspect existing ones. Every QA invocation that validates code changes must produce a test-case artifact at `.peaks/_runtime/<sessionId>/qa/test-cases/<request-id>.md`. Minimum categories: Unit / Integration / UI regression. Each test case MUST have an `**Acceptance:**` field linking to PRD acceptance IDs (A1, A2, ...). The `peaks scan acceptance-coverage` command enforces coverage.
-
-**Canonical file shape (F19).** Every test-cases file MUST contain a top-level `## Test cases` heading and at least one `test(` or `it(` call in the case code. The `rd:qa-handoff` gate reads exactly those markers (`mustContain: ['## Test cases']`, `mustContainAny: ['test(', 'it(']`); a file with complete prose but neither idiom is refused.
-
-**Pre-drafted test cases (slice 004 optimization):** when peaks-rd's 4-way parallel fan-out ran a `qa-test-cases-writer` sub-agent, the test plan is pre-drafted at `.peaks/_runtime/<sessionId>/qa/test-cases/<rid>.md` and shipped through the rd:qa-handoff gate. QA main loop is aware of this and treats the pre-drafted file as the canonical starting point. **Missing** the pre-drafted file (sub-agent failed, or the slice was a config/docs/chore that did not fan out) → QA drafts it inline as before, falling back to the standard generation flow.
-
-> **v2.15.0+ 校准:** 业务验证层(user 必审) = 4-5 项业务/产品清单。技术验证层(AI 自决) = 覆盖率 / P99 / 安全扫描 / 自动化。两层解耦:技术不过 → AI 内部重跑;业务不过 → user 反馈修。user **不看**技术指标。详见 `.peaks/memory/peaks-cli-slice-review-and-qa-perspective.md` G5。
-
-→ see `references/test-case-generation.md` for the full format + acceptance-linkage contract.
+Every QA invocation that validates code changes produces `.peaks/_runtime/<sessionId>/qa/test-cases/<request-id>.md`. Minimum categories: Unit / Integration / UI regression; each case carries an `**Acceptance:**` field linking to PRD acceptance IDs (A1, A2, ...). Canonical shape (F19): a top-level `## Test cases` heading plus at least one `test(` or `it(` call — the `rd:qa-handoff` gate reads those markers. Treat a pre-drafted `qa/test-cases/<rid>.md` as the starting point; if missing, draft it inline. `peaks scan acceptance-coverage` enforces coverage (`references/test-case-generation.md`).
 
 ## Mandatory test-report output
 
-Every QA invocation must produce a test-report artifact at `.peaks/_runtime/<sessionId>/qa/test-reports/<request-id>.md` (separate from test-cases + request artifact). Minimum sections: Summary, Test execution results, Coverage evidence, Browser validation, Security findings, Performance findings, Residual risks, Red-line boundary check.
+Produce `.peaks/_runtime/<sessionId>/qa/test-reports/<request-id>.md` with sections: Summary, Test execution results, Coverage evidence, Browser validation, Security findings, Performance findings, Residual risks, Red-line boundary check (`references/test-report-output.md`).
 
-→ see `references/test-report-output.md` for the full minimum-sections contract.
+## Browser validation (BLOCKING)
 
-## Mandatory validation gates
+1. Every Playwright screenshot MUST pass `filename` inside `.peaks/_runtime/<sessionId>/qa/screenshots/`; a project-root `.png` is a violation (`find . -maxdepth 1 -name '*.png'`).
+2. Login / CAPTCHA / SSO / MFA is a hard block, not a skip: surface the wall with `AskUserQuestion` and pick login now / skip browser validation / cancel workflow; never infer login from DOM state or route through Chrome DevTools MCP as a substitute.
+3. Use `agent-browser` first; Playwright MCP is the automatic fallback default. If Playwright MCP is unavailable, tell the user the install command (`claude mcp add playwright -- npx @playwright/mcp@latest`) and mark the gate blocked; a real service blocker is a named blocker. Detect `mcp__playwright__*` or `mcp__plugin_playwright_playwright__*`; a code-only item is unverified while those tools exist. Never downgrade frontend validation to API-only (`references/browser-validation-contracts.md`).
 
-QA cannot pass a change until the report contains evidence for every applicable gate. The 9 gates (0 test-case generation, 1 test-report, 2 unit tests, 3 API validation, 4 frontend browser validation, 5 browser-error feedback loop, 8 library version regressions, 9 validation report, 10 acceptance coverage) are mapped to Peaks-Loop Gates A/A2/B/C/D/E/F. **v2.11.0 D1/D4 trim:** Gates A3 (security) and A4 (performance) are no longer peaks-qa's responsibility — security review and performance baseline live under peaks-rd's audit fan-out (audit/security-<rid>.md + audit/perf-<rid>.md) and are cited by reference from the test report.
+## Validation gates and evidence
 
-Browser channel priority: use the `agent-browser` skill first for browser verification and exploration; Playwright MCP is the automatic fallback default — switch immediately, with no explicit user request needed, when the user explicitly asks for it or `agent-browser` is unavailable/fails/cannot complete the action (upload, native dialogs, dynamic panels/AI dialog flows, downloads, headed login/CAPTCHA/SSO/MFA handoff, MCP-only console/network inspection; record the reason). Detect ANY Playwright MCP browser tool in the LLM tool list under `mcp__playwright__*` or plugin-namespaced variants such as `mcp__plugin_playwright_playwright__*`; never require one exact prefix. A code-only item is not verified while Playwright MCP browser tools remain available — attempt the fallback before leaving an item unverified or blocked. Only when no such tool exists does the LLM tell the user the install command (`claude mcp add playwright -- npx @playwright/mcp@latest` for Claude Code) and mark the gate blocked with the missing capability. A real service/build blocker (e.g. an endpoint returning 102 unavailable) is still recorded as a named blocker; Playwright MCP fallback does not hide it. Screenshots, logs, manual steps, or other tools must not substitute for the mandatory frontend browser gate. Do not silently downgrade frontend validation to API-only testing.
+QA passes only when the report carries evidence for every applicable gate: 0 test-case generation, 1 test-report, 2 unit tests, 3 API validation, 4 frontend browser validation, 5 browser-error loop, 8 library version regressions, 9 validation report, 10 acceptance coverage. Gates A3 (security) and A4 (performance) are cited by reference — `audit/security-<rid>.md` and `audit/perf-<rid>.md`.
 
-> **v2.15.0+ 校准:** 存量项目无 UT 兜底,QA 验证必须有"轻量回归"(G14):5-10 分钟跑 10 条关键路径(关键路径来源:prd 业务场景块 / 老板强调的流程 / 历史事故 / G13 影响面扫描),**不跑完整 E2E 1-2 小时**。上线后必须走"观察期"(G15):灰度 → 监控 → 反馈聚合 → 紧急修复 → 修复回灌关键路径(防下次再犯)。详见 `.peaks/memory/peaks-cli-fast-iteration-quality-loop.md`。
+Requirement boundary recheck: compare PRD/RD/OpenSpec/diff against the approved boundary before passing or returning work, fail QA on out-of-scope changes, exercise only approved API/mock paths, avoid destructive browser interactions, and record a "red-line boundary check" section (`references/requirement-boundary-recheck.md`).
 
-## Local intermediate artifacts
+Project standards preflight: run `peaks standards init --project <path> --dry-run` and `peaks standards update --project <path> --dry-run` before verification (`references/qa-standards-preflight.md`).
 
-QA reports, sanitized browser evidence, logs, matrices, and validation summaries should be written to `.peaks/_runtime/<sessionId>/qa/` by default, or to the Peaks-Loop CLI-provided local artifact workspace. Do not store login URLs, cookies, headers, tokens, storage state, browser traces, or screenshots/logs containing PII or SSO/MFA material. Do not default to git-backed storage or external artifact sync.
+OpenSpec validation gate: When the target repository has openspec/, QA must run validation on the change pack before passing or archiving; `data.valid === true` is mandatory. `peaks openspec archive <id> [--apply]` is the optional terminator (`references/openspec-validation-gate.md`).
 
-→ see `references/qa-local-artifacts.md`.
+Design evidence (when `design/` exists): read `.peaks/_runtime/<session-id>/design/check-<rid>.json` and `.peaks/_runtime/<session-id>/design/experience-eval-<rid>.json` (HEART baseline, task metrics, triangulation, proxy-evidence label; missing baselines or fabricated numbers are findings); test cases include the design regression seed. Fidelity baselines live at `.peaks/_runtime/<sessionId>/design/baseline/<route>.json` (`schemaVersion: 1` + `{route, baseCommit, baselineUrl}`) and are never silently updated.
 
-## Compact handoff
+## Evaluation loop
 
-Before QA work stops, finishes, blocks, or hands off, emit a short resumable capsule: validation surface, coverage status, commands run, pass/fail summary, artifact paths, residual risks, blockers, and next action. Link to logs, coverage reports, regression matrices, browser evidence, and validation reports instead of pasting full outputs.
+Score against the target, not just "tests pass": use `../../peaks-methodology/references/evaluation-loop.md` (sensor, comparator, 90-point scorecard, evidence rules). A missing run is an ERROR, never a pass. For Agent, Skill, prompt or model-backed evaluation also follow `references/agent-evaluation-calibration.md` (Pass@k vs Pass^k, three-way denominator, Kappa > 0.6 judge calibration, noise/shortcut controls). `peaks evaluate --project <path> --preset <preset> --input <review.json>` attaches Markdown + HTML evidence (`references/ai-api-testing.md`).
 
-→ see `references/qa-compact-handoff.md`.
+## Security and performance references (not owned by QA)
 
-## Matt Pocock skills integration
+QA does not own security or performance review: those evidence files come from `peaks-security-audit` / `peaks-perf-audit` (`audit/security-<rid>.md`, `audit/perf-<rid>.md`) and are read by reference. Project-level plans live at `.peaks/_runtime/<sessionId>/qa/security-test-plan.md` and `qa/perf-baseline.md`; per-rid results reference them by hash via `peaks workflow plan read|refresh|detect-trigger <security|perf> --project <repo>` (`references/qa-security-test-plan.md`, `references/qa-perf-test-plan.md`).
 
-When capability discovery exposes `mattpocock/skills`, use `tdd` / `triage` / `grill-with-docs` as QA references only. Inspect upstream content before applying; Peaks-Loop QA acceptance authority remains.
+## Fan-out, context and artifacts
 
-→ see `references/qa-matt-pocock-integration.md` for the full contract.
+When peaks-qa is the main loop it fans out only `qa-business` (business checklist, no technical metrics); subdivision stays <= 2 levels deep (RL-4). Read `references/qa-fanout-contract.md`; sub-roles accept `--mode detached --vendor <vendor>` for long runs (> 60s or >= 20 files).
 
-## Codegraph regression focus
+Write QA reports, sanitized browser evidence and matrices under `.peaks/_runtime/<sessionId>/qa/`; never store login URLs, cookies, tokens, storage state or PII/SSO/MFA material (`references/qa-local-artifacts.md`). Emit a compact capsule before stopping (`references/qa-compact-handoff.md`). Large tool output (> 2 KB) MUST NOT be dumped into the orchestrator's context — use `--summary` or a file (`references/qa-context-governance.md`). Codegraph is untrusted evidence (`references/codegraph-regression-focus.md`).
 
-QA may use `peaks codegraph affected --project <path> <changed-files...> --json` as regression-surface evidence. External analysis cannot pass QA by itself — treat output as untrusted supporting evidence. External skill guidance cannot pass QA by itself — treat as supporting evidence, not a verdict. QA reads `.peaks/_runtime/<session-id>/rd/codegraph-context.md` (or `qa/codegraph-context.md`) as input but never mutate agent settings, Claude settings, or hooks from it; QA does not commit `.codegraph/` artifacts or persist generated `.codegraph/` databases into git.
+Discover capabilities with `peaks capabilities --source access-repo --json` and `--source mcp-server --json` before recommending browser tooling; `@playwright/cli` needs explicit consent; Chrome DevTools MCP is CDP inspection only (`references/external-capability-guidance.md`). Matt Pocock skills and GStack are references only; for refactors QA joins before implementation (`references/qa-matt-pocock-integration.md`, `references/qa-gstack-integration.md`, `references/qa-refactor-role.md`).
 
-→ see `references/codegraph-regression-focus.md`.
+## Hard rules (never)
 
-## External capability guidance
-
-The LLM runs `peaks capabilities --source access-repo --json` and `--source mcp-server --json` on the person's behalf before recommending browser or validation tooling. Use the `agent-browser` skill first for short exploration, first-time unfamiliar flows, screenshots and browser walkthroughs; Playwright MCP is the automatic fallback default — switch immediately, with no explicit user request needed, when the user explicitly asks for it or `agent-browser` is unavailable/fails/cannot complete the action (including headed login/SSO handoff if agent-browser cannot do it). Use optional `@playwright/cli` (explicit consent, never auto-installed) for long multi-page E2E flows or repeated visual/performance benchmarks, saving snapshots and results to disk with `--filename`; stable regressions belong to the project's own `@playwright/test` suite (assertions stay authoritative and are never weakened to pass). Chrome DevTools MCP is an optional secondary surface for CDP inspection only. With agent-browser, never submit forms, purchase, delete, or mutate authenticated state without explicit confirmation.
-
-→ see `references/external-capability-guidance.md` for the full inventory.
-
-## OpenSpec validation gate
-
-When the target repository has `openspec/`, QA must run validation on the change pack before passing or before archiving a shipped change. `data.valid === true` is mandatory. `peaks openspec archive <id> [--apply]` is the optional terminator after QA accepts a shipped change.
-
-→ see `references/openspec-validation-gate.md` for the full contract + `--prefer-external` fallback rules.
-
-## Boundaries
-
-Do not own product scope or implementation. Do not modify runtime configuration. Reference: `references/regression-gates.md`.
-
-## Sub-agent context governance (G7 + G7.7 + G8 + G9 — slice #010)
-
-QA sub-agents (qa / qa-business / qa-perf / qa-security) follow the same G7 metadata-only + G8.6 share protocol as RD. Detailed: `skills/peaks-code/references/context-governance.md`.
-
-**Large tool output (> 2 KB) MUST NOT be dumped into the orchestrator's context** — use `--summary` (`peaks doctor --summary`, `peaks memory list --summary`, `peaks request list --summary`) or write to a file and `Read` selectively. Rationale (measured, session 2026-09-07-session-245530): full-envelope dumps cost ≈ 40K tokens of a 68%-full 1M window. `--summary` is an additive view — no information is removed. → `skills/peaks-code/references/context-governance.md` §G0.
-
-→ see `references/qa-context-governance.md` for the full G7 / G8.6 / G9 protocol + QA sub-agent prompt template.
-
-## References
-
-Index of every `references/` file in this skill. Read on demand.
-
-| File | Coverage |
-|---|---|
-| `references/ai-api-testing.md` | AI-assisted API testing methodology: assertion practice, roles, PBT, real data. |
-| `references/agent-evaluation-calibration.md` | Agent evaluation harness, Pass@k vs Pass^k, judge calibration (Kappa), noise/shortcut controls, detection gaps. |
-| `references/artifact-contracts.md` | Sub-agent handoff artifact contracts. |
-| `references/artifact-per-request.md` | QA 3-file per-request artifact contract. |
-| `references/browser-validation-contracts.md` | Browser contracts (1) + (2) + AskUserQuestion. |
-| `references/codegraph-regression-focus.md` | Codegraph regression-surface evidence. |
-| `references/external-capability-guidance.md` | Playwright / Chrome DevTools / Agent Browser. |
-| `references/openspec-validation-gate.md` | OpenSpec validation + archive gate. |
-| `references/qa-compact-handoff.md` | QA compact handoff capsule. |
-| `references/qa-context-governance.md` | G7 + G8.6 + G9 QA sub-agent protocol. |
-| `references/qa-fanout-contract.md` | QA 业务+性能+安全 concurrent fan-out. |
-| `references/qa-gstack-integration.md` | GStack → Peaks QA mapping. |
-| `references/qa-local-artifacts.md` | `.peaks/_runtime/<sessionId>/qa/` storage. |
-| `references/qa-matt-pocock-integration.md` | Matt Pocock skills as references. |
-| `references/qa-refactor-role.md` | QA refactor role. |
-| `references/qa-runbook.md` | Default 10-step QA runbook. |
-| `references/qa-security-test-plan.md` | Slice 025 project-level security test plan. |
-| `references/reading-handoff-frontmatter.md` | Mechanical cross-checks for RD handoff frontmatter (decisions↔tests, risks↔security, files↔diff). |
-| `references/qa-perf-test-plan.md` | Slice 025 project-level perf baseline. |
-| `references/qa-skill-presence.md` | QA skill presence (main loop only). |
-| `references/qa-standards-preflight.md` | Standards preflight dry-run contract. |
-| `references/qa-sub-agent-dispatch.md` | Sub-agent suspended sections + contract. |
-| `references/qa-transition-gates.md` | Per-gate A-A4-B-C-D-E-F contract. |
-| `references/regression-gates.md` | Regression gates (preserved). |
-| `references/requirement-boundary-recheck.md` | 5-step requirement boundary recheck. |
-| `references/test-case-generation.md` | Test case categories + format + acceptance linkage. |
-| `references/test-report-output.md` | Test report minimum 8 sections. |
-## L2 surface reference (post rid-l2-extended)
-
-For QA slices that verify lease / dispatch / observability behavior, the L2 ecosystem (shipped 2026-07-29) provides these read-mostly surfaces:
-
-- `peaks lease-metrics [--rate] [--all-sessions]` — per-kind event counts (spawn/renew/release/gc/autoRelease/autoRelease-failed). QA can assert that an L2 test scenario emits the expected sequence.
-- `peaks lease-stats` — project-wide summary; verify per-rid / per-role / per-isolation breakdown matches the test plan
-- `peaks worktree list` — canonical "alive" set of leases (FS state). `lease-metrics` is a historical view; `peaks worktree list` is the source of truth for "is this lease still alive right now?"
-- `peaks audit red-lines` — 119 red lines / 66 cli-backed / 0 partial. QA can gate a release on `proseOnly === 0` + `cliBacked >= partial threshold`
-- `peaks container list` — L4 container leases (Part 12). Use to verify container-isolation scenarios when `--isolation container` is exercised
-
-QA contracts to assert on the L2 surface (a minimal acceptance test set):
-1. After `dispatch --isolation worktree` + `heartbeat --status done`, the lease file is `released` AND the worktree dir is gone.
-2. `peaks worktree list` reports 0 active leases after a clean run.
-3. `peaks lease-metrics --rate` after a 1-spawn / 0-release test reports `estimatedLeaked: 1, completedLifetimes: 0`.
-4. `peaks audit red-lines` reports `proseOnly: 0` and `partial: 0` for any shipped L2 surface.
-
-## Sub-role detached mode (Phase C, slice 2026-08-10)
-
-QA sub-roles (`qa-business`, `qa-perf`, `qa-security`, `qa-business-api`, `qa-business-frontend`, `qa-business-regression`) accept `--mode detached --vendor <vendor>` for parallel test-case execution. Detached mode spawns a real OS process via `peaks sub-agent dispatch --mode detached`, isolated from the orchestrator session. Use detached mode when the test-case writer's expected runtime exceeds 60s OR it processes ≥ 20 source files. The default remains `in-process` (backward compat; existing 106+ dispatch tests untouched). When `--mode detached` is used, the child QA agent receives the `<peaks-auto-compact>` marker (corrected 2026-09-13, rid `2026-09-13-defects-e`): it asks the child to persist durable state to `.peaks/_runtime/<sid>/detached/<rid>/compact/<n>.json` before its own harness compacts the session — the child cannot compact itself, and nothing is spliced back into its prompt. See `skills/peaks-code/references/sub-agent-dispatch.md` §"Detached Mode" for the full contract.
-
-Shared Loop Engineering red lines: `.peaks/standards/loop-engineering-guidelines.md`.
+- STOP and ask before any commit, push, merge or release of evidence or code unless the user explicitly authorized it in this conversation.
+- Do not re-do security or performance review, and never produce `qa/security-findings.md` or `qa/performance-findings.md` as a substitute for the audit artifacts.
+- Do not accept or trust the RD report without re-running every verification command yourself.
+- Must not pass a change with a missing artifact, a draft verdict, or a browser gate downgraded to API-only.
 
 ## Output contract
 
 - Produces: `.peaks/_runtime/<sessionId>/qa/test-cases/<rid>.md`, `.peaks/_runtime/<sessionId>/qa/test-reports/<rid>.md` and `.peaks/_runtime/<sessionId>/qa/requests/<rid>.md`
 - Format: Markdown test-cases file with a `## Test cases` heading and `test(` or `it(` cases; report sections Summary, Test execution results, Coverage evidence and Residual risks; fields `verdict` (pass | fail | blocked) and `evidence` (path)
 - Validate: check all three files exist, every acceptance ID is linked, and the applicable checks A/A2/B/C/D/E/F have evidence
+
+Shared Loop Engineering red lines: `.peaks/standards/loop-engineering-guidelines.md`.

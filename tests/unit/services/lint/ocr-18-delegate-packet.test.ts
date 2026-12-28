@@ -33,22 +33,25 @@ const seams = vi.hoisted(
 );
 
 /** The OCR invocation seam. The payload parsers stay real, so the packet is built from real JSON. */
-vi.mock('../../../../src/services/lint/ocr-multilang-adapter.js', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>(
-    '../../../../src/services/lint/ocr-multilang-adapter.js'
-  );
-  return {
-    ...actual,
-    invokeOcr: (args: string[]) => {
-      seams.calls.push({ args });
-      return seams.results.shift() ?? { ok: true, stdout: '{}', stderr: '' };
-    }
-  };
-});
+vi.mock(
+  '../../../../packages/peaks-loop-mut/dist/services/agent/ocr/ocr-multilang-adapter.js',
+  async () => {
+    const actual = await vi.importActual<Record<string, unknown>>(
+      '../../../../packages/peaks-loop-mut/dist/services/agent/ocr/ocr-multilang-adapter.js'
+    );
+    return {
+      ...actual,
+      invokeOcr: (args: string[]) => {
+        seams.calls.push({ args });
+        return seams.results.shift() ?? { ok: true, stdout: '{}', stderr: '' };
+      }
+    };
+  }
+);
 
-vi.mock('../../../../src/services/lint/ocr-18-multi.js', async () => {
+vi.mock('../../../../packages/peaks-loop-mut/dist/services/agent/ocr/ocr-18-multi.js', async () => {
   const actual = await vi.importActual<Record<string, unknown>>(
-    '../../../../src/services/lint/ocr-18-multi.js'
+    '../../../../packages/peaks-loop-mut/dist/services/agent/ocr/ocr-18-multi.js'
   );
   return { ...actual, detectLanguages: () => seams.detection };
 });

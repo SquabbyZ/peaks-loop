@@ -8,6 +8,8 @@
 import type { SubAgentToolCall } from './sub-agent-dispatcher.js';
 import type { AuditPlan } from '../rd/stack-dimensions.js';
 import type { DispatchBorders } from './borders-types.js';
+import type { CompletionTokenUsage, DispatchHandoffMeta } from './dispatch-record-observability.js';
+import type { DispatchOutcome, DispatchRecordStatus } from './dispatch-record-types.js';
 
 /** Input for the initial write. */
 export type WriteInitialDispatchInput = {
@@ -107,4 +109,24 @@ export type WriteInitialDispatchInput = {
   borders?: DispatchBorders;
   /** Planned record path; the writer still validates it through the safe-path guard. */
   recordPath?: string;
+  /** Handoff prompt metadata for a `--from-handoff` dispatch; absent → `null`. */
+  handoff?: DispatchHandoffMeta | null;
+};
+
+/** Lifecycle transition input. */
+export type LifecycleInput = {
+  recordPath: string;
+  outcome: DispatchOutcome;
+  status: DispatchRecordStatus;
+  artifactPaths?: readonly string[];
+  now?: () => Date;
+  /**
+   * so the active-dispatches index can be updated without deriving
+   * the root from the recordPath (the same anti-pattern that
+   * audit-3rd #1 fixed for heartbeat). The CLI / LLM-side runner
+   * passes this from `--project` or `process.cwd()`.
+   */
+  projectRoot?: string;
+  /** Observed token counts reported by `finalize --prompt-tokens/--completion-tokens`. */
+  tokenUsage?: CompletionTokenUsage;
 };

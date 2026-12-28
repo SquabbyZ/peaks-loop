@@ -1,9 +1,9 @@
 {
   "version": "5.1.41",
   "metrics": {
-    "trackedFiles": 6487,
-    "srcTsFiles": 2353,
-    "testFiles": 1990,
+    "trackedFiles": 6519,
+    "srcTsFiles": 2355,
+    "testFiles": 1993,
     "skillTopLevel": 30,
     "skillDocs": 39,
     "referenceDocs": 217,
@@ -11,8 +11,8 @@
     "adrFiles": 9,
     "capabilities": {
       "registered": 383,
-      "referenced": 248,
-      "unreferenced": 135
+      "referenced": 249,
+      "unreferenced": 134
     },
     "concurrencySkills": 30,
     "loopHygieneSkills": 39,
@@ -29,8 +29,8 @@
       },
       {
         "metric": "capabilities.unreferenced",
-        "value": 135,
-        "ceiling": 135,
+        "value": 134,
+        "ceiling": 134,
         "status": "ok"
       },
       {

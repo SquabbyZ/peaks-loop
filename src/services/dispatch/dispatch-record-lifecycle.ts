@@ -15,6 +15,7 @@ import { readRecord } from './dispatch-record-read.js';
 import { applyCompletionBorderGuard, assertNotBorderStopped } from './borders-enforcement.js';
 import { isCancelledRecord } from './cancel-guard.js';
 import { isStageLabel, type StageLabel } from './stage-enum.js';
+import { withCompletionObservability } from './dispatch-record-observability.js';
 import type { DispatchRecord, LifecycleInput } from './dispatch-record-types.js';
 
 /** Mark a record as completed (success / failed / cancelled / no-execution). */
@@ -27,7 +28,7 @@ export function markCompleted(input: LifecycleInput): { record: DispatchRecord }
       return { record: existing, skipped: true };
     }
     const at = (input.now ?? (() => new Date()))().toISOString();
-    const next = applyCompletionBorderGuard(
+    const guarded = applyCompletionBorderGuard(
       existing,
       {
         status: input.status,
@@ -37,6 +38,7 @@ export function markCompleted(input: LifecycleInput): { record: DispatchRecord }
       at,
       input.recordPath
     );
+    const next = withCompletionObservability(guarded, input.tokenUsage);
     writeAtomic(input.recordPath, next);
     return { record: next, skipped: false };
   });

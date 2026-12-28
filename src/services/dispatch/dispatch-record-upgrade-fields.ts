@@ -11,6 +11,7 @@
 import type { DispatchRecord } from './dispatch-record-types.js';
 import type { SubAgentToolCall } from './sub-agent-dispatcher.js';
 import { isAuditPlan } from '../rd/stack-dimensions.js';
+import { parseDurationMsField, parseHandoffField } from './dispatch-record-observability.js';
 import {
   isDispatchStatus,
   isObject,
@@ -104,6 +105,8 @@ export function parseUpgradeRecordMigrationFields(obj: Record<string, unknown>) 
   const workflow = parseWorkflowBindingFields(obj);
   const autoCompact = parseAutoCompactEventsField(obj);
   const tokenUsage = parseTokenUsageField(obj);
+  const handoff = { handoff: parseHandoffField(obj.handoff) };
+  const durationMs = { durationMs: parseDurationMsField(obj.durationMs) };
   // Typed exactly as the previous inline block's explicit return type
   // ('in-process' | 'detached'); without the annotation the ternary would
   // widen to `string`.
@@ -125,7 +128,9 @@ export function parseUpgradeRecordMigrationFields(obj: Record<string, unknown>) 
     mode,
     autoCompactEvents: autoCompact.autoCompactEvents,
     tokenUsage: tokenUsage.tokenUsage,
-    auditPlan: parseAuditPlanField(obj)
+    auditPlan: parseAuditPlanField(obj),
+    handoff: handoff.handoff,
+    durationMs: durationMs.durationMs
   };
 }
 
@@ -286,6 +291,8 @@ export function buildUpgradedRecord(
     vendor,
     autoCompactEvents: migration.autoCompactEvents,
     tokenUsage: migration.tokenUsage,
-    auditPlan: migration.auditPlan
+    auditPlan: migration.auditPlan,
+    handoff: migration.handoff,
+    durationMs: migration.durationMs
   };
 }

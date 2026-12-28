@@ -173,27 +173,3 @@ export function resolvePipelineHandoff(
     info: { path: result.path, bytes: result.bytes, sections: result.sections }
   };
 }
-
-/** Print `HANDOFF_FROM_DAG_CONFLICT` and return true when both flags are set. */
-export function rejectHandoffFromDagConflict(
-  io: ProgramIO,
-  role: string | undefined,
-  options: DispatchOptions,
-  asJson: boolean
-): boolean {
-  if (options.fromHandoff !== true) return false;
-  if (typeof options.fromDag !== 'string' || options.fromDag.length === 0) return false;
-  printResult(
-    io,
-    fail(
-      'sub-agent.dispatch',
-      'HANDOFF_FROM_DAG_CONFLICT',
-      '--from-handoff cannot be combined with --from-dag',
-      { role: role ?? null, toolCall: null, dispatchRecordPath: null } as never,
-      ['Pass --from-handoff for a single role, or --from-dag for a DAG run, not both.']
-    ),
-    asJson
-  );
-  process.exitCode = 1;
-  return true;
-}

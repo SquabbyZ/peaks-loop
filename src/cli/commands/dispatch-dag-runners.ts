@@ -11,6 +11,7 @@ import type { SliceContract, WriteContractInput } from '../../services/dispatch/
 import type { Criterion } from '../../services/control/criterion.js';
 import { resolveCriteriaInjection } from '../../services/control/criteria-injection.js';
 import { buildScratchPathInjection } from './dispatch-scratch-path-block.js';
+import type { DagHandoffPrompt } from './dispatch-dag-handoff.js';
 
 /** What the CLI runner collected while `runLayeredDag` walked the levels. */
 export type DagEmissions = {
@@ -62,6 +63,8 @@ export function makeCliRunner(args: {
   ids: { readonly rid: string; readonly sid: string; readonly projectRoot: string };
   emissions: DagEmissions;
   criteria?: readonly Criterion[];
+  /** v0.4: per-slice prompts built from each node's handoff (rd/qa only). */
+  handoffPrompts?: ReadonlyMap<string, DagHandoffPrompt>;
 }): (spec: DispatchSpec) => Promise<SliceOutcome> {
   const { firstLevelIds, dispatcher, ids, emissions } = args;
   const { block: criteriaBlock, appliedIds } = resolveCriteriaInjection(args.criteria ?? []);
@@ -75,14 +78,16 @@ export function makeCliRunner(args: {
       sid: ids.sid,
       role: spec.role
     });
+    const handoff = args.handoffPrompts?.get(spec.sliceId);
+    const basePrompt = handoff?.prompt ?? spec.prompt;
     const prompt =
       criteriaBlock === ''
-        ? `${spec.prompt}\n\n${scratch.block}`
-        : `${spec.prompt}\n\n${criteriaBlock}\n\n${scratch.block}`;
+        ? `${basePrompt}\n\n${scratch.block}`
+        : `${basePrompt}\n\n${criteriaBlock}\n\n${scratch.block}`;
     const toolCall = dispatcher.buildToolCall({
       role: spec.role,
       prompt,
-      requestId: ids.rid,
+      requestId: handoff?.rid ?? ids.rid,
       sessionId: ids.sid
     });
     if (firstLevelIds.has(spec.sliceId)) {

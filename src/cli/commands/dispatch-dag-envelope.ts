@@ -8,6 +8,7 @@ import {
   memoryWarning,
   type MemoryAssessment
 } from '../../services/dispatch/dispatch-waves.js';
+import type { HandoffPromptInfo } from './dispatch-handoff-mode.js';
 
 /** The `--max-concurrent` addendum: the cap plus the machine it was sized on. */
 export type DagConcurrency = {
@@ -35,6 +36,8 @@ export type DagEnvelopeInput = {
   readonly memory: MemoryAssessment;
   /** Present only when `--max-concurrent` was passed; absent keeps the old bytes. */
   readonly concurrency?: DagConcurrency;
+  /** v0.4: per-slice handoff metadata; absent without `--from-handoff`. */
+  readonly handoffs?: Record<string, HandoffPromptInfo>;
 };
 
 /** Consecutive chunks of the emitted first level, one entry per wave. */
@@ -119,6 +122,7 @@ export function buildDagSuccessEnvelope(input: DagEnvelopeInput) {
     isSliceComplexity,
     lane,
     concurrency,
+    handoffs,
     memory
   } = input;
   const dispatchCount = emittedSliceIds.length;
@@ -144,6 +148,7 @@ export function buildDagSuccessEnvelope(input: DagEnvelopeInput) {
       sliceMeta: sliceMetaFor(emittedSliceIds, dag, isSliceComplexity),
       ...(lane !== undefined ? { lane } : {}),
       ...concurrencyFields(emittedToolCalls, emittedSliceIds, concurrency),
+      ...(handoffs !== undefined ? { handoffs } : {}),
       nextActions
     },
     concurrency === undefined ? [] : warningFor(concurrency.system.freeMemMb),
