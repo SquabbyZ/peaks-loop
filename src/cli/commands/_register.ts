@@ -39,6 +39,7 @@ import { registerFixtureCommands } from './fixture-commands.js';
 import { registerForkCommands } from './fork-commands.js';
 import { registerFreshContextCommands } from './fresh-context-commands.js';
 import { registerGateCommands } from './gate-commands.js';
+import { registerHandoffCommands } from './handoff-commands.js';
 import {
   registerClassifyCommands,
   registerContractCommands
@@ -245,7 +246,8 @@ const REGISTRATIONS: readonly Registration[] = [
   ['session-spill-demo', registerSpillDemoCommand],
   ['outer-cache-commands', registerOuterCacheCommands],
   ['vendor-detect', registerVendorDetectCommand],
-  ['web-commands', registerWebCommands]
+  ['web-commands', registerWebCommands],
+  ['handoff-commands', registerHandoffCommands]
 ];
 
 function dispatchRegister(register: RegisterFn, program: Command, io: ProgramIO): void {

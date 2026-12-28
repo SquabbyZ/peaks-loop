@@ -13,6 +13,10 @@
 
 export * from './services/mut/index.js';
 
+export * from './services/handoff/index.js';
+
+export * from './services/agent/roles/index.js';
+
 export { MUT_ERROR_CODES, MutToolchainError } from './services/mut/stryker-errors.js';
 export {
   assertTestFilesUsable,
