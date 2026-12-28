@@ -48,7 +48,8 @@ export async function loadModule(): Promise<ClassifyModule> {
   return (await import(MODULE_URL)) as ClassifyModule;
 }
 
-export const tierOf = (mod: ClassifyModule) => [...mod.GATE_GUARD_SUITES, mod.ROOT_TIER_SELECTOR];
+/** The guard DIRECTORIES R1 selects when the baseline artifact's content moves. */
+export const guardSuitesOf = (mod: ClassifyModule) => [...mod.GATE_GUARD_SUITES];
 
 // ---------------------------------------------------------------------------
 // the case tables. Paths are LITERALS on purpose — they are facts about the tree the gate

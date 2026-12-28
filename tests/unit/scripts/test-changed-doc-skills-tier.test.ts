@@ -4,8 +4,7 @@
  * The docs/skills-only arm of the push-gate classifier (5.0.6). A README / docs / skills diff
  * used to reach NO mapping, so the pre-push gate ran the full 977-file suite for a prose-only
  * change. The arm maps the four prose classes onto the existing `skills` AREA, which the same
- * `src/<area>` rule already expands to `tests/unit/skills/`; the unconditional whole-tree tier
- * then rides along, so the tree-subject guards still see the diff.
+ * `src/<area>` rule already expands to `tests/unit/skills/`.
  *
  * WHY A SIBLING OF `test-changed-classify.test.ts`. The tests cap is 500 lines and that file
  * carries 415 excess lines, so the file-size ratchet refuses growth in it (the same budget that
@@ -57,9 +56,6 @@ type Plan = {
 
 type ClassifyModule = {
   DOC_SKILLS_AREA: RegExp;
-  GATE_GUARD_SUITES: readonly string[];
-  LINT_GUARD_PATH: string;
-  ROOT_TIER_SELECTOR: string;
   STANDARDS_GUARD_PATH: string;
   classifyChanged(entries: readonly Entry[], options?: { baselineContentMoved?: boolean }): Plan;
 };
@@ -85,33 +81,28 @@ const NEAR_MISSES: readonly string[] = [
   'README.zh-CN.md'
 ];
 
-const skillsTierOf = (mod: ClassifyModule): string[] => [
-  'tests/unit/skills',
-  'tests/unit/skills/',
-  ...mod.GATE_GUARD_SUITES,
-  mod.ROOT_TIER_SELECTOR
-];
+const skillsTierOf = (): string[] => ['tests/unit/skills', 'tests/unit/skills/'];
 
 describe('Scenario: behavior — a docs/skills-only diff selects the skills tier', () => {
-  it.each(DOC_SKILLS_PATHS)(
-    'when only %s changes, should select the skills tier and the whole-tree tier',
-    async (path) => {
-      // given: a prose path with no `src/<area>` and no changed test file
-      // when:  the classifier classifies it
-      // then:  a subset whose mapping is `tests/unit/skills/`, plus the unconditional tier
-      const mod = await loadModule();
-      const plan = mod.classifyChanged([{ status: 'M', path }]);
+  it.each(DOC_SKILLS_PATHS)('when only %s changes, should select the skills tier', async (path) => {
+    // given: a prose path with no `src/<area>` and no changed test file
+    // when:  the classifier classifies it
+    // then:  a subset whose mapping is `tests/unit/skills/`, and no guard tier unioned on top
+    const mod = await loadModule();
+    const plan = mod.classifyChanged([{ status: 'M', path }]);
 
-      expect(plan.mode, `${path} must not fall back to the whole suite`).toBe('subset');
-      expect(plan.code).toBe('subset');
-      for (const expected of skillsTierOf(mod)) {
-        expect(plan.paths, `${path} must select ${expected}`).toContain(expected);
-      }
-      expect(plan.reasons.join(' '), 'the tier must be named, not left silent').toMatch(
-        /docs\/skills tier/
-      );
+    expect(plan.mode, `${path} must not fall back to the whole suite`).toBe('subset');
+    expect(plan.code).toBe('subset');
+    for (const expected of skillsTierOf()) {
+      expect(plan.paths, `${path} must select ${expected}`).toContain(expected);
     }
-  );
+    expect(plan.paths, 'content-only M must not select the guard tier').not.toContain(
+      mod.STANDARDS_GUARD_PATH
+    );
+    expect(plan.reasons.join(' '), 'the tier must be named, not left silent').toMatch(
+      /docs\/skills tier/
+    );
+  });
 
   it('when a docs path joins a src change, should union the skills tier with the src area', async () => {
     // given: a composite diff — the shape that used to be masked by the src mapping
@@ -126,7 +117,7 @@ describe('Scenario: behavior — a docs/skills-only diff selects the skills tier
     expect(plan.mode).toBe('subset');
     expect(plan.paths).toContain('tests/unit/skills/');
     expect(plan.paths).toContain('tests/unit/services');
-    expect(plan.paths).toContain(mod.STANDARDS_GUARD_PATH);
+    expect(plan.paths).not.toContain(mod.STANDARDS_GUARD_PATH);
   });
 
   it('when a docs path sits beside a full-suite trigger, should still be the whole suite', async () => {

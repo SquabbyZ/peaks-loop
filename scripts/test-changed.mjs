@@ -28,6 +28,8 @@
 //                                               → 跑全量。守卫是"映射之外再加",不是
 //                                                 映射的替代品 —— 否则这个兜底永远不会触发
 //
+// 守卫层是 diff-triggered 的(v0.3): 只在 R1/R2/R3 命中时加入 subset;root 层只在被直接改动或
+// 全量兜底时运行。全量检查交给发版脚本 `pnpm release:full`。
 // 退出码:
 //   0  vitest 绿 / 或 diff 的内容只有基线的 generatedAt(→ 0 个测试要跑,stderr 明确说明;
 //      这条路径的 code 是 'baseline-inert',是 `mode: 'none'` 唯一的到达方式)
@@ -262,14 +264,14 @@ async function main() {
     process.exit(0);
   }
 
-  // The classifier prints candidates — a DIRECTORY, or a SELECTOR (`tests/unit/*.test.ts`, the root
-  // of the guard tier). Turning a selector into the paths on disk is an fs fact and stays here, at
-  // the boundary the `existsSync` filter already owns; a candidate that is not on disk (e.g.
-  // `src/<area>` with no `tests/unit/<area>`) would otherwise make vitest exit 1 on a filter that
-  // matches nothing. An UNEXPANDED selector is dropped by that same filter, SILENTLY — vitest's own
-  // filter matches with `String.includes`, so no glob ever runs (see `scripts/test-changed-root-tier.mjs`).
-  // It fails CLOSED: `expandRootTier` throws on a selector no rule recognizes, and that reaches
-  // `main().catch` as a fatal — a rule that stopped being expanded is never a green run.
+  // The classifier prints candidates — a DIRECTORY, or a SELECTOR (the root of `tests/unit/`).
+  // Turning a selector into the paths on disk is an fs fact and stays here, at the boundary the
+  // `existsSync` filter already owns; a candidate that is not on disk (e.g. `src/<area>` with no
+  // `tests/unit/<area>`) would otherwise make vitest exit 1 on a filter that matches nothing. An
+  // UNEXPANDED selector is dropped by that same filter, SILENTLY — vitest's own filter matches with
+  // `String.includes`, so no glob ever runs (see `scripts/test-changed-root-tier.mjs`). The root
+  // selector is no longer unioned into every subset (v0.3); expansion stays for any selector emitted.
+  // It fails CLOSED: `expandRootTier` throws on an unrecognized selector, reaching `main().catch` as a fatal.
   const unitRoot = resolve(repoRoot, 'tests/unit');
   const selected = expandRootTier(plan.paths, existsSync(unitRoot) ? readdirSync(unitRoot) : []);
   const files = selected.filter((path) => existsSync(resolve(repoRoot, path)));

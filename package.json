@@ -155,6 +155,7 @@
     "lint": "node ./scripts/lint/run-lint.mjs",
     "lint:report": "node ./scripts/lint/run-lint.mjs --report",
     "release:preflight": "node node_modules/tsx/dist/cli.mjs scripts/release-preflight.ts",
+    "release:full": "node .husky/peaks-gate-baseline.mjs && node .husky/peaks-gate.mjs repo && pnpm test:full",
     "format:check": "prettier --check \"src/**/*.{ts,mts,mjs,js}\" \"tests/**/*.{ts,mts,mjs,js}\" \"packages/**/*.{ts,mts,mjs,js}\" \"scripts/**/*.{ts,mts,mjs,js}\"",
     "format": "prettier --write \"src/**/*.{ts,mts,mjs,js}\" \"tests/**/*.{ts,mts,mjs,js}\" \"packages/**/*.{ts,mts,mjs,js}\" \"scripts/**/*.{ts,mts,mjs,js}\"",
     "gate:staged": "node .husky/peaks-gate.mjs staged",

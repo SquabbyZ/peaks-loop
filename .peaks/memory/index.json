@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-28T05:28:26.622Z",
+  "updatedAt": "2026-12-28T12:55:10.768Z",
   "hot": {
     "rule": [
       {
@@ -555,6 +555,14 @@
         "description": "The reviewer producer had already grown its own / check; the canonical  had not.",
         "sourcePath": ".peaks/memory/fix-the-canonical-helper-not-only-the-newest-consumer.md",
         "sourceArtifact": ".peaks/_runtime/2026-10-18-session-dedff6/txt/handoff-sessid.md",
+        "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "gates-commit-push-incremental-release-full",
+        "kind": "decision",
+        "description": "Owner decision 2026-12-28: commit and push gates do diff-related incremental checks only; the full check runs once at...",
+        "sourcePath": ".peaks/memory/gates-commit-push-incremental-release-full.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-28-session-969edb/dispatch/handoff-v03-spec.md",
         "updatedAt": "2026-12-28"
       },
       {

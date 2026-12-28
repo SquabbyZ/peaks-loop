@@ -2,24 +2,27 @@
 /**
  * scripts/test-changed-root-tier.mjs — the ROOT of `tests/unit/`, selected by RULE.
  *
- * THE HOLE THIS CLOSES. The area rule maps `src/<area>` to `tests/unit/<area>` — always a
- * SUBDIRECTORY. A test file at the ROOT of `tests/unit/` therefore has no area, and nothing
- * reaches it by construction. That is not theoretical: slice s10 added a test file with an
- * unflagged `child_process` call site, the repository's spawn-hygiene ratchet caught it — and
- * the ratchet lives at the ROOT, so four reviewers, QA and both tiers were blind to a defect in
- * the slice's own new file. Only the full suite runs it, and only a push runs the full suite.
+ * THE HOLE THIS ORIGINALLY CLOSED. The area rule maps `src/<area>` to `tests/unit/<area>` — always
+ * a SUBDIRECTORY. A test file at the ROOT of `tests/unit/` therefore has no area, and nothing
+ * reaches it by construction. Slice s10 added a test file with an unflagged `child_process` call
+ * site, the repository's spawn-hygiene ratchet caught it, and four reviewers, QA and both tiers
+ * were blind to a defect in the slice's own new file.
  *
- * WHY A SELECTOR, AND WHY THIS MODULE EXPANDS IT. "Union the root's `*.test.ts`" is a statement
- * about a RULE, not a path string, and both halves of that were measured on vitest 4.1.10:
- * `filterFiles` matches a filter with `String.includes` — no glob, no depth branch — so
- * `tests/unit/` is a substring of all 494 test files under it and `tests/unit/*.test.ts` matches
- * NONE of them. Worse, the runner filters candidates through `existsSync`, and
- * `existsSync('tests/unit/*.test.ts')` is FALSE: an unexpanded selector is dropped SILENTLY, and
- * a lone selector would escalate to the full suite — a cost increase wearing the bug's clothes.
- * So the classifier DECLARES the selector (it may hold no fs fact, and the selector is the tier's
- * third member, so it is declared where `GATE_GUARD_SUITES` is), the runner reads the directory
- * listing (it already owns every fs fact), and the rule turning one into the other lives HERE,
- * where it can be armed instead of merely stated.
+ * SINCE SLICE v0.3 (2026-12-28, owner decision): commit/push run diff-related checks only, and the
+ * full check runs once at release (`pnpm release:full`). The root tier is NO LONGER unioned into
+ * every subset; root-tier files run when a diff edits them directly (a changed test file is its
+ * own selection) or on the full-suite fallback. This module stays because the selector vocabulary
+ * and its fail-closed expansion are still the one place a root-level selector is reconciled and
+ * expanded — a rule that stopped being expanded is never a green run.
+ *
+ * WHY A SELECTOR, AND WHY THIS MODULE EXPANDS IT. `tests/unit/*.test.ts` is a statement about a
+ * RULE, not a path string, and both halves of that were measured on vitest 4.1.10: `filterFiles`
+ * matches a filter with `String.includes` — no glob, no depth branch — so `tests/unit/` is a
+ * substring of all test files under it and `tests/unit/*.test.ts` matches NONE of them. Worse, the
+ * runner filters candidates through `existsSync`, and `existsSync('tests/unit/*.test.ts')` is
+ * FALSE: an unexpanded selector is dropped SILENTLY. So the classifier DECLARES the selector, the
+ * runner reads the directory listing (it already owns every fs fact), and the rule turning one
+ * into the other lives HERE, where it can be armed instead of merely stated.
  *
  * WHY THIS IS NOT A THIRD MEMBER OF `GATE_GUARD_SUITES`. That constant is pinned by two arms as a
  * set of DIRECTORIES THAT EXIST ON DISK — `existsSync(join(REPO_ROOT, suite))`, and a `mkdirSync`
@@ -30,30 +33,17 @@
  * WHY A SEPARATE MODULE AND NOT MORE LINES IN THE CLASSIFIER. A measured budget, not taste: the
  * file-size census asserts `shadow.fileSizeExcessLines` by EQUALITY
  * (`tests/unit/standards/file-size-cap.test.ts`), and `scripts/test-changed-classify.mjs` already
- * carries 66 excess lines. A file UNDER its cap adds nothing to that sum, so the rule's narrative
+ * carries excess lines. A file UNDER its cap adds nothing to that sum, so the rule's narrative
  * — which a contributor has to be able to find — is paid for here, at zero census cost. The
  * classifier also IMPORTS NOTHING by design: three plant arms write a copy of it into a temp
  * directory and import that, so a relative import would break every one of them.
  *
- * THE CONVENTION, WRITTEN DOWN (it was unstated and unenforced before this module). A file at the
- * ROOT of `tests/unit/` is asserting something about the REPOSITORY, and is bought a permanent
- * slot in every subset verdict for the rest of the repository's life. A file-scoped test belongs
- * in an area directory. No arm can state that rule — "is this test's subject the repository?" is
- * exactly the predicate that does not exist (four measured counterexamples, PRD 010 §"THE
- * POPULATION") — so it is stated here, where a contributor meets it, and nowhere else.
- *
- * WHAT THE SLOT COSTS, AND WHY THE SHAPE OF THE FILE MATTERS MORE THAN ITS SIZE. Measured on this
- * host 2026-10-16, six runs: the tier's wall clock has a **2× spread** (248 s vs 124 s back to
- * back), so no percentage against it is a measurement — the stable instrument is vitest's own
- * aggregate `import`, which the root trio moves by **+1.6 s ± 0.15 s**. Of that, the tests are
- * **13 ms** for all 32 of them; the rest is import, and almost all of it is ONE file
- * (`spawn-windows-hide-guard.test.ts`, whose top-level IIFE imports `typescript` and walks the
- * tree at module scope). The asymmetry is the thing to remember: **a root file with many cheap
- * tests is nearly free, and a root file that scans the repository at module scope costs about
- * 1.3 s on every subset verdict, forever.** Three small files also land in a 59-file queue whose
- * workers are already busy, so at `maxWorkers = 2` the critical path moves by at most +0.8 s and
- * was measured to absorb to ~0 s. The price is import-shaped and fixed, not proportional to what
- * you add — but it is paid on every push, so pay it with a file that tests something.
+ * THE CONVENTION, WRITTEN DOWN. A file at the ROOT of `tests/unit/` is asserting something about
+ * the REPOSITORY, so it runs whenever the full suite runs (release / full-suite fallback). A
+ * file-scoped test belongs in an area directory so its area's diff reaches it. No arm can state
+ * that rule — "is this test's subject the repository?" is exactly the predicate that does not
+ * exist (four measured counterexamples, PRD 010 §"THE POPULATION") — so it is stated here, where
+ * a contributor meets it, and nowhere else.
  *
  * Dimensions: this module renders nothing and produces no human-facing text, so no
  * `declareDimensions` suite covers it; its arms live in
@@ -101,11 +91,11 @@ if (`${ROOT_DIR}/${SELECTOR_FILE}` !== ROOT_TIER_SELECTOR) {
  * output at all (every output carries a file name). `tests/unit/` is a substring of all 494 test
  * files, so this is the difference between 3 files and the whole unit suite.
  *
- * THE MATCH IS THE CONTRACT, NOT A CHARACTER CLASS. An entry is expanded when it IS the selector
- * the union declared, by `===`; every other entry is passed through UNCHANGED, because the runner
- * owns the fs fact of what exists and this module owns only the rule. An earlier draft refused any
- * entry containing `*` — and `*` is a legal POSIX file name that the classifier copies verbatim out
- * of a diff, so a push touching `tests/unit/scripts/wild*card.test.ts` died with exit 1 before
+ * THE MATCH IS THE CONTRACT, NOT A CHARACTER CLASS. An entry is expanded when it IS the declared
+ * selector, by `===`; every other entry is passed through UNCHANGED, because the runner owns the
+ * fs fact of what exists and this module owns only the rule. An earlier draft refused any entry
+ * containing `*` — and `*` is a legal POSIX file name that the classifier copies verbatim out of a
+ * diff, so a push touching `tests/unit/scripts/wild*card.test.ts` died with exit 1 before
  * `existsSync` ever ran. Narrowed, not deleted: the refuse below fires only for a ROOT-LEVEL
  * pattern, which no path under a subdirectory and no ordinary file name can be.
  *

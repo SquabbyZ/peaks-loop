@@ -74,6 +74,7 @@ import {
 } from './baseline/artifact.mjs';
 import { decideWrite } from './baseline/decide.mjs';
 import { measureEslintLeg } from './baseline/eslint-leg.mjs';
+import { ADD_NEW_FILES_FLAG, runAddNewFiles } from './baseline/incremental.mjs';
 import { measurePrettierLeg } from './baseline/prettier-leg.mjs';
 import {
   RESCOPE_FLAG,
@@ -109,6 +110,13 @@ import { shadowScopeDirs } from './lint-scope.mjs';
 // the true reason. Its three mutation controls break one split leg at a time — a dropped
 // refusal, a reflowed diagnostic, one word of the artifact note — and the matching leg
 // goes red, so the comparison is known to be able to fail.
+// THE FAST PATH (slice v0.3): `--add-new-files` measures only files the artifact does not
+// account for and exits before the full pipeline below runs. With no flag, behaviour is
+// exactly HEAD's — the flag branch is inert.
+if (process.argv.slice(2).includes(ADD_NEW_FILES_FLAG)) {
+  await runAddNewFiles();
+  process.exit(0);
+}
 const anchor = guardAnchor();
 // THE PARTITION (rid `2026-10-03-w10-rescope-a`): the legs still walk the whole
 // measurement universe, so the out-of-scope debt stays MEASURED; the ceilings

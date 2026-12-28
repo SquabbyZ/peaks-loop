@@ -237,6 +237,15 @@ export function artifactDocumentText({
 }
 
 /**
+ * THE ARTIFACT BYTES, from a document object — the same call `artifactDocumentText` makes.
+ * Exported so the `--add-new-files` incremental path serializes an updated working document
+ * with the full regeneration's exact field names and order (`.husky/baseline/incremental.mjs`).
+ */
+export function serializeArtifactDocument(document) {
+  return `${JSON.stringify(document, null, 2)}\n`;
+}
+
+/**
  * The one write this generator performs, and the only production caller of
  * `artifactDocumentText`. Nothing here runs before `decideWrite` has agreed: the
  * inputs recorded with each ceiling (F2) come off the same envelope the rows come

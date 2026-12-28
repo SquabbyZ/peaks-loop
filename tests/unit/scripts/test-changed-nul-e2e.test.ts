@@ -132,24 +132,23 @@ describe('Scenario: integration — a non-ASCII path end to end, through the gat
   );
 
   it(
-    'when a mapped file changed in content only, should hand the tier over as well as the area',
+    'when a mapped file changed in content only, should hand over the area suite and no guard directory',
     async () => {
       // given: the fixture's single `M`, in a mapped area, with no file-set change at all — the
       //        shape of a slice that only edits existing files
       // when:  the gate's own runner selects what to run
-      // then:  both whole-tree guard directories survive the runner's existence filter and reach
-      //        the suite process: the tier rides every subset, so the suites whose subject is the
-      //        tree are run even though nothing in the diff names them
+      // then:  only the area suite reaches the suite process; since slice v0.3 the guard tier is
+      //        diff-triggered and is NOT unioned into a content-only subset
       const { status, stderr } = await narration();
 
       expect(status, stderr).toBe(0);
       const mod = await loadClassifyModule();
       for (const suite of mod.GATE_GUARD_SUITES) {
-        expect(stderr, `${suite} must be picked rather than filtered out`).toContain(
+        expect(stderr, `${suite} must not be picked for an M-only diff`).not.toContain(
           `  * ${suite}`
         );
       }
-      expect(stderr, 'the area suite is still handed over too').toContain(
+      expect(stderr, 'the area suite is still handed over').toContain(
         `${STUB_VITEST_MARKER} run tests/unit/services`
       );
     },
@@ -157,19 +156,20 @@ describe('Scenario: integration — a non-ASCII path end to end, through the gat
   );
 
   it(
-    'when the root of tests/unit holds a test file, should hand THAT file to the suite process',
+    'when the root of tests/unit holds a test file the diff never names, should not hand it to the suite process',
     async () => {
-      // given: the fixture's `tests/unit/` root holds a `*.test.ts` that the diff never names — the
-      //        population the root tier exists for, and the shape nothing used to reach
-      // when:  the gate's OWN runner expands the root selector from that directory's listing
-      // then:  the file is in the ARGV vitest received, not merely in the classifier's `paths`: an
-      //        unexpanded selector is dropped by the runner's `existsSync` filter (vitest's filter
-      //        is a `String.includes`), so a `paths` assertion would pass while nothing ever ran
+      // given: the fixture's `tests/unit/` root holds a `*.test.ts` that the diff never names
+      // when:  the gate's own runner selects what to run for the content-only diff
+      // then:  the root-tier file is NOT in the ARGV vitest received: root-tier files run when a
+      //        diff edits them directly or on the full-suite fallback, not for every subset
       const { status, stderr } = await narration();
       const argv = stderr.split('\n').find((line) => line.startsWith(STUB_VITEST_MARKER)) ?? '';
 
       expect(status, stderr).toBe(0);
-      expect(argv, `the root guard never reached vitest: ${stderr}`).toContain(ROOT_GUARD_REL);
+      expect(argv, `the root guard must not ride an M-only subset: ${stderr}`).not.toContain(
+        ROOT_GUARD_REL
+      );
+      expect(argv, 'the area suite is still handed over').toContain('tests/unit/services');
     },
     SUBPROCESS_TEST_TIMEOUT_MS
   );

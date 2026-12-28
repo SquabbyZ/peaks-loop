@@ -139,6 +139,9 @@ function main(): void {
       console.error(
         '  Stage the new files, regenerate the baseline (`node .husky/peaks-gate-baseline.mjs`), and retry; nothing was written.'
       );
+      console.error(
+        '  On a 12-core host the full regeneration can use PEAKS_BASELINE_ESLINT_CONCURRENCY=4.'
+      );
     }
   }
   const verdict = runReleasePreflight({ projectRoot });

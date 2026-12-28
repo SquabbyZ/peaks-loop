@@ -2,9 +2,7 @@
 /**
  * scripts/test-changed-classify.mjs — the pure classifier behind `test-changed.mjs`.
  * Pure in / pure out (no fs/spawn/process/env) so a rule is an arm; one fs/git fact is the
- * OPTION `baselineContentMoved`. The guard tier is an ADDITION to a mapping, never a substitute
- * for the unmapped→full backstop. THE MODULE STAYS DEPENDENCY-FREE: seven test arms plant a COPY
- * of this file in a temp dir and import it, so a relative import would break every one of them.
+ * OPTION `baselineContentMoved`. The guard tier is an ADDITION to a mapping, never a substitute for the unmapped→full backstop; since slice v0.3 it is DIFF-TRIGGERED only (R1/R2/R3), and `subset()` unions it into no verdict. THE MODULE STAYS DEPENDENCY-FREE: seven test arms plant a COPY of this file in a temp dir and import it, so a relative import would break every one of them.
  */
 /**
  * Full-suite triggers: a path no `src/<area>` rule can reach. `/^\.peaks\//` stays broad because
@@ -44,7 +42,7 @@ export const CONFIG_READER_MAP = Object.freeze({
 export const configReaderHits = (entries) =>
   entries.flatMap((entry) => CONFIG_READER_MAP[entry.path] ?? []);
 
-/** The whole-tree population guards: R2/R3 reach them, and `subset()` adds them to every subset. */
+/** The whole-tree population guards: R2/R3 reach them when the diff triggers that rule. */
 export const STANDARDS_GUARD_PATH = 'tests/unit/standards/';
 
 /** The gate-artifact guard suite beside it — R1's second member. */
@@ -54,14 +52,16 @@ export const LINT_GUARD_PATH = 'tests/unit/lint/';
 export const DOC_SKILLS_AREA = /^(?:skills\/|docs\/|README(?:-en)?\.md$|CHANGELOG\.md$)/;
 
 /**
- * THE WHOLE-TREE GUARD TIER — the two DIRECTORIES here, unioned with `ROOT_TIER_SELECTOR` below
- * into every subset verdict. A tree-subject guard suite living anywhere else belongs HERE.
+ * R1's guard suites — the two DIRECTORIES that guard the gate artifact, selected only when the
+ * artifact's content actually moved. A tree-subject guard suite living anywhere else belongs HERE.
  */
 export const GATE_GUARD_SUITES = Object.freeze([STANDARDS_GUARD_PATH, LINT_GUARD_PATH]);
 
-/** The ROOT of `tests/unit/` as a SELECTOR; `scripts/test-changed-root-tier.mjs` expands it by rule. */
+/**
+ * The ROOT of `tests/unit/` as a SELECTOR; `scripts/test-changed-root-tier.mjs` expands it by rule.
+ * Not unioned into every subset (v0.3): root files run when edited directly or on the full fallback.
+ */
 export const ROOT_TIER_SELECTOR = 'tests/unit/*.test.ts';
-const TIER = [...GATE_GUARD_SUITES, ROOT_TIER_SELECTOR];
 
 /**
  * git statuses that change the file POPULATION, not one file's contents. `T`/`U`/`X`/`B` are
@@ -74,9 +74,9 @@ export const FILE_SET_STATUSES = Object.freeze(['A', 'D', 'R', 'C']);
 /** A `full` verdict, so the reasons that reach the whole suite share one shape. */
 const full = (code, reasons) => ({ mode: 'full', paths: [], code, reasons });
 
-/** A `subset` verdict — with the whole-tree guard tier unioned in, whatever selected the subset. */
+/** A `subset` verdict — deduped only; the guard tier is diff-triggered, never unioned here. */
 function subset(paths, code, reasons) {
-  return { mode: 'subset', paths: [...new Set([...paths, ...TIER])], code, reasons };
+  return { mode: 'subset', paths: [...new Set(paths)], code, reasons };
 }
 
 /**
@@ -168,9 +168,8 @@ export function classifyChanged(diffEntries = [], options = {}) {
   const guards = populationGuards(entries, baselineContentMoved, reasons);
 
   // THE NET IS DECIDED ON THE MAPPING ALONE. The population guards are unioned in below
-  // (`[...mapped, ...guards]`) and `subset()` adds the whole tier on top, never here: while the guards
-  // fed the net, any A/D/R/C (or any diff touching the baseline) made this branch unreachable and
-  // `A README.md` selected 13 guard files.
+  // (`[...mapped, ...guards]`), never here: while the guards fed the net, any A/D/R/C (or any diff
+  // touching the baseline) made this branch unreachable and `A README.md` selected 13 guard files.
   if (mapped.size === 0) {
     if (!entries.every((entry) => FULL_FALLBACK_EXEMPT.includes(entry.path))) {
       return full('unmapped', [
@@ -251,7 +250,7 @@ function pickSrcAreas(entries, picked, reasons) {
   }
 }
 
-/** R1 + R2 + R3 — why the tier matters on this diff; `subset()` is what always selects it. */
+/** R1 + R2 + R3 — the diffs that genuinely reach the guard tier (the tier is diff-triggered). */
 function populationGuards(entries, baselineContentMoved, reasons) {
   const guards = new Set();
 
@@ -259,7 +258,7 @@ function populationGuards(entries, baselineContentMoved, reasons) {
   if (baselineTouched && baselineContentMoved) {
     for (const suite of GATE_GUARD_SUITES) guards.add(suite);
     reasons.push(
-      `${BASELINE_REL} changed — the suites that guard it are ${GATE_GUARD_SUITES.join(', ')}; a new guard suite must be named in GATE_GUARD_SUITES, and the root of \`tests/unit/\` rides every subset by rule`
+      `${BASELINE_REL} changed — the suites that guard it are ${GATE_GUARD_SUITES.join(', ')}; a new guard suite must be named in GATE_GUARD_SUITES`
     );
   }
 

@@ -8,9 +8,10 @@
  *
  * WHAT THIS FILE EXISTS TO KEEP TRUE — two structural rules. (1) The guard tier is an ADDITION to
  * a mapping: while it fed the mapping, `A README.md` and `A .github/**` selected 13 guard files
- * instead of the whole suite, so the `unmapped` arms below hold the backstop. (2) The tier rides
- * EVERY subset verdict. The trigger/generatedAt, tree-binding, runner-e2e and a11y arms live in
- * the sibling files this split created.
+ * instead of the whole suite, so the `unmapped` arms below hold the backstop. (2) The guard tier
+ * is DIFF-TRIGGERED, not unconditional (slice v0.3): R1/R2/R3 select it, an ordinary content edit
+ * selects only its mapping. The trigger/generatedAt, tree-binding, runner-e2e and a11y arms live
+ * in the sibling files this split created.
  *
  * Dimensions: `render` is omitted — the classifier renders nothing (its verdict is an object,
  * and its human-facing rendering is the runner's stderr, asserted under `a11y` in
@@ -24,8 +25,8 @@ import {
   FILE_SET_CASES,
   MAPPED_CONTENT_ONLY,
   UNMAPPED_DIFFS,
-  loadModule,
-  tierOf
+  guardSuitesOf,
+  loadModule
 } from './_test-changed-classify-helpers.js';
 
 declareDimensions(
@@ -72,14 +73,16 @@ describe('Scenario: behavior — a diff that reaches no mapping runs the whole s
   it('when a content-only diff reaches a mapped area, should still be a subset', async () => {
     // given: the §0 control shape, which must not regress into the guard-subset defect either
     // when:  the classifier classifies it
-    // then:  the area mapping is the answer AND the whole-tree guards ride with it, unconditionally
+    // then:  the area mapping alone is the answer — the guard tier is diff-triggered, not unioned
     const mod = await loadModule();
     const plan = mod.classifyChanged([MAPPED_CONTENT_ONLY]);
 
     expect(plan.mode).toBe('subset');
     expect(plan.code).toBe('subset');
     expect(plan.paths).toContain('tests/unit/services');
-    expect(plan.paths).toContain(mod.STANDARDS_GUARD_PATH);
+    expect(plan.paths).not.toContain(mod.STANDARDS_GUARD_PATH);
+    expect(plan.paths).not.toContain(mod.LINT_GUARD_PATH);
+    expect(plan.paths).not.toContain(mod.ROOT_TIER_SELECTOR);
   });
 });
 
@@ -93,7 +96,7 @@ describe('Scenario: behavior — the population guards are added to a mapping', 
     async (status, path) => {
       // given: a diff entry whose STATUS changes the file population
       // when:  the pre-push classifier classifies it
-      // then:  the whole-tree guards run alongside the area subset, never the whole suite
+      // then:  the population guards run alongside the area subset, never the whole suite
       const mod = await loadModule();
       const plan = mod.classifyChanged([{ status, path }]);
 
@@ -106,16 +109,17 @@ describe('Scenario: behavior — the population guards are added to a mapping', 
     }
   );
 
-  it('when the diff only changes file contents, should still run the population guards', async () => {
-    // given: a content-only change (M) to a gated file — the shape that used to skip the guards
+  it('when the diff only changes file contents, should select no population guards', async () => {
+    // given: a content-only change (M) to a gated file — the shape that used to pay the guards
     // when:  the classifier classifies it
-    // then:  the area subset runs AND the whole-tree guards run with it — see GATE_GUARD_SUITES
+    // then:  only the area subset runs; the guard tier is selected by R1/R2/R3, not by M edits
     const mod = await loadModule();
     const plan = mod.classifyChanged([MAPPED_CONTENT_ONLY]);
 
-    expect(plan.paths).toContain(mod.STANDARDS_GUARD_PATH);
-    expect(plan.paths).toContain(mod.LINT_GUARD_PATH);
     expect(plan.paths).toContain('tests/unit/services');
+    expect(plan.paths).not.toContain(mod.STANDARDS_GUARD_PATH);
+    expect(plan.paths).not.toContain(mod.LINT_GUARD_PATH);
+    expect(plan.paths).not.toContain(mod.ROOT_TIER_SELECTOR);
   });
 
   it('when the baseline artifact moves content, should run both of its guard suites', async () => {
@@ -175,7 +179,9 @@ describe('Scenario: behavior — the population guards are added to a mapping', 
     expect(inert.mode).toBe('none');
     expect(inert.paths, 'an inert regeneration must select no test at all').toEqual([]);
     expect(moved.mode).toBe('subset');
-    expect(moved.paths, 'a content move must run every gate guard suite').toEqual(tierOf(mod));
+    expect(moved.paths, 'a content move must run every gate guard suite').toEqual(
+      guardSuitesOf(mod)
+    );
   });
 
   it('when the file that defines the population changes, should run the population guards', async () => {
@@ -226,8 +232,8 @@ describe('Scenario: behavior — one path, two statuses, one order-independent a
   it('when every occurrence of a path is M, should keep it a content change', async () => {
     // given: the inverse of the union rule — nothing in the diff changes the file set
     // when:  mergeEntries and the classifier read it
-    // then:  the status stays content-only, so R2 does not fire. The guard tier still runs, so the
-    //        path list can no longer witness R2 at all — the reason line is what must stay absent
+    // then:  the status stays content-only, so R2 does not fire — the area subset is the only
+    //        selection and the reason line must stay absent
     const mod = await loadModule();
     const merged = mod.mergeEntries([
       { status: 'M', path: TWO_STATUS },

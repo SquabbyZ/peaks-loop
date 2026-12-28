@@ -51,7 +51,7 @@
 - [windows-shell-quoting-divergence](windows-shell-quoting-divergence.md) — <!-- peaks-feedback-promoted: layer=A --> On Windows, when testing  or similar nested-quote patterns, the test outcom...
 - [writing-a-value-then-reading-it-back-locks-the-first-guess](writing-a-value-then-reading-it-back-locks-the-first-guess.md) — <!-- peaks-feedback-promoted: layer=A --> **一个组件若把"自己派生的值"写进某处、又在后续运行里把该值读回来当作自己的输入，它就把自己锁在了首次猜测上。** 2026-09-13 实测（pe...
 
-## decision (27)
+## decision (28)
 
 - [a-relative-path-belongs-to-the-directory-the-tool-call-runs-in](a-relative-path-belongs-to-the-directory-the-tool-call-runs-in.md) — When a gate resolves a path, the base it resolves against is the gate's decision, not a detail.
 - [a-spawned-child-unref-must-wait-for-close](a-spawned-child-unref-must-wait-for-close.md) — Both isolation-lease spawners must resolve the envelope and then defer  with  inside the  handler.
@@ -60,6 +60,7 @@
 - [comments-after-executable-code-are-not-contract-bound](comments-after-executable-code-are-not-contract-bound.md) — The "exactly three leading comments" rule is enforced only BEFORE the first executable line.
 - [do-not-wire-an-implicit-root-build-to-fix-a-message](do-not-wire-an-implicit-root-build-to-fix-a-message.md) — §2.13 had two ways out: accept the ≈9–14 s implicit root build, or give the misleading test a stated prerequisite.
 - [fix-the-canonical-helper-not-only-the-newest-consumer](fix-the-canonical-helper-not-only-the-newest-consumer.md) — The reviewer producer had already grown its own / check; the canonical  had not.
+- [gates-commit-push-incremental-release-full](gates-commit-push-incremental-release-full.md) — Owner decision 2026-12-28: commit and push gates do diff-related incremental checks only; the full check runs once at...
 - [ide-adapter-resource-profile-framework](ide-adapter-resource-profile-framework.md) — IdeAdapter resource-profile framework (slice #011) Decision (2026-06-07, slice #011, peaks-code full-auto) The  shape...
 - [map-the-cli-name-at-the-action-boundary](map-the-cli-name-at-the-action-boundary.md) — Commander stores  as ; the runner's option is .
 - [memory-search-y2-rerank-2026-06-19-decision](memory-search-y2-rerank-2026-06-19-decision.md) — Slice Z-A — LLM Rerank Spike Decision **Date:** 2026-06-19 **Verdict:** ❌ **NO-GO** **Decision owner:** peaks-code (i...
@@ -81,7 +82,7 @@
 - [the-shipped-default-for-fail-closed-strictness-is-the-user-s-call-not-the-implementer-s](the-shipped-default-for-fail-closed-strictness-is-the-user-s-call-not-the-implementer-s.md) — The user chose option C — advisory-by-default + opt-in strict () — for the new codegraph index integrity gate.
 - [two-prerequisites-may-share-a-path-if-each-names-its-requirement](two-prerequisites-may-share-a-path-if-each-names-its-requirement.md) — That is not a defect by itself: a missing heading and a missing test idiom are DISTINCT requirements on the same docu...
 
-## rule (61)
+## rule (62)
 
 - [a-claim-stronger-than-the-code-is-a-defect-even-when-the-content-claim-underneath-it-holds](a-claim-stronger-than-the-code-is-a-defect-even-when-the-content-claim-underneath-it-holds.md) — "The inspection path is read-only" was written, tested, and believed — but opening a WAL SQLite database read-only st...
 - [a-claim-written-in-three-places-and-pinned-by-no-test-will-drift](a-claim-written-in-three-places-and-pinned-by-no-test-will-drift.md) — -type slices were documented — in a source comment, in the schema reference, and in the RD tech-doc — as declaring **...
@@ -117,6 +118,7 @@
 - [it-reddens-and-it-misses-nothing-are-two-different-claims-and-only-the-first-gets-tested](it-reddens-and-it-misses-nothing-are-two-different-claims-and-only-the-first-gets-tested.md) — A new guard was accepted on the strength of two mutations that both reddened it.
 - [jsdoc-breaks-on-glob-literals-in-tsc](jsdoc-breaks-on-glob-literals-in-tsc.md) — JSDoc comments (within ) that contain markdown glob patterns like  or  are mis-parsed by tsc as bold/italic.
 - [memory-extract-filename-comes-from-title-use-english-kebab](memory-extract-filename-comes-from-title-use-english-kebab.md) — 用 frontmatter 的  生成文件名。中文 （如「按 AC 全过收工会让…」）会被削成 、、 这类碎片。 **Why:** slug 生成器只保留 ASCII，中文字符被整体丢弃后只剩下零星拉丁片段或空串，落盘名字完全不可检索...
+- [memory-index-sourcepath-must-be-project-root-relative-posix](memory-index-sourcepath-must-be-project-root-relative-posix.md) — The   must always be a project-root-relative POSIX path like , never an OS-absolute path (neither  nor ).
 - [on-windows-windowshide-covers-only-the-process-you-spawn](on-windows-windowshide-covers-only-the-process-you-spawn.md) — applies to the immediate child.
 - [openspec-proposal-md-format-title-case-sections-plain-bullets-no-checkboxes](openspec-proposal-md-format-title-case-sections-plain-bullets-no-checkboxes.md) — The OpenSpec parser () requires exact Title Case section names (, , , , ) and plain  bullets.
 - [peaks-code-is-an-orchestrator-not-an-implementer-even-for-pure-doc-changes](peaks-solo-is-an-orchestrator-not-an-implementer-even-for-pure-doc-changes.md) — Confirmed in practice (slice 001-skill-authoritative-sentence): even when the implementation surface is a single SKIL...

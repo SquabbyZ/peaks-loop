@@ -31,8 +31,8 @@ import {
 import {
   MODULE_REL,
   REPO_ROOT,
+  guardSuitesOf,
   loadModule,
-  tierOf,
   type ClassifyModule
 } from './_test-changed-classify-helpers.js';
 
@@ -130,7 +130,7 @@ describe('Scenario: integration — the rules are bound to the tree they classif
     // then:  R1's reason is gone: the path list cannot witness R1 now, only the reason line can
     const real = await loadModule();
     const moved = real.classifyChanged([{ status: 'M', path: real.BASELINE_REL }]);
-    expect(moved.paths, 'control: the tier rides this subset').toEqual(tierOf(real));
+    expect(moved.paths, 'control: R1 selects both guard suites').toEqual(guardSuitesOf(real));
     expect(moved.reasons.join(' '), 'control: R1 names why').toMatch(/the suites that guard it/);
 
     const planted = await loadPlanted(R1_ANCHOR);
@@ -143,7 +143,6 @@ describe('Scenario: integration — the rules are bound to the tree they classif
     // given: R2's guard removed from a copy of the module
     // when:  an added-file diff is classified by the planted copy
     // then:  R2's reason is gone. The area subset still runs — the mapping is untouched — and the
-    //        tier still rides it, because `subset()` adds it unconditionally: as with R1, the
     //        reason line is the witness the plant can still redden
     const added = { status: 'A', path: 'src/services/distribution/added-runner.ts' };
     const real = await loadModule();
@@ -161,7 +160,7 @@ describe('Scenario: integration — the rules are bound to the tree they classif
   it('when the census-policy rule is planted away, should stop naming the population', async () => {
     // given: R3's guard removed from a copy of the module
     // when:  an M-only diff to the policy file is classified by the planted copy
-    // then:  R3's reason is gone — the re-point R1/R2 needed too: the tier rides every subset
+    // then:  R3's reason is gone — the reason line is the witness, not a path membership
     const real = await loadModule();
     const moved = real.classifyChanged([{ status: 'M', path: real.CENSUS_POLICY_REL }]);
     expect(moved.reasons.join(' '), 'control: R3 names it').toMatch(
@@ -180,7 +179,7 @@ describe('Scenario: integration — the rules are bound to the tree they classif
     // given: the pre-repair structure planted back — the guards participate in the net
     // when:  a §0 row is classified by the planted copy
     // then:  the whole suite is replaced by the guard subset — the §0 defect reproduces, so every
-    //        `unmapped` arm above is falsifiable. Membership: the tier is unconditional now
+    //        `unmapped` arm above is falsifiable. Membership: the guards feed the net again
     const real = await loadModule();
     expect(real.classifyChanged([{ status: 'A', path: 'LICENSE' }]).mode, 'control').toBe('full');
 

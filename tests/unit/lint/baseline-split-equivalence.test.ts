@@ -324,8 +324,8 @@ describe('Scenario: behavior — the comparison is between two different program
     const head = filesFor('head');
     const split = filesFor('split');
     expect(head.length, 'the HEAD side stages the closure').toBeGreaterThan(10);
-    expect(split.filter((rel) => rel.startsWith(GENERATOR_DIR_REL)).length).toBe(12);
-    expect(split.length).toBe(head.length + 12);
+    expect(split.filter((rel) => rel.startsWith(GENERATOR_DIR_REL)).length).toBe(13);
+    expect(split.length).toBe(head.length + 13);
     expect(anchorBlob(GENERATOR_REL)).not.toBe(
       readFileSync(join(REPO_ROOT, GENERATOR_REL), 'utf8')
     );
