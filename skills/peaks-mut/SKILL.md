@@ -132,7 +132,7 @@ Both combine into `MutReportJson` (version `1.0`) whose `MUT.sig` = `sha256` of 
 
 ## Skill presence and when to use
 
-On the main loop run `peaks skill presence:set peaks-mut --project <repo> --mode <mode> --gate startup`, install the statusline on first run (`peaks statusline install --project <repo>`), and read project memory with `peaks project memories --project <repo> --json --kind <kind>` (`.peaks/PROJECT.md` is only a human timeline). **When invoked as a sub-agent (peaks-code swarm):** do NOT call `peaks skill presence:set` (Code owns the active-skill marker) and do NOT spawn your own session; resolve the parent sid with `peaks session info --active` or pass `--session-id <parent-sid>`. At the end run `peaks skill presence:clear --project <repo>`.
+On the main loop run `peaks skill presence:set peaks-mut --project <repo> --mode <mode> --gate startup`, install the statusline on first run (`peaks statusline install --project <repo>`), and read project memory with `peaks project memories --project <repo> --json --kind <project|decision|convention|rule|reference|feedback|module|lesson|bug|investigation|technical-pattern|project-rule|design|handoff|session-handoff|project-todo|publish-closure|project-closure|slice-closure|slice-pilot-findings|sediment>` (`.peaks/PROJECT.md` is only a human timeline). **When invoked as a sub-agent (peaks-code swarm):** do NOT call `peaks skill presence:set` (Code owns the active-skill marker) and do NOT spawn your own session; resolve the parent sid with `peaks session info --active` or pass `--session-id <parent-sid>`. At the end run `peaks skill presence:clear --project <repo>`.
 
 peaks-code or peaks-rd dispatches peaks-mut after TACT.sig exists. The flow:
 

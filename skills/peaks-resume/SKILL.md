@@ -189,8 +189,8 @@ shipped." Then suggest a fresh start (`peaks-code`) or close-out.
 
 | Option | What it does |
 |---|---|
-| Resume from `<gate>` (Recommended) | Hand off to `peaks-code` with the gate at the matching point; existing artifacts preserved as-is. |
-| Start a fresh slice | Treat the current request as a new slice (new `rid`); existing artifacts preserved but not auto-resumed. |
+| Resume from `<gate>` (Recommended) | Hand off to `peaks-code` with the gate already at the matching point. The main loop skips ahead; the existing artifacts are preserved as-is. |
+| Start a fresh slice | Treat the current request as a new slice (new `rid`). Existing artifacts are preserved but not auto-resumed. |
 | Abandon the in-flight slice | Mark the in-flight slice as `deferred` (`peaks request transition <rid> --role rd --state deferred --reason "user abandoned"`) and start fresh. |
 
 **If `in-flight:<state>`**: the slice is mid-implementation. Surface a CONFIRM (not a resume):
