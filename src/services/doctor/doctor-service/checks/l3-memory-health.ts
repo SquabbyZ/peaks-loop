@@ -36,7 +36,8 @@ import { getErrorMessage } from 'peaks-loop-shared/result';
 import {
   listMarkdownFiles,
   MEMORY_MD_FILENAME,
-  parseMemoryFrontmatter
+  parseMemoryFrontmatter,
+  resolveMemorySourcePath
 } from '../../../memory/project-memory-service/index.js';
 import type { DoctorCheck, DoctorCheckPlugin, DoctorContext } from '../types.js';
 
@@ -87,14 +88,15 @@ function readIndexSourcePaths(indexPath: string): IndexEntryShape[] {
 function inspectDrift(
   memoryDir: string,
   memoryIndexPath: string,
-  indexedCount: number
+  indexedCount: number,
+  projectRoot: string
 ): readonly DoctorCheck[] {
   const diskFiles = listMarkdownFiles(memoryDir).filter(
     (filePath) => basename(filePath) !== MEMORY_MD_FILENAME
   );
   return [
     coverageCheck(diskFiles, indexedCount),
-    orphanCheck(memoryIndexPath),
+    orphanCheck(memoryIndexPath, projectRoot),
     unclassifiedCheck(diskFiles)
   ];
 }
@@ -122,14 +124,12 @@ function coverageCheck(diskFiles: readonly string[], indexedCount: number): Doct
 }
 
 // --- orphans (both directions) ---------------------------------------
-function orphanCheck(memoryIndexPath: string): DoctorCheck {
+function orphanCheck(memoryIndexPath: string, projectRoot: string): DoctorCheck {
   const missingSources = readIndexSourcePaths(memoryIndexPath)
-    .filter(
-      (entry) =>
-        typeof entry.sourcePath !== 'string' ||
-        entry.sourcePath.length === 0 ||
-        !existsSync(entry.sourcePath)
-    )
+    .filter((entry) => {
+      const resolved = resolveMemorySourcePath(projectRoot, entry.sourcePath);
+      return resolved === null || !existsSync(resolved);
+    })
     .map((entry) => entry.name ?? entry.sourcePath ?? '<unnamed>')
     .sort((left, right) => left.localeCompare(right));
   if (missingSources.length > 0) {
@@ -225,7 +225,9 @@ function run({ resolvedL3Root }: DoctorContext): readonly DoctorCheck[] {
 
   // Drift inspection is best-effort: a scan failure must not turn a
   // well-formed index into a hard failure.
-  checks.push(...collectDriftChecks(memoryDir, memoryIndexPath, hotCount + warmCount));
+  checks.push(
+    ...collectDriftChecks(memoryDir, memoryIndexPath, hotCount + warmCount, resolvedL3Root)
+  );
 
   return checks;
 }
@@ -233,10 +235,11 @@ function run({ resolvedL3Root }: DoctorContext): readonly DoctorCheck[] {
 function collectDriftChecks(
   memoryDir: string,
   memoryIndexPath: string,
-  indexedCount: number
+  indexedCount: number,
+  projectRoot: string
 ): readonly DoctorCheck[] {
   try {
-    return inspectDrift(memoryDir, memoryIndexPath, indexedCount);
+    return inspectDrift(memoryDir, memoryIndexPath, indexedCount, projectRoot);
   } catch (error) {
     return [
       {

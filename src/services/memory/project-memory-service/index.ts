@@ -129,6 +129,8 @@ export {
   readStoredMemoryNames
 } from './index/ranking.js';
 
+export { resolveMemorySourcePath } from './index/source-path.js';
+
 // Full index rebuild + drift report (`peaks memory reindex`)
 export {
   executeMemoryReindex,

@@ -36,6 +36,7 @@ import type { MemoryIndex, MemoryIndexEntry, ProjectMemoryKind } from '../types.
 import { HOT_MEMORY_KINDS, MEMORY_KIND_TIER, PROJECT_MEMORY_KINDS } from '../types.js';
 import { parseStoredMemoryFile } from '../parsers/frontmatter.js';
 import { summarizeMemoryBody } from '../parsers/markdown-pure.js';
+import { repoRelativeKey } from '../../../../shared/path-utils.js';
 import { assertSafeProjectMemoryDir, normalizeRoot } from '../store/paths.js';
 import { ensureMemoryBootstrap, listMarkdownFiles, readProjectMemories } from './search.js';
 
@@ -96,7 +97,7 @@ export function buildMemoryIndex(projectRoot: string): MemoryIndex {
       name: memory.name,
       kind: memory.kind,
       description: memory.body ? summarizeMemoryBody(memory.body) : memory.title,
-      sourcePath: memory.filePath,
+      sourcePath: repoRelativeKey(memory.filePath, projectRoot),
       sourceArtifact: memory.sourceArtifact,
       updatedAt: readMemoryFileMtime(memory.filePath)
     };

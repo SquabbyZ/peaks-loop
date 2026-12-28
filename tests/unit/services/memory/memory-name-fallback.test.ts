@@ -145,8 +145,8 @@ describe('reindex reports name conflicts instead of shadowing an entry', () => {
     };
     expect(index.hot.lesson).toHaveLength(2);
     expect(index.hot.lesson!.map((entry) => entry.sourcePath).sort()).toEqual([
-      join(memoryDir, 'alpha.md'),
-      join(memoryDir, 'beta.md')
+      '.peaks/memory/alpha.md',
+      '.peaks/memory/beta.md'
     ]);
   });
 

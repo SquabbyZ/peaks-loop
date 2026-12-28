@@ -22,13 +22,15 @@
 // ---------------------------------------------------------------------------
 
 import { existsSync, writeFileSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 
+import { normalizePath } from '../../../../shared/path-utils.js';
 import type { MemoryIndex, MemoryIndexEntry, ProjectMemoryKind } from '../types.js';
 import { MEMORY_KIND_TIER } from '../types.js';
 import { assertSafeProjectMemoryDir, normalizeRoot } from '../store/paths.js';
 import { buildMemoryIndex, generateMemoryIndexFile, readExistingIndex } from './ranking.js';
 import { listMarkdownFiles, readProjectMemories } from './search.js';
+import { resolveMemorySourcePath } from './source-path.js';
 import {
   collectNameConflicts,
   collectUnclassified,
@@ -112,14 +114,12 @@ function readPreviousIndexEntries(indexPath: string): MemoryIndexEntry[] {
  * is missing, empty, or absent on disk. Sorted by name so the
  * report is deterministic.
  */
-function collectOrphanIndex(indexPath: string): ReindexOrphanEntry[] {
+function collectOrphanIndex(indexPath: string, projectRoot: string): ReindexOrphanEntry[] {
   return readPreviousIndexEntries(indexPath)
-    .filter(
-      (entry) =>
-        typeof entry.sourcePath !== 'string' ||
-        entry.sourcePath.length === 0 ||
-        !existsSync(entry.sourcePath)
-    )
+    .filter((entry) => {
+      const resolved = resolveMemorySourcePath(projectRoot, entry.sourcePath);
+      return resolved === null || !existsSync(resolved);
+    })
     .map((entry) => ({ name: entry.name, kind: entry.kind, sourcePath: entry.sourcePath }))
     .sort((left, right) => left.name.localeCompare(right.name));
 }
@@ -138,6 +138,7 @@ function summarizeIndexedByKind(memories: ReadonlyArray<{ kind: string }>): Reco
  * kinds in `KIND_ORDER`, entries sorted by name, no timestamps.
  */
 export function renderMemoryMarkdown(index: MemoryIndex, memoryDir: string): string {
+  const projectRoot = resolve(memoryDir, '..', '..');
   const lines: string[] = [
     MEMORY_MD_BANNER,
     '',
@@ -156,7 +157,8 @@ export function renderMemoryMarkdown(index: MemoryIndex, memoryDir: string): str
     if (entries.length === 0) continue;
     lines.push(`## ${kind} (${entries.length})`, '');
     for (const entry of entries) {
-      const link = relative(memoryDir, entry.sourcePath).replaceAll('\\', '/');
+      const resolved = resolveMemorySourcePath(projectRoot, entry.sourcePath);
+      const link = resolved === null ? '' : normalizePath(relative(memoryDir, resolved));
       lines.push(`- [${entry.name}](${link}) — ${entry.description}`);
     }
     lines.push('');
@@ -180,7 +182,7 @@ export function executeMemoryReindex(options: MemoryReindexOptions): MemoryReind
     (filePath) => basename(filePath) !== MEMORY_MD_FILENAME
   );
 
-  const orphanIndex = collectOrphanIndex(indexPath);
+  const orphanIndex = collectOrphanIndex(indexPath, projectRoot);
 
   const unclassified = collectUnclassified(diskFiles);
   const nameConflicts = collectNameConflicts(diskFiles);
