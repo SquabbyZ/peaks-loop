@@ -123,24 +123,20 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Methodology
 
-Builder methodology and evaluation orchestrator. It does not implement code and it is
-not a universal orchestrator: it helps the person choose a method, define the
-90-point bar, and evaluate evidence; the actual work is dispatched to the domain
-skill (`peaks-code`, `peaks-prd`, `peaks-rd`, `peaks-qa`, `peaks-design`, …).
+Builder methodology and evaluation orchestrator. It does not implement code and is not a universal
+orchestrator: it helps the person choose a method, define the 90-point bar and evaluate evidence;
+the work is dispatched to the domain skill (`peaks-code`, `peaks-prd`, `peaks-rd`, `peaks-qa`,
+`peaks-design`, …).
 
 ## Scope
 
-- **In scope:** method selection, business-model canvases, evaluation rubrics,
-  90-point scorecards, feedforward quality contracts, the builder loop.
-- **Out of scope:** writing product code, running RD/QA, shipping. Those belong to
-  the domain skills.
-- **Standards:** read `.peaks/standards/loop-engineering-guidelines.md`; this skill
-  is a method layer, not a code orchestrator (RL-8).
+- **In scope:** method selection, business-model canvases, evaluation rubrics, 90-point scorecards, feedforward quality contracts, the builder loop.
+- **Out of scope:** writing product code, running RD/QA, shipping — those belong to the domain skills.
+- **Standards:** read `.peaks/standards/loop-engineering-guidelines.md`; a method layer, not a code orchestrator (RL-8).
 
 ## When to use
 
-- "这个阶段该用什么方法论 / 产品发现怎么做 / 怎么评测 / 90 分怎么打 /
-  LLM 总是先写坏再改好 / Builder 怎么选".
+- "这个阶段该用什么方法论 / 产品发现怎么做 / 怎么评测 / 90 分怎么打 / LLM 总是先写坏再改好 / Builder 怎么选".
 - The person can state the outcome but not the method.
 - A role handoff has no shared quality language ("我觉得" vs "我觉得").
 
@@ -154,9 +150,8 @@ Ask five questions via `AskUserQuestion` (or let the person describe):
 - **Constraint:** time, team, compliance.
 - **Artifact（产物）:** page, API, data model, ops, business model.
 
-Then recommend a stack from `references/method-selector.md`, with the next three
-artifacts and the evidence each needs. Never dump the whole map; name the three
-that matter now.
+Then recommend a stack from `references/method-selector.md`, with the next three artifacts and
+the evidence each needs. Never dump the whole map; name the three that matter now.
 
 ## The evaluation loop
 
@@ -170,17 +165,11 @@ target (rubric) -> sensor (tests / screenshots / users / metrics)
 - **90 = weighted ≥ 4.5 and no dimension below 3.** Not "every dimension is 90".
 - The person picks the direction; the LLM runs the commands.
 - A missing process is an ERROR, never a pass.
-- **Feedforward before generation** (constraints) **+ feedback after**
-  (evaluation). The 1000-line function is a feedforward failure.
-- **Run the scorecard through the CLI.** The LLM runs
-  `peaks evaluate --project <path> --preset <preset> --input <review.json>` on the
-  person's behalf. Presets: `product`, `design`, `engineering`, `data`, `ops`,
-  `business`; every dimension is judged 1–5 and the command writes the Markdown +
-  self-contained HTML pair. The CLI never invents a score: a review whose scores,
-  dimensions or three directions are incomplete is blocked with an `EVALUATE_*` code.
+- **Feedforward before generation** (constraints) **+ feedback after** (evaluation); the 1000-line function is a feedforward failure.
+- **Run the scorecard through the CLI.** The LLM runs `peaks evaluate --project <path> --preset <preset> --input <review.json>`. Presets: `product`, `design`, `engineering`, `data`, `ops`, `business`; every dimension is judged 1–5 and the command writes the Markdown + self-contained HTML pair. A review whose scores, dimensions or three directions are incomplete is blocked with an `EVALUATE_*` code.
 
-See `references/evaluation-loop.md` for the judgment-cost model, weights and the
-scorecard; `references/first-pass-quality.md` for the LLM first-pass contract.
+See `references/evaluation-loop.md` for the judgment-cost model, weights and scorecard;
+`references/first-pass-quality.md` for the LLM first-pass contract.
 
 ## The builder loop
 
@@ -188,27 +177,22 @@ scorecard; `references/first-pass-quality.md` for the LLM first-pass contract.
 Discover -> Define -> Design -> Build -> Verify -> Operate -> Learn/Sell
 ```
 
-Each stage has artifacts and a gate. The full map, the B2B hard gates and a
-ModelBank-style diagnosis are in `references/builder-loop.md`.
-
-## Human-facing output is HTML
-
-The person reads a self-contained HTML report, not a Markdown wall:
-
-- **Machine copy:** JSON (and Markdown where a skill needs it).
-- **Human copy:** `evaluation-<rid>.html` with the score, top findings, three
-  directions and before/after. Inline CSS only; no external assets, remote fonts,
-  scripts or hosted pages. A local file is enough.
-- `peaks evaluate` writes `design/evaluation-<yyyy-mm-dd>.md` and its `.html`
-  sibling; `--out` overrides the base. `peaks design critique` keeps its own
-  `design/critique-<rid>.md` + `.html` pair for screenshot critiques.
+Each stage has artifacts and a gate. The full map, B2B hard gates and a ModelBank-style diagnosis
+are in `references/builder-loop.md`.
 
 ## Workflow (inputs → artifacts)
 
 1. **Select** — input: the person's outcome plus stage / market / risk answers; output: one primary stack and the next three artifacts; artifact: `evaluation-<rid>.json` (draft).
-2. **Evaluate** — input: the artifact plus visible evidence; output: a weighted 90-point scorecard written by `peaks evaluate`; artifact: the `design/evaluation-<yyyy-mm-dd>.html` human copy and its `.md` machine copy (the JSON envelope is the third).
+2. **Evaluate** — input: the artifact plus visible evidence; output: a weighted 90-point scorecard written by `peaks evaluate`; artifact: `design/evaluation-<yyyy-mm-dd>.html` human copy, its `.md` machine copy and the JSON envelope.
 3. **Choose** — input: exactly three directions; output: one chosen direction and its trade-off; artifact: the decision record in the same JSON.
 4. **Dispatch** — input: the chosen direction; output: a handoff to the domain skill; artifact: the RD / QA request.
+
+**Human-facing output is HTML.** The person reads a self-contained HTML report, not a Markdown
+wall: machine copy is JSON (and Markdown where a skill needs it), human copy is
+`evaluation-<rid>.html` with the score, top findings, three directions and before/after — inline
+CSS only, no external assets, remote fonts, scripts or hosted pages. `peaks evaluate` writes
+`design/evaluation-<yyyy-mm-dd>.md` and its `.html` sibling; `--out` overrides the base.
+`peaks design critique` keeps its own `design/critique-<rid>.md` + `.html` pair.
 
 **Failure branches (explicit):**
 
@@ -216,14 +200,14 @@ The person reads a self-contained HTML report, not a Markdown wall:
 - If the person rejects all three directions -> return to Select; do not implement.
 - If the evidence is missing or a process did not run -> it is an ERROR, never a pass.
 
-**STOP before commit / push / publish / release.** Ask the person via `AskUserQuestion` for the keep / revert or ship / hold choice; the LLM never makes that call.
+**STOP before commit / push / publish / release.** Ask via `AskUserQuestion` for keep / revert or
+ship / hold; the LLM never makes that call.
 
 ## Hard rules
 
 - Never fabricate a score; every score cites an observation or a measured fact.
 - Never pick a direction for the person; offer three and let them choose.
-- Do not turn a method into a religion: principles are durable, frameworks are
-  contextual.
+- Do not turn a method into a religion: principles are durable, frameworks are contextual.
 - Do not ask the person to type a CLI verb or hand-author JSON; run it for them.
 
 ## References
@@ -233,8 +217,8 @@ The person reads a self-contained HTML report, not a Markdown wall:
 - `references/evaluation-loop.md` — control loop, judgment cost, 90-point scorecard.
 - `references/builder-loop.md` — seven stages, gates, B2B hard gates.
 - `references/first-pass-quality.md` — feedforward contract for LLM code.
-- `references/method-cards.md` — the method card each lane carries: role methods, the control loop, the evaluation loop and the evolution loop, plus the signal mapping.
-- `references/knowledge-governance.md` — knowledge intake gates, three-layer storage, budgets, retrieval rules and the feedback/diagnosis loop (the `peaks-methodology` curator role).
+- `references/method-cards.md` — the method card each lane carries: role methods, control loop, evaluation loop, evolution loop, signal mapping.
+- `references/knowledge-governance.md` — knowledge intake gates, three-layer storage, budgets, retrieval rules and feedback/diagnosis loop (the `peaks-methodology` curator role).
 
 ## Output contract
 

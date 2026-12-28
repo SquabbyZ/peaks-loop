@@ -126,11 +126,12 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop IDE Setup (peaks-ide)
 
-`peaks-ide` is the **user-facing surface** for everything peaks-loop does that's IDE-aware. It does NOT introduce new CLI commands. It orchestrates the existing CLI primitives — `peaks hooks install`, `peaks statusline install`, `peaks hook handle` — based on the user's intent and the IDE the user is on.
-
-**Why this exists (dev-preference red line):** "skill is primary, CLI is auxiliary." The behavior that only an LLM in a skill prompt would use ("detect which IDE the user is on", "plan the migration steps", "ask the user before destructive actions") lives in this SKILL.md, not in a new `peaks <cmd>`. The CLI commands stay as atomic primitives the skill composes.
-
-**Slice #2 scope:** the first version supports Trae (alongside Claude Code, the only other adapter in slice #2's registry). Cursor / Codex / Qoder / Tongyi Lingma will land in slice #3+ — the skill will pick them up automatically because the underlying auto-detect (the `peaks project dashboard --json` flow internally calls `listAdapterIds()` via the `IdeRegistry`) registers them as the registry grows.
+`peaks-ide` is the **user-facing surface** for everything peaks-loop does that is IDE-aware. It
+introduces no new CLI commands: it orchestrates the existing primitives — `peaks hooks install`,
+`peaks statusline install`, `peaks hook handle` — based on the user's intent and IDE
+(dev-preference red line: skill is primary, CLI is auxiliary). The adapter registry
+(`listAdapterIds()` via `IdeRegistry`) grows, so later IDEs (Cursor / Codex / Qoder / Tongyi
+Lingma) are picked up automatically.
 
 ## Skill presence (MANDATORY first action)
 
@@ -139,96 +140,74 @@ peaks skill presence:set peaks-ide --project <repo> --mode <mode> --gate startup
 peaks project memories --project <repo> --json  # load durable memory
 ```
 
-The presence marker tells the global peaks status line that peaks-ide is orchestrating. The memory read pulls forward the slice #1 contract: `peaks <cmd> --project <path>` is the canonical project-root source; `process.env[adapter.envVar]` (e.g. `CLAUDE_PROJECT_DIR`, `TRAE_PROJECT_DIR`) is the env-var override for auto-detect.
+`peaks <cmd> --project <path>` is the canonical project-root source; `process.env[adapter.envVar]`
+(e.g. `CLAUDE_PROJECT_DIR`, `TRAE_PROJECT_DIR`) is the env-var override for auto-detect.
 
 ## Step 1: detect current state
 
-The skill's first move is to **read**, not to ask. Build a complete picture of the user's IDE environment before any AskUserQuestion.
+Read, do not ask. Build a complete picture of the IDE environment before any AskUserQuestion.
 
 ```bash
-# 1. What adapters are registered? (slice #2 ships with claude-code + trae)
-peaks project dashboard --project <repo> --json
-
-# 2. Is the user on Claude Code, Trae, or something else?
-#    Check the cwd for adapter-specific directories:
+peaks project dashboard --project <repo> --json        # registered adapters + dashboard
 ls -la <repo>/.claude 2>/dev/null && echo "claude-code detected"
 ls -la <repo>/.trae 2>/dev/null && echo "trae detected"
-
-# 3. Are peaks hooks already installed? For each candidate, read settings.json:
-#    claude: <root>/.claude/settings.json
-#    trae:   <root>/.trae/settings.json
 peaks hooks status --project <repo> --json 2>/dev/null
 peaks statusline status --project <repo> --json 2>/dev/null
 ```
 
-The skill composes a 1-2 sentence **state summary** before asking anything:
-
-> "I see you're on **Trae** (`.trae/` exists in the project root). peaks hooks are **not installed** yet. peaks statusline is **not installed** either. The `peaks hook handle` runtime is available as a CLI primitive — you don't need to install it separately; what needs installing is the settings.json entries that point to it."
-
-The user gets a complete picture without having to answer any question. The next step only fires AskUserQuestion if intent is genuinely ambiguous.
+Hooks live in `<root>/.claude/settings.json` (Claude Code) or `<root>/.trae/settings.json` (Trae).
+Compose a 1–2 sentence **state summary** first, e.g. "You're on **Trae** (`.trae/` exists); peaks
+hooks and statusline are **not installed**; `peaks hook handle` is already available as the
+runtime." The user gets a complete picture without answering a question.
 
 ## Step 2: AskUserQuestion (only if intent is ambiguous)
 
-If the user typed `/peaks-ide` without context, the skill's intent is genuinely ambiguous. The four canonical intents are:
+| Option | What it does | Default |
+|---|---|---|
+| First-time install | Run `peaks hooks install` + `peaks statusline install` for the detected IDE | |
+| Switch to a different IDE | Detect current install, uninstall from old IDE, install on new IDE | |
+| Show current status | Print the Step 1 state summary; no side effects | **default** |
+| Uninstall peaks hooks | Run `peaks hooks uninstall` + `peaks statusline uninstall` | |
 
-| Option | What it does |
-|---|---|
-| First-time install | Run `peaks hooks install` + `peaks statusline install` for the detected IDE |
-| Switch to a different IDE | Detect current install, uninstall from old IDE, install on new IDE (e.g. Claude → Trae) |
-| Show current status | Just print the state summary from Step 1; no side effects |
-| Uninstall peaks hooks | Run `peaks hooks uninstall` + `peaks statusline uninstall` for the detected IDE |
-
-**Default option is "Show current status"** — the cheapest action, and the user gets useful output even if they didn't know what they wanted. AskUserQuestion is the ONLY place this skill asks anything. All destructive paths (Switch, Uninstall) gate on user confirmation here.
+AskUserQuestion is the ONLY place this skill asks anything. Destructive paths (Switch, Uninstall)
+gate on user confirmation here.
 
 ## Step 3: plan & preview (dry-run)
 
-Before any side effect, the skill prints the exact CLI invocations it will run. This is the "see before you leap" step.
+Before any side effect, print the exact CLI invocations and verify the dry-run plan:
 
 ```
 Plan: First-time install for Trae (.trae/ detected in project root)
-
   1. peaks hooks install --project <repo>
-     → writes a beforeToolCall hook entry to <root>/.trae/settings.json
-       that points to `peaks hook handle --project "${TRAE_PROJECT_DIR}"`
-
+     → beforeToolCall entry in <root>/.trae/settings.json → `peaks hook handle`
   2. peaks statusline install --project <repo>
-     → writes a statusLine field with command `peaks statusline`
-
-  3. (no third command — `peaks hook handle` is the runtime; once the
-     settings.json entries point to it, the user's Trae will invoke it
-     on every PreToolUse event)
-
-Verification: after install, re-run `peaks hooks status --project <repo>`
-             to confirm the entries are present.
-
+     → statusLine command `peaks statusline`
+  3. `peaks hook handle` is the runtime; no separate install step
+Verification: re-run `peaks hooks status --project <repo>` after install
 Proceed? (Y/n)
 ```
 
-The plan MUST be human-readable. Don't run a side effect until the user confirms.
+The plan MUST be human-readable. Do not run a side effect until the user confirms.
 
 ## Step 4: execute
 
-For each step in the plan, invoke the CLI primitive. The skill does NOT call out to a hidden script — it runs the actual peaks CLI commands, so the user sees the same output they'd see typing the command themselves.
+Run the actual peaks CLI commands (no hidden script), checking the exit code after each:
 
 ```bash
-# Example: first-time Trae install
 peaks hooks install --project <repo>
 peaks statusline install --project <repo>
-
-# After each command, check the exit code. If non-zero, STOP and report
-# the failure to the user. The skill does NOT auto-rollback; the user
-# decides what to do next.
 ```
 
-For destructive paths (Switch, Uninstall), the skill uses a **transactional pattern**: it captures the current state, runs the destructive CLI, then runs the install CLI; if any step fails, it reports the partial state and lets the user decide.
+If non-zero -> STOP and report the failure; the skill does NOT auto-rollback. For destructive
+paths (Switch, Uninstall) use the transactional pattern: capture current state, run the
+destructive CLI, then the install CLI; on failure report the partial state and let the user decide.
 
 ## Failure handling
 
 If detection finds no adapter directory -> ask one AskUserQuestion instead of guessing; otherwise
-fall back to "Show current status", which has no side effects. If a CLI call fails -> STOP,
-report the exit code and the partial state, and let the person decide; the skill never retries
-blindly or rolls back on its own. An invalid or unreadable `settings.json` is rejected and
-reported, never rewritten.
+fall back to "Show current status", which has no side effects. If a CLI call fails -> STOP, report
+the exit code and partial state, and let the person decide; never retry blindly or roll back on
+your own. An invalid or unreadable `settings.json` is rejected and reported, never rewritten.
 
 ## Step 5: audit log
 
@@ -238,65 +217,56 @@ Every successful execution writes one JSON line to `.peaks/_runtime/<sid>/ide-on
 {"timestamp":"2026-06-06T19:55:00Z","intent":"first-time-install","detected_ide":"trae","cli_invocations":["peaks hooks install --project <repo>","peaks statusline install --project <repo>"],"outcome":"success","session_id":"2026-06-06-session-22f08c"}
 ```
 
-The audit log is **machine-readable** (so `peaks project dashboard` can read it and surface "you installed peaks for Trae on 2026-06-06") and **human-readable** (so the user can `cat` it to see the install history). The skill does NOT write the log file itself — it delegates to `peaks project dashboard` (the canonical log writer, per the dev-preference red line "skill-first for workflow, CLI-backed for gates / side effects"). The audit log writer is a CLI primitive, not a per-skill helper; the skill body MUST NOT introduce a new `peaks <cmd>` for the log writer. The thin helper that writes the log is the audit-log helper; see [audit-log-helper.md](references/audit-log-helper.md) for its CLI surface and contract.
+The skill does NOT write the log itself — it delegates to `peaks project dashboard` (the canonical
+log writer). The thin writer is the audit-log helper; see
+[audit-log-helper.md](references/audit-log-helper.md) for its CLI surface and contract.
 
 ## Boundaries
 
-`peaks-ide` may:
-
-- detect the current IDE (cwd + env var + settings.json)
-- ask the user via AskUserQuestion (Step 2 only)
-- preview the CLI invocations (Step 3)
-- execute existing peaks CLI commands (Step 4)
-- write a single line to the audit log (Step 5)
+`peaks-ide` may: detect the current IDE (cwd + env var + settings.json); ask via AskUserQuestion
+(Step 2 only); preview CLI invocations (Step 3); execute existing peaks CLI commands (Step 4);
+write one audit line (Step 5).
 
 `peaks-ide` must NOT:
 
 - introduce new `peaks <cmd>` CLI commands (dev-preference red line: "Default-no on new CLI commands")
 - bypass the user's confirmation on destructive paths (Switch / Uninstall)
-- write the settings.json directly (the CLI primitives own that)
-- run other peaks skills (peaks-code, peaks-qa, etc.) — those are separate skills with their own scopes
-- handle multi-IDE scenarios in slice #2 (e.g. "I use Claude at work and Trae at home" — the registry is single-IDE per session; a future slice could add multi-IDE)
+- write `settings.json` directly (the CLI primitives own that)
+- run other peaks skills (peaks-code, peaks-qa, etc.)
+- handle multi-IDE scenarios in this slice (single-IDE per session)
 
 ## Hard rules
 
 STOP — confirm with AskUserQuestion before any action that changes the person's IDE settings.
 
-- Never push, publish or delete project files from this skill; it only runs the peaks primitives.
-- Do not write `settings.json` directly — the CLI primitives own that file.
+- Never push, publish or delete project files from this skill.
+- Do not write `settings.json` directly.
 - Do not introduce a new `peaks <cmd>` command for anything this skill does.
-- Never bypass the confirmation on a destructive path (Switch or Uninstall).
-- Do not run other peaks skills from here; they have their own scopes.
+- Never bypass confirmation on a destructive path (Switch or Uninstall).
+- Do not run other peaks skills from here.
 
 ## Reference: the CLI primitives the skill composes
 
-- `peaks hooks install` / `peaks hooks uninstall` / `peaks hooks status` — adapter-driven; auto-detects IDE from env / stdin / cwd
+- `peaks hooks install` / `peaks hooks uninstall` / `peaks hooks status` — adapter-driven
 - `peaks statusline install` / `peaks statusline uninstall` / `peaks statusline status` — same
 - `peaks hook handle` — the runtime handler; not installed, just invoked
-- `peaks project dashboard --json` — surfaces the current state summary
+- `peaks project dashboard --json` — current state summary and canonical audit-log writer
 - `peaks skill runbook` — surfaces the peaks-ide skill body for inspection
-- `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this skill follows
-
-## Next-step references
-
-- The slice #1 RD artifact at `.peaks/_runtime/<sid>/rd/requests/002-2026-06-06-peaks-ide-skeleton.md` documents the slim `IdeAdapter` shape that the skill is built on.
-- The slice #2 PRD at `.peaks/_runtime/<sid>/prd/requests/002-2026-06-06-trae-adapter-and-peaks-ide-skill.md` documents the 13 ACs this skill is part of.
-- The slice #2 RD artifact (in flight) documents the implementation contract.
+- `.peaks/standards/loop-engineering-guidelines.md` — shared loop-engineering rules
 
 ## Default runbook
 
-The skill is invoked as `/peaks-ide` or via the natural-language triggers listed in the frontmatter. The runbook is the body of this SKILL.md (steps 1-5 plus the boundaries and reference sections above); the runbook-service extracts the section between this `## Default runbook` heading and the next `##` heading.
+The runbook-service extracts the section between this heading and the next `##` heading. Invoked
+as `/peaks-ide` or via the natural-language triggers in the frontmatter, execute Steps 1 → 5:
 
-When the user types `/peaks-ide` (or "set up peaks for my IDE" / "switch peaks to Trae" / "what did peaks install" / "uninstall peaks hooks"), execute Steps 1 → 5 in order:
+1. **Skill presence (MANDATORY first action)**: `peaks skill presence:set peaks-ide --project <repo> --gate startup` and `peaks project memories --project <repo> --json`.
+2. **Detect current state**: `peaks project dashboard --project <repo> --json` + `peaks hooks status --project <repo> --json` + `peaks statusline status --project <repo> --json` + `ls -la <repo>/.claude` / `<repo>/.trae`. Build the 1–2 sentence state summary.
+3. **AskUserQuestion** (only if intent is ambiguous; default "Show current status"). The output is the chosen intent, written into the audit-log line.
+4. **Plan & preview**: print the exact `peaks hooks install` / `peaks statusline install` invocations; wait for "Proceed? (Y/n)".
+5. **Execute**: run the `peaks hooks install` / `peaks statusline install` (or uninstall / status) commands; stop on non-zero exit; no auto-rollback.
+6. **Audit log**: delegate the JSONL write to `peaks project dashboard`; introduce no new CLI primitive.
 
-1. **Skill presence (MANDATORY first action)**: `peaks skill presence:set peaks-ide --project <repo> --gate startup` and `peaks project memories --project <repo> --json` (load durable memory).
-2. **Detect current state** (Step 1 above): `peaks project dashboard --project <repo> --json` + `peaks hooks status --project <repo> --json` + `peaks statusline status --project <repo> --json` + `ls -la <repo>/.claude 2>/dev/null` + `ls -la <repo>/.trae 2>/dev/null`. Build a 1-2 sentence state summary.
-3. **AskUserQuestion** (Step 2 above, only if intent is ambiguous). Default option: "Show current status". Destructive paths (Switch, Uninstall) gate on user confirmation here. The output is the chosen intent, written into the audit-log line in Step 5.
-4. **Plan & preview** (Step 3 above): print the exact `peaks hooks install` / `peaks statusline install` invocations before running them. Wait for "Proceed? (Y/n)".
-5. **Execute** (Step 4 above): run the `peaks hooks install` / `peaks statusline install` (or uninstall / status) commands. Stop on non-zero exit. Do not auto-rollback.
-6. **Audit log** (Step 5 above): delegate the JSONL write to `peaks project dashboard` (the canonical log writer; per the dev-preference red line, the skill MUST NOT introduce a new CLI primitive for the log writer).
-
-CLI primitives the skill composes (per the "Reference" section above): `peaks skill presence:set`, `peaks project memories`, `peaks project dashboard`, `peaks hooks install` / `uninstall` / `status`, `peaks statusline install` / `uninstall` / `status`, `peaks hook handle`, `peaks skill runbook`. The skill does NOT introduce any new `peaks <cmd>` command.
+The skill does NOT introduce any new `peaks <cmd>` command.
 
 ## Output contract
 

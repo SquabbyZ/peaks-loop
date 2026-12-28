@@ -1,7 +1,7 @@
 {
   "version": 1,
   "rubricVersion": "2026-12-19",
-  "generatedAt": "2026-12-28T14:26:19.859Z",
+  "generatedAt": "2026-12-28T17:50:03.615Z",
   "skills": {
     "bee/peaks-perf-audit": {
       "score": 100,
@@ -46,7 +46,7 @@
       "hardFindings": []
     },
     "bee/peaks-txt": {
-      "score": 93.8,
+      "score": 100,
       "effect": null,
       "composite": null,
       "hardFindings": []
@@ -76,7 +76,7 @@
       "hardFindings": []
     },
     "peaks-compose": {
-      "score": 93.8,
+      "score": 100,
       "effect": null,
       "composite": null,
       "hardFindings": []
@@ -88,7 +88,7 @@
       "hardFindings": []
     },
     "peaks-design": {
-      "score": 93.8,
+      "score": 98.4,
       "effect": null,
       "composite": null,
       "hardFindings": []
@@ -100,7 +100,7 @@
       "hardFindings": []
     },
     "peaks-eli5": {
-      "score": 93.8,
+      "score": 100,
       "effect": null,
       "composite": null,
       "hardFindings": []
@@ -112,7 +112,7 @@
       "hardFindings": []
     },
     "peaks-final-review": {
-      "score": 92.2,
+      "score": 98.4,
       "effect": null,
       "composite": null,
       "hardFindings": []
@@ -172,7 +172,7 @@
       "hardFindings": []
     },
     "peaks-race-code": {
-      "score": 98.4,
+      "score": 100,
       "effect": null,
       "composite": null,
       "hardFindings": []
@@ -226,7 +226,7 @@
       "hardFindings": []
     },
     "peaks-status": {
-      "score": 98.4,
+      "score": 100,
       "effect": null,
       "composite": null,
       "hardFindings": []

@@ -126,62 +126,67 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Doctor
 
-Peaks-Loop Doctor is the orchestration facade for the L3 doctor workflow. It runs the L2 audit framework (`peaks audit red-lines`) + the L3.2 doctor checks (`peaks doctor`) + the L3.3 from-doctor proposal generator (`peaks openspec from-doctor`). Use it when the user wants a project health check, a red-line audit, or to convert doctor findings into OpenSpec change records.
+Orchestration facade for the L3 doctor workflow: the L2 audit framework (`peaks audit red-lines`)
++ the L3.2 doctor checks (`peaks doctor`) + the L3.3 proposal generator (`peaks openspec
+from-doctor`). Use it for a project health check, a red-line audit, or to convert doctor findings
+into OpenSpec change records.
 
-## Skill-first architecture note (read once, internalise)
+## Skill-first architecture note
 
-This skill is the **primary surface**. The `peaks <cmd>` CLI is **auxiliary** — invoked by the skill prompt only when a primitive is the right tool. Behaviour only an LLM in a skill prompt would use lives **here in the SKILL.md**, not as a new CLI command. See `.claude/rules/common/dev-preference.md` for the decision template.
+This skill is the **primary surface**; the `peaks <cmd>` CLI is **auxiliary**, invoked only when a
+primitive is the right tool. Behaviour only an LLM in a skill prompt would use lives here, not in
+a new CLI command (`.claude/rules/common/dev-preference.md`).
 
 ## Code-Change Red Line (BLOCKING — read before ANY tool call)
 
 **Peaks-Loop Doctor is a doctor orchestrator, NOT an implementer. You MUST NOT write, edit, or modify any application source code directly.**
 
 The doctor workflow is read-only by design. It produces:
+
 - `peaks audit red-lines` report (121 red lines in the current repo, 6 cli-backed)
 - `peaks doctor` report (69 checks: 68 pass, 1 fail — L3:l3-memory-health)
 - Optional OpenSpec change records via `peaks openspec from-doctor`
 
-If a doctor finding requires a code change, the workflow hands off to `peaks-rd` (or `peaks-code` for the full pipeline). The doctor itself does NOT modify code.
+If a finding requires a code change, hand off to `peaks-rd` (or `peaks-code` for the full
+pipeline). The doctor itself does NOT modify code.
 
 ## Workflow (5 steps)
 
+Flow: anchor → audit → doctor → triage → proposal.
+
 1. **Anchor**: `peaks workspace init --project <repo> --json` (idempotent; same as every peaks-* skill).
-2. **Run audit**: `peaks audit red-lines --project <repo> --json` — returns the red-line audit (catalog-matched markers + live enforcer findings). Inspect the `enforcerFindings` array for runtime-detected issues.
-3. **Run doctor**: `peaks doctor --json` — returns 69 checks. Pay special attention to:
-   - `L3:l3-orphan-sessions` — invalid sids in .peaks/_runtime/
-   - `L3:l3-memory-health` — .peaks/memory/index.json shape
-   - `integration:gateguard-peaks-conflict` — third-party Edit/Write hook interference
-   - `build:workspace-layout-canonical` — workspace layout
-4. **Triage findings**: For each FAIL check, decide:
-   - **Real bug requiring fix** → hand off to peaks-rd (run `peaks openspec from-doctor` first to generate a draft proposal; then peaks-rd to implement)
-   - **Acceptable false positive** → document in the handoff; do not act
-   - **Configuration drift** → run the suggested recovery command (e.g. `peaks workspace clean`)
-5. **Generate proposals** (per FAIL finding): `peaks openspec from-doctor --project <repo> --check-id <id>` writes `openspec/changes/<date>-fix-<slug>/proposal.md`. Hand off to peaks-rd for implementation.
+2. **Run audit**: `peaks audit red-lines --project <repo> --json` — the red-line audit (catalog-matched markers + live enforcer findings). Inspect the `enforcerFindings` array.
+3. **Run doctor**: `peaks doctor --json` — 69 checks. Pay special attention to `L3:l3-orphan-sessions` (invalid sids in .peaks/_runtime/), `L3:l3-memory-health` (memory index shape), `integration:gateguard-peaks-conflict` (third-party Edit/Write hook interference) and `build:workspace-layout-canonical`.
+4. **Triage findings**: for each FAIL check decide — **real bug requiring fix** → hand off to `peaks-rd` (run `peaks openspec from-doctor` first for a draft proposal); **acceptable false positive** → document in the handoff, do not act; **configuration drift** → run the suggested recovery command (e.g. `peaks workspace clean`).
+5. **Generate proposals** (per FAIL finding): `peaks openspec from-doctor --project <repo> --check-id <id>` writes `openspec/changes/<date>-fix-<slug>/proposal.md`. Hand off to `peaks-rd`.
 
 ## CLI primitives the skill composes
 
-- `peaks workspace init` — anchor the workspace (Step 0)
+- `peaks workspace init` — anchor the workspace (Step 1)
 - `peaks audit red-lines` — L2 audit
 - `peaks doctor` — L3.2 doctor
 - `peaks openspec from-doctor` — L3.3 proposal generator
 - `peaks openspec validate` — gate a draft proposal
 
-**Large tool output (> 2 KB) MUST NOT be dumped into the orchestrator's context.** `peaks doctor` returns ~69 checks — use `peaks doctor --summary` (counts + names-of-first-N, ≤ 2 KB) and re-run without the flag only for the specific check you need to read. Rationale (measured, session 2026-09-07-session-245530): full-envelope dumps cost ≈ 40K tokens of a 68%-full 1M window; `--summary` is an additive view, so no information is removed.
+**Large tool output (> 2 KB) MUST NOT be dumped into the orchestrator's context.** `peaks doctor`
+returns ~69 checks — use `peaks doctor --summary` (counts + names-of-first-N, ≤ 2 KB) and re-run
+without the flag only for the specific check you need. Measured (session 2026-09-07-session-245530):
+full-envelope dumps cost ≈ 40K tokens of a 68%-full 1M window; `--summary` is additive.
 
 ## Failure handling
 
-If `peaks doctor` fails to run -> stop and report the failing primitive plus its exit code; do
-not emit a partial health report or infer the checks that were not evaluated. If a check id is
-absent from this install -> fall back to the audit report alone and name the checks that were
-not run. If `peaks audit red-lines` returns an invalid or unparsable envelope -> reject it,
-re-run once, and escalate to `peaks-rd` only if the envelope is still malformed. A handoff that
-cites a FAIL check without its check id is refused and re-triaged.
+If `peaks doctor` fails to run -> stop and report the failing primitive plus its exit code; do not
+emit a partial health report or infer unevaluated checks. If a check id is absent from this install
+-> fall back to the audit report alone and name the checks not run. If `peaks audit red-lines`
+returns an invalid or unparsable envelope -> reject it, re-run once, and escalate to `peaks-rd`
+only if still malformed. A handoff that cites a FAIL check without its check id is refused and
+re-triaged.
 
 ## Boundaries
 
-- The doctor is read-only. It does NOT modify code, fix bugs, or clean up sessions.
-- The doctor does NOT install any third-party tool. It just reports state.
-- The doctor does NOT generate change records automatically; it surfaces findings + the LLM calls `peaks openspec from-doctor` to generate them.
+- The doctor is read-only: it does NOT modify code, fix bugs or clean up sessions.
+- It does NOT install any third-party tool — it reports state.
+- It does NOT generate change records automatically; it surfaces findings and the LLM calls `peaks openspec from-doctor`.
 
 ## Hard rules
 

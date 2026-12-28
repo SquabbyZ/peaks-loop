@@ -123,484 +123,71 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Design
 
-`peaks-design` is the design-governance orchestrator of the Peaks-Loop skill family. It owns the design domain end-to-end — the `design/` contract, the design audit, the remediation plan
-and the delivery gate — as a sibling lane beside `peaks-code`, not beneath it.
+`peaks-design` is the design-governance orchestrator: the `design/` contract, design audit, remediation plan and delivery gate — a sibling lane beside `peaks-code`, not beneath it.
 
 ## Scope (RL-8 — design work in code repositories only)
 
-Design work here means visual and token governance of a frontend surface inside a code repository: building the contract, auditing page consistency, and bringing a page back to the
-business style. This skill imports `.peaks/standards/loop-engineering-guidelines.md` and is a
-sibling lane, never a subclass or variant of `peaks-code`.
+Visual and token governance of a frontend surface in a code repo. Imports `.peaks/standards/loop-engineering-guidelines.md`; never a subclass of `peaks-code`.
 
-- **In scope:** the design truth layer (design init / status / uninit / refresh), the source
-  consistency audit, design-shaped requests, **visual direction for new UI** (the three/five
-  direction choice in `references/directions.md`), **prototype-to-code fidelity** (turning an
-  HTML/screenshot/design-draft prototype into an implementation and measuring the match —
-  `references/implementation-fidelity-and-system.md`), systematic UI remediation planning, and exemplar
-  registration. The visual artifact itself is produced by `peaks-ui`, dispatched with `peaks
-  sub-agent dispatch ui` (direction prototypes, page states, component specs); this skill never
-  improvises it in the orchestrator window.
-- **Out of scope:** hand-authoring `src/**` in this window (implementation is dispatched to
-  `peaks-rd`, with `peaks-ui` for the visual work), Figma sync, non-frontend projects,
-  absolute "beauty" scores, and brand, print or slide design. A "design a UI" or "restore this
-  prototype" request is **not** refused for being out of scope: it takes the direction /
-  prototype workflow, where this skill owns the decision and the fidelity acceptance.
-- **Sibling-lane boundary:** `peaks-code` owns feature development and dispatches `peaks-ui`
-  inside it. `peaks-code` never dispatches `peaks-design`, and `peaks-design` never takes over
-  a feature-development flow; when a request is the other lane's shape, each recommends the
-  switch to the user instead of stretching its own boundary.
-
-**Probe before you start.** Before treating a request as a fast single-window task, run
-`peaks code orchestrator-can-do --lane race --race-subtasks <n> --race-files <n> --race-risk <list>`;
-when `raceVerdict.mustHandoff` is true, stop and hand the task to `peaks-code`.
-
-## Owned vs delegated
-
-Owned by this skill:
-
-- the `design` request and its gate transitions (the same gate ownership `peaks-code` has,
-  limited to design-shaped requests);
-- building and revising the contract (design init orchestration, review summary, user
-  confirmation);
-- the design audit (`peaks design check`, plus render evidence and drift interpretation);
-- the remediation plan and acceptance for systematic UI fixes;
-- exemplar registration, review and refresh;
-- the pre-delivery design gate.
-
-Delegated, and never done here:
-
-- **`peaks-ui`** owns the visual execution: prototypes, page states and design artifacts —
-  aesthetics on top of the contract. Its general taste rules apply only when no contract
-  exists; they never override a project contract. Direction is a joint step: this skill frames
-  the named directions and the person picks; peaks-ui renders the chosen one.
-- **`peaks-rd`** owns every `src/**` and `tests/**` edit. This orchestrator never calls
-  Edit/Write on source; it dispatches `peaks sub-agent dispatch rd` with the contract and the
-  findings as hard constraints.
-- **`peaks-qa`** owns verification and regression evidence.
-- **`peaks-prd`** is dispatched only when a design change needs a requirement frame.
+- **In scope:** design truth layer (init/status/uninit/refresh), audit, design-shaped requests, visual direction (`references/directions.md`), prototype-to-code fidelity (`references/implementation-fidelity-and-system.md`), remediation planning, exemplars. Visual artifacts come from `peaks-ui` (`peaks sub-agent dispatch ui`).
+- **Out of scope:** editing `src/**` here (implementation via `peaks-rd`, visuals via `peaks-ui`), Figma sync, non-frontend, absolute "beauty" scores, brand/print/slide. A "design this UI" / "restore this prototype" request is in scope via the direction/prototype workflow (this skill owns the decision and fidelity acceptance).
+- **Boundary:** `peaks-code` owns feature development and dispatches `peaks-ui`; it never dispatches `peaks-design`, and this skill never takes over a feature flow. **Probe:** `peaks code orchestrator-can-do --lane race --race-subtasks <n> --race-files <n> --race-risk <list>` — `raceVerdict.mustHandoff: true` → stop, hand to `peaks-code`.
+- **Owned:** the `design` request + gate transitions, contract (user-confirmed), audit (`peaks design check`), remediation plan/acceptance, exemplars, pre-delivery gate. **Delegated:** `peaks-ui` visual artifacts (taste rules only absent a contract; never override one); `peaks-rd` every `src/**`/`tests/**` edit (`peaks sub-agent dispatch rd` with contract + findings as hard constraints); `peaks-qa` verification; `peaks-prd` only for a requirement frame.
 
 ## Default flow (spec §9.3)
 
-1. Recognise a design-shaped request; read `.peaks/standards/loop-engineering-guidelines.md`
-   and the project contract (the contract file inside the app root's `design/` directory)
-   when one exists.
-2. The LLM runs `peaks design status --project .` to decide whether the project is integrated.
-3. Not integrated: walk design init (the three user choices at spec §6.6), then let the user
-   confirm the contract.
-4. Design audit: **the first action is `peaks design check`**, before any manual page
-   inspection — the LLM invokes it on the user's behalf. Report its three outcomes
-   distinctly: `not-applicable` (the project is not a UI project) is **not** `blocked`;
-   `blocked` means the engine, browser, URL trust or change set is missing and is handled by
-   its reason — never skipped, never turned into a pass; an empty `findings` list with null
-   drift is **not measured**, never "clean". A manual opinion never substitutes for the
-   command's verdict.
-5. Code change needed: dispatch `peaks sub-agent dispatch rd` with the contract, the paved
-   road and the findings as hard constraints, then dispatch `peaks-qa` for verification.
-6. Delivery: `peaks design check --gate` writes the conformance evidence. Use
-   `--allow-source-only --accept-note "<user words>"` only as the explicit source-only
-   acceptance. A `fail` returns to RD inside the 3-round cap; a `blocked` fixes the
-   environment first and does not consume a round.
-7. Wrap up: update the exemplars after user confirmation — registration is the file
-   convention `design/exemplars/<archetype>/` holding `meta.json`, `<name>.tsx` and
-   `<name>.png` (screenshots redacted or synthetic, per the README beside them) — then
-   extract memory.
-8. Contract revision happens only after user confirmation, through design init --refresh.
-   `status` shows the contract age and the latest observed drift; an observed outlier is never
-   adopted into the contract automatically.
+1. Recognise a design-shaped request; read `.peaks/standards/loop-engineering-guidelines.md` and the contract (`design/` in the app root) if present.
+2. `peaks design status --project .` decides integration.
+3. Not integrated → design init (three user choices, §6.6); user confirms and the contract is written to `design/contract.md`.
+4. **Audit first action is `peaks design check`** — before any manual inspection — writing `design/check-<rid>.md`. `not-applicable` (not a UI project) is **not** `blocked`; `blocked` = missing engine/browser/URL trust/change set; empty `findings` with null drift is **not measured**, never "clean". Manual opinion never substitutes for its verdict.
+5. Code change → `peaks sub-agent dispatch rd` with contract, paved road and findings as hard constraints, then `peaks-qa`.
+6. Delivery: `peaks design check --gate` writes conformance evidence; `--allow-source-only --accept-note "<user words>"` is explicit source-only acceptance. `fail` → RD inside the 3-round cap; `blocked` fixes environment first (no round consumed).
+7. Update exemplars after user confirmation (`design/exemplars/<archetype>/` → `meta.json`, `<name>.tsx`, `<name>.png`; redacted/synthetic), then extract memory.
+8. Contract revision only after confirmation via `design init --refresh`; `status` shows age + drift; outliers are never auto-adopted.
 
-## Screenshot-only review (advisory)
+## Audit variants and critique (advisory)
 
-A repository with no frontend app root normally checks as `not-applicable` +
-`DESIGN_NOT_FRONTEND`. When the person supplies screenshots, `peaks design check
---screenshots a.png,b.png` (comma-separated or repeatable) returns the distinct verdict
-`screenshot-review` (exit 0) instead. It is **advisory**: never a pass, and its `--gate`
-evidence marker stays `not-applicable`, so it cannot satisfy `DESIGN_CONFORMANCE` as one.
+- **Screenshot-only review:** no frontend app root → `not-applicable` + `DESIGN_NOT_FRONTEND`; with `peaks design check --screenshots a.png,b.png` → `screenshot-review` (exit 0, advisory, never a pass; `--gate` marker stays `not-applicable`). Measured inventory (path, sha256, bytes, header dimensions); rubric via `--screenshot-review <json>` (1..5: hierarchy, spacing, type, color, states, accessibility) matched by path/sha256; over 2 MiB / bad extension / unreadable header / escaping path → `blocked` (`DESIGN_SCREENSHOT_*`).
+- **Critique (page is ugly):** run `references/design-critique.md` + `references/directions.md` §决策类型 → 页面表达重点. Score 8 dimensions 1–5 (hierarchy, spacing, type, color, alignment/grid, density, states, accessibility), page-type weights; 90 = weighted ≥ 4.5 and none below 3. Show one score, bottom two, top three findings and exactly three directions (conservative / balanced / bold) with changes, trade-offs, expected score. CLI `peaks design critique --project . --screenshots a.png,b.png --review design/critique-<rid>.json --json` validates schema v2, writes `design/critique-<yyyy-mm-dd>.md` + `.html`; `--url <url>` adds measured DOM evidence at 1280×800; `--before`/`--after` (both or neither) embed a side-by-side; failed render → `DESIGN_CRITIQUE_URL_*`. The person picks; one direction at a time; re-screenshot and re-score. Advisory.
+- **Experience evaluation gate (HEART):** run `references/experience-evaluation.md`; pick stage; 2–4 HEART dimensions (Happiness, Engagement, Adoption, Retention, Task Success) with source/window/baseline (no users → `proxy evidence`); 8 visual principles checklist + state-coverage matrix; severity 0–4; write `design/experience-eval-<rid>.json`; validate with `peaks design experience-check --project . --input design/experience-eval-<rid>.json --json`. Triangulate quantitative + qualitative + expert; record conflicts; missing = `not measured`. Advisory; `--gate` stays the gate.
+- **Measured fidelity diff:** `peaks design diff` + `peaks design critique ... --design <png> --url <url>` → mismatch %, advisory verdict, hotspot grid (type, colour, shadow, spacing); rules/refusal codes in `references/implementation-fidelity-and-system.md`. Never changes critique, directions or gate.
 
-- **Inventory is measured, not judged.** Each image's repo-relative path, sha256, byte size and
-  header dimensions (PNG/JPEG; WebP best-effort) are written into `design/check-<rid>.md`.
-- **The rubric is judged, not measured.** `--screenshot-review <json>` takes
-  `{ "schemaVersion": 1, "reviewedBy": "...", "images": [{ "path": "...", "sha256": "...",
-  "rubric": { "hierarchy": 1, "spacing": 1, "type": 1, "color": 1, "states": 1,
-  "accessibility": 1 }, "findings": [], "limitations": [] }] }` with every score in 1..5. Each
-  entry must match an inspected screenshot by path or sha256; a missing, invalid or mismatched
-  review is `blocked` with a stable code — never an invented score.
-- **Refusals are blocked, not not-applicable.** An image over 2 MiB, an unsupported extension, an
-  unreadable PNG/JPEG/WebP header, or a path escaping the project root returns `blocked`
-  (`DESIGN_SCREENSHOT_*`).
-- **Without `--screenshots`, nothing changes:** the old `not-applicable` + `DESIGN_NOT_FRONTEND`
-  behavior stands.
+## Prototype → code, OpenDesign and catalogs
 
-## Design critique (scorecard + three directions)
+- **Prototype → code (direction + fidelity):** from nothing: slop audit → direction matrix → person picks → inventory → implementation → fidelity loop. Restore: inventory tokens/regions/components/states/interactions; map to project components/tokens; implement via `peaks-ui` (`peaks sub-agent dispatch ui`) and `peaks-rd`; measure with `peaks design fidelity` (geometry), `peaks design diff` (pixels), `peaks design critique --design`. Token numbers/bans: `../bee/peaks-ui/references/design-language-system.md`, `../bee/peaks-ui/references/anti-slop-hard-rules.md`. Honest target: structure + token + state/interaction parity with a recorded pixel budget, not "100% identical"; method in `references/implementation-fidelity-and-system.md`. Never edits `src/**`.
+- **OpenDesign handoff:** public link → do not fetch here; open at 390x844, 834x1112, 1280x800 and save three PNGs as local files. LAN/local → pass URL directly (`--allow-private-host` for LAN; metadata/link-local refused). First action `peaks design prototype capture` (snapshot, screenshots, first-screen diff; blocked is never a pass); login storage state runtime-only; no state + login wall is blocked. Package: `peaks design system inspect`, propose change, show diff, write after confirmation (`.bak` first); never vendor it or copy its `DESIGN.md`. Full contract: `references/open-design-handoff.md`. **Catalog picker:** local `design-systems/` then `nexu-io/open-design`; 3–5 candidates in everyday language; after the pick fetch, inspect, propose, confirm, write; optional.
+- **Style/interaction catalogs:** `references/ui-design-catalogs.md` (StyleKit MIT: ten style families, 24 interactions, 84 animations, 37 templates; Pin UI MIT: 35 tactile components + Blocx sections). ≤1 style family and ≤1 tactile interaction per page; map tokens into `DESIGN.md`; declare heavy interactions in `design/motion.json` with fallback + reduced motion. Never install an MCP server, CLI or skill, or run `shadcn add`, without explicit consent; never send private code; keep the MIT notice. Reusable UI system → `references/implementation-fidelity-and-system.md` (primitive → semantic → component → page; five doc sections).
+- **Per-route read-only audit:** ≥2 routes → one read-only reader per route (screenshot, fidelity verdict, declared `routeMarkers`; bounded report; no edits/writes/commit). Writes stay sequential: one `peaks-rd` dispatch after merge. Failed reader is **ERROR**, never a pass; one route's `blocked` blocks the audit. No rid, artifact contract or worktree lease.
 
-When the person says the page is ugly, looks like a beginner made it, or asks how to
-beautify it, do not jump to a restyle. Run the critique protocol in
-`references/design-critique.md`, then see `references/directions.md` §决策类型 → 页面表达重点:
+## From usable to good-looking, slop audit, vocabulary and motion
 
-- Score eight dimensions 1–5 with one visible observation each: hierarchy, spacing,
-  type, color, alignment/grid, density, states, accessibility. Use the page-type
-  weights; 90 = weighted ≥ 4.5 and no dimension below 3.
-- Show one score, the bottom two, the top three findings, and exactly three
-  directions — conservative / balanced / bold — each with its changes, trade-offs
-  and expected score.
-- Run the CLI when available: `peaks design critique --project . --screenshots
-  a.png,b.png --review design/critique-<rid>.json --json` validates the schema v2
-  review, computes the weighted score and writes
-  `design/critique-<yyyy-mm-dd>.md` plus a self-contained `.html` human view. The
-  LLM supplies every score, finding and direction; the CLI never judges.
-- Add evidence without changing the judgment: `--url <url>` measures the live DOM
-  at 1280×800 (WCAG contrast pairs/failures, type sizes, spacing off the named
-  4px ladder, alignment edges) and `--before`/`--after` (both or neither) embed a
-  side-by-side visual validated through the screenshot inventory. Both are
-  **measured evidence**; the 8-dimension score and three directions stay judged
-  and advisory. A failed render is a blocked `DESIGN_CRITIQUE_URL_*` code with a
-  next action, never a pass or a zero.
-- The person picks; never pick for them. Implement one direction at a time, then
-  re-screenshot and re-score.
-- It is advisory, not a gate. When the repo has no frontend app root,
-  `peaks design check --screenshots ... --screenshot-review ... --gate` still
-  supplies the measured inventory and the v1 six-dimension evidence; the critique
-  adds alignment/density, the three directions and the before/after.
+**Five moves (after slop audit + direction matrix):** reference by page kind (tool UI: Linear/Raycast; marketing: Stripe/Notion; flows: Mobbin; brand/motion: Awwwards); screenshot + name the reason; rules before pages (background, accent, type scale, spacing, radius first); first screen first; look at desktop + phone screenshots every round and fix the three most obvious problems.
 
-## Experience evaluation gate (HEART + triangulation)
+**Slop audit (before any direction):** aim at AI tells, not taste. Hard bans + self-verification live in `../bee/peaks-ui/references/anti-slop-hard-rules.md` (hero copy cap, no eyebrow, no decorative numbering, banned palette pairs, AI vocabulary, pill clusters, card-in-card; desktop + mobile screenshots). Audit first, name the tell, derive direction from the product; don't redesign a good screen. Passes: spacing → colour → icons → copy → type → layout → details → visuals/motion. Remove copy tells (eyebrows, `01 /` numbering, repeated subtitles, botsplaining, leaked design notes, fake status strings, label+placeholder+helper repetition, staccato slogans, stateless badges, decorative emoji, arrows after links, generic names); no em dashes, no AI vocabulary, no forced rule of three. Surface tells (opt-in): gradients/gradient text/glows; off-scale spacing (4, 8, 12, 16, 20, 24, 32, 40, 48, 64); `font-extrabold`/`font-black` (500/600); `transition-all`, `hover:scale-*`, fade-up on scroll, count-up numbers. Charts: title the measure, direct labels, hairline gridlines, one KPI line. Delete first; never invent numbers/features/testimonials; preserve `aria-label`, `alt`, visible labels, links, real-state ties.
 
-When a UI change needs evidence that it is usable, not merely pretty, run the
-protocol in `references/experience-evaluation.md` and read `references/directions.md` §决策类型 → 页面表达重点 before calling it done:
+**Design vocabulary:** bolder · quieter · distill · colorize · typeset · layout · animate · delight · overdrive. Context (`PRODUCT.md`/`DESIGN.md`: audience, constraints, palette roles, components, **negative list**) → named vocabulary → deterministic gate (`peaks design check`, `designlang slop`). Negative list beats positive ("no card-in-card, no hue-to-hue gradient, no default Inter/Roboto, no skipped heading level, no 12px body text"). Raises the floor (40 → 80), not the ceiling. **Platform lens:** purpose, agency, responsibility, familiarity, flexibility, simplicity, craft, delight; accessibility blocks the pass (text scaling, contrast, control size, screen-reader names, keyboard, reduced motion, transparency); mobile tabs/toolbars/sheets/safe areas vs desktop menus/windows/sidebars/shortcuts; light + dark.
 
-- Pick the stage first: pre-concept, prototype usability, or post-launch continuous
-  evaluation.
-- Choose 2–4 HEART dimensions (Happiness, Engagement, Adoption, Retention, Task
-  Success) with a source, time window and baseline; with no real users, label the
-  result `proxy evidence` and use heuristics or task walkthroughs.
-- Complete the 8 visual principles checklist and the state-coverage matrix, then
-  record findings with severity 0–4 and write `design/experience-eval-<rid>.json`.
-- Validate it with `peaks design experience-check --project . --input design/experience-eval-<rid>.json --json`; a non-zero result names the contract error.
-- Triangulate quantitative + qualitative + expert evidence; record conflicts
-  instead of averaging them away, and mark missing evidence `not measured`.
-- This evidence is advisory and complements the critique; `peaks design check
-  --gate` remains the gate. Never invent metrics, users or baselines.
+**Motion, named.** Named moves (`references/directions.md`; `showheyohtaki.github.io/motion-prompt`, MIT, reference only); 150–250ms state changes, named properties, reduced-motion required. Inventory against `references/motion-pattern-catalog.md`: one heavy scroll/narrative pattern per screen; every heavy pattern needs a fallback (button, pagination, static image, plain scroll) + reduced-motion variant; never stack parallax + zoom + mask + video scrub + marquee; scroll hijacking, un-pausable marquee/carousel and video scrubbing are red lines. Declare in `design/motion.json` (`name`/`heavy`/`fallback`/`reducedMotion`, plus `acceptedRisk`); `peaks design check` fails `DESIGN_MOTION_STACKING`, `DESIGN_MOTION_FALLBACK_MISSING`, `DESIGN_MOTION_REDUCED_MOTION_MISSING`, `DESIGN_MOTION_RED_LINE`, `DESIGN_MOTION_SCROLL_HIJACK` and warns `DESIGN_MOTION_UNKNOWN_PATTERN`.
 
-## Measured fidelity diff (advisory)
+## Direction matrix, component path and contract rules
 
-When the person asks "how close is this build to the design draft?" — a draft vs
-implementation check, or a before/after of one edit — run the measured pixel diff instead
-of eyeballing the two screenshots. It answers with a mismatch percentage, an advisory
-verdict and a hotspot grid that localises the drift a DOM/geometry score misses (type
-rendering, colour, shadow, spacing). The LLM runs `peaks design diff` and `peaks design
-critique ... --design <png> --url <url>` on the person's behalf; the person never types the
-command. Read `references/implementation-fidelity-and-system.md` for when to use it, what it measures, how to
-read the hotspots back to the fix, and the named refusal codes. It is advisory: the pixel
-section never changes the critique score, the three directions or any gate verdict.
-
-## Prototype → code (direction + fidelity, not a refusal)
-
-A request to "design this UI" or "restore this prototype in React" is in scope: it takes the
-direction / prototype workflow, never a boundary refusal.
-
-- **Design a UI from nothing:** run the slop audit, then the direction matrix
-  (`references/directions.md`); the person picks one of the named directions and the same
-  inventory → implementation → fidelity loop follows.
-- **Restore a prototype:** an HTML page (including a large one), a screenshot set or a design
-  export is first inventoried (tokens, regions, components, states, interactions), mapped to
-  the project's components and tokens, implemented through `peaks-ui` (dispatched with `peaks
-  sub-agent dispatch ui` for the visual artifact) and `peaks-rd` (source), and measured
-  section by section with `peaks design fidelity` (geometry), `peaks design diff` (pixels) and
-  `peaks design critique --design` (the eight dimensions). The token numbers and the default
-  bans are `../bee/peaks-ui/references/design-language-system.md` and
-  `../bee/peaks-ui/references/anti-slop-hard-rules.md` — read them before the inventory.
-- **The honest target:** structure + token + state/interaction parity with a recorded pixel
-  budget — not "100% identical". Rendering stacks differ; the method says which differences
-  are engine-caused and not to chase. Read `references/implementation-fidelity-and-system.md` for the full
-  method and `references/directions.md` for the direction cards. This skill owns the direction
-  decision and the fidelity acceptance; it never edits `src/**` itself.
-
-## OpenDesign prototype handoff (link + local app)
-
-When the person pastes a prototype link (an OpenDesign share page, a LAN preview, a local
-HTML/PNG) and says the local front end is running, take the handoff path instead of a manual
-screenshot review.
-
-- **Public link:** do not fetch it in this phase. Open it at 390x844, 834x1112 and 1280x800,
-  save the three PNGs, and pass them as local files. **LAN/local:** pass the URL directly; a LAN
-  host needs its exact `--allow-private-host`, and metadata/link-local addresses are always
-  refused.
-- **First action** is `peaks design prototype capture` (the LLM runs it). It writes a runtime
-  snapshot, per-viewport screenshots, implementation screenshots and a first-screen pixel diff.
-  A blocked capture is never a pass; read the refusal code back in plain language.
-- **Login:** obtain an optional Playwright storage state through a headed browser login the
-  person performs; keep it runtime-only and never log or commit it. No state + a login wall is
-  blocked.
-- **Design system:** if the person has an OpenDesign package folder, the LLM runs
-  `peaks design system inspect` on it; propose the token/contract change, show the diff, and
-  write it only after the person confirms (`.bak` first). The package is read-only; never vendor
-  it, and never copy its `DESIGN.md` wholesale into the contract.
-- **Implementation** stays delegated: `peaks-rd` for `src/**` and `peaks-ui` for the visual
-  artifact. Re-capture after each section and read the mismatch % + hotspots back to the person.
-- `peaks design check --gate` remains the only gate. Capture, diff and critique are advisory.
-- Full commands, snapshot layout, refusal codes and the token-mapping rules live in
-  `references/open-design-handoff.md`.
-
-## OpenDesign catalog (optional picker)
-
-When the person wants an OpenDesign look but has not named a system or a template, run the
-catalog first; never ask for a slug, an id or a filesystem path.
-
-- **Local first:** scan the local `design-systems/` (or the folder the person points at); when it
-  is absent or empty, fall back to the official `nexu-io/open-design` repository.
-- **Show 3–5 candidates in everyday language:** name, category, one-line description, and why it
-  suits this page. The person picks; "你帮我选" gets one recommendation with a reason, then a
-  confirmation.
-- **After the pick:** fetch the package into the runtime, inspect it, propose the token/contract
-  change, show the diff, and write only after the person confirms (`.bak` first).
-- **Templates:** the same catalog/fetch path; a template is direction/prototype reference, not a
-  design system.
-- **Never block:** an empty or rate-limited catalog offers a local folder or the existing default;
-  the screenshot/HTML path keeps working. The whole OpenDesign surface stays optional.
-
-## Style and interaction catalogs (reference only)
-
-When the person names a style, asks what style to try, or asks for a distinctive component
-interaction, read `references/ui-design-catalogs.md`. StyleKit
-(`https://github.com/AnxForever/stylekit`, MIT) provides ten named style families with token and
-recipe seeds, 24 interactions, 84 animations and 37 page templates; Pin UI
-(`https://github.com/shadcn-labs/Pin-UI`, MIT components; name/logo/demo media excluded) provides
-35 tactile components in four groups plus Blocx page sections.
-
-- **Pick by job:** choose at most one style family and one tactile interaction per page; use the
-  catalog entry as one direction candidate or component recipe, never as default chrome.
-- **Translate, do not paste:** map catalog tokens into the project `DESIGN.md` contract and
-  declare heavy interactions in `design/motion.json` with fallback and reduced motion.
-- **Reference-only boundary:** never install an MCP server, CLI or agent skill, or run
-  `shadcn add`, without explicit human consent; never send private code; keep the MIT notice
-  when code is copied. Accessibility, the slop audit and `peaks design check` still decide.
-- **Design-system structure:** when building or auditing a reusable UI system, read
-  `references/implementation-fidelity-and-system.md` (primitive → semantic → component → page layers,
-  component documentation's five sections, and "when not to use").
-
-## Per-route parallel read-only audit
-
-The audit and the fidelity check are reads, so they may fan out; the page write never does.
-When the audit covers two or more routes, give each route one **read-only** reader:
-
-- **One reader per route.** Each reader inspects its route's screenshot, fidelity verdict
-  and declared `routeMarkers` evidence, and returns a bounded report. It reads and reports;
-  it does not edit, does not write the page, and never commits.
-- **Writes stay sequential.** `peaks-rd` still receives one sequential dispatch once the
-  readers' evidence is merged, and page edits stay single-threaded. Parallelism lives in the
-  audit, never in the remediation.
-- **A failed reader is an ERROR, never a pass.** A reader that times out or errors marks its
-  route **ERROR**; it is never read as "this route had no problem". Rerun it, or audit the
-  routes serially, and state the degradation in the conclusion. One route's `blocked` still
-  blocks the audit — it does not become a pass because another route was green.
-- **No rid, no artifact contract, no worktree lease.** Read-only auditing writes nothing, so
-  nothing is bound or leased; those belong to the parallel-write surface (S3.3).
-
-## From usable to good-looking (the five moves)
-
-"The features are there, but it still looks wrong" is not fixed by "make it more premium".
-Replace adjectives with these five moves, in order; the fast lane `peaks-race-design` uses the
-same method for a single page. Run them **after** the slop audit and the direction matrix
-below: remove the tells, pick a direction, then polish.
-
-1. **Reference by the kind of page.** Tool UI: Linear (hierarchy), Raycast (search/shortcuts);
-   marketing site: Stripe (narrative), Notion (content organisation); flows: Mobbin; brand and
-   motion: Awwwards.
-2. **Screenshot plus the reason.** Circle what you like — title size, whitespace, nav, image-to-
-   text ratio — and name it. One primary reference per round; others fill local gaps only.
-3. **Rules before pages.** Write the numbers first: background, accent, type scale, spacing,
-   radius ("body 16px, card gap 24px"), then adjust per content and device.
-4. **First screen first.** Real title, image and button; decide the direction there, then
-   extend to the rest and to the interaction states.
-5. **Look at the actual screenshot every round**, desktop and phone. Name the three most
-   obvious problems (what is cramped, what steals attention, what is misaligned), fix those
-   three, screenshot again.
-
-## Slop audit (before any direction)
-
-Aim the gate at AI tells, not at taste adjectives. Method adapted from two external
-references (read them; do not install or execute them without the user's approval):
-`github.com/felipebasurto/unslop-ui` (a rule catalog for tells) and `github.com/heydamir/unslop`
-(an audit-first procedure). The catalog below is the subset the design gate can check.
-
-- **The shared hard bans and the mandatory self-verification** live in
-  `../bee/peaks-ui/references/anti-slop-hard-rules.md` (hero copy cap, no eyebrow, no decorative
-  numbering, banned palette pairs, AI vocabulary, pill clusters, card-in-card; desktop + mobile
-  screenshots before "done"). Apply them here as defaults; an exception is explicit and recorded.
-- **Audit first, name the tell, then propose a direction.** List each problem with where it
-  lives; derive the direction from the product (its character, the one or two moments that carry
-  the colour, a signature detail), never from a generic "premium" aesthetic. Do not redesign a
-  screen that is already good — say so.
-- **Ordered passes** (each pass touches only its axis): spacing → colour → icons → copy → type →
-  layout → details → visuals and motion. This is a redline review, not a rewrite.
-- **Copy tells** (remove, do not restyle): eyebrows above headings; decorative `01 /` numbering;
-  subtitles that repeat the title; botsplaining ("click the button above"); leaked design notes
-  ("(updates in real time)"); status strings not tied to real state; label + placeholder + helper
-  all saying the same word; staccato slogans; badges and status dots with no state; decorative
-  emoji or tinted icon squares; arrows after links; generic names ("Learn more", "Submit").
-  Rewrite the retained string as a plain statement; no em dashes, no AI vocabulary ("seamless",
-  "robust", "empower", "effortlessly"), no forced rule of three.
-- **Surface tells (opt-in, only when the user asks for the visual surface):** hue-to-hue gradients,
-  gradient text, coloured glows; off-scale spacing (use 4, 8, 12, 16, 20, 24, 32, 40, 48, 64);
-  `font-extrabold`/`font-black` (use 500 or 600); `transition-all`, `hover:scale-*`, fade-up on
-  scroll, count-up numbers (named properties at 150 ms; show content in place); thick coloured
-  edge stripes unless they encode state.
-- **Charts:** title the measure, not the chart type; no reading instructions; direct labels instead
-  of a legend box; hairline gridlines; one line of KPI context.
-- **Guardrails:** delete first, write little; never invent numbers, speeds, features or
-  testimonials; preserve `aria-label`, `alt`, visible labels, links and anything tied to real
-  state; a screen with nothing to cut stays untouched; unverifiable claims become follow-up tasks,
-  not silent edits.
-
-## Design vocabulary (steer with adjectives, not pixels)
-
-Adapted from `github.com/pbakaus/impeccable` (the "design vocabulary" thesis) — read it as a
-reference; do not install or execute it. Its lesson: the person directs in adjectives, the skill
-translates them into tokens.
-
-- **Nine steering directives.** bolder · quieter · distill · colorize · typeset · layout ·
-  animate · delight · overdrive. "太吵" → quieter; "too timid" → bolder; "too dense" → distill;
-  "needs colour" → colorize; "flat hierarchy" → typeset; "wrong grid" → layout; "nothing moves" →
-  animate; "one delightful moment" → delight; "go all in" → overdrive. Ask for an adjective only
-  when two directions are genuinely equally defensible.
-- **Three layers, in order.** Context first — `PRODUCT.md` / `DESIGN.md` carry audience,
-  constraints, palette with semantic roles, component inventory and a **negative list**; then the
-  named vocabulary; then the deterministic gate. The gate is code (`peaks design check`,
-  `designlang slop`), never a model: fast, cheap, stable.
-- **The negative list beats the positive one.** "No card-in-card, no hue-to-hue gradient, no
-  default Inter/Roboto face, no skipped heading level, no 12px body text" catches slop faster than
-  any adjective.
-- **Ceiling warning.** This vocabulary raises the floor (40 → 80), not the ceiling; say so rather
-  than promising taste.
-
-## Platform lens (vendor-neutral, Apple HIG-inspired)
-
-- Eight principles as questions, not badges: purpose, agency, responsibility, familiarity,
-  flexibility, simplicity, craft, delight.
-- Accessibility blocks the pass: text scaling, contrast, control size, screen-reader names,
-  keyboard access, reduced motion and transparency.
-- Platform conventions: tabs / toolbars / sheets / safe areas on mobile; menus / windows /
-  sidebars / shortcuts on desktop; light and dark both handled.
-- An improvement plan is five things: palette, type roles, layout wireframe, one signature
-  element, motion spec.
-
-## Motion, named
-
-- Name the motion instead of gesturing at it. A vocabulary of named moves with a spec each
-  (`showheyohtaki.github.io/motion-prompt`, MIT — reference only) lets the direction say
-  "the card settles with #012 at 180ms" instead of "make it feel smooth". Read
-  `references/directions.md` for the two external dictionaries, a reusable entry
-  structure, and the migration contract (replace text/colour/assets; preserve duration,
-  easing, delay and path).
-- Bound it: 150–250ms for state changes, named properties only (never `transition-all`), and a
-  reduced-motion variant is required, not optional.
-- **Pattern budget.** Inventory the page's scroll, motion and navigation patterns against
-  `references/motion-pattern-catalog.md` before proposing a direction. One heavy scroll or
-  narrative pattern per screen; every heavy pattern needs a fallback (button, pagination, static
-  image, plain scroll) and a reduced-motion variant. Never stack parallax + zoom + mask + video
-  scrub + marquee. Scroll hijacking, un-pausable marquee/carousel and video scrubbing are red
-  lines, not polish options.
-- **Declare it so the gate can judge it.** Record the page's patterns in `design/motion.json`
-  (`name` / `heavy` / `fallback` / `reducedMotion`, plus `acceptedRisk` for a red line).
-  `peaks design check` fails `DESIGN_MOTION_STACKING`, `DESIGN_MOTION_FALLBACK_MISSING`,
-  `DESIGN_MOTION_REDUCED_MOTION_MISSING`, `DESIGN_MOTION_RED_LINE` and
-  `DESIGN_MOTION_SCROLL_HIJACK`, and warns `DESIGN_MOTION_UNKNOWN_PATTERN`. The shape and the
-  slug convention are in the catalog's "Declaring motion in `design/motion.json`" section.
-
-## Direction matrix (after the slop audit, before the five moves)
-
-Name the possible directions before committing to one. Methods: `references/directions.md`
-(cards A–L; §决策类型 → 页面表达重点) and `references/token-families.md` (three token families).
-
-**Read the idea brief's five-state list when one exists.** A confirmed idea brief under
-`.peaks/_runtime/<sessionId>/idea/` carries the page states the requirement must show — empty,
-loading, error, no permission, over-limit — plus the "not doing" scope. Treat those as design
-inputs: every state needs a screen or a designed absence, and nothing outside the not-doing
-list gets built.
-
-- **Propose six named directions** (three in the fast lane), each with a metaphor, its main
-  interaction, and the product shape it suits. Draw the vocabulary from what the style does to
-  information (tool / reading / memorable), not from what it looks like.
-- **The person picks one.** Ask once, with a plain-language choice; never pick a visual
-  direction for them. The only exception is a project contract that already records
-  `styleBaseline` — then reuse it and say so.
-- **Then attach a token family** (paper-editorial, product-calm, poster-contrast) and record
-  `styleBaseline: <family>` in the contract. The family's accent is a slot: override it with the
-  project's real brand colour.
-- **Two scenario classes, both requirement-first.** A page or flow uses product composition
-  (matrix → composition → tokens → build → screenshot check). A component system uses the
-  component path below. A page that adds components runs both.
-- **Motion is part of the direction**, not decoration: use the shared motion table and always
-  honour `prefers-reduced-motion`, keyboard operation and touch.
-
-## Component path (scenario B)
-
-When the deliverable is a component system rather than a page:
-
-1. Inventory the components the product actually needs, and for each write its state matrix —
-   `default / hover / focus / active / disabled / loading / error`, plus `empty` for collections.
-2. Give each component its sizes, tokens and motion; the states are the deliverable, not an
-   afterthought.
-3. Provide one positive and one negative example per component.
-4. Record the inventory and state matrix in the contract (`## Components`), and verify the
-   rendered states, not the description.
-
-## Contract rules are classified
-
-When authoring or revising the contract, classify every rule as **mandatory** (logo proportion,
-core identity elements, required information), **variable** (a stated range for secondary
-colour, image ratio, number of selling points), **advisory** (positive and negative examples)
-or **exception** (conditions, approver, scope, expiry). Log every exception; an unlogged
-exception becomes the new standard. Card J in `references/directions.md` carries the review
-checklist.
+- **Direction matrix:** read the idea brief's five states when present (`.peaks/_runtime/<sessionId>/idea/`: empty, loading, error, no permission, over-limit — each needs a screen or designed absence; nothing outside the not-doing list gets built). Propose six named directions (three fast lane) with metaphor, main interaction, product shape; the person picks (reuse recorded `styleBaseline` if present). Token family (paper-editorial, product-calm, poster-contrast); record `styleBaseline: <family>`; override accent with the real brand colour. Honour `prefers-reduced-motion`, keyboard, touch.
+- **Component path (scenario B):** inventory needed components; state matrix per component (`default / hover / focus / active / disabled / loading / error`, plus `empty`) with sizes, tokens, motion; one positive + one negative example; record in `## Components`; verify rendered states.
+- **Contract rules:** **mandatory** (logo proportion, core identity, required information), **variable** (stated range), **advisory** (examples), **exception** (conditions, approver, scope, expiry). Log every exception; unlogged exceptions become the standard. Card J in `references/directions.md` has the checklist.
 
 ## Hard rules (spec §10)
 
-- Never return `pass` when the engine, the browser, URL trust or the change set is missing.
-  `blocked` is not a pass.
-- designlang is an on-demand add-on (not bundled in the main CLI install, so
-  `npm i -g peaks-loop` never downloads a browser). Install it on demand only
-  after the person agrees (with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` so the
-  install never downloads a browser either, or using a Playwright browser
-  mirror). Every browser check reuses the Chrome already installed on the
-  machine (`CHROME_PATH`, `/Applications/Google Chrome.app`, or system Chrome)
-  or the Chromium already cached by Playwright MCP — peaks never downloads a
-  browser. A missing engine or browser is `blocked`, never a pass.
-- **An audit always starts with `peaks design check`.** Do not inspect pages, reason about
-  drift or draft findings before that command has run; if it cannot run, say why and report
-  the reason. A manual audit is not a substitute for the engine's verdict.
-- **Do not conflate the engine's outcomes.** `not-applicable` (not a UI project) is not
-  `blocked`; `blocked` is reserved for a missing engine, browser, URL trust or change set;
-  empty `findings` with null drift is "not measured", never "clean".
-- Never write an observed outlier into the contract automatically.
-- Never require the user to type a CLI verb or hand-author evidence: the user picks or
-  describes in natural language, and the LLM runs the CLI on the user's behalf.
-- Never vendor designlang source, or install its plugin, MCP or skill.
-- Never commit session artifacts or runtime screenshots; only redacted or synthetic
-  screenshots may be committed, and only after user confirmation — see
-  `design/exemplars/README.md`.
-- Never deliver a feature/bugfix handoff without `design/check-<rid>.md`: the
-  `DESIGN_CONFORMANCE` prerequisite refuses `rd:qa-handoff` once its back-compat window closes.
-- G3a is hard only where a baseline exists: fidelity below 90 fails, an unreachable or
-  trusting-side block is `blocked`, and a route without a baseline is `skipped('no-baseline')`
-  — never a pass and never an invented baseline.
-- Route identity is evidence-bound, in BOTH directions. A negative marker counts only when it
-  opens the page's own title or a heading, and a declared marker is observed only there too — a
-  shared header button (`Sign in` on every page) or a sidebar link is chrome, so it can neither
-  prove a wrong route nor satisfy a declaration.
-  A route whose `paved-road.json` declares no `routeMarkers` entry cannot be told apart after a
-  client-side redirect, so the stage is inert. G2 and G3a record that judgment as an evidence line:
-  `route <path>: inert (no routeMarkers entry)` for an inert route, or
-  `route <path>: declared marker observed` for one whose marker was observed. Declare a marker for
-  every route the gate must identify, and never read the inert line as a pass. The marker must be
-  text the page's own title or a collected heading carries; designlang collects headings inside
-  semantic sections only, so a marker whose only home is a non-semantic `<h1>` reads as unobserved
-  and blocks the route.
-- G3b is advisory: the rubric's six dimensions (each 1–5) are normalised to the 40-point scale
-  the spec names, a below-threshold total warns, and the threshold only becomes a failure after
-  a recorded calibration run. `--skip-exemplar` needs the user's own words and never skips G3a.
-- Never let general taste rules from `peaks-ui` override a project contract.
-- Never let the `peaks-code` core flow depend on an optional MCP.
-- Never become a second `peaks-code`: this skill does not edit source and does not take over
-  feature development.
+- Never return `pass` when the engine, browser, URL trust or change set is missing; `blocked` is not a pass.
+- designlang is on-demand, never bundled; install only after the person agrees (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` or a browser mirror); browser checks reuse installed Chrome (`CHROME_PATH`, `/Applications/Google Chrome.app`, system Chrome) or Playwright MCP's Chromium; missing engine/browser is `blocked`.
+- **An audit always starts with `peaks design check`** — never inspect pages, reason about drift or draft findings before it runs; if it cannot run, say why. Manual audit is not a substitute.
+- Never conflate `not-applicable` and `blocked`; empty `findings` with null drift is "not measured", never "clean".
+- Never write an observed outlier into the contract automatically; never vendor designlang or install its plugin/MCP/skill.
+- Never require the user to type a CLI verb or hand-author evidence; the LLM runs the CLI.
+- Never commit session artifacts or runtime screenshots; only redacted/synthetic screenshots after user confirmation (`design/exemplars/README.md`).
+- Never deliver a feature/bugfix handoff without `design/check-<rid>.md`: `DESIGN_CONFORMANCE` refuses `rd:qa-handoff` once its back-compat window closes.
+- G3a is hard only where a baseline exists: fidelity below 90 fails; unreachable/trusting-side is `blocked`; no baseline is `skipped('no-baseline')`. Route identity is evidence-bound both ways: a negative marker counts only in the page's own title or heading; chrome cannot prove a route or satisfy a declaration; a route without `routeMarkers` is inert (`route <path>: inert (no routeMarkers entry)`, never a pass; observed is `route <path>: declared marker observed`); markers must be title/collected-heading text (designlang collects headings in semantic sections only).
+- G3b is advisory: six dimensions (1–5) normalise to the 40-point scale; below-threshold warns until recorded calibration; `--skip-exemplar` needs the user's own words and never skips G3a.
+- Never let `peaks-ui` taste rules override a project contract; never depend on an optional MCP in the `peaks-code` core flow; never become a second `peaks-code`.
 
 ## Output contract
 

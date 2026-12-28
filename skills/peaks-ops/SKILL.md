@@ -123,22 +123,15 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Ops
 
-Operate-domain orchestrator for a code repository's production surface. It turns
-"is it healthy, and can we recover" into artifacts and evidence; it does not write product
-code and it is not a universal orchestrator.
+Operate-domain orchestrator for a code repository's production surface. It turns "is it healthy,
+and can we recover" into artifacts and evidence; it does not write product code and is not a
+universal orchestrator.
 
 ## Scope
 
-- **In scope:** SLI/SLO and error budgets; observability with OpenTelemetry logs, metrics and
-  traces; progressive delivery and rollback (canary, blue-green, GitOps); incident readiness
-  (severity ladder, runbook, blameless postmortem); security and supply chain (SBOM, secret
-  hygiene, dependency risk); cost.
-- **Out of scope:** writing product code (that is `peaks-rd`), verification evidence (that is
-  `peaks-qa`), visual direction (that is `peaks-design`), and pricing or market work (that is
-  `peaks-sell`).
-- **Standards:** read `.peaks/standards/loop-engineering-guidelines.md` and
-  `.peaks/standards/common/security.md` before touching production credentials, secrets or
-  network boundaries.
+- **In scope:** SLI/SLO and error budgets; observability with OpenTelemetry logs, metrics and traces; progressive delivery and rollback (canary, blue-green, GitOps); incident readiness (severity ladder, runbook, blameless postmortem); security and supply chain (SBOM, secret hygiene, dependency risk); cost.
+- **Out of scope:** writing product code (`peaks-rd`), verification evidence (`peaks-qa`), visual direction (`peaks-design`), pricing or market work (`peaks-sell`).
+- **Standards:** read `.peaks/standards/loop-engineering-guidelines.md` and `.peaks/standards/common/security.md` before touching production credentials, secrets or network boundaries.
 
 ## The flow (one step at a time, each with a user gate)
 
@@ -147,46 +140,32 @@ assess (gate) -> SLI/SLO (gate) -> observability (gate) -> deploy (gate)
 -> runbook (gate) -> verify (gate) -> hand off
 ```
 
-1. **Assess** — input: the service name, its runtime and the person's worst outage story;
-   output: a ranked risk list; artifact: the draft of `ops/slo-<rid>.md`. Ask one plain
-   question and confirm the scope through `AskUserQuestion`.
-2. **Define SLI/SLO and the error budget** — input: the risk list and measured traffic;
-   output: SLI formulas, SLO targets and an error-budget policy; artifact: `ops/slo-<rid>.md`.
-3. **Observability plan** — input: the SLI formulas; output: the log, metric and trace signals
-   plus one dashboard per SLI; artifact: `ops/observability-<rid>.md`. Gate: a signal with no
-   owner is not a signal.
-4. **Gate: deploy and rollback plan** — input: the candidate build and the SLO; output: canary
-   or blue-green stages, the rollback trigger, the owner and the freeze window; artifact:
-   `ops/deploy-<rid>.md`. STOP and ask the person before any production deploy; the LLM never
-   deploys on its own.
-5. **Incident and runbook** — input: the top three failure modes; output: a severity ladder,
-   the paging path, the runbook commands and a blameless postmortem template; artifact:
-   `ops/runbook-<rid>.md`.
-6. **Cost review** — input: the bill and the unit cost; output: the top three cost drivers and
-   three reductions with a measured estimate; artifact: `ops/cost-<rid>.md`.
-7. **Gate: verify evidence** — input: every artifact above; output: an evidence checklist whose every
-   row is a measured run or a file; artifact: appended to `ops/deploy-<rid>.md`. A missing run
-   is an ERROR, never a pass.
-8. **Hand off** — input: the evidence checklist; output: implementation tasks for `peaks-rd` and
-   verification tasks for `peaks-qa`; artifact: the handoff section inside `ops/runbook-<rid>.md`.
+1. **Assess** — input: the service name, runtime and worst outage story; output: a ranked risk list; artifact: the draft of `ops/slo-<rid>.md`. Ask one plain question and confirm scope via `AskUserQuestion`.
+2. **Define SLI/SLO and the error budget** — input: the risk list and measured traffic; output: SLI formulas, SLO targets and an error-budget policy; artifact: `ops/slo-<rid>.md`.
+3. **Observability plan** — input: the SLI formulas; output: log, metric and trace signals plus one dashboard per SLI; artifact: `ops/observability-<rid>.md`. Gate: a signal with no owner is not a signal.
+4. **Gate: deploy and rollback plan** — input: the candidate build and the SLO; output: canary or blue-green stages, rollback trigger, owner and freeze window; artifact: `ops/deploy-<rid>.md`. STOP and ask before any production deploy; the LLM never deploys on its own.
+5. **Incident and runbook** — input: the top three failure modes; output: a severity ladder, paging path, runbook commands and a blameless postmortem template; artifact: `ops/runbook-<rid>.md`.
+6. **Cost review** — input: the bill and unit cost; output: top three cost drivers and three reductions with a measured estimate; artifact: `ops/cost-<rid>.md`.
+7. **Gate: verify evidence** — input: every artifact above; output: an evidence checklist whose every row is a measured run or a file; artifact: appended to `ops/deploy-<rid>.md`. A missing run is an ERROR, never a pass.
+8. **Hand off** — input: the evidence checklist; output: implementation tasks for `peaks-rd` and verification tasks for `peaks-qa`; artifact: the handoff section inside `ops/runbook-<rid>.md`.
 
 ## Artifacts
 
 Each artifact is the gate before the next stage; all live under
 `.peaks/_runtime/<sessionId>/ops/` (runtime, gitignored):
 
-- `ops/slo-<rid>.md` — SLI formulas, SLO targets, the error-budget policy and the burn-rate alerts.
-- `ops/observability-<rid>.md` — the signal table (log / metric / trace), the dashboard and the alert routing.
-- Gate: `ops/deploy-<rid>.md` — the staged rollout, the rollback trigger, the evidence checklist and the sign-off.
-- `ops/runbook-<rid>.md` — the severity ladder, the runbook steps and the postmortem template.
-- `ops/cost-<rid>.md` — the unit cost, the top three drivers and three measured reductions.
+- `ops/slo-<rid>.md` — SLI formulas, SLO targets, error-budget policy and burn-rate alerts.
+- `ops/observability-<rid>.md` — signal table (log / metric / trace), dashboard and alert routing.
+- Gate: `ops/deploy-<rid>.md` — staged rollout, rollback trigger, evidence checklist and sign-off.
+- `ops/runbook-<rid>.md` — severity ladder, runbook steps and postmortem template.
+- `ops/cost-<rid>.md` — unit cost, top three drivers and three measured reductions.
 
 ## Failure branches
 
 - If the SLO baseline is missing -> stop and record the gap; a missing baseline is an ERROR, never a pass.
 - If a signal has no owner -> assign one or remove the alert; an unowned alert is noise.
 - If the observability stack cannot run -> record `not measured` and degrade to a manual check; never report a pass.
-- If the rollback trigger is unknown -> refuse the production deploy; STOP and ask the person for the trigger first.
+- If the rollback trigger is unknown -> refuse the production deploy; STOP and ask the person first.
 - If evidence for an artifact is missing -> the gate stays closed; the fallback is a named owner and a date, not an invented number.
 - If the person declines the deploy -> keep the artifact as a plan and hand it back; never ship on a model's judgment.
 
@@ -196,18 +175,18 @@ Each artifact is the gate before the next stage; all live under
 - Never let a missing run read as a pass; a process that did not run is an ERROR.
 - Never write secrets, tokens or customer data into logs, artifacts or alerts.
 - Do not invent an SLO target, a traffic number or a cost figure; mark it unmeasured and ask.
-- STOP: never publish or hand off a runbook that its owner has not read back.
+- STOP: never publish or hand off a runbook its owner has not read back.
 
 ## What the person does
 
-Only two things: speak and pick. The person confirms the SLO target and the rollback trigger at
-the production gate, and the LLM runs every command and writes every artifact, including the
-`peaks evaluate --preset ops` scorecard. The person never types a CLI verb, never hand-authors
-JSON and never approves a missing measurement as a pass.
+Only speak and pick: the person confirms the SLO target and rollback trigger at the production
+gate; the LLM runs every command and writes every artifact, including the `peaks evaluate --preset
+ops` scorecard. The person never types a CLI verb, never hand-authors JSON and never approves a
+missing measurement as a pass.
 
 ## References
 
-- `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-0..RL-9) this skill is bound by.
+- `.peaks/standards/loop-engineering-guidelines.md` — shared red lines (RL-0..RL-9).
 - `.peaks/standards/common/security.md` — secrets, input and network-boundary rules for production.
 - `references/operating-model.md` — the six operate blocks and the question behind each.
 - `references/artifacts.md` — the five artifact templates.

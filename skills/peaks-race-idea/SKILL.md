@@ -123,113 +123,104 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Race Idea (the fast lane)
 
-This is a lane, not a mode of `peaks-idea`. It exists for one requirement whose answer is a
-judgement, not a model. The full lane (`peaks-idea`) owns entity modeling, MVU cuts and the
-roadmap; this lane routes work to it instead of doing it here.
+A lane, not a mode of `peaks-idea`: for one requirement whose answer is a judgement, not a model.
+The full lane (`peaks-idea`) owns entity modeling, MVU cuts and the roadmap; this lane routes work
+to it instead of doing it here.
+
+Flow: material → four moves → race note → route (`full` → `peaks-idea` / `direct` → `peaks-prd` /
+`not now`).
 
 ## When this lane is wrong
 
-Stop and hand to `peaks-idea` when any of these is true:
+Stop and hand to `peaks-idea` when any is true:
 
 - more than one requirement is on the table (a list, a document, a backlog);
 - the requirement needs entity modeling, a state machine or data-flow impact;
 - the answer depends on a portfolio decision (priority across products);
-- the person cannot state an acceptance condition and asking one question does not fix it.
+- the person cannot state an acceptance condition and one question does not fix it.
 
 That is a routing decision, not a failure.
 
 ## The triage (four moves)
 
-1. **Mode, quickly.** Infer `toC` / `toB` / `toG` from the input words and confirm it as one
-   choice. Record it as the `mode` line of the race note. The mode changes the questions and
-   the compliance weight, nothing else.
-2. **Five fields, compact.** From the person's material, fill: who raised it; the verbatim
-   words; one concrete scenario; one measurable acceptance; what this version will not do.
-   The output is the compact table that opens the race note. Anything the input material does
-   not say is marked unmentioned, and every inference is listed as a doubt.
-3. **True or false.** A pseudo-requirement is one that does not help the goal, has no common
-   need, already has a solution, or the person does not actually want to solve. The output is
-   the verdict line plus the name of the test that failed and why. Receiving the request is
-   not proof of value: a request without its evidence chain (who, scenario, frequency,
-   current workaround, loss, result metric) is **to be verified**, not confirmed. A claimed
-   pain lacking a concrete role, scenario, most recent occurrence, workaround or loss is
-   layer 1 unverified — check it with the pairs in `references/requirement-examples.md`.
+1. **Mode, quickly.** Infer `toC` / `toB` / `toG` from the input words and confirm as one choice.
+   Output: the `mode` line of the race note. Mode changes questions and compliance weight only.
+2. **Five fields, compact.** Output: the compact table that opens the race note — who raised it;
+   the verbatim words; one concrete scenario; one measurable acceptance; what this version will
+   not do. Unstated items are marked unmentioned; every inference is a doubt.
+3. **True or false.** A pseudo-requirement does not help the goal, has no common need, already has
+   a solution, or the person does not want to solve it. Output: the verdict line, the test that
+   failed and why. Receiving the request is not proof of value: without its evidence chain (who,
+   scenario, frequency, current workaround, loss, result metric) a request is **to be verified**,
+   not confirmed. A claimed pain lacking a concrete role, scenario, most recent occurrence,
+   workaround or loss is layer 1 unverified — check it with the pairs in
+   `references/requirement-examples.md`.
 4. **Value in one sentence + a route.** Run the three-layer value judgment in
-   `references/value-judgment.md` first: real pain → perceptible result → input/output
-   matching this stage. When the request would be routed as "must do", run the
-   seven-dimension score; a fatal line or a missing evidence chain routes to **not now**
-   or **to be verified** with the reason, never to `direct`. Then name the value for the
-   user and the business in one sentence, and write the route into the note and pick it:
+   `references/value-judgment.md` first: real pain → perceptible result → input/output matching
+   this stage. For a would-be "must do", run the seven-dimension score; a fatal line or missing
+   evidence chain routes to **not now** or **to be verified** with the reason, never `direct`.
+   Output: one value sentence for the user and the business, plus the route written into the note
+   and picked:
    - **full** — worth a discovery run → hand to `peaks-idea` with the compact table;
    - **direct** — clear enough to write → hand to `peaks-prd`;
    - **not now** — say what would change the answer.
 
 ## Diverge once, then one round, then the gate
 
-**Diverge before you ask.** Name 2–3 readings of the request (what it could actually mean), the
-one example that would make each true, and the edge cases that would break it: empty or duplicate
-input, who else shares the data, permission boundaries, retry and volume. A reading that survives
-the edge cases is the candidate; the others are written down with the test that killed them.
+**Diverge before you ask.** Name 2–3 readings of the request, the one example that makes each
+true, and the edge cases that would break it: empty or duplicate input, who else shares the data,
+permission boundaries, retry and volume. A reading that survives the edge cases is the candidate;
+the others are written down with the test that killed them.
 
-**Ask once, in a round.** Put the open questions that actually change the verdict in one round,
-each with your recommended answer so "yes" works, and wait. That is the grilling discipline in
-miniature — frontier questions, a recommendation per question — not a questionnaire. Do not ask
-what the material already answers.
+**Ask once, in a round.** Put the open questions that change the verdict in one round, each with
+a recommended answer so "yes" works, and wait. Do not ask what the material already answers.
 
-**No plugin is required.** The round above is the behaviour. A grilling plugin (the
-`mattpocock-skills` family) or a brainstorming / plan-shaping plugin (`superpowers:brainstorming`,
-`superpowers:writing-plans`), when installed, is a technique reference — never a runner, and never
-the source of the note. Without them this lane behaves identically from this file alone.
+**No plugin is required.** A grilling plugin (`mattpocock-skills`) or brainstorming / plan-shaping
+plugin (`superpowers:brainstorming`, `superpowers:writing-plans`), when installed, is a technique
+reference — never a runner or the source of the note. Without them this lane behaves identically.
 
-**A "full" verdict runs the audit gate.** When the route is `peaks-idea`, say that the full run
-begins with the six-dimension audit in `peaks-audit` and an accepted goal before any PRD work;
-a "direct" route to `peaks-prd` carries the compact table only and does not claim that gate was
-passed.
+**A "full" verdict runs the audit gate.** For route `peaks-idea`, say the full run begins with the
+six-dimension audit in `peaks-audit` and an accepted goal before any PRD work; a `direct` route to
+`peaks-prd` carries the compact table only and does not claim that gate was passed.
 
 ## Concurrency in this lane — read the material in parallel, decide once
 
-- **One reader per source.** When the request arrives with several links, documents or
-  pasted attachments, read them in the same turn — one reader per source, each carrying its
-  own provenance. A slow or failing link never holds the rest.
-- **Fetch prior art in parallel.** The 2–3 comparison products and standards are independent
-  lookups; issue them together and label each with its source.
-- **Ask in one round.** The frontier questions go to the person as one batch, each with a
-  recommendation; a second round starts only after the first is answered.
-- **Write the note once.** The race note is written after the verdict is settled; there are
-  no parallel writes and no second note.
-- **A failed read is named, never filled in.** A source that cannot be read is recorded as
-  unreadable and asked for, not replaced by an inference.
+- **One reader per source.** Several links, documents or attachments are read in the same turn — one reader per source, each with provenance; a slow link never holds the rest.
+- **Fetch prior art in parallel.** The 2–3 comparison products and standards are independent lookups; issue them together and label each with source.
+- **Ask in one round.** Frontier questions go as one batch, each with a recommendation; a second round starts only after the first is answered.
+- **Write the note once.** After the verdict is settled; no parallel writes, no second note.
+- **A failed read is named, never filled in.** An unreadable source is recorded as unreadable and asked for.
 
 ## Failure handling (ask, do not guess)
 
-If the material cannot be read -> say so in the note, name the reason, and ask the person to
-paste the text; do not infer its contents. If `references/quick.md` is missing -> fall back to
-the four moves above and state that the reference table was unavailable. If the mode is invalid
-or the person contradicts an earlier answer -> AskUserQuestion once with the competing modes,
-record the answer, and mark the old value as superseded. A verdict with no named test is invalid
-and must be re-done before the note is written; never ship a verdict you cannot defend.
+If the material cannot be read -> say so in the note, name the reason, and ask the person to paste
+the text; do not infer its contents. If `references/quick.md` is missing -> fall back to the four
+moves above and state that the reference table was unavailable. If the mode is invalid or the
+person contradicts an earlier answer -> AskUserQuestion once with the competing modes, record the
+answer, and mark the old value as superseded. A verdict with no named test is invalid and must be
+re-done before the note is written.
 
 ## Record
 
-One short note at `.peaks/_runtime/<sessionId>/idea/race-<rid>.md`: the mode, the compact table,
-the verdict, the value sentence, the route, and the open doubts. No PRD, no model, no roadmap.
+One short note at `.peaks/_runtime/<sessionId>/idea/race-<rid>.md`: mode, compact table, verdict,
+value sentence, route, open doubts. No PRD, no model, no roadmap.
 
-**Freeze the accepted setpoint.** Once the mode, acceptance and not-doing are confirmed,
-record `setpoint: frozen`, who accepted it, when, and their verbatim choice in the note. A
-later change is a new confirmation and a new version — never a silent edit. The note's hash is
-what `peaks code control slice declare --setpoint` records, so a silent edit shows as drift.
+**Freeze the accepted setpoint.** Once mode, acceptance and not-doing are confirmed, record
+`setpoint: frozen`, who accepted it, when, and their verbatim choice in the note. A later change
+is a new confirmation and a new version — never a silent edit. The note's hash is what
+`peaks code control slice declare --setpoint` records, so a silent edit shows as drift.
 
 ## What the person does
 
-Speaks or picks. Confirms the mode, the acceptance, the not-doing and the route. Never types a
-command or fills a table the LLM could read.
+Speaks or picks: confirms mode, acceptance, not-doing and route. Never types a command or fills a
+table the LLM could read.
 
 ## Hard rules
 
 STOP — the lane is read-only; confirm with the person before any outward action.
 
 - Never push, publish or delete anything from this lane; it produces a note, nothing else.
-- Never fabricate: quotes, frequencies and claims must come from the material or be doubts.
+- Never fabricate: quotes, frequencies and claims come from the material or are doubts.
 - Never guess at a link's contents; if it cannot be read, say so and ask for the paste.
 - Do not do entity modeling here — that is the full lane's job.
 - Do not write a PRD here — that is `peaks-prd`'s job.
@@ -240,7 +231,7 @@ STOP — the lane is read-only; confirm with the person before any outward actio
 - `references/quick.md` — the compact table, the true/false tests and the route matrix.
 - `references/value-judgment.md` — evidence chain, three-layer value judgment and the seven-dimension score.
 - `references/requirement-examples.md` — weak/strong pairs calibrating the judgement calls.
-- `.peaks/standards/loop-engineering-guidelines.md` — the shared loop-engineering rules this lane follows.
+- `.peaks/standards/loop-engineering-guidelines.md` — shared loop-engineering rules.
 
 ## Output contract
 

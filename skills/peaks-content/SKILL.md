@@ -123,151 +123,59 @@ the work moves to another skill, hand the state over; never reset it.
 
 # peaks-content
 
-`peaks-content` is the **content-domain** orchestrator for peaks-loop. It drives an end-to-end content-production loop — draft, edit, publish, archive — through LLM-mediated sub-agents (the "bees") so a non-technical user can produce a polished, channel-ready piece of writing by speaking natural language and picking from multi-choice options. The user never types a CLI verb; the user never hand-authors markdown or JSON; the LLM runs every structured operation on the user's behalf.
+`peaks-content` is the **content-domain orchestrator** for peaks-loop: it drives an end-to-end content-production loop — draft, edit, publish, archive — through LLM-mediated sub-agents ("bees") so a non-technical user can produce a polished, channel-ready piece by speaking natural language and picking options. The user never types a CLI verb or hand-authors markdown/JSON; the LLM runs every structured operation on the user's behalf.
 
-This is a **content-domain** orchestrator. It is NOT code (peaks-code does that), NOT research (a future `peaks-research` skill does that), NOT data, NOT medical, and NOT legal. It does NOT import peaks-code internals — it reuses the same Loop Engineering primitives (Loop Engineering Asset, Bee Asset, Workflow Trace, Evolution Evaluation) defined in the shared guideline file at `.peaks/standards/loop-engineering-guidelines.md`.
+It is a **non-crystallizing orchestrator**: it does NOT crystallize `loop_release` / `bee_release` / `crystallization_event` rows itself; `peaks asset crystallize` after a run is a separate post-run step owned by `peaks-maker`. The durable artifact is the published piece + archive history, not a SkillHub release. It is NOT code (`peaks-code`), research, data, medical, legal or finance; it does NOT import peaks-code internals — it reuses the shared Loop Engineering primitives in `.peaks/standards/loop-engineering-guidelines.md` and honors `RL-0`, `RL-1`, `RL-2`, `RL-8`, `RL-9`.
 
-## Loop Engineering role
+## When to use / NOT for
 
-`peaks-content` is a **non-crystallizing orchestrator** for the content domain. The skill drives LLM-mediated sub-agents (the "bees" — see "Sub-agents (the bees)") that perform the actual draft / edit / publish work. The skill does NOT crystallize `loop_release` / `bee_release` / `crystallization_event` rows by itself. A user may optionally invoke `peaks asset crystallize` AFTER a run to persist the workflow as a Loop Engineering asset, but that is a separate, post-run step owned by `peaks-maker` (not this skill).
-
-This non-crystallizing shape mirrors the M6 `peaks-maker` pattern: the durable artifact of a content run is the published piece + the archive history, not a peaks-loop SkillHub release. Crystallizing the orchestrator itself would conflate "I shipped a blog post" with "I want this run to become a reusable skill" — two different user intents, kept on two different timelines.
-
-Reference: the karpathy-engineered red lines that govern every Loop-Engineering-participating peaks-* skill live at `.peaks/standards/loop-engineering-guidelines.md`. `peaks-content` honors `RL-0` (karpathy × darwin co-equal), `RL-1` (Human-NL-Choice-Only), `RL-2` (no durable change pre-run), `RL-8` (peaks-code domain boundary), and `RL-9` (desktop + share go through the peaks CLI).
-
-## When to use
-
-Concrete triggers:
-
-- The user says `/peaks-content` or "peaks content" or "content workflow".
-- "Draft a blog post about `<topic>`" / "write a post on `<topic>`".
-- "Edit the draft" / "tighten the tone" / "check the claims" / "shorten this".
-- "Publish to `<channel>`" / "post this to Medium" / "send the newsletter" / "schedule the thread".
-- "Archive the previous version" / "supersede the old post".
-- "Take this topic from draft to publish" (full-pipeline run).
-- "What stage is `<draft>` in?" (inspect-pipeline-state run).
-- "Save this draft → edit → publish loop as a Loop Engineering asset" (crystallization request — routed to `peaks asset crystallize`).
-
-## NOT for — when peaks-content must refuse
-
-The rubric-banned surfaces — `peaks-content` MUST refuse these targets:
-
-- **Medical advice** — anything that contains (or appears to contain) clinical recommendations, dosage, diagnosis, or treatment. The skill refuses and routes the user to a different peaks-* skill with stricter medical gates.
-- **Legal advice** — anything that contains statutory interpretation, contract review, or jurisdictional guidance. The skill refuses and routes the user to a legal-domain peaks-* skill.
-- **Financial advice** — anything that contains investment guidance, tax planning, or securities recommendations. The skill refuses and routes the user to a finance-domain peaks-* skill.
-- **User-generated content moderation** — bulk review, flagging, takedown, or appeal handling for user-submitted content is a different policy with different gates; the user must use a moderation-specific peaks-* skill.
-- **Personal data extraction** — drafts that ingest emails, phone numbers, addresses, government IDs, or other PII into the piece. The skill refuses to ingest PII (see RL-2).
-- **Code-coupled content** — drafts that require the LLM to write or modify source code (e.g. "show me the API response in this post") are routed to peaks-code for the code part; the content part stays here, but only after the code piece is stable.
-- **Hand-authored markdown / JSON** — anything that requires the user to type markdown structure or fill a JSON file. The LLM authors the markdown; the user describes the intent in NL.
-
-If the only available candidate falls in a banned surface, the skill surfaces the skip list with reasons and asks the user to expand the topic source — it does not bypass the rubric.
-
-## Domain boundary (RL-8 echo)
-
-`peaks-content` is **content-domain only**. It does NOT do code, research, data, medical, or legal. Cross-domain work goes to:
-
-- `peaks-code` for code.
-- `peaks-research` (future) for research.
-- `peaks-product` (future) for product artifacts.
-- A medical-domain peaks-* skill for medical content.
-- A legal-domain peaks-* skill for legal content.
-
-Each of these is a separate orchestrator skill, NOT a subclass of `peaks-content` and NOT a subclass of `peaks-code`. Each must import `.peaks/standards/loop-engineering-guidelines.md` and pass `peaks skill lint --category loop-engineering-readiness`.
+- **Use for**: `/peaks-content`, "peaks content", "content workflow"; "draft a blog post about `<topic>`"; "edit the draft" / "tighten the tone" / "check the claims"; "publish to `<channel>`" / "send the newsletter"; "archive the previous version"; "take this topic from draft to publish" (full pipeline); "what stage is `<draft>` in?"; "save this draft → edit → publish loop as a Loop Engineering asset" (routed to `peaks asset crystallize` via `peaks-maker`).
+- **NOT for — refuse these targets**: medical advice, legal advice, financial advice; user-generated content moderation; personal-data extraction (PII ingestion); code-coupled content (route the code part to `peaks-code`, content stays here only after the code is stable); hand-authored markdown/JSON (the LLM authors it). If the only candidate falls in a banned surface, surface the skip list with reasons and ask the user to expand the topic source — never bypass the rubric.
+- **Domain boundary (RL-8 echo)**: cross-domain work goes to `peaks-code` (code), a future `peaks-research` / `peaks-product`, or medical/legal-domain skills — each a separate orchestrator, not a subclass of `peaks-content`.
 
 ## Inputs (NL or choice only — RL-1)
 
-The skill accepts exactly **four** trigger forms. Every form resolves via `AskUserQuestion` multi-choice or free-form NL; the user never types a CLI verb or hand-authors JSON.
+Exactly four trigger forms, all resolved via `AskUserQuestion` multi-choice or free-form NL (never a CLI verb or hand-authored JSON):
 
-1. **A. Run a stage on a piece** — "draft a post about `<topic>`" / "edit the draft" / "publish to `<channel>`" / "archive `<old-version>`". The user names the stage; the LLM finds the piece in `.peaks/content/drafts/` and runs only that stage.
-2. **B. Run a full pipeline** — "take this topic from draft to publish". The skill proposes the 4-stage chain (draft → edit → publish → archive) and asks for one confirm pick.
-3. **C. Inspect pipeline state** — "what stage is `<draft>` in?" The skill reads the frontmatter and returns a one-screen status.
-4. **D. Crystallize the workflow** — "save this draft → edit → publish loop as a Loop Engineering asset". The skill routes to `peaks asset crystallize` after a successful run; the crystallization prompt itself is owned by `peaks-maker`, not this skill.
+1. **A. Run a stage on a piece** — name the stage; the LLM finds the piece in `.peaks/content/drafts/` and runs only that stage.
+2. **B. Run a full pipeline** — proposes the 4-stage chain (draft → edit → publish → archive) and asks for one confirm pick.
+3. **C. Inspect pipeline state** — reads `.peaks/content/drafts/<slug>.md` frontmatter and returns a one-screen status.
+4. **D. Crystallize the workflow** — routes to `peaks asset crystallize` after a successful run (owned by `peaks-maker`).
 
-The user also provides: (a) the topic or piece slug (NL — "hermes-agent launch post", "Q3 newsletter", "developer-tool thread"); (b) the target channel (NL — "blog", "Medium", "Twitter thread", "email newsletter", "internal doc"); (c) the tone (NL — "casual", "editorial", "technical"); (d) the length target (NL — "500 words", "a long-form post"); (e) the publish deadline (ISO or NL — "next Friday" → the LLM derives an ISO date).
+The user also supplies in NL: topic or piece slug, target channel, tone, length target, publish deadline (the LLM derives an ISO date).
 
 ## Growth framing (人货场 3.0)
 
-When a piece is meant to support growth, check the four-factor frame before drafting:
-which audience asset it addresses (behavior / interest / relationship / value), which offer
-role it serves (引流 / 利润 / 形象 / 狙击), which field it belongs to (content / transaction /
-relationship) and which touchpoint handoff it improves. Name one edge and one measurable next
-action; do not turn one piece into a multi-offer pitch. Keep unsourced numbers as `假设` and
-do not invent audience or conversion data for the story.
+When a piece supports growth, check the four-factor frame before drafting: which audience asset it addresses (behavior / interest / relationship / value), which offer role it serves (引流 / 利润 / 形象 / 狙击), which field it belongs to (content / transaction / relationship), and which touchpoint handoff it improves. Name one edge and one measurable next action; do not turn one piece into a multi-offer pitch. Keep unsourced numbers as `假设`; never invent audience or conversion data.
 
-## Default runbook
+## Default runbook (the LLM runs every command)
 
-The 6-step procedure the LLM must follow on every run. The LLM runs the CLI on the user's behalf — the user only describes and picks.
-
-### 1. Anchor + skill marker
-
-```bash
-peaks workspace init --project .
-peaks skill presence:set peaks-content --gate startup
-```
-
-### 2. NL interview (one question at a time)
-
-The LLM asks ONE question at a time (the "test user does not know the system" scenario). The interview collects: the piece slug (or the LLM looks it up in `.peaks/content/drafts/`), the target channel, the tone, the length target, and the publish deadline. The user never sees a JSON form or a CLI prompt — every input is a multi-choice pick or free-form NL.
-
-### 3. Draft stage — `bee-content-draft`
-
-The LLM dispatches to the draft bee. The draft is a plain markdown file at `.peaks/content/drafts/<slug>.md`. The frontmatter captures the 4-section brief (see "PR / artifact format"). The body is the actual content.
-
-### 4. Edit stage — `bee-content-edit`
-
-A separate edit bee runs. The 4-section gate fires between draft and edit:
-
-- **Tone gate** — the edit bee confirms the piece matches the user-confirmed tone.
-- **Factual-claims gate** — the edit bee flags any claim that lacks a citation. Drafts with unflagged claims cannot advance to publish (RL-3).
-- **Length gate** — the edit bee confirms the piece is within the user-confirmed length target.
-- **No-PII gate** — the edit bee scans for emails, phone numbers, addresses, government IDs. If any are present, the bee refuses to advance and tells the user which lines to remove (RL-2).
-
-### 5. Publish stage — `bee-content-publish` (GATED on user pick)
-
-A separate publish bee runs. The gate fires between edit and publish: the user (Human-NL-Choice-Only) confirms the **final draft + target channel** via `AskUserQuestion`. The skill MUST ask the user to pick the final channel + final tone + final length before any external write. Only after the user's pick is captured does the publish bee run.
-
-**Hard rule (RL-1 enforcement):** the skill MUST refuse to write to any external channel (Twitter / Medium / email / Discord / etc.) without an explicit user pick. The user is the only actor who can authorize an external write. The LLM may prepare the payload (markdown, tags, schedule), but the actual outbound call is gated on the user's choice.
-
-### 6. Archive stage — `bee-content-archive`
-
-The previous version of the piece (if any) is moved to `.peaks/content/archive/<channel>/<slug>-<version>.md`. A `crystallization_event` is recorded for the full run only if the user picked option D in the inputs (and even then, the crystallization itself is owned by `peaks-maker` via `peaks asset crystallize`).
+1. **Anchor + skill marker** — `peaks workspace init --project .` and `peaks skill presence:set peaks-content --gate startup`; the session workspace is the artifact root.
+2. **NL interview (one question at a time)** — collect the piece slug (or look it up in `.peaks/content/drafts/`), target channel, tone, length target and publish deadline; every input is a multi-choice pick or free-form NL.
+3. **Draft stage — `bee-content-draft`** — dispatches the draft bee; it writes the plain markdown draft `.peaks/content/drafts/<slug>.md` with the 4-section frontmatter brief and the content body.
+4. **Edit stage — `bee-content-edit`** — a separate edit bee runs the four-check gate between draft and edit: **Tone gate** (matches user-confirmed tone), **Factual-claims gate** (any claim lacking a citation is flagged; drafts with unflagged claims cannot advance to publish, RL-3), **Length gate** (within the confirmed length target), **No-PII gate** (emails, phone numbers, addresses, government IDs → refuse to advance and name the lines, RL-2).
+5. **Publish stage — `bee-content-publish` (GATED on user pick)** — the gate fires between edit and publish: the user confirms final draft + target channel + tone + length via `AskUserQuestion` before any external write. The skill MUST refuse to write to any external channel (Twitter / Medium / email / Discord / etc.) without that explicit pick; the LLM may prepare the payload, but the outbound call only fires after the pick (RL-1, RL-4, RL-5).
+6. **Archive stage — `bee-content-archive`** — moves the previous version to `.peaks/content/archive/<channel>/<slug>-<version>.md`; records a `crystallization_event` for the full run only if the user picked option D (crystallization itself is `peaks-maker`'s `peaks asset crystallize`).
 
 ## Failure branches
 
-The runbook above is the happy path. Each branch below is a **STOP** point — resolve it before the next stage runs.
-
-- **If the draft bee fails to produce `.peaks/content/drafts/<slug>.md`** → stop the pipeline and report the missing path; do not run the edit bee against a missing file.
-- **If the edit bee's PII scan finds a match** → refuse to advance and hand the person the exact line numbers; the run stays at the draft stage.
-- **If the publish pick is dismissed or `AskUserQuestion` returns no selection** → do not publish; keep the draft at `.peaks/content/drafts/` and stop before the archive stage.
-- **If the channel adapter is unavailable** → fall back to writing the payload at `.peaks/content/published/<channel>/<slug>-<version>.md` and give the person that file to post manually; record the run as `publish-pending`.
-- **If the archive step fails** → keep the new version in the drafts directory and stop; do not overwrite the previous version, and never publish without an archived predecessor.
+- If the draft bee fails to produce `.peaks/content/drafts/<slug>.md` → stop the pipeline and report the missing path; do not run edit against a missing file.
+- If the edit bee's PII scan finds a match → refuse to advance and hand the person the exact line numbers; the run stays at draft.
+- If the publish pick is dismissed or `AskUserQuestion` returns no selection → do not publish; keep the draft and stop before archive.
+- If the channel adapter is unavailable → fall back to writing `.peaks/content/published/<channel>/<slug>-<version>.md` for manual posting and record `publish-pending`.
+- If the archive step fails → keep the new version in drafts and stop; never overwrite the previous version, and never publish without an archived predecessor.
 
 ## Sub-agents (the bees)
 
-The skill orchestrates four bees. Each bee is a sub-agent dispatch; the skill is the orchestrator that schedules them. Each bee has its own prompt + context; none of them touch the user's content directly without the orchestrator passing them the artifact path.
-
-- `bee-content-draft` — generates the first draft from a brief. Consumes: topic + tone + length + audience. Produces: `.peaks/content/drafts/<slug>.md` with frontmatter + body.
-- `bee-content-edit` — runs tone / factual / length / PII checks. Consumes: the draft path + the frontmatter brief. Produces: an edit report (line-level findings) + an advance/blocked verdict.
-- `bee-content-publish` — formats + posts to the channel (gated on user pick). Consumes: the final-draft path + the user-confirmed channel. Produces: the outbound payload + the publish receipt.
-- `bee-content-archive` — moves the previous version to the archive dir. Consumes: the current-version path + the new-version path. Produces: the archived copy + a manifest update.
+Each bee is a sub-agent dispatch; the orchestrator schedules them and passes the artifact path. `bee-content-draft` — first draft from a brief (topic + tone + length + audience) → `.peaks/content/drafts/<slug>.md`. `bee-content-edit` — tone / factual / length / PII checks → an edit report (line-level findings) + advance/blocked verdict. `bee-content-publish` — formats + posts (gated on user pick) → outbound payload + publish receipt. `bee-content-archive` — moves the previous version to the archive dir → archived copy + manifest update.
 
 ## Visual illustrations (optional, reference only)
 
-When an article, post or newsletter would be clearer with diagrams or illustrations, read
-`references/visual-explanations.md` after the draft or outline is settled. It lists the optional
-external skills (`diagram-design`, `smart-illustrator`, `ian-xiaohei-illustrations`,
-`guizang-material-illustration`; `concept-infographic-engine` source unverified) and the
-consent-gated `npx -y skills@latest use <owner>/<repo>@<skill>` temporary form (never
-auto-install or persist a skill; never send private data; image models need explicit consent
-and a key from the environment). Pick 1-3 illustration spots for a short post (3-5 for
-long-form), QA labels and text, and save assets under
-`.peaks/_runtime/<sessionId>/peaks-content/assets/<slug>/`, never in the project root. The
-publish gate still needs the person's explicit pick; never publish images to an external
-channel without it.
+When a piece would be clearer with diagrams, read `references/visual-explanations.md` after the draft or outline is settled. It lists the optional external skills (`diagram-design`, `smart-illustrator`, `ian-xiaohei-illustrations`, `guizang-material-illustration`) and the consent-gated `npx -y skills@latest use <owner>/<repo>@<skill>` temporary form (never auto-install or persist; never send private data; never publish images without the person's pick). Save assets under `.peaks/_runtime/<sessionId>/peaks-content/assets/<slug>/`, never in the project root.
 
 ## PR / artifact format
 
-The markdown file header used in `.peaks/content/drafts/<slug>.md`:
+`.peaks/content/drafts/<slug>.md` frontmatter:
 
 ```markdown
 ---
@@ -285,142 +193,34 @@ crystallization_event: <id or null>
 ---
 ```
 
-The 4-section brief is stored as the frontmatter; the body is the actual content. This mirrors M4/M5 evidence-brief conventions. The `crystallization_event` field is null unless the user picked option D in the inputs and a crystallization event was recorded by `peaks-maker`.
+The body is the actual content; `crystallization_event` is null unless the user picked option D.
 
-## Red lines (karpathy 4-section form)
+## Red lines (karpathy 4-section form, condensed)
 
-Each red line below is written in the karpathy 4-section form (Failure modes / Rewrite / Self-check / Out-of-scope). The skill refuses to advance past any red line violation.
+- **RL-1 Human-NL-Choice-Only** — every input is an `AskUserQuestion` pick or free-form NL; the LLM runs the CLI; publish is gated on an explicit channel + tone + length pick.
+- **RL-2 No PII in any draft** — edit scans for emails (`\b\S+@\S+\.\S+\b`), phone numbers (`\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b`), addresses, 9-digit runs, "SSN"/"passport"/"driver's license"; refuse to advance and name the lines.
+- **RL-3 No fabricated citations / facts** — flag any claim (a sentence with a number, percentage, date, named study or comparison) lacking a citation (URL, paper title or user-supplied pointer); unflagged claims cannot advance.
+- **RL-4 One piece = one decision** — each piece gets its own confirm pick and its own publish run; never bulk-publish.
+- **RL-5 Tone + length + channel are user-confirmed before publish** — if any is null/empty the publish bee returns `BLOCKED_NEEDS_USER_CONFIRM`; a tone change during edit needs re-confirmation.
+- **RL-6 Drafts are immutable once published** — the only update path is archive first (`.peaks/content/archive/<channel>/<slug>-<version>.md`), then the new version; typo fixes are version bumps too.
+- **RL-7 No medical / legal / financial advice** — refuse domain advice markers ("should take", "prescribe", "diagnose", "statute", "case law", "investment recommendation"); general explainers/news/education are out of scope of this ban.
+- **RL-8 Cross-domain work is a different skill** — code parts route to `peaks-code`; never write or modify source code.
+- **RL-9 Crystallization is opt-in** — never auto-crystallize; only option D, and only `peaks-maker` calls `peaks asset crystallize`.
 
-## RL-1 — Human-NL-Choice-Only (echo; the publish gate)
+## Boundaries (Hard rules — do not)
 
-**Failure modes.** User is asked to hand-fill JSON or type a CLI verb; user pushed into schema decisions; user accepts opaque publish recommendations by default; the publish bee writes to an external channel without an explicit user pick.
+- Do not publish to any external channel without an explicit user pick (RL-1 / RL-5).
+- Never touch the user's repo or write source code — `peaks-code` does that.
+- Do not hand-author markdown / JSON on the user's behalf when the user is just describing intent.
+- Never ingest personal data into the draft (RL-2), or publish without confirmed tone / length / channel (RL-5).
+- Never live-edit a published piece without archiving the previous version (RL-6).
+- Never draft medical / legal / financial advice (RL-7), smuggle code-writing into a piece (RL-8), auto-crystallize (RL-9), or batch-publish in one pick (RL-4).
 
-**Rewrite.** Every user input is either an `AskUserQuestion` multi-choice pick or free-form NL. The LLM runs the CLI. The publish bee is gated on an explicit `AskUserQuestion` confirm of channel + tone + length; the LLM may prepare the payload, but the outbound call only fires after the pick.
+## Audit and first-class outputs
 
-**Self-check.** Did any step require the user to type a verb? Is the publish bee blocked until the user picks the channel? Does every recommendation include an evidence brief? Does the new skill still gate every CLI invocation through the LLM?
+Verification commands after a run: `cat .peaks/content/drafts/<slug>.md`; `git status .peaks/content/`; `cat .peaks/content/archive/<channel>/<slug>-<version>.md`; check `.peaks/_runtime/<sessionId>/crystallization-event.json` if option D. The frontmatter + archive history are the source of truth.
 
-**Out-of-scope.** Machine-driven CI flows; emergency security gates (LLM + red lines take over; user is informed in NL).
-
-## RL-2 — No personal data (PII) in any draft
-
-**Failure modes.** A draft contains an email, phone number, postal address, or government ID; the edit bee advances the piece anyway; the piece publishes with PII and the user's privacy is exposed.
-
-**Rewrite.** The edit bee MUST scan the draft for emails, phone numbers, addresses, and government IDs. If any are present, the bee refuses to advance and the user must explicitly remove them before the next gate. Forbidden patterns: `\b\S+@\S+\.\S+\b`, `\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b`, any 9-digit numeric run, any line containing "SSN" / "passport" / "driver's license".
-
-**Self-check.** Does the edit bee's report include a PII scan section? Are any of the forbidden patterns matched in the draft? If matched, did the bee refuse to advance?
-
-**Out-of-scope.** Public-figure bylines (the user explicitly opted in to a public byline at draft time), branded content that names the user's company (not personal data).
-
-## RL-3 — No fabricated citations / facts
-
-**Failure modes.** A draft makes a claim ("X% of users prefer Y") with no citation; the edit bee advances the piece anyway; the piece publishes with unverified claims and the user's credibility is exposed.
-
-**Rewrite.** The edit bee MUST flag any claim that lacks a citation. Drafts with unflagged claims cannot advance to publish. A "claim" is any sentence containing a number, a percentage, a date, a named study, or a comparative ("X is faster than Y"). A "citation" is a URL, a paper title, or a user-supplied source pointer.
-
-**Self-check.** Does the edit bee's report include a claims-without-citations list? Is the list empty? If non-empty, did the bee refuse to advance?
-
-**Out-of-scope.** Subjective opinions ("I think X"), user-supplied anecdotes ("in my experience"), or branded opinions ("we believe X") — these are not factual claims.
-
-## RL-4 — One piece = one decision
-
-**Failure modes.** The LLM batch-publishes multiple pieces in one user pick; the user did not see each piece's final draft; an embarrassing piece slips through with the good ones.
-
-**Rewrite.** Each piece gets its own confirm pick. The publish bee is invoked once per piece. The user sees the final draft of THIS piece only and confirms THIS piece's channel + tone + length. No "publish all 5 of these" UI affordance is offered.
-
-**Self-check.** Did the user see a confirm pick for THIS piece? Did the publish bee run for THIS piece only? Is the count of pieces the user confirmed equal to the count of pieces the publish bee ran for?
-
-**Out-of-scope.** A user-explicit "publish the whole batch" — the skill surfaces the list, asks the user to confirm each one, and refuses to bulk-publish.
-
-## RL-5 — Tone + length + channel are user-confirmed before publish
-
-**Failure modes.** The LLM infers tone / length / channel from the brief alone; the user did not confirm; the piece publishes with the wrong shape.
-
-**Rewrite.** The publish bee refuses to run without these three fields set in the frontmatter. The user-confirmed values come from the `tone`, `length_target`, and `channel` fields of `.peaks/content/drafts/<slug>.md`. If any of the three is null or empty, the publish bee returns `BLOCKED_NEEDS_USER_CONFIRM`.
-
-**Self-check.** Are all three frontmatter fields non-null at publish time? Did the user confirm each of the three in the publish-gate pick? If any field changed during edit, did the user re-confirm?
-
-**Out-of-scope.** Auto-correction at edit time — the edit bee may propose a tone tweak, but the user must re-confirm before the publish bee runs.
-
-## RL-6 — Drafts are immutable once published
-
-**Failure modes.** A live edit modifies a published piece without archiving the previous version; the user loses the audit trail; the piece's history is untraceable.
-
-**Rewrite.** Once a piece is published, the only path to update it is the archive step. A "live edit" without archive is forbidden. The archive step moves the previous version to `.peaks/content/archive/<channel>/<slug>-<version>.md` before the new version is written.
-
-**Self-check.** Is the previous version present in the archive dir? Does the new version have a semver greater than the archived one? Did the archive step run BEFORE the new write?
-
-**Out-of-scope.** Typo fixes — those go through the same archive step (typo fixes are version bumps, not silent edits).
-
-## RL-7 — No medical / legal / financial advice
-
-**Failure modes.** The LLM drafts a piece that contains medical dosage, legal interpretation, or investment guidance; the user ships it; the user is exposed to liability.
-
-**Rewrite.** The skill MUST refuse to draft any piece that contains (or appears to contain) advice in those domains. The trigger phrases are checked at draft time: any sentence containing "should take", "is safe to", "prescribe", "diagnose", "statute", "case law", "investment recommendation", or similar domain markers → the skill refuses and routes the user to the appropriate peaks-* skill.
-
-**Self-check.** Does the draft contain any of the forbidden trigger phrases? If yes, did the skill refuse to advance? Did the skill surface the skip list with reasons?
-
-**Out-of-scope.** General-audience health explainers ("how sleep works"), legal news summaries ("the EU passed a law"), financial education ("how index funds work") — these are not advice in the actionable sense.
-
-## RL-8 — Cross-domain work is a different skill
-
-**Failure modes.** The skill smuggles code-writing into a blog post; the user gets a code-coupled draft that the LLM cannot reliably produce; the content piece relies on broken code.
-
-**Rewrite.** If the user asks for a content piece that requires code (e.g. "show me the API response in this post"), the skill routes the code part to `peaks-code`; the content part stays here, but only after the code piece is stable and reviewed. The skill never writes or modifies source code.
-
-**Self-check.** Does the draft reference code that the LLM authored? If yes, did that code go through `peaks-code` first? Is the code piece reviewed and stable?
-
-**Out-of-scope.** Documentation pages that link to existing code snippets in the user's repo (read-only references, no code authoring).
-
-## RL-9 — Crystallization is opt-in
-
-**Failure modes.** The skill auto-crystallizes a run, polluting the user's SkillHub with one-off content runs; the user did not opt in; the asset pool fills with low-signal content loops.
-
-**Rewrite.** The skill does NOT auto-crystallize. The user must pick option D in the inputs to crystallize a run as a Loop Engineering asset. Even then, the crystallization itself is owned by `peaks-maker` via `peaks asset crystallize`; the skill only records the run in the frontmatter `crystallization_event` field.
-
-**Self-check.** Is the `crystallization_event` field null unless the user picked option D? Did the skill refuse to call `peaks asset crystallize` without the user pick?
-
-**Out-of-scope.** Replay of a previously crystallized content run — the replay is a new run, not a new crystallization; the frontmatter `crystallization_event` field points to the existing asset, not a new one.
-
-## Boundaries
-
-What this skill MUST NOT do:
-
-- **Publish to any external channel without an explicit user pick** (RL-1 / RL-5).
-- **Touch the user's repo** (write to source code) — `peaks-code` does that.
-- **Hand-author markdown / JSON on the user's behalf** when the user is just describing intent.
-- **Ingest personal data** into the draft (RL-2).
-- **Run a publish** without the user-confirmed tone / length / channel (RL-5).
-- **Live-edit a published piece** without archiving the previous version (RL-6).
-- **Draft medical / legal / financial advice** (RL-7).
-- **Smuggle code-writing into a content piece** (RL-8).
-- **Auto-crystallize a run** without the user's option D pick (RL-9).
-- **Batch-publish multiple pieces in one user pick** (RL-4).
-
-## Audit (reproducibility)
-
-The 5-line verification block the user can run after a content run:
-
-```bash
-cat .peaks/content/drafts/<slug>.md            # piece exists, frontmatter is complete
-git status .peaks/content/                    # archive step committed
-cat .peaks/content/archive/<channel>/<slug>-<version>.md 2>/dev/null   # previous version archived
-.peaks/standards/loop-engineering-guidelines.md -c "RL-1|RL-5|RL-7"   # ensure RLs are referenced
-.peaks/_runtime/<sessionId>/crystallization-event.json 2>/dev/null   # crystallization event if user picked D
-```
-
-If any line returns an unexpected value, the run has been mutated externally; the per-piece frontmatter + the archive history are the source of truth.
-
-## First-class outputs
-
-The skill produces the following files for the user to verify:
-
-- `.peaks/content/drafts/<slug>.md` — the working draft (frontmatter + body).
-- `.peaks/content/drafts/<slug>.edit-report.md` — the edit bee's report (tone / factual / length / PII findings).
-- `.peaks/content/archive/<channel>/<slug>-<version>.md` — the previous version (after archive step).
-- `.peaks/content/published/<channel>/<slug>-<version>.md` — a copy of the published piece (for audit; the real publish lives on the channel).
-- `.peaks/_runtime/<sessionId>/peaks-content/run-summary.md` — the LLM's run summary (stage sequence, gate verdicts, user picks).
-- `.peaks/_runtime/<sessionId>/peaks-content/publish-receipt.json` — the publish bee's receipt (channel, post URL, timestamp).
-- `.peaks/_runtime/<sessionId>/crystallization-event.json` — the crystallization event (only if the user picked option D).
+Outputs: `.peaks/content/drafts/<slug>.md`; `.peaks/content/drafts/<slug>.edit-report.md`; `.peaks/content/archive/<channel>/<slug>-<version>.md`; `.peaks/content/published/<channel>/<slug>-<version>.md`; `.peaks/_runtime/<sessionId>/peaks-content/run-summary.md`; `.peaks/_runtime/<sessionId>/peaks-content/publish-receipt.json`; `.peaks/_runtime/<sessionId>/crystallization-event.json` (only option D).
 
 ## Output contract
 

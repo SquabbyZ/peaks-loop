@@ -129,14 +129,14 @@ performance reading, and report what changed. No sub-agents, no paperwork, no or
 
 ## When this lane applies
 
-Use it only when all of the following hold:
+Use it only when all hold:
 
-- the change is one chart, graph, diagram or visual component (and at most its direct fixture/style
+- the change is one chart, graph, diagram or visual component (at most its direct fixture/style
   file) — a bounded tweak you can hold in your head;
-- the data shape and data source stay the same (or a local sample/mapping within the component);
+- the data shape and data source stay the same (or a local sample/mapping inside the component);
 - the renderer stays the same (SVG stays SVG, Canvas stays Canvas, WebGL stays WebGL);
 - no new dependency, no shared design token or shared component change, no new route/page;
-- it is not a performance-sensitive large-data rebuild, export/public-sharing task, or a brand-new
+- not a performance-sensitive large-data rebuild, export/public-sharing task, or brand-new
   visualization — those go to `peaks-canvas` (full lane) or `peaks-code` (ordinary feature).
 
 If any condition fails, stop and recommend the right lane in one plain sentence; do not stretch
@@ -144,95 +144,83 @@ this fast lane.
 
 ## Flow
 
-1. **Read first.** Read the visual component, its data mapping/fixture, the local `design/` tokens
-   (read-only) and any existing test or preview. Note the renderer (SVG/Canvas/WebGL), graph size,
-   the framework and whether it runs in a qiankun or other micro-frontend sub-app. Output: a short
-   scope note (renderer, fixture, risk flags); if any condition fails, STOP and recommend the right
-   lane instead of editing.
+1. **Read first.** Read the visual component, its data mapping/fixture, local `design/` tokens
+   (read-only) and any existing test or preview. Note renderer (SVG/Canvas/WebGL), graph size,
+   framework and whether it runs in a qiankun or other micro-frontend sub-app. Output: a short
+   scope note (renderer, fixture, risk flags); if any condition fails, STOP and recommend the
+   right lane instead of editing.
 2. **Snapshot before.** Capture the current state with a fixed data fixture and viewport: a
-   screenshot (or a plain description plus the command output if no browser is available), the
-   current FPS/frame reading when the visual animates or has heavy interaction — including
-   hover-only lag when the task is performance-related — and console errors. In a downstream
-   project, use the `agent-browser` skill first (Playwright MCP is the automatic fallback
-   default — switch immediately, no explicit request needed, when `agent-browser` is
-   unavailable/fails/cannot complete the action; detect any Playwright MCP browser tool under
-   `mcp__playwright__*` or plugin-namespaced variants such as
-   `mcp__plugin_playwright_playwright__*`) to
-   navigate, evaluate an in-page rAF/PerformanceObserver sampler and capture screenshots against
-   the running app; save the returned JSON and screenshots under the downstream
+   screenshot (or plain description + command output if no browser), the current FPS/frame reading
+   when the visual animates or has heavy interaction (including hover-only lag), and console
+   errors. In a downstream project use `agent-browser` first (Playwright MCP is the automatic
+   fallback default — switch immediately when `agent-browser` is unavailable/fails/cannot complete
+   the action; detect `mcp__playwright__*` or plugin-namespaced variants such as
+   `mcp__plugin_playwright_playwright__*`) to navigate, run an in-page rAF/PerformanceObserver
+   sampler and capture screenshots; save the JSON and screenshots under
    `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/` (no Playwright dependency is added to the
-   app for MCP).
+   app).
 3. **Make one bounded change.** Input: the before snapshot. Output: the edited component and a
-   one-line change note. Change one lever at a time (for example label placement, colour token,
-   tooltip content, one interaction handler, one layout/force parameter, one state style). A
-   closely related group of parameters for one rule (for example label density plus its zoom
-   threshold) counts as one lever when changed together and verified as one unit. Keep the data
-   shape and renderer unchanged. Do not touch global style, no new package without explicit
-   consent, no external service.
+   one-line change note. Change one lever at a time (label placement, colour token, tooltip
+   content, one interaction handler, one layout/force parameter, one state style). A closely
+   related group for one rule (label density + its zoom threshold) counts as one lever when
+   verified as one unit. Keep data shape and renderer unchanged. No global style, no new package
+   without explicit consent, no external service.
 4. **Verify after.** Capture the same fixture/viewport screenshot; re-read the same data sample to
-   confirm the numbers/labels still match; check the states your change touches (empty, loading,
-   error, no data, dark/light, narrow width); measure FPS/frame time again if animation, heavy
-   interaction or performance was the subject; confirm no console error or leaked
-   listener/timer/rAF/WebGL context. Output: the verification record and `evidence` files.
+   confirm numbers/labels; check touched states (empty, loading, error, no data, dark/light,
+   narrow width); re-measure FPS/frame time if animation, heavy interaction or performance was the
+   subject; confirm no console error or leaked listener/timer/rAF/WebGL context. Output: the
+   verification record and `evidence` files.
 5. **Report.** Tell the person in plain language what changed, the before/after screenshots and
-   readings, the checks done, and anything left or escalated. Output: plain-language report with
+   readings, checks done, and anything left or escalated. Output: plain-language report with
    evidence paths. Never claim a pass without evidence. STOP before commit: do not commit unless
    the person asks.
 
 ## Quick rendering rules
 
-- **SVG vs Canvas vs WebGL:** for small/static graphs (roughly under ~1,000 primitives) SVG is easy
-  to style, inspect and make accessible; above that, Canvas usually scales better; WebGL only when
-  it is genuinely needed and hardware acceleration is available. Treat ~1,000 as a starting line,
-  not a law — measure your fixture. With no discrete GPU or WebGL unavailable, do not push a WebGL
-  path: prefer Canvas 2D for larger graphs or SVG for small ones, and keep any existing fallback.
+- **SVG vs Canvas vs WebGL:** small/static graphs (~<1,000 primitives) easy to style in SVG; above
+  that Canvas scales better; WebGL only when genuinely needed and hardware acceleration exists.
+  Treat ~1,000 as a starting line — measure your fixture. With no discrete GPU or WebGL
+  unavailable, use Canvas 2D or SVG and keep any existing fallback.
 - **FPS / frame time:** when animation or drag/zoom is involved, sample rAF frame intervals for a
-  few seconds (or use an existing `stats.js` / `stats-gl` panel); record average FPS, p95 frame time
-  and long frames. If the change makes the reading worse, revert it.
-- **Page Web Vitals:** for page load/interaction around the visualization, `peaks web open <url>`
-  + `peaks web metrics --json` reports official web-vitals LCP/CLS/INP; use `peaks perf vitals
-  script|summary` for a field reporter or p75 summary. These supplement FPS/frame-time readings;
-  never invent a number when the browser or observation window is unavailable.
-- **Deterministic screenshot:** if the visual moves, pause the animation and fix the camera/seed for
-  the after shot; do not compare a moving camera frame against a still.
-- **Canvas/WebGL pixel diff:** pixel diff is only a hint here; pair it with the data sample check,
-  DOM/SVG snapshot when available and a readable table/text alternative.
-- **Layout and aesthetic quick checks:** labels must not collide or clip; the focus/hierarchy is
-  obvious; colour is not the only encoding; dark/light tokens still work; zoom/pan/focus feel
-  stable; long labels truncate with a readable title; tooltip/selection do not block interaction.
+  few seconds (or use `stats.js` / `stats-gl`); record average FPS, p95 frame time and long
+  frames. If the change makes the reading worse, revert it.
+- **Page Web Vitals:** `peaks web open <url>` + `peaks web metrics --json` reports web-vitals
+  LCP/CLS/INP; `peaks perf vitals script|summary` gives a field reporter or p75 summary. These
+  supplement FPS; never invent a number when the browser is unavailable.
+- **Deterministic screenshot:** if the visual moves, pause the animation and fix camera/seed for
+  the after shot.
+- **Canvas/WebGL pixel diff:** a hint only; pair it with the data sample check, DOM/SVG snapshot
+  when available and a readable table/text alternative.
+- **Layout and aesthetic quick checks:** labels do not collide or clip; focus/hierarchy is
+  obvious; colour is not the only encoding; dark/light tokens work; zoom/pan/focus stay stable;
+  long labels truncate with a readable title; tooltip/selection do not block interaction.
 - **Micro-frontend quick checks:** unmount/remount leaves no rAF, timer, listener, ResizeObserver
-  or WebGL context behind; the visual sizes from its container and survives host resize; styles
-  do not leak into the host or the neighbouring tables and forms.
+  or WebGL context behind; sizes from its container and survives host resize; styles do not leak
+  into the host or neighbouring tables and forms.
 
 ## Escalate immediately when you see
 
-- a new data field/API/contract, aggregation rule or metric calibre → `peaks-canvas` (or
-  `peaks-code` for backend/feature work);
+- a new data field/API/contract, aggregation rule or metric calibre → `peaks-canvas` (or `peaks-code` for backend/feature work);
 - a renderer/substrate change or a new library/component dependency → `peaks-canvas`;
-- shared design tokens, a shared component, more than one visual, or more than a couple of files →
-  `peaks-canvas` or `peaks-code` (page style → `peaks-design`);
-- a performance-sensitive large-data or 3D/WebGL rebuild, export pipeline or public sharing →
-  `peaks-canvas`;
-- a requirement question (what should be shown, for whom, what counts as done) → `peaks-idea` or
-  the person.
-Always carry the captured fixture, before/after screenshots and any metrics/readings into the
-handoff as evidence, and name the reason for escalating in plain language.
+- shared design tokens, a shared component, more than one visual, or more than a couple of files → `peaks-canvas` or `peaks-code` (page style → `peaks-race-design`);
+- a performance-sensitive large-data or 3D/WebGL rebuild, export pipeline or public sharing → `peaks-canvas`;
+- a requirement question (what to show, for whom, what counts as done) → `peaks-idea` or the person.
+
+Carry the captured fixture, before/after screenshots and metrics into the handoff as evidence,
+and name the escalation reason in plain language.
 
 ## Hard rules (do NOT do)
 
 - Never change the data contract, renderer substrate or add a dependency in this lane.
 - Never edit global design tokens, the `design/` contract, or another lane's files.
-- STOP before any outward action: never commit runtime screenshots or fixtures containing PII/real
-  customer data.
+- STOP before any outward action: never commit runtime screenshots or fixtures containing PII/real customer data.
 - Never send private data to an external render/image service; never install external skills.
 - Never fake a screenshot, reading or pass; a failed capture is a gap to report, not a pass.
-- The person only speaks or picks; the LLM runs every command and reads every screenshot back in
-  plain language.
+- The person only speaks or picks; the LLM runs every command and reads every screenshot back in plain language.
 
 ## References
 
-- `references/visual-quick.md` — compact checks for quick visualization tweaks: renderer,
-  performance, states, accessibility, deterministic screenshots and micro-frontend cleanup.
+- `references/visual-quick.md` — renderer, performance, states, accessibility, deterministic screenshots and micro-frontend cleanup checks.
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines.
 
 ## Output contract

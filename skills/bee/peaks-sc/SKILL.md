@@ -111,15 +111,7 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop SC
 
-Peaks-Loop SC records how product, RD, QA, code, and artifacts move together.
-
-## Slice planning first step
-
-The first step in slice planning (before commit-boundary derivation below) is to invoke `peaks-slice-decompose` to produce a v2 topology. The decomposition envelope is the input to every later SC step (impact, retention, boundary). See [peaks-slice-decompose/SKILL.md](../peaks-slice-decompose/SKILL.md).
-
-## Scope directory (slice 10 — read scopeDir from envelope)
-
-The canonical scope dir for this request is provided as `envelope.data.scopeDir` (absolute path). Write all change-id-scoped files under that path. **NEVER** construct paths like `.peaks/_runtime/<sessionId>/...` from frontmatter — the path has already been resolved by the CLI.
+Peaks-Loop SC records how product, RD, QA, code, and artifacts move together: change impact, commit boundaries, artifact retention, sync state and rollback evidence.
 
 ## Skill presence (MANDATORY first action)
 
@@ -129,34 +121,30 @@ Before any analysis or tool call, immediately run:
 
 ```bash
 peaks skill presence:set peaks-sc --project <repo> --mode <mode> --gate startup
-```
-
-On the first presence:set in a project, ensure the out-of-band status bar is installed so the user can see at a glance that Peaks is orchestrating — it renders the active skill in Claude Code's terminal status line, independent of model output:
-
-```bash
-peaks statusline install --project <repo>   # idempotent; skips if already installed
-```
-
-Read persistent project memory via CLI (durable, LLM-authored memories):
-
-```bash
+peaks statusline install --project <repo>   # first run only; idempotent
 peaks project memories --project <repo> --json
 ```
 
-This returns durable memories from `.peaks/memory` — decisions, conventions, modules, and rules captured in past sessions. Filter with `--kind <project|decision|convention|rule|reference|feedback|module|lesson|bug|investigation|technical-pattern|project-rule|design|handoff|session-handoff|project-todo|publish-closure|project-closure|slice-closure|slice-pilot-findings|sediment>`. (`.peaks/PROJECT.md` is a human-readable session timeline only.)
-Then display: `Peaks-Loop Skill: peaks-sc | Peaks-Loop Role: <role> | Peaks-Loop Gate: startup | Peaks-Loop Context: <ratio%> (<zone>) | Next: <one short action>`. `Role` and `Context` are machine facts: copy them from `peaks skill presence --json` (`data.role`, `data.context.ratioPct`, `data.context.action`) — never invent them. Update with `peaks skill presence:set peaks-sc --project <repo> --mode <mode> --gate <gate>` when gates change. When the role's work ends, run `peaks skill presence:clear --project <repo>`.
+**STOP** before acting on a memory that records an outward status change; filter with `--kind <project|decision|convention|rule|reference|feedback|module|lesson|bug|investigation|technical-pattern|project-rule|design|handoff|session-handoff|project-todo|publish-closure|project-closure|slice-closure|slice-pilot-findings|sediment>`. Display the skill header from `peaks skill presence --json` facts (`data.role`, `data.context.ratioPct`, `data.context.action`) — never invent them. Update with `--gate <gate>` as gates change; run `peaks skill presence:clear --project <repo>` when the role ends.
 
 ## Responsibilities
 
-- produce change-impact artifacts;
-- record commit boundaries;
+- produce change-impact artifacts and record commit boundaries;
 - ensure intermediate artifacts are retained locally first;
 - track artifact repository pointers when external sync or git retention is explicitly authorized;
 - record sync state and rollback points.
 
+## Scope directory (slice 10 — read scopeDir from envelope)
+
+The canonical scope dir for this request is `envelope.data.scopeDir` (absolute path). Write all change-id-scoped files under that path; **NEVER** construct paths like `.peaks/_runtime/<sessionId>/...` from frontmatter — the CLI already resolved it.
+
+## Slice planning first step
+
+The first step in slice planning (before commit-boundary derivation) is `peaks-slice-decompose` to produce a v2 topology — the input to every later SC step (impact, retention, boundary). See `skills/peaks-slice-decompose/SKILL.md`.
+
 ## Mandatory per-request artifact
 
-Every SC invocation must write a change-control record at `.peaks/_runtime/<sessionId>/sc/change-control/<rid>.md` linking:
+Every SC invocation writes a change-control record at `.peaks/_runtime/<sessionId>/sc/change-control/<rid>.md` linking:
 
 - impact evidence (`peaks sc impact` output);
 - retention evidence (`peaks sc retention` output);
@@ -165,135 +153,59 @@ Every SC invocation must write a change-control record at `.peaks/_runtime/<sess
 
 Code reads this record before declaring the workflow complete.
 
-## Refactor role
-
-Each refactor slice must leave a traceable local artifact boundary in `.peaks/_runtime/<session-id>/` by default. A git commit boundary containing code changes and PRD/RD/QA/TXT intermediate artifacts is required only when the user or active profile explicitly authorizes committing artifacts.
-
-## GStack integration
-
-Use gstack as a concrete source-control and release workflow reference for the `Ship → Reflect` stages:
-
-- map `/ship` and `/land-and-deploy` concepts to Peaks-Loop commit boundaries, sync state, rollback points, and artifact retention;
-- map checkpoint discipline to traceable code-plus-artifact slices;
-- do not create PRs, merge, deploy, or mutate shared state unless the active Peaks-Loop workflow and user confirmation explicitly allow it.
-
-## Project memory backup
-
-Project `.peaks/memory` is the primary source for durable project memory. At approved checkpoints, use `peaks memory sync --project <path> --workspace <artifact-workspace> --apply` to back up the full project memory directory into the artifact repository workspace; do not treat the artifact backup as a second writable memory source.
-
 ## Commit boundary derivation
 
-**Primary path — OpenSpec available:** When `openspec/changes/<id>/tasks.md` exists, derive commit boundaries from it:
+STOP — confirm with `AskUserQuestion` before any commit, merge, push or release; explicit user authorization is required.
 
-- `peaks openspec to-rd <id> --project <repo> --json` returns `commitBoundaries[]`, one entry per tasks.md heading.
-- Default to one commit per heading. Each commit message references the change-id and the section heading.
-- If implementation produces diffs outside any todo, surface that as out-of-scope before closing SC.
+**Primary — OpenSpec available:** when `openspec/changes/<id>/tasks.md` exists, `peaks openspec to-rd <id> --project <repo> --json` returns `commitBoundaries[]`, one entry per tasks.md heading. Default to one commit per heading; each commit message references the change-id and the section heading. Diffs outside any todo → surface as out-of-scope before closing SC.
 
-**Fallback — OpenSpec missing:** If `peaks openspec to-rd` fails → fall back to the git-diff grouping below; never leave the slice without a boundary record.
-
-- derive commit boundaries from the RD request artifact's slice spec and the current `git diff --stat`;
-- group changed files by module or feature area, one commit per group;
-- record in the change-control artifact that boundaries were derived from git diff, not OpenSpec, so downstream reviewers know the source.
+**Fallback — OpenSpec missing:** if `peaks openspec to-rd` fails → group the RD request slice spec and `git diff --stat` by module or feature area, one commit per group, and record that boundaries came from git diff, not OpenSpec.
 
 Concrete rules: `references/openspec-commit-boundaries.md`.
 
+## Refactor role and artifact retention
+
+Each refactor slice leaves a traceable local boundary under `.peaks/_runtime/<session-id>/` by default; a git commit boundary with code + PRD/RD/QA/TXT artifacts only when the user or active profile explicitly authorizes it. Project `.peaks/memory` is the primary durable memory source; at approved checkpoints `peaks memory sync --project <path> --workspace <artifact-workspace> --apply` backs it up into the artifact repository workspace — the backup is not a second writable memory source. Reference: `references/artifact-retention.md`. gstack `Ship → Reflect` concepts inform boundary checkpoints only; never create PRs, merge, deploy or mutate shared state without authorization.
+
 ## Default runbook
 
-Use this sequence when SC owns the change-control pass for a refactor or release slice. SC never edits code or tests; it only records boundary evidence through the Peaks-Loop CLI.
+SC never edits code or tests; it records boundary evidence through the Peaks-Loop CLI.
 
-```bash
-# 0. Confirm SC's own runbook integrity before recording boundary evidence
-# in:  none
-# out: runbook version, presence set
-peaks skill runbook peaks-sc --json
-peaks skill presence:set peaks-sc --project <repo>  # show persistent skill presence every turn
-
-# 1. Derive commit boundaries (OpenSpec preferred, git diff fallback)
-# in:  change-id, repo path
-# out: commitBoundaries[] or fallback git diff grouping
-peaks openspec to-rd <change-id> --project <repo> --json
-
-# 2. Inventory artifacts already produced by other roles for this session
-# in:  repo path, session-id
-# out: artifact list with paths and statuses
-peaks artifacts status --project <repo> --json
-peaks artifacts workspace --workspace <session-id> --json
-
-# 3. Record change impact for the slice
-# in:  change-id, module, file path
-# out: impact record (JSON)
-peaks sc impact --change-id <change-id> --module <module> --file <path> --json
-
-# 4. Record retention evidence linking PRD / RD / QA artifacts
-# in:  slice-id, artifact paths from other roles
-# out: retention record (JSON)
-peaks sc retention --slice-id <slice-id> --prd <prd-path> --rd <rd-path> --qa <qa-path> --json
-
-# 5. Validate retention completeness
-# in:  slice-id
-# out: validation result (pass/fail + missing items)
-peaks sc validate --slice-id <slice-id> --json
-
-# 6. Record the commit boundary for the slice
-# in:  slice-id, artifact path, code file path
-# out: boundary record (JSON)
-peaks sc boundary --slice-id <slice-id> --artifact <artifact-path> --code <code-file> --json
-
-# 7. Sync memory and artifacts (requires explicit authorization)
-# in:  repo path, workspace
-# out: sync result or dry-run preview
-peaks memory sync --project <repo> --workspace <workspace> --apply --json
-peaks artifacts sync --workspace <workspace> --apply --json
-peaks skill presence:clear --project <repo>                      # SC complete, remove presence indicator
-```
-
-The final two `--apply` calls require explicit authorization. Without it, default to `--dry-run` or omit the sync calls entirely and keep the boundary evidence local under `.peaks/_runtime/<session-id>/`.
+1. Confirm runbook integrity: `peaks skill runbook peaks-sc --json`.
+2. Derive commit boundaries: `peaks openspec to-rd <change-id> --project <repo> --json` → `commitBoundaries[]` (git diff fallback above).
+3. Inventory artifacts: `peaks artifacts status --project <repo> --json` and `peaks artifacts workspace --workspace <session-id> --json` → artifact list.
+4. Record impact: `peaks sc impact --change-id <change-id> --module <module> --file <path> --json` → impact record.
+5. Record retention: `peaks sc retention --slice-id <slice-id> --prd <prd-path> --rd <rd-path> --qa <qa-path> --json` → retention record; validate with `peaks sc validate --slice-id <slice-id> --json`.
+6. Record the boundary: `peaks sc boundary --slice-id <slice-id> --artifact <artifact-path> --code <code-file> --json` → boundary record.
+7. Sync memory and artifacts only with explicit authorization (`--apply`); otherwise keep evidence local. Clear presence with `peaks skill presence:clear --project <repo>`.
 
 ### Transition verification gates (MANDATORY — run the command, see the output)
 
-You cannot declare SC complete from memory. Each gate below is a `ls` command you **MUST run** and whose output you **MUST see** before proceeding.
-
-**Peaks-Loop Gate A — After impact + retention + validate + boundary:**
+**Peaks-Loop Gate A — after impact + retention + validate + boundary:**
 ```bash
 ls .peaks/_runtime/<sessionId>/sc/change-control/<rid>.md
-# Expected output: .peaks/_runtime/<sessionId>/sc/change-control/<rid>.md
 # "No such file" → STOP, write the change-control record first.
 ```
 
-**Peaks-Loop Gate B — Before declaring SC complete (verify commit boundary is recorded):**
+**Peaks-Loop Gate B — before declaring SC complete:**
 ```bash
 git log --oneline -5
-# Expected: at least one recent commit whose message references the change-id or slice-id.
-# No matching commit → STOP, the boundary was not recorded. Re-run steps 3-6.
+# No recent commit referencing the change-id/slice-id → STOP; re-run steps 3-6.
 ```
 
 ## Hard rules — what SC must not do
 
-Each bullet is a hard block and a **STOP** signal: if it applies, stop and ask the person to confirm before acting.
+STOP — confirm with `AskUserQuestion` before committing, pushing, merging, deploying, deleting or releasing anything.
 
 - **Never implement code or test logic**; SC records boundary evidence only and hands code work to the owning role.
-- **Do not create GitHub repositories directly** from the skill body; the person creates them, or an already-authorized CLI profile does.
-- **Never commit, push, merge, or deploy** without explicit user authorization; the default is a local boundary under `.peaks/_runtime/<session-id>/`.
+- **Never commit, push, merge or deploy** without explicit user authorization; the default is a local boundary under `.peaks/_runtime/<session-id>/`.
 - **Do not edit another role's artifact**; link to it in the change-control record instead.
-- **STOP** — never delete a retention artifact to save space; retention evidence is the point of the record.
+- **Do not delete a retention artifact** to save space; retention evidence is the point of the record.
+- **Do not create GitHub repositories** directly from the skill body; the person or an already-authorized CLI profile creates them.
 
-Reference: `references/artifact-retention.md`. Shared Loop Engineering red lines: `.peaks/standards/loop-engineering-guidelines.md` (RL-1 Human-NL-Choice-Only, RL-8 domain boundary).
+## References
 
-## L2 surface reference (post rid-l2-extended)
-
-For slices that touch the L2 surface, the canonical CLIs are:
-- `peaks worktree {spawn,renew,list,gc,lease-status,release}` — lease lifecycle (Part 1-2)
-- `peaks sub-agent dispatch --isolation worktree|container` — auto-spawns a lease (Part 2.C + Part 8 contract)
-- `peaks container {spawn,release}` — L4 container runtime (Part 12, docker)
-- `peaks lease-metrics [--rate] [--all-sessions]` — per-kind counts + leak rate (Part 4-5)
-- `peaks lease-stats` — project-wide summary (Part 6)
-- `peaks cron {init,list,run}` + `peaks cron-scheduler start` — periodic lease gc (Part 14-15)
-- `peaks audit red-lines --project .` — 119 catalog red-lines / 86 cli-backed enforcers / 51 discovered (Part 13)
-
-Verify the surface (no need to re-derive):
-1. `peaks audit red-lines --project .` reports `proseOnly: 0` for any shipped L2 surface.
-2. `peaks lease-metrics --rate` after a clean run reports `estimatedLeaked: 0`.
-3. `peaks worktree list` returns 0 active leases after a clean run.
+`references/artifact-retention.md`, `references/openspec-commit-boundaries.md`. Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md` (RL-1 Human-NL-Choice-Only, RL-8 domain boundary).
 
 ## Output contract
 

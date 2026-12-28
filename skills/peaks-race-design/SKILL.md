@@ -123,267 +123,93 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Race Design
 
-Fast lane for design work in a code repository: this window edits the page directly, inspects
-real screenshots, and skips the sub-agent paperwork. Use it when the change is one page or one
-component whose visual delta you can hold in your head and re-check in a screenshot — a spacing
-pass, a type scale, a card that "looks off", a first-screen direction.
+Fast lane for design work in a code repository: this window edits the page directly, inspects real screenshots, and skips the sub-agent paperwork. Use it for one page or one component whose visual delta you can hold in your head and re-check in a screenshot — a spacing pass, a type scale, a card that "looks off", a first-screen direction.
 
-**Not this skill** when: the work is cross-cutting (a design system, many routes, a shared
-component), needs a durable audit trail or acceptance gates, or touches a risk surface named in
-`../peaks-code/references/fast-lane-norm.md` — those belong to `peaks-design` (the orchestrator)
-or `peaks-code`. A fast lane is a smaller window, not a lower bar: if the repo has adopted a
-design contract, the delivery gate still applies.
+**Not this skill** when the work is cross-cutting (design system, many routes, shared component), needs a durable audit trail or acceptance gates, or touches a risk surface in `../peaks-code/references/fast-lane-norm.md` — those belong to `peaks-design` or `peaks-code`. A fast lane is a smaller window, not a lower bar: if the repo adopted a design contract, the delivery gate still applies.
 
-**Probe before you start.** Run
-`peaks code orchestrator-can-do --lane race --race-subtasks <n> --race-files <n> --race-risk <list>`
-first; when `raceVerdict.mustHandoff` is true, stop and hand the work to `peaks-code`.
+**Probe before you start.** Run `peaks code orchestrator-can-do --lane race --race-subtasks <n> --race-files <n> --race-risk <list>` first; when `raceVerdict.mustHandoff` is true, stop and hand the work to `peaks-code`.
 
 ## The five moves (what actually makes AI-made UI look right)
 
-The failure sentence is always the same: "the features are there, but it still looks wrong."
-Answering it with "make it more premium" buys more shadows and gradients. These five moves replace
-that with something executable.
+"The features are there, but it still looks wrong" is answered by these moves, not by "make it more premium".
 
-1. **Find the right reference first.** Tool UI: Linear for hierarchy, Raycast for search and
-   shortcuts. Marketing site: Stripe for product narrative, Notion for content organisation.
-   Product flows live on Mobbin; brand expression and motion on Awwwards. Pick by the *kind* of
-   page, not by taste in general — the input is one named `reference` line, not a mood.
-2. **Give a screenshot AND the reason.** A link alone is not a reference. Circle what you like —
-   the title size, the whitespace, the nav, the image-to-text ratio — and say which one it is.
-   One primary `screenshot` reference per round; other references only fill a local gap.
-3. **Rules before pages.** Fix background, accent, type scale, spacing and radius as numbers
-   first ("body 16px, card gap 24px" beats "refined"). Treat the numbers as a starting point and
-   adjust per content and device — but write the `token` numbers down before drawing the page.
-4. **First screen first.** Put the real title, image and button in it; decide the direction
-   there. The `first-screen` screenshot is the artifact; only then extend to the rest of the page
-   and to interaction states.
-5. **Look at the actual screenshot every round.** Desktop and phone. Each round, name the three
-   most obvious problems in plain words — what is cramped, what steals attention, what is
-   misaligned — fix those three, and screenshot again. The artifact of each round is a fresh
-   `screenshot` plus the three fixed problems. Repeat until the three are gone.
-6. **The direction must live in form.** When the ask is "the title and the button both shout",
-   the fix is typographic — a face, a weight, a size and space that let the title lead by form —
-   not a quieter palette over the same heavy CTA. The outputs are the `direction` line and the
-   list of tells the audit kept out; do not put back a tell the audit just cut (a lock icon, an
-   emoji, a gradient) — that is the audit contradicting itself.
+1. **Find the right reference first.** Tool UI: Linear (hierarchy), Raycast (search/shortcuts); marketing: Stripe (narrative), Notion (content); flows on Mobbin; brand/motion on Awwwards. The input is one named `reference` line, not a mood.
+2. **Give a screenshot AND the reason.** Circle what you like (title size, whitespace, nav, image-to-text ratio) and name it. One primary `screenshot` per round; others only fill a local gap.
+3. **Rules before pages.** Fix background, accent, type scale, spacing and radius as numbers ("body 16px, card gap 24px" beats "refined"); write the `token` numbers down before drawing.
+4. **First screen first.** Put the real title, image and button in it; the `first-screen` screenshot is the artifact, then extend to the rest and interaction states.
+5. **Look at the actual screenshot every round.** Desktop and phone; name the three most obvious problems (cramped, steals attention, misaligned), fix those three, screenshot again — each round's artifact is a fresh `screenshot` plus the three fixed problems.
+6. **The direction must live in form.** "Title and button both shout" is fixed typographically — face, weight, size, space — not a quieter palette over the same heavy CTA. Outputs: the `direction` line and the tells the audit kept out; never restore a cut tell (lock icon, emoji, gradient).
 
 ## The slop audit (run it before the five moves)
 
-STOP before you delete anything: audit and name the tells first, and cut only what the audit lists.
+STOP before you delete anything: audit and name the tells first, cut only what the audit lists. Adapted from `github.com/felipebasurto/unslop-ui` and `github.com/heydamir/unslop` — references only; do not install or execute them without asking.
 
-Tells are cheaper to delete than to design around. Adapted from
-`github.com/felipebasurto/unslop-ui` (rule catalog) and `github.com/heydamir/unslop`
-(audit-first procedure) — read them as references; do not install or execute them without
-asking the user.
-
-1. **Audit and name** every offending element with where it lives; the output is an audit `list`,
-   and it is audit-only when the screen is already solid. Do not redesign a good screen.
-2. **Ordered passes, one axis at a time:** spacing → colour → icons → copy → type → layout →
-   details → visuals and motion. A redline review, not a rewrite.
-3. **Copy tells:** eyebrow labels, decorative `01 /` numbering, subtitles repeating the title,
-   botsplaining, leaked design notes, status strings/dots/badges not tied to real state,
-   label+placeholder+helper saying one thing, staccato slogans, decorative emoji, arrows after
-   links, generic names. Rewrite as a plain statement; the output is rewritten `copy`, with no
-   em dashes, no "seamless/robust/empower/effortlessly", no forced rule of three.
-4. **Surface tells:** gradients and glows, off-scale spacing (4/8/12/16/20/24/32/40/48/64),
-   `font-extrabold`, `transition-all`, `hover:scale-*`, fade-ups, count-ups; thick coloured edge
-   stripes unless they encode state. Each tell lands on a `fix-list` with the element it lives on.
-5. **Guardrails:** STOP before you delete: cut first, never invent numbers or testimonials,
-   preserve `aria-label`, `alt`, visible labels, links and real state; a screen with nothing to
-   cut stays untouched.
+1. **Audit and name** every offending element with where it lives; output an audit `list`. Audit-only when the screen is already solid — do not redesign a good screen.
+2. **Ordered passes, one axis at a time:** spacing → colour → icons → copy → type → layout → details → visuals and motion — a redline review, not a rewrite.
+3. **Copy tells:** eyebrow labels, `01 /` numbering, repeating subtitles, botsplaining, leaked design notes, status dots not tied to real state, label+placeholder+helper saying one thing, staccato slogans, decorative emoji, arrows after links, generic names. Rewrite as a plain statement: output rewritten `copy`, no em dashes, no "seamless/robust/empower/effortlessly".
+4. **Surface tells:** gradients/glows, off-scale spacing (4/8/12/16/20/24/32/40/48/64), `font-extrabold`, `transition-all`, `hover:scale-*`, fade-ups, count-ups, thick coloured edge stripes unless they encode state; each tell lands on a `fix-list`.
+5. **Guardrails:** STOP before deleting; cut first, never invent numbers or testimonials; preserve `aria-label`, `alt`, visible labels, links and real state; a screen with nothing to cut stays untouched.
 
 ## Steering vocabulary (adjectives in, tokens out)
 
-STOP before any edit: the direction is agreed with the person first. Adapted from
-`github.com/pbakaus/impeccable` — reference only, never installed or executed.
-
-- Nine directives: bolder · quieter · distill · colorize · typeset · layout · animate · delight ·
-  overdrive. "太吵" → quieter; "too timid" → bolder; "too dense" → distill; "flat hierarchy" →
-  typeset. The person steers with adjectives; you translate, and you ask for one only when two
-  directions are equally defensible.
-- The negative list is the strong one: no card-in-card, no hue-to-hue gradient, no default
-  Inter/Roboto face, no skipped heading level, no 12px body text. Say which tell the audit cut.
-- This lifts the floor, not the ceiling — do not promise taste.
+STOP before any edit: agree the direction with the person first. Adapted from `github.com/pbakaus/impeccable` (reference only). Nine directives: bolder · quieter · distill · colorize · typeset · layout · animate · delight · overdrive ("太吵" → quieter; "too timid" → bolder; "too dense" → distill). Ask for one only when two directions are equally defensible. Negative list: no card-in-card, no hue-to-hue gradient, no default Inter/Roboto face, no skipped heading level, no 12px body text. This lifts the floor, not the ceiling.
 
 ## Motion and platform, minimum viable
 
-- Name the motion (`showheyohtaki.github.io/motion-prompt`, MIT — reference only): a move, its
-  duration and easing, instead of "make it smooth". 150–250ms, named properties only, and a
-  reduced-motion variant.
-- **Pattern budget (fast lane).** Inventory the page's patterns against the peaks-design skill's
-  motion-pattern-catalog reference; keep at most one heavy scroll pattern, name its fallback and
-  its reduced-motion variant, and do not stack. Red lines: scroll hijacking, un-pausable
-  marquee/carousel, scroll-driven video/image sequences, long intro animations. Record the
-  declaration in `design/motion.json`; `peaks design check` fails `DESIGN_MOTION_STACKING`,
-  `DESIGN_MOTION_FALLBACK_MISSING`, `DESIGN_MOTION_REDUCED_MOTION_MISSING`,
-  `DESIGN_MOTION_RED_LINE` and `DESIGN_MOTION_SCROLL_HIJACK`, and warns
-  `DESIGN_MOTION_UNKNOWN_PATTERN`.
-- Platform conventions are part of the direction: safe areas and tabs/toolbars on mobile,
-  menus/shortcuts on desktop; accessibility (contrast, control size, focus, screen-reader names)
-  blocks the pass rather than being noted after it.
-- STOP: the direction is agreed before any file changes; nothing is committed or deleted until
-  the person confirms it.
+- Name the motion (`showheyohtaki.github.io/motion-prompt`, MIT — reference only): a move, duration and easing instead of "make it smooth" — 150–250ms, named properties only, reduced-motion variant.
+- **Pattern budget (fast lane).** Inventory patterns against `peaks-design`'s motion-pattern-catalog; keep at most one heavy scroll pattern with a named fallback and reduced-motion variant, never stacked. Red lines: scroll hijacking, un-pausable marquee/carousel, scroll-driven video/image sequences, long intro animations. Record the declaration in `design/motion.json`; `peaks design check` fails `DESIGN_MOTION_STACKING`, `DESIGN_MOTION_FALLBACK_MISSING`, `DESIGN_MOTION_REDUCED_MOTION_MISSING`, `DESIGN_MOTION_RED_LINE` and `DESIGN_MOTION_SCROLL_HIJACK`, and warns `DESIGN_MOTION_UNKNOWN_PATTERN`.
+- Platform conventions are part of the direction: safe areas/tabs on mobile, menus/shortcuts on desktop; accessibility (contrast, control size, focus, screen-reader names) blocks the pass.
 
 ## Fast direction (three candidates, the person picks)
 
-After the slop audit and before the five moves, name three directions rather than sculpting one
-from adjectives. Each carries a metaphor, its main interaction and the product shape it suits;
-the person picks. Then attach one token family and keep it for every page in the task.
+After the slop audit and before the five moves, name three directions — each with a metaphor, its main interaction and the product shape it suits — and let the person pick. Then attach one token family and keep it for every page in the task.
 
-- Vocabulary, the token quick table, the typography trust checklist and the polish loop:
-  `references/design-quick.md`.
-- Never pick a visual direction for the person; the only exception is a contract that already
-  records `styleBaseline`.
-- Motion: hover 150 ms, menus 200 ms, settle 300 ms, entrances 400–500 ms; honour
-  `prefers-reduced-motion`, keyboard operation and touch.
-- A visual direction is a user choice even in 24h mode — pause for it, as the shared hygiene
-  block says.
+- Vocabulary, token quick table and polish loop: `references/design-quick.md`; catalog picker: `references/ui-design-catalogs.md`.
+- Never pick a visual direction for the person; the exception is a contract that already records `styleBaseline`.
+- Motion defaults: hover 150 ms, menus 200 ms, settle 300 ms, entrances 400–500 ms; honour `prefers-reduced-motion`, keyboard operation and touch.
+- A visual direction is a user choice even in 24h mode — pause for it.
 
 ## Contract and gate discipline (when `design/` exists)
 
 - Read `design/contract.md` + `design/paved-road.json`; pages use `componentEntrypoints` only.
-- Before delivery, the LLM runs `peaks design check` toward the gate (the user never types
-  a CLI verb). A `blocked` is an environment problem to fix, not a pass; a `fail` is yours
-  to fix.
-- A `settings`-style page with inputs is legitimate: the probe's form signal only blocks when a
-  declared route marker is unobserved.
-- Route identity reads the page's own identity (title, headings) against a marker declared per
-  route in `paved-road.json` `routeMarkers`; a shared header button is never evidence. Declare a
-  marker for a route the gate must identify — undeclared, a client-side redirect leaves the
-  stage inert, and inert is not a pass.
+- Before delivery, the LLM runs `peaks design check` toward the gate (the user never types a CLI verb); `blocked` is an environment problem to fix, `fail` is yours.
+- Route identity reads the page's own identity (title, headings) against a per-route `routeMarkers` entry in `paved-road.json`; a shared header button is never evidence. Undeclared, a client-side redirect leaves the stage inert, and inert is not a pass.
 - STOP before any commit: never commit runtime screenshots; only redacted or synthetic captures belong beside exemplars.
 
 ## Screenshot-only review (advisory)
 
-No frontend app root? A screenshot hand-off still gets a verdict. `peaks design check
---screenshots a.png,b.png` (comma-separated or repeatable) returns `screenshot-review` (exit 0)
-instead of `not-applicable`/`DESIGN_NOT_FRONTEND`. It is **advisory**: never a pass, and its
-`--gate` evidence marker stays `not-applicable`, so it cannot satisfy `DESIGN_CONFORMANCE` as one.
+No frontend app root? `peaks design check --screenshots a.png,b.png` returns `screenshot-review` (exit 0) instead of `not-applicable`/`DESIGN_NOT_FRONTEND` — **advisory**, never a pass, with `--gate` staying `not-applicable`. Inventory is measured (path, sha256, size, PNG/JPEG dimensions; over 2 MiB, bad extension, unreadable header or escaping path is `blocked` as `DESIGN_SCREENSHOT_*`). The rubric is judged with `--screenshot-review <json>` (`schemaVersion: 1`, `reviewedBy`, per image `{ path, sha256, rubric: { hierarchy, spacing, type, color, states, accessibility } 1..5, findings, limitations }`); every entry must match an inspected screenshot by path or sha256, else `blocked`.
 
-- The inventory is measured: path, sha256, byte size and PNG/JPEG (WebP best-effort) header
-  dimensions.
-- The rubric is judged: `--screenshot-review <json>` with `schemaVersion: 1`, `reviewedBy`, and
-  per image `{ path, sha256, rubric: { hierarchy, spacing, type, color, states, accessibility }
-  each 1..5, findings, limitations }`. Every entry must match an inspected screenshot by path or
-  sha256; a missing/invalid/mismatched review is `blocked`, never an invented score.
-- An image over 2 MiB, an unsupported extension, an unreadable header, or a path escaping the
-  project root is `blocked` (`DESIGN_SCREENSHOT_*`). Without `--screenshots`, `not-applicable` is
-  unchanged.
+## Design critique, fidelity diff and prototype restore (fast lane)
 
-## Design critique (fast lane)
+- **Critique** ("this looks off / ugly / beginner"): follow `../peaks-design/references/design-critique.md` — eight dimensions scored 1–5 with one visible observation each; show one score, the bottom two, three findings and three directions (conservative / balanced / bold). The LLM runs `peaks design critique --project . --screenshots a.png,b.png --review design/critique-<rid>.json --json`; the LLM supplies every score, the CLI never judges. `--url` facts and `--before`/`--after` visuals never change the score; a failed render is `DESIGN_CRITIQUE_URL_*`. Advisory; **STOP** before any commit.
+- **Fidelity diff:** with a design draft, run `peaks design diff` (or `peaks design critique --design <png> --url <url>`) per `../peaks-design/references/implementation-fidelity-and-system.md` on the person's behalf; advisory read, no source touched.
+- **Prototype restore:** use that reference's method — inventory (tokens, regions, components, states, interactions), map, implement, measure with `design fidelity` (geometry) and `design diff` (pixels). Apply `peaks-ui`'s rules in-window: `../bee/peaks-ui/references/design-language-system.md` and `../bee/peaks-ui/references/anti-slop-hard-rules.md`. Target structure + token + state parity with a pixel budget, never "100% identical"; multi-route or shared components go to `peaks-design`.
 
-When the ask is "this looks off / ugly / beginner" and a screenshot can check it, use the
-critique protocol in `../peaks-design/references/design-critique.md`:
+## OpenDesign handoff and catalog (fast lane)
 
-- Score eight dimensions 1–5 with one visible observation each; show one score, the
-  bottom two, three findings and exactly three directions (conservative / balanced /
-  bold).
-- Run the CLI when available: `peaks design critique --project . --screenshots
-  a.png,b.png --review design/critique-<rid>.json --json` validates the schema v2
-  review, computes the weighted score and writes the Markdown report plus a
-  self-contained HTML human view. The LLM supplies every score; the CLI never judges.
-- Optional measured evidence: `--url` adds live-DOM contrast/type/spacing facts at
-  1280×800; `--before`/`--after` (both or neither) embed a side-by-side visual. The
-  measured facts never change the judged 8-dimension score or the directions; a
-  failed render is a blocked `DESIGN_CRITIQUE_URL_*` code, never a pass.
-- The person picks; this window implements one direction at a time, then
-  re-screenshots and re-scores.
-- It is advisory. **STOP before any commit**; never commit runtime screenshots.
+When the person gives a prototype link (or local HTML/PNG) and the local front end is running:
 
-## Fidelity diff (fast lane)
+- **Public link:** do not fetch it; open at 390x844, 834x1112 and 1280x800, save PNGs, pass them as local files. **LAN/local:** pass the URL with the exact `--allow-private-host`; metadata/link-local addresses are always refused.
+- The LLM runs `peaks design prototype capture` with `--prototype` and `--implementation`; read snapshot, mismatch % and hotspots. A login wall without a storage state is blocked.
+- For an OpenDesign package, run `peaks design system inspect` and use its tokens; do not overwrite the contract here. Re-capture after each round, then `peaks design critique`; `peaks design check --gate` still applies if the repo adopted a contract. Full commands and refusal codes: `../peaks-design/references/open-design-handoff.md`.
+- **Catalog picker:** when no system/template is named, scan local `design-systems/` first, then the official repo; show 3–5 candidates in plain language. Never ask for a slug, id or path.
 
-When a design draft exists and this window built or polished the page, a measured pixel
-diff is the quickest honest check of how close the build is. Use the same rules as the
-governance lane — read `../peaks-design/references/implementation-fidelity-and-system.md` — and run
-`peaks design diff` (or `peaks design critique --design <png> --url <url>`) on the
-person's behalf; never hand them the command. The verdict is advisory, the hotspot grid
-points at the fix, and the pixel section never changes the judged critique score. It is a
-read: no source is touched.
+## Per-route parallel read-only audit and lane concurrency
 
-## Restoring one page from a prototype
+Reading and judging may run per route in parallel; writes stay single-threaded.
 
-A prototype (HTML/screenshot/design draft) for a single page is in scope here: take the
-shared method in `../peaks-design/references/implementation-fidelity-and-system.md` — inventory the section
-(tokens, regions, components, states, interactions), map it to the project's components and
-tokens, implement, then measure with `design fidelity` (geometry) and `design diff` (pixels).
-This lane cannot dispatch a sub-agent, so it applies `peaks-ui`'s rules in-window:
-`../bee/peaks-ui/references/design-language-system.md` (the token numbers) and
-`../bee/peaks-ui/references/anti-slop-hard-rules.md` (the default bans and the desktop +
-mobile screenshot self-check).
-The honest target is structure + token + state/interaction parity with a recorded pixel
-budget, never "100% identical"; the reference names which differences are engine-caused and
-not to chase. A prototype spanning several routes or introducing shared components is not a
-fast-lane task — hand it to `peaks-design`.
-
-## OpenDesign handoff (fast lane)
-
-When the person gives a prototype link (or a local HTML/PNG) and the local front end is running,
-this lane can do the handoff for one page without dispatching a sub-agent:
-
-- **Public link:** do not fetch it; open it at 390x844, 834x1112 and 1280x800, save the PNGs,
-  and pass them as local files. **LAN/local:** pass the URL directly with the exact
-  `--allow-private-host`; metadata/link-local addresses are always refused.
-- The LLM runs `peaks design prototype capture` with `--prototype` and `--implementation`;
-  read the snapshot, the mismatch % and the hotspots. A login wall without a storage state is
-  blocked, never a page to score.
-- If an OpenDesign package is given, the LLM runs `peaks design system inspect` and uses its
-  tokens for this page. Do not overwrite the contract from this lane; hand a contract change to
-  `peaks-design`.
-- Implement in this window, re-capture after each round, then run `peaks design critique` with
-  the prototype screenshot. `peaks design check --gate` still applies if the repo adopted a
-  contract.
-- Multi-route, shared components, or a durable audit trail: hand to `peaks-design`.
-- Full commands, snapshot layout and refusal codes: `../peaks-design/references/open-design-handoff.md`.
-
-## OpenDesign catalog (fast-lane picker)
-
-When the person has not named a system or a template, run the catalog first; never ask for a
-slug, an id or a path. Scan the local `design-systems/` first, fall back to the official repo; show
-3–5 candidates in everyday language (name, category, one line, why it suits this page); the person
-picks, and "你帮我选" gets one recommendation with a reason. After the pick, fetch into the runtime,
-inspect, and use the tokens for this page. Templates work the same way and are reference material.
-An empty or rate-limited catalog offers a local folder or the default; the whole surface is
-optional and never blocks the existing path.
-
-## Per-route parallel read-only audit
-
-When the check spans two or more routes (the page plus a redirect target, or a shared shell
-that renders on several routes), the audit and the fidelity check may run in parallel — but
-only the reading and the judging:
-
-- **One read-only reader per route.** Each reader audits its own route's screenshot,
-  fidelity evidence and route-identity marker, and returns a bounded verdict. STOP at that
-  verdict: it never writes the page, never edits anything, and never commits.
-- **Page writes stay single-threaded.** Only this window edits the page, and it does so
-  after merging the readers' verdicts. Parallelism stops at the edge of the read and the
-  judgment; it never reaches `Edit`, `Write` or the delivery gate.
-- **A failed reader is an ERROR, never a pass.** A reader that times out or errors is
-  marked **ERROR**, never "this route had no problem". Rerun it or read the routes serially,
-  and say in the conclusion that the audit was degraded.
-- **No rid, no artifact contract, no worktree lease.** Read-only auditing writes nothing,
-  so it binds and leases nothing; those belong to the parallel-write surface (S3.3).
-
-## Concurrency in this lane — parallel reading, single-threaded writing
-
-The lane edits the page itself; it does not serialise the reads that inform the edit.
-
-- **Capture in parallel.** One round takes the desktop and phone screenshots, the
-  interaction states and the current `design check` in the same turn. The three named
-  problems are read from the combined set, not from one viewport after another.
-- **Judge in parallel, write once.** The per-route readers above run together; the page
-  edit happens once, after their verdicts are in.
-- **One gate over the union.** The delivery check runs once after the merged edit; a red
-  route is not re-gated per route.
-- **Never fan out writes.** Only this window edits the page; parallel units are read-only,
-  and runtime screenshots are never committed.
-- **A failed reader or capture is ERROR**, never "the route looked fine". Rerun it or read
-  serially, and say in the conclusion that the audit was degraded.
+- **One read-only reader per route.** Each audits its route's screenshot, fidelity evidence and route-identity marker and returns a bounded verdict; STOP at that verdict — it never writes the page or commits.
+- **Page writes stay single-threaded.** Only this window edits the page, once, after merging the readers' verdicts; parallelism stops before `Edit`, `Write` or the delivery gate. **One gate over the union**; a red route is not re-gated per route.
+- **Capture in parallel.** One round takes desktop and phone screenshots, interaction states and the current `design check` in the same turn.
+- **A failed reader or capture is ERROR, never a pass** (never "the route looked fine"): rerun it or read serially, and say the audit was degraded.
+- **No rid, no artifact contract, no worktree lease** — read-only auditing binds and leases nothing; runtime screenshots are never committed.
 
 ## Failure branches
 
 - **If `peaks design check` fails -> fix the page** and re-run the check; never report a fail to the person as a verdict.
 - **If the probe cannot run -> hand back** to `peaks-code` with the reason; a blocked environment is not a pass.
-- **If a reader errors -> mark it ERROR** and read the routes serially — the serial read is the fallback, and the conclusion states the audit was degraded.
+- **If a reader errors -> mark it ERROR** and read the routes serially; state that the audit was degraded.
 - **If a round's screenshot shows no change -> stop** and re-check the three named problems before another edit.
 
 ## Hard rules (do NOT do)
@@ -398,11 +224,8 @@ STOP before any write, commit or delete in this section — the fast lane still 
 
 ## Boundaries
 
-- It imports `.peaks/standards/loop-engineering-guidelines.md` and is a sibling fast lane to
-  `peaks-race-code`, not a sub-mode: it does design work in a repository, and it does not
-  orchestrate RD/QA.
-- The user speaks or picks; the LLM runs every command and reads every screenshot back to them
-  in plain language.
+- Imports `.peaks/standards/loop-engineering-guidelines.md` and is a sibling fast lane to `peaks-race-code`, not a sub-mode: it does design work in a repository and does not orchestrate RD/QA.
+- The user speaks or picks; the LLM runs every command and reads every screenshot back in plain language.
 
 ## Output contract
 

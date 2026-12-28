@@ -121,76 +121,28 @@ the work moves to another skill, hand the state over; never reset it.
 - **Ownership.** Claims belong to the caller id when present, falling back to the session id only for a claim with no caller, so two terminals sharing a session id still see each other's claims as held by someone else.
 - **The person never types these.** The LLM runs `peaks terminal ...` on the person's behalf and reports the outcome; the person only speaks or picks a choice. These commands are coordination, not a gate.
 
-## Single-axis naming convention
-
-> **Read once at the top of this file; the rest of the skill is written against it.**
-
-The `.peaks/` workspace has a **single scope axis** — **session-id** (ephemeral state at `.peaks/_runtime/<sessionId>/...`) — with a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. The peaks-loop change-id axis was retired in slice `2026-06-29-change-id-root-removal`: a date-stamped / change-id-style directory must never sit at the top level of `.peaks/` (it belongs under `.peaks/_runtime/<sessionId>/`), and `tests/unit/workspace/top-level-change-id-guard.test.ts` refuses one. Use `<sessionId>` for runtime paths (NEVER a bare `<sid>` path; the CLI's own help text spells the flag placeholder `<sid>`). CLI axis mapping: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`; request-scoped artifacts → `peaks request *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) an axis label on every runtime path, and (c) this callout's presence was retired in `457b9a87`. Comply by convention.
-
 # Peaks-Loop Mut
 
-Catches **test fake-green** — the failure mode where coverage numbers look fine but tests do not actually exercise behavior (PRD §1.1(二) / §4.2 验收审计 / §7 阶段二).
+Catches **test fake-green** — coverage looks fine but tests do not actually exercise behavior. Two independent signals feed one hashable report:
 
-## Skill presence (MANDATORY first action)
+1. **Mutation testing** — Stryker mutates source under test; existing tests must KILL each mutant. A low kill rate means tests accept behaviour changes that should fail them. Default tool `stryker` (schema reserves `mutmut`, `go-mutesting`).
+2. **Weak-assertion scan** — AST scan over test files for 5 patterns that do not pin a value: `toBeDefined`, `toBeTruthy`, `toEqual-self`, `expect-anything`, `toBe-self`; each hit is a `WeakExample` (file + line + code).
 
-Before any analysis or tool call, immediately run:
+Both combine into `MutReportJson` (version `1.0`) whose `MUT.sig` = `sha256` of canonicalised content, chained to the upstream `TACT.sig` via `inputSig`. H6 (CLI verdict, not LLM): `thresholds.passed` and `followups[]` are computed by the CLI; the LLM only consumes them.
 
-```bash
-peaks skill presence:set peaks-mut --project <repo> --mode <mode> --gate startup
-```
+## Skill presence and when to use
 
-**When invoked as a sub-agent (peaks-code swarm):** do NOT call `peaks skill presence:set` (Code owns the active-skill marker) and do NOT spawn your own session. Use the parent's sid — resolve it with `peaks session info --active` (the on-disk `.peaks/_runtime/session.json` path is internal and must NOT be read directly) or pass `--session-id <parent-sid>` to any session-creating CLI.
+On the main loop run `peaks skill presence:set peaks-mut --project <repo> --mode <mode> --gate startup`, install the statusline on first run (`peaks statusline install --project <repo>`), and read project memory with `peaks project memories --project <repo> --json --kind <kind>` (`.peaks/PROJECT.md` is only a human timeline). **When invoked as a sub-agent (peaks-code swarm):** do NOT call `peaks skill presence:set` (Code owns the active-skill marker) and do NOT spawn your own session; resolve the parent sid with `peaks session info --active` or pass `--session-id <parent-sid>`. At the end run `peaks skill presence:clear --project <repo>`.
 
-On the first presence:set in a project, ensure the out-of-band status bar is installed so the user can see at a glance that Peaks is orchestrating — it renders the active skill in Claude Code's terminal status line, independent of model output:
+peaks-code or peaks-rd dispatches peaks-mut after TACT.sig exists. The flow:
 
-```bash
-peaks statusline install --project <repo>   # idempotent; skips if already installed
-```
+1. peaks-mut takes explicit inputs (`--test-files`, `--mutate`); there is no `--audience` view.
+2. Stryker mutates the sources under test; every survivor lands in the `mutation` block of `mut-report.json`.
+3. AssertScanner records the 5 weak-assertion patterns above in `mut-report.json`.
+4. The report's MUT.sig chains to `TACT.sig` via `inputSig`.
+5. peaks-qa reads `mut/mut-report.json` during validation; the contract treats its absence as a warning, not a gate failure.
 
-Read persistent project memory via CLI (durable, LLM-authored memories):
-
-```bash
-peaks project memories --project <repo> --json
-```
-
-This returns durable memories from `.peaks/memory` — decisions, conventions, modules, and rules captured in past sessions. **Gate — filter with a real kind only.** Filter with `--kind <project|decision|convention|rule|reference|feedback|module|lesson|bug|investigation|technical-pattern|project-rule|design|handoff|session-handoff|project-todo|publish-closure|project-closure|slice-closure|slice-pilot-findings|sediment>`. (`.peaks/PROJECT.md` is a human-readable session timeline only.)
-Then display: `Peaks-Loop Skill: peaks-mut | Peaks-Loop Role: <role> | Peaks-Loop Gate: startup | Peaks-Loop Context: <ratio%> (<zone>) | Next: <one short action>`. Update with `peaks skill presence:set peaks-mut --project <repo> --mode <mode> --gate <gate>` when gates change. When the role's work ends, run `peaks skill presence:clear --project <repo>`.
-
-## What peaks-mut actually does
-
-Two independent signals feed a single report:
-
-1. **Mutation testing** — Stryker mutates source code under test. Existing tests must KILL each mutant. A low kill rate means tests accept behaviour changes that should fail them. Default tool: `stryker`. Schema reserves `mutmut` and `go-mutesting` for future slices.
-2. **Weak-assertion scan** — regex/AST scan over test files for 5 patterns that do not pin a value: `toBeDefined`, `toBeTruthy`, `toEqual-self`, `expect-anything`, `toBe-self`. Each hit is a `WeakExample` (file + line + code).
-
-Both signals are combined into `MutReportJson` (version `1.0`) with MUT.sig = `sha256` of canonicalised content, chained to the upstream TACT.sig via the `inputSig` field. H6 (CLI裁决, not LLM): `thresholds.passed` and `followups[]` are computed by the CLI; the LLM only consumes them.
-
-## When to use
-
-peaks-code or peaks-rd dispatches peaks-mut after peaks-rd/战术 (TACT.sig exists). The flow:
-
-1. peaks-mut takes the test files and the sources under test as explicit inputs (`--test-files`, `--mutate`); there is no `--audience` view to consume.
-2. Stryker mutates test-target source code; existing tests must kill the mutants, and every survivor lands in the `mutation` block of `mut-report.json`.
-3. AssertScanner finds 5 weak-assertion patterns: `toBeDefined`, `toBeTruthy`, `toEqual-self`, `expect-anything`, `toBe-self`.
-4. Outputs `mut-report.json` with `MUT.sig` chained to `TACT.sig` (inputSig field).
-5. peaks-qa reads the mut report during validation — `peaks verdict aggregate` reads `mut/mut-report.json`, and the contract treats its absence as a warning rather than a gate failure.
-
-## Failure branches
-
-- If `--mutate` is absent and no project-root `stryker.conf.js` exists → the run is refused with `MUT_MUTATE_PATTERN_REQUIRED`; stop and ask for the scope, never guess it.
-- If Stryker's initial test run fails → read the path in `data.diagnosticPath` (`stryker-failure.log`); otherwise the bare "Something went wrong" summary hides the real cause.
-- If the report's `inputSig` does not match the current TACT.sig → the report is stale; hand it back to peaks-qa and re-run, never patch the sig.
-
-## Thresholds (default)
-
-| Metric                 | Default | Severity of the emitted followup                            | Override |
-| ---------------------- | ------- | ----------------------------------------------------------- | -------- |
-| `mutationKillRateMin`  | `0.89`  | `soft` — the followup carries `issue: low_kill_rate`        | none     |
-| `weakAssertionRateMax` | `0.05`  | `hard` — the followup carries `issue: high_weak_assertions` | none     |
-
-A breach sets `thresholds.passed = false`. There is **no** override channel: `buildMutReport` takes the thresholds as an input, falls back to `DEFAULT_THRESHOLDS`, and the CLI never overrides them — so the two defaults above are the only numbers that can apply. `passed` is the sole gate for `process.exitCode` from `peaks mut run` (`1` when it is `false`).
-
-## CLI
+## CLI (exact parser flag shapes)
 
 ```
 peaks mut run     # full audit (Stryker + assertion scan + report)
@@ -199,218 +151,84 @@ peaks mut asserts # AST scan only; empty-mutation report
 peaks mut report  # re-read a previously-written mut-report.json
 ```
 
-All artifact-producing subcommands require `--session-id <sid>` (one-axis envelope: the artifact is keyed by the session id). `--change-id` is **never** accepted on the `peaks mut` parser — plan 1 followup hotfix (change `81f00ce`) forbids it.
+All artifact-producing subcommands require `--session-id <sid>` (one-axis envelope). `--change-id` is never accepted on the `peaks mut` parser. In the Flags column a bare flag is **required** and a flag in `[...]` is **optional**. `peaks mut asserts` has no `--mutate`: it never runs Stryker.
 
-| Subcommand | Flags                                                                                                                          | What it writes                                           | Exit code                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `run`      | `--project <path> --test-files <files...> [--mutate <patterns...>] [--ignore <patterns...>] --input-sig <hex> --session-id <sid> --out <path> [--json]` | full `MutReportJson` (mutation + assertions + followups) | `1` if `thresholds.passed === false`                                                       |
-| `mutants`  | `--project <path> --test-files <files...> [--mutate <patterns...>] [--ignore <patterns...>] --input-sig <hex> --session-id <sid> --out <path> [--json]` | full `MutReportJson` with empty assertions               | `1` if `thresholds.passed === false`                                                       |
-| `asserts`  | `--project <path> --test-files <files...> --input-sig <hex> --session-id <sid> --out <path> [--json]`                          | full `MutReportJson` with empty mutation                 | `1` if `thresholds.passed === false`                                                       |
-| `report`   | `--in <path> --session-id <sid> [--json]`                                                                                      | nothing on disk — re-emits a one-line summary            | `1` if input report's `thresholds.passed === false`; `2` on invalid JSON or schema failure |
+| Subcommand | Flags | What it writes | Exit code |
+| --- | --- | --- | --- |
+| `run` | `--project <path> --test-files <files...> [--mutate <patterns...>] [--ignore <patterns...>] --input-sig <hex> --session-id <sid> --out <path> [--json]` | full `MutReportJson` (mutation + assertions + followups) | `1` if `thresholds.passed === false` |
+| `mutants` | `--project <path> --test-files <files...> [--mutate <patterns...>] [--ignore <patterns...>] --input-sig <hex> --session-id <sid> --out <path> [--json]` | full `MutReportJson` with empty assertions | `1` if `thresholds.passed === false` |
+| `asserts` | `--project <path> --test-files <files...> --input-sig <hex> --session-id <sid> --out <path> [--json]` | full `MutReportJson` with empty mutation | `1` if `thresholds.passed === false` |
+| `report` | `--in <path> --session-id <sid> [--json]` | nothing on disk — one-line summary | `1` if input `thresholds.passed === false`; `2` on invalid JSON or schema failure |
 
-In the **Flags** column a bare flag is **required** and a flag in `[...]` is **optional**. `peaks mut asserts` has no `--mutate`: it never runs Stryker.
+MEASURED: `peaks mut asserts` writes an empty mutation block and sets `thresholds.evaluated.mutation = false`, so `mutation.killRate` is not judged — only assertions decide `thresholds.passed`; the exit code is `1` when `assertions.weakRate` exceeds the max and `0` otherwise. Read `assertions.weakRate`, not the exit code alone. `--json` emits `{ ok, sha256, passed, path }` (run/mutants/asserts) or a structured summary (report); JSON-parse / Zod failures go to stderr with `INVALID_JSON` / `INVALID`.
 
-MEASURED: `peaks mut asserts` writes an **empty** mutation block and records `thresholds.evaluated.mutation = false`, so `mutation.killRate` is **not judged** — only the assertions axis decides `thresholds.passed`. On a successful scan the exit code is `1` when `assertions.weakRate` exceeds `weakAssertionRateMax` (default `0.05`), and `0` otherwise; it is not always `1`. Read `assertions.weakRate` for the assertion verdict, not the exit code alone.
+**Scope and Stryker configuration.** `--mutate <patterns...>` is the mutation scope relative to `--project`; without it the runner falls back to a project-root `stryker.conf.js`, and with neither the run is refused with `MUT_MUTATE_PATTERN_REQUIRED`. Stryker options are built programmatically (`buildStrykerOptions`); a project-root `stryker.conf.js` is an optional backwards-compatible fallback, and CLI options win over it. `--ignore <patterns...>` names paths that must not be copied into the Stryker sandbox (repeatable; builder always appends `.stryker-tmp`) — use it for gitignored symlink/junction fixture trees that otherwise fail the copy with `EPERM`.
 
-**The five scanner patterns are a floor, not the answer.** When the person asks which tests
-assert nothing, also report what the AST scanner cannot see, by hand:
+When a Stryker run fails, the CLI writes `<out dir>/stryker-failure.log` (error chain + Stryker's own log) and names its absolute path in `data.diagnosticPath` and `nextActions`; Stryker's bare "Something went wrong in the initial test run" is not a diagnosis. Named error codes: `MUT_MUTATE_PATTERN_REQUIRED`, `MUT_NO_MUTANTS` (0 mutants is a config error, not a pass), `MUT_TOOLCHAIN_UNAVAILABLE` (`@stryker-mutator/vitest-runner` unresolved), `MUT_FAILED` (fallback).
 
-- `expect(<non-negative metric>).toBeGreaterThanOrEqual(0)` is a tautology; it can never fail.
-- A test whose only assertion sits inside an `if` branch passes vacuously on the other path.
-- **A guard-return before any assertion is a de-facto skip**: `if (!ready) { console.warn('skip'); return; }`
-  with no assertion above it reports green while asserting nothing. Check the four blocks in this
-  repository that do it: the precheck and version-parity gates, the IDE install dispatch, and the
-  no-magic-numbers config.
-- **A `continue` inside a loop can skip the assertion on every iteration** when the loop body is the
-  only place it lives — walk each `for`/`while` that contains an `expect` and say what guarantees an
-  iteration reaches it.
-- A self-comparison hit is a no-op only when the receiver really is the same value in the same
-  assertion statement; the scanner already excludes `.not` matchers and receivers taken from a
-  previous statement, so treat a reported hit as genuine.
+**The two root scripts.** `pnpm mut:run` runs `peaks mut run` over the four `stryker.conf.js` mutate targets; `pnpm mut:scan` runs `peaks mut asserts` only. Both carry `--input-sig` and `--session-id` as PLACEHOLDER values: the `--input-sig` PLACEHOLDER is 64 zeros, **not** a real TACT.sig. Replace it with the value from `peaks tact read --artifact .peaks/_runtime/<sessionId>/rd/impl.json --project <repo> --json | jq -r '.sha256'` and replace `--session-id` with your session id. Reports land under `.peaks/_runtime/<sessionId>/mut/` (gitignored; never version-controlled).
 
-Report those classes separately from the scanner's `toBeDefined` / `toBeTruthy` counts — weak
-is not the same as "equal to no assertion", and the person asked for the latter. Counts come from
-the runner's own output; a file count you took from a glob is labelled as such.
+## Thresholds (default, no override channel)
 
-`--json` emits `{ ok, sha256, passed, path }` (run/mutants/asserts) or a structured summary object (report). Without `--json`, plain text is written to stdout. Failures from JSON parse / Zod validation go to stderr with `INVALID_JSON` / `INVALID` prefix.
+| Metric | Default | Severity of the emitted followup | Override |
+| --- | --- | --- | --- |
+| `mutationKillRateMin` | `0.89` | `soft` — `issue: low_kill_rate` | none |
+| `weakAssertionRateMax` | `0.05` | `hard` — `issue: high_weak_assertions` | none |
 
-### Mutation scope and the Stryker configuration
+A breach sets `thresholds.passed = false`. `buildMutReport` takes thresholds as input and falls back to `DEFAULT_THRESHOLDS`; the CLI never overrides them. `passed` is the sole gate for `process.exitCode` from `peaks mut run` (`1` when false).
 
-`--mutate <patterns...>` is the **mutation scope**: source patterns, relative to `--project`. It is optional on the parser but required in practice — without it the runner falls back to a project-root `stryker.conf.js`, and with neither the run is refused with the named code `MUT_MUTATE_PATTERN_REQUIRED`.
+## Failure branches
 
-The Stryker configuration is **built programmatically** by the CLI (`peaks-loop-mut` → `buildStrykerOptions`): the test runner, the timing, the coverage mode and the mutation scope all come from the flags. A project-root `stryker.conf.js` is **optional** — a backwards-compatible fallback for projects that already ship one. When one exists, the CLI's own options win over it (Stryker overlays the CLI options over the config file).
-
-`--ignore <patterns...>` names paths that must **not** be copied into the Stryker sandbox (repeatable: `--ignore .peaks --ignore dist`). It is optional and empty by default; the builder always appends `.stryker-tmp`, because the sandbox must never be copied into itself. Use it on a repository whose gitignored directories hold symlinks or junction fixtures: Stryker copies the whole project into `.stryker-tmp/sandbox-*`, and such a tree makes that copy fail with `EPERM` unless it is ignored.
-
-When a Stryker run fails, the CLI writes `<out dir>/stryker-failure.log` — the error chain plus the log Stryker itself wrote — and names that absolute path in the envelope's `data.diagnosticPath` and `nextActions`. Stryker's console log is off (stdout belongs to `--json`), so this file is the only place the real reason appears: `Something went wrong in the initial test run` is Stryker's bare summary, not a diagnosis. A successful run writes no diagnostic.
-
-Named error codes the mut family can emit:
-
-| Code                          | Meaning                                                                       |
-| ----------------------------- | ----------------------------------------------------------------------------- |
-| `MUT_MUTATE_PATTERN_REQUIRED` | no `--mutate` scope and no project-root `stryker.conf.js` to fall back to     |
-| `MUT_NO_MUTANTS`              | the run produced 0 mutants — a configuration error, not a passing measurement |
-| `MUT_TOOLCHAIN_UNAVAILABLE`   | the `@stryker-mutator/vitest-runner` plugin could not be resolved             |
-| `MUT_FAILED`                  | the fallback for a failure that carries no named code of its own              |
-
-A failure envelope is written to stderr and the exit code is non-zero (`1`).
-
-### The two root scripts
-
-The repository ships two ready-to-run scripts:
-
-| Script          | Command                                                        | Placeholders                                            |
-| --------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
-| `pnpm mut:run`  | `peaks mut run` over the four `stryker.conf.js` mutate targets | `--input-sig` and `--session-id` are PLACEHOLDER values |
-| `pnpm mut:scan` | `peaks mut asserts` — the assertion scan only, no Stryker      | same                                                    |
-
-The `--input-sig` PLACEHOLDER is 64 zeros — it is **not** a real TACT.sig. Take the real one from `peaks tact read --artifact .peaks/_runtime/<sessionId>/rd/impl.json --project <repo> --json | jq -r '.sha256'` and replace it, and replace the `--session-id` PLACEHOLDER with the session id you are working in. The reports land under `.peaks/_runtime/<sessionId>/mut/`, which is gitignored: a `mut-report.json` is session-scoped ephemeral state and must never enter version control.
+- If `--mutate` is absent and no project-root `stryker.conf.js` exists → refused with `MUT_MUTATE_PATTERN_REQUIRED`; STOP and ask for the scope, never guess it.
+- If Stryker's initial test run fails → read `data.diagnosticPath` (`stryker-failure.log`); the bare summary hides the real cause.
+- If the report's `inputSig` does not match the current TACT.sig → the report is stale; hand it back to peaks-qa and re-run; never patch the sig.
+- If `peaks mut run` exits `1` → surface the failure to peaks-qa and the person; do not retry with a relaxed config unless they explicitly ask.
+- If a reader cannot tell which tests assert nothing → also report by hand what the AST scanner cannot see: tautologies such as `expect(<metric>).toBeGreaterThanOrEqual(0)`, assertions only inside an `if`, a guard-return before any assertion (de-facto skip), or a `continue` that skips the only assertion in a loop. Report those classes separately from the 5 scanner patterns; counts come from the runner's output, a glob count is labelled as such.
 
 ## Report shape (link to types)
 
-`MutReportJson` is the canonical artifact, validated by `MutReportSchema` (Zod). Source of truth: `packages/peaks-loop-mut/src/services/mut/types.ts`. Top-level fields:
+`MutReportJson` is validated by `MutReportSchema` (Zod); source of truth `packages/peaks-loop-mut/src/services/mut/types.ts`. Top-level fields: `version: '1.0'`, `sha256` (MUT.sig; `generatedAt` and `sha256` excluded from hashing so re-runs on unchanged inputs give the same sig), `generatedAt`, `inputSig` (TACT.sig, 64-hex), `mutation` (`tool`, `mutantsTotal`, `mutantsKilled`, `mutantsSurvived`, `mutantsTimeout`, `killRate`, `byFile[]` with `survived[]`), `assertions` (`totalAssertions`, `weakAssertions`, `weakRate`, `weakPatterns[]`), `thresholds` (includes `passed`), `followups[]` (`{ file, issue, severity, suggestion }`, `issue ∈ {low_kill_rate, high_weak_assertions}`). Service-layer code: `packages/peaks-loop-mut/src/services/mut/` (`types.ts`, `assert-scanner.ts`, `mut-runner.ts`, `thresholds.ts`, `report-builder.ts`, `stryker-options.ts`, `production-stryker.ts`).
 
-```ts
-interface MutReportJson {
-  readonly version: '1.0';
-  readonly sha256: string; // MUT.sig — sha256 of canonicalised content
-  readonly generatedAt: string; // ISO 8601 — excluded from the sha256 digest
-  readonly inputSig: string; // TACT.sig (64-hex) — chain anchor
-  readonly mutation: MutationReport;
-  readonly assertions: AssertionsReport;
-  readonly thresholds: ThresholdsConfig; // includes `passed: boolean`
-  readonly followups: ReadonlyArray<Followup>;
-}
-```
+## One-axis envelope and independent context
 
-`MutationReport` carries `tool`, `mutantsTotal`, `mutantsKilled`, `mutantsSurvived`, `mutantsTimeout`, `killRate` (0..1), and `byFile[]` with per-file kill rate + `survived[]` of `{ line, mutation, survivedBecause }`. `AssertionsReport` carries `totalAssertions`, `weakAssertions`, `weakRate` (0..1), and `weakPatterns[]` of `{ pattern, count, examples[] }` (examples are capped at file+line+code per WeakPatternSchema). `Followup` has `{ file, issue, severity, suggestion }` where `issue ∈ {low_kill_rate, high_weak_assertions}` and `severity ∈ {soft, hard}`.
+peaks-mut writes the report to `--out` (CLI creates the parent; it does **not** enforce a `.peaks/_runtime/<sessionId>/` prefix — put it there yourself). It never reads `.peaks/_sub_agents/...` and never accepts `--change-id`. Its inputs are only the test files and the sources under test (`--test-files`, `--mutate`); `strategy.md` / `impl.json` are not inputs, so peaks-mut cannot be biased by peaks-rd's design intent (PRD §4.2 防合谋). peaks-qa applies the same isolation when consuming MUT.sig. Karpathy-relevant: never report `thresholds.passed = true` if the assertion scan was skipped; never silently swallow a `WeakExample` or `Followup.suggestion`.
 
-The MUT.sig digest is **deterministic**: object keys are sorted recursively, `generatedAt` and `sha256` are excluded before hashing, so re-running peaks-mut on unchanged inputs always produces the same sig (good for `peaks-qa` regression detection).
-
-## One-axis envelope invariant
-
-peaks-mut writes the report to the path given by `--out` (the CLI creates the parent directory; it does **not** enforce a `.peaks/_runtime/<sessionId>/` prefix — put the report there yourself). It never reads from `.peaks/_sub_agents/...`, and it never accepts `--change-id`. This invariant matches peaks-qa / peaks-context and keeps the chain MUT.sig → TACT.sig → PRD sig auditable in one place.
-
-## Independent context (防合谋)
-
-peaks-mut's inputs are the test files and the sources under test — the CLI takes them as `--test-files` and `--mutate` and reads nothing else (PRD §4.2 防合谋). The strategy / implementation artifacts (`strategy.md`, `impl.json`) are not part of any mut input, so peaks-mut cannot be biased by peaks-rd's design intent when judging test quality. peaks-qa applies the same isolation when it consumes MUT.sig.
-
-## Karpathy guidelines
-
-All 4 guidelines injected (same as peaks-rd). The two relevant ones here:
-
-- **Truthfulness about completion** — peaks-mut MUST NOT report `thresholds.passed = true` if the assertion scan was skipped (e.g. `peaks mut mutants` was run instead of `peaks mut run`). The CLI sets the value from real measurements; the LLM only reads it.
-- **No silent swallowing** — peaks-mut MUST NOT silently swallow assertion violations. Every `WeakExample` is preserved in the report (capped per pattern), every `Followup.suggestion` is concrete, and the CLI exit code reflects `thresholds.passed`.
-
-## Default runbook
+## Default runbook (commands; the LLM runs them)
 
 ```bash
-# 0. Confirm mut's own runbook integrity
 peaks skill runbook peaks-mut --json
-peaks skill presence:set peaks-mut --project <repo>  # show persistent skill presence every turn
-
-# 1. Produce the upstream chain (STRAT.sig → TACT.sig) if it does not exist yet.
-#    Both write commands are one-axis: --session-id is required and every
-#    --out must live under .peaks/_runtime/<sid>/.
-peaks strat write \
-  --project <repo> \
-  --session-id <sid> \
-  --out .peaks/_runtime/<sid>/rd/strategy.md \
-  --goal <text> \
-  --root-cause <text> \
-  --impact <paths...> \
-  --design <text> \
-  --json
-#    Writes strategy.md (ending with `STRAT.sig: <64-hex>`) plus its JSON
-#    sibling .peaks/_runtime/<sid>/rd/strategy.md.json.
-
-peaks tact write \
-  --project <repo> \
-  --session-id <sid> \
-  --strategy .peaks/_runtime/<sid>/rd/strategy.md.json \
-  --out .peaks/_runtime/<sid>/rd/impl.json \
-  --changed-files <paths...> \
-  --json
-#    Verifies the strategy JSON's recomputed sha256, runs the AST gate, then
-#    writes impl.json with inputSig = STRAT.sig. An AST violation refuses and
-#    writes nothing. `--ast-context '<json>'` supplies { deps, docSummaries };
-#    omitted means the documented empty context (no API-name violations).
-
-# 2. Get the upstream TACT.sig (the chain anchor for MUT.sig)
+# 1. Produce upstream chain if missing (STRAT.sig → TACT.sig); --out must live under .peaks/_runtime/<sid>/
+peaks strat write --project <repo> --session-id <sid> --out .peaks/_runtime/<sid>/rd/strategy.md \
+  --goal <text> --root-cause <text> --impact <paths...> --design <text> --json
+peaks tact write --project <repo> --session-id <sid> --strategy .peaks/_runtime/<sid>/rd/strategy.md.json \
+  --out .peaks/_runtime/<sid>/rd/impl.json --changed-files <paths...> --json
+# 2. TACT.sig anchor
 peaks tact read --artifact .peaks/_runtime/<sid>/rd/impl.json --project <repo> --json | jq -r '.sha256'
-
-# 3. Inventory the test files. There is NO CLI command that lists them
-#    (`peaks context` has only layer / status / check, and no --audience
-#    option), and `--test-files` takes explicit paths relative to --project.
-#    List the test files that import the sources under test.
-
-# 4. Run the full audit
-peaks mut run \
-  --project <repo> \
-  --test-files <files...> \
-  --mutate <patterns...> \
-  --input-sig <tact.sig> \
-  --session-id <sid> \
-  --out .peaks/_runtime/<sid>/mut/mut-report.json \
-  --json
-
-# 5. Inspect the report (optional, for human readers)
-peaks mut report \
-  --in .peaks/_runtime/<sid>/mut/mut-report.json \
-  --session-id <sid>
-
-# 6. Sub-runs when the slice is small or partial (e.g. CI)
+# 3. Inventory test files that import the sources under test (no CLI list command)
+# 4. Full audit
+peaks mut run --project <repo> --test-files <files...> --mutate <patterns...> \
+  --input-sig <tact.sig> --session-id <sid> --out .peaks/_runtime/<sid>/mut/mut-report.json --json
+# 5. Optional human read / partial runs / cleanup
+peaks mut report --in .peaks/_runtime/<sid>/mut/mut-report.json --session-id <sid>
 peaks mut mutants --project <repo> --test-files <files...> --mutate <patterns...> --input-sig <tact.sig> --session-id <sid> --out <path> --json
 peaks mut asserts --project <repo> --test-files <files...> --input-sig <tact.sig> --session-id <sid> --out <path> --json
-
-# 7. Clean up
 peaks skill presence:clear --project <repo>
 ```
 
-### Transition verification gates (MANDATORY — run the command, see the output)
-
-You cannot declare peaks-mut complete from memory. Each gate below is a command you **MUST run** and whose output you **MUST see** before proceeding.
-
-**Peaks-Loop Gate A — After `peaks mut run`:**
-
-```bash
-ls .peaks/_runtime/<session-id>/mut/mut-report.json
-# Expected: a single mut-report.json file. Missing → STOP, the CLI failed.
-```
-
-**Peaks-Loop Gate B — Before handing off to peaks-qa (MUT.sig chain is valid):**
-
-```bash
-# The report's inputSig MUST equal the upstream TACT.sig.
-jq -r '.inputSig' .peaks/_runtime/<session-id>/mut/mut-report.json
-# Expected: a 64-char lowercase hex string matching peaks tact read's sha256.
-# Mismatch → STOP, the chain is broken — re-run peaks mut run with the right --input-sig.
-
-# The report's own sha256 MUST be a 64-char lowercase hex.
-jq -r '.sha256' .peaks/_runtime/<session-id>/mut/mut-report.json
-# Expected: 64-char hex. Mismatch → STOP, the CLI wrote garbage.
-```
-
-**Peaks-Loop Gate C — Threshold verdict (when a human or CI checks `passed`):**
-
-```bash
-jq -r '.thresholds.passed' .peaks/_runtime/<session-id>/mut/mut-report.json
-# Expected: `true` (pass) or `false` (fail). When false, the CLI exited with code 1.
-```
+**Transition verification gates (MANDATORY — run the command, see the output).** After `peaks mut run`, `ls .peaks/_runtime/<session-id>/mut/mut-report.json` must show one report (missing → STOP, CLI failed). Before handoff: `jq -r '.inputSig'` must equal the upstream TACT.sig (mismatch → STOP, re-run with the right `--input-sig`) and `jq -r '.sha256'` must be 64-char lowercase hex. When a human or CI checks `passed`, read `jq -r '.thresholds.passed'` (`false` means the CLI exited 1).
 
 ## Boundaries (Hard rules — do not)
 
-- Do not write tests, do not modify source under test, do not pick mutation strategies. peaks-mut only **measures** the test suite and **reports** the verdict.
-- Do not commit mut-report.json to source control; it is session-scoped ephemeral state.
-- Do not bypass thresholds via the LLM: if `peaks mut run` exits `1`, surface the failure to peaks-qa and the user — do not retry with a relaxed config unless they explicitly ask.
-- Do not run Stryker outside `peaks mut run | mutants`; the runner requires the injected `invokeStryker`, and the Stryker configuration is built programmatically from the flags. A project-root `stryker.conf.js` is an optional backwards-compatible fallback, not a requirement.
-- Do not call `peaks mut report` against a report whose `inputSig` does not match the current TACT.sig — that is a stale report, not authoritative.
+- Do not write tests, modify source under test, or pick mutation strategies; peaks-mut only measures and reports.
+- Do not commit mut-report.json to source control (session-scoped ephemeral state).
+- Do not bypass thresholds via the LLM: if `peaks mut run` exits `1`, surface it; never retry with a relaxed config unless the person explicitly asks.
+- Do not run Stryker outside `peaks mut run | mutants` (runner requires the injected `invokeStryker`).
+- Do not call `peaks mut report` against a report whose `inputSig` does not match the current TACT.sig — stale is not authoritative.
+- Do not accept `--change-id` or read `.peaks/_sub_agents/...`.
 
 ## Standards
 
-Shared loop-engineering rules this skill follows: `.peaks/standards/loop-engineering-guidelines.md`.
-
-Reference: `packages/peaks-loop-mut/src/services/mut/` for the service-layer code (`types.ts`, `assert-scanner.ts`, `mut-runner.ts`, `thresholds.ts`, `report-builder.ts`, `stryker-options.ts`, `production-stryker.ts`).
+Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.
 
 ## Output contract
 

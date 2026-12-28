@@ -125,264 +125,82 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Race-Quality (fast quality lane)
 
-**This is a lane, not a mode of `peaks-code`.** It is the small-change quality
-check: the same configuration, the same check ids, the same ledger and the same
-release gate as `peaks-quality`, with a subset of checks that finishes quickly.
-It is not a second standard. The user says "快速做一下质量检查"; this skill runs
-the subset, reports in plain language, and never drops a check the
-project declared as required.
+**A lane, not a mode of `peaks-code`.** The small-change quality check: same configuration, check ids, ledger and release gate as `peaks-quality`, with a subset of checks that finishes quickly. Not a second standard. The user says "快速做一下质量检查"; this skill runs the subset, reports in plain language, and never drops a check the project declared as required.
 
-If a required check fails or is missing -> its record is `not-run`, the person
-sees 未运行（按失败处理）, and `peaks quality gate` blocks; the default is to
-stop the release, never a pass.
-
-Fast-lane flow: draft scope → freeze scope → run subset → shared gate → ledger record.
+If a required check fails or is missing -> its record is `not-run`, the person sees 未运行（按失败处理）, and `peaks quality gate` blocks; the default is to stop the release, never a pass. Fast-lane flow: draft scope → freeze scope → run subset → shared gate → ledger record.
 
 ## What the person sees
 
 - One sentence: "快速检查会跑静态检查，并读取已有的测量结果".
-- The same plain release-scope confirmation as the full lane when a scope is
-  needed.
-- A verdict with what failed, why, and the evidence path.
-- A next-step pick: fix now, waive with an owner, or stop the release.
+- The same plain release-scope confirmation as the full lane when a scope is needed.
+- A verdict with what failed, why, and the evidence path; a next-step pick: fix now, waive with an owner, or stop the release.
 
-The user only speaks or picks. The LLM runs the internal `peaks quality` verbs
-on their behalf; the person never types a command or edits JSON.
+The user only speaks or picks; the LLM runs the internal `peaks quality` verbs on their behalf; the person never types a command or edits JSON.
 
 ## Directory boundary (MANDATORY — zero root pollution)
 
-The fast quality lane enforces the same directory boundary as `peaks-quality`.
-Never create `<projectRoot>/qa/`, `<projectRoot>/screenshots/`, `<projectRoot>/reports/`,
-`<projectRoot>/midscene_run/`, or any file or folder in the project root or application
-source tree:
+Never create `<projectRoot>/qa/`, `<projectRoot>/screenshots/`, `<projectRoot>/reports/`, `<projectRoot>/midscene_run/`, or any file in the project root or application source tree.
 
-1. **`.peaks/quality/` (durable project quality configuration & knowledge):**
-   `config.json`, `release-scope.json` / `release-scope.draft.json`,
-   `build-manifest.json`, `base-manifest.json`, `style-allowlist.json`,
-   `feishu.json`, `requirements.json`, `bugs.json`, and `.peaks/quality/knowledge/**`.
-2. **`.peaks/_runtime/<session-id>/quality/` (ephemeral runtime evidence, reports & scratch):**
-   check reports (`<check>-<release-id>.json`/`.md`), gate reports
-   (`gate-<release-id>.json`/`.md`), aggregate reports, `ledger.jsonl`, Playwright MCP
-   captures (`.peaks/_runtime/<session-id>/quality/browser/`), AI-eval sample records,
-   tool adapter logs and Midscene outputs (`.peaks/_runtime/<session-id>/quality/midscene/`),
-   and any temporary evaluation scripts or scratch files
-   (`.peaks/_runtime/<session-id>/quality/scratch/`).
+1. **`.peaks/quality/`** (durable config & knowledge): `config.json`, `release-scope.json` / `release-scope.draft.json`, `build-manifest.json`, `base-manifest.json`, `style-allowlist.json`, `feishu.json`, `requirements.json`, `bugs.json`, `.peaks/quality/knowledge/**`.
+2. **`.peaks/_runtime/<session-id>/quality/`** (ephemeral evidence): `<check>-<release-id>.json`/`.md`, `gate-<release-id>.json`/`.md`, aggregate reports, `ledger.jsonl`, browser captures (`quality/browser/`), AI-eval sample records, adapter logs, Midscene outputs (`quality/midscene/`), scratch (`quality/scratch/`).
 
-PreToolUse `peaks code-gate` enforces this boundary mechanically while `peaks-race-quality`
-owns the active presence lease and blocks `Edit` / `Write` / `MultiEdit` calls outside
-`.peaks/quality/` and `.peaks/_runtime/`.
+PreToolUse `peaks code-gate` enforces this boundary while `peaks-race-quality` owns the active presence lease and blocks `Edit` / `Write` / `MultiEdit` outside `.peaks/quality/` and `.peaks/_runtime/`.
 
 ## What the fast lane runs
 
-| Check | State in this block | Fast-lane behavior |
-|---|---|---|
-| Routes: build fence | **Available now** | Runs against the frozen scope and the build manifest. |
-| Routes: pre-release sentinel | **Available now** | Runs before promotion; an unreachable preview is `not-run`, which blocks. |
-| Style: token bypass and `!important` | **Available now** | Runs the static CSS/SCSS/LESS and component-inline scan; a token definition file is exempt. |
-| Test cases: five-dimension score | **Available now** | Runs the static score over the provided Markdown cases; a missing required column is `not-run`, which blocks. |
-| API latency + Lighthouse | **Available now** | Measures p95/p99 and page budgets; Chrome or Lighthouse unavailable is `not-run`. |
-| Design fidelity: pixel diff | **Available now** | Compares the provided design and screenshot; a missing image or threshold is `not-run`. |
-| AI capability evaluation: multi-sample rubric | **Available now** | Samples the target several times and scores each against the rubric; below threshold fails, live needs both opt-ins, and replay makes no new request. |
+| Check | Fast-lane behavior |
+|---|---|
+| Routes: build fence; pre-release sentinel | Frozen scope + build manifest; an unreachable preview is `not-run`, which blocks. |
+| Style: token bypass and `!important` | Static CSS/SCSS/LESS and component-inline scan; a token definition file is exempt. |
+| Test cases: five-dimension score | Static score over the provided Markdown cases; a missing required column is `not-run`, blocking. |
+| API latency + Lighthouse | p95/p99 and page budgets; Chrome or Lighthouse unavailable is `not-run`. |
+| Design fidelity: pixel diff | Provided design vs screenshot; missing image or threshold is `not-run`. |
+| AI capability evaluation: multi-sample rubric | Samples the target and scores against the rubric; below threshold fails; live needs both opt-ins; replay makes no new request. |
 
-The fast lane may skip work, but it may not skip a check the project config
-declares as required. If a required check has no fresh record, the gate is
-blocked exactly as in the full lane.
+The fast lane may skip work, but not a check the project config declares as required: with no fresh record, the gate is blocked exactly as in the full lane. For page-level Web Vitals, run `peaks web open <url>` then `peaks web metrics --json` (LCP/CLS/INP); `peaks perf vitals script|summary` summarizes field JSON/JSONL by p75 + rating. Missing values are gaps, never passes; Lighthouse `web-perf` remains the budget check.
 
-For page-level Web Vitals, run `peaks web open <url>` then `peaks web metrics --json`
-(official web-vitals LCP/CLS/INP); `peaks perf vitals script|summary` generates a
-reporter or summarizes field JSON/JSONL by p75 + rating. Missing values are gaps,
-never passes; Lighthouse `web-perf` remains the budget check.
+## Available now (each described in one block)
 
-## Test knowledge base (available now)
+- **Test knowledge base:** `.peaks/quality/knowledge/` routes a scenario keyword through `index.md` to interface, middleware, UI and standard docs; a miss stops with a plain-language ask and never guesses; docs are project-local, cross-skill citations refused, secrets/PII redacted before evidence.
+- **Case generation:** `peaks quality testcases generate|revise` turns a requirement into cases with seven strategies and the API/functional/performance/automation standards, then judges them with the five-dimension score; the LLM only drafts, a human confirms the final set.
+- **Product acceptance:** `peaks quality accept` maps a requirement's explicit acceptance criteria to the C01–C14 tags and checks that can attest them, marking each covered / gap / not-run; a missing or unverifiable check is not-run, never a pass; accept/reject needs a human confirmation.
+- **Concurrency and load:** `peaks quality check --kind load` runs autocannon endpoint stages after warmup and artillery scenarios over HTTP, WebSocket or gRPC, judged against per-target p95/p99, error-rate, minimum-RPS and sample budgets; over budget fails, too few samples is not-run; base URLs and credentials are env-var names only; no Playwright engine, no JMeter.
+- **End-to-end suites:** `peaks quality check --kind e2e` runs the project's named suites through the pinned `e2e` runner. Replay is the default and is model-free only when the report proves zero model calls (`--strict-cache` plus provider-key stripping); any model call, healed/live step or usage tokens in replay is `not-run`. A live run needs both config and invocation opt-in. A deterministic failure, flaky result, failed serial-group member, interrupted run or all-skipped suite fails or is `not-run`. A missing tool, empty suite list, spawn failure or unreadable/partial report is `not-run`; only bounded fields are kept.
+- **AI capability evaluation:** `peaks quality check --kind ai-eval` samples a named target 1–50 times through the project's own endpoint and scores each sample against a predicate rubric (contains, regex, JSON path or latency bound) with a reason per predicate; below the minimum pass rate fails, high variance warns; URL and credentials are env-var names; records keep redacted, size-bounded bodies. Replay re-scores stored samples with zero new requests; a live run needs both opt-ins; missing target/env/record/sample, unreachable endpoint, timeout or oversized/non-JSON body are `not-run`.
+- **DB / message side effects:** `peaks quality check --kind side-effects` runs named read-only probes from `sideEffects` config. An `http` probe reads GET/HEAD (URL from an env-var name) expecting a status and/or JSON-path value; a `command` probe runs a declared argv array — never a shell string — for `psql`, `mysql`, `redis-cli` or `kcat`, admitted only in a read-only shape (`SELECT`/`WITH`/`SHOW`/`EXPLAIN`/`VALUES` for psql/mysql; read verbs for redis-cli; `-C` consume only for kcat). Shells, interpreters, wrappers and non-GET/HEAD are refused before anything runs. A mismatch fails; missing env var/binary, unreachable endpoint, timeout or unparseable output is `not-run`, and any `not-run` makes the whole check `not-run`. Only the observed value and a bounded, redacted excerpt are stored.
+- **Toolchain doctor:** `peaks quality doctor` reports READY or NOT-RUN with one remediation line per tool; a missing required tool is `not-run`, never green. Three checks depend on on-demand add-ons — Hoppscotch (`peaks quality api`), artillery (load) and designlang (design check) — installed on demand into the project/global tree only after the person agrees (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` so no browser downloads). Every browser check reuses the machine's Chrome (`CHROME_PATH`, `/Applications/Google Chrome.app`) or Playwright MCP's cached Chromium. The `peaks quality api`, `peaks quality e2e`, `peaks quality ui` (Midscene) and `peaks quality screen` (Clipy) adapters are supplemental and never change a score or verdict; a run records its tool id and version and evidence from a different version is refused. Installing a tool or enabling an external service needs explicit human consent. `clipy` (`@clipy/cli`) is an optional screen-recording evidence add-on, not a check: the LLM reads a recording through `peaks quality screen` (`list`, `search`, `show`, `context`, `summary`, `transcript`, `moments`, `diagnostics`, `interactions`, `recheck`, `memory-search`, `context-read`), writes per-action evidence, and requires `--allow-external` for cloud actions — see `references/clipy-screen-evidence.md`.
+- **Issue export:** a finding becomes a six-question defect draft (what happened, what evidence proves, candidate causes, how to verify, fix and prevention, closure conditions) keeping facts, inferences and marked hypotheses apart. `peaks quality issue publish` writes only to the designated board, with a valid first-write authorization and explicit consent; otherwise it stays a draft. A developer gets one lane pick (`peaks-code` or `peaks-race-code`); secrets, cookies and PII are never sent.
+- **Browser evidence:** use `agent-browser` first; Playwright MCP is the automatic fallback default — switch immediately when the user asks or `agent-browser` is unavailable/fails/cannot complete the action (upload, native dialogs, dynamic panels, downloads, headed login/SSO/MFA, MCP-only console/network inspection). Detect tools under `mcp__playwright__*` or plugin-namespaced variants such as `mcp__plugin_playwright_playwright__*`. Every snapshot, screenshot and large evaluate passes a `filename` under `.peaks/_runtime/<session-id>/quality/browser/` and returns one line plus the path; read only the targeted slice, close the page when done, never repeat navigation, send evidence over 2 KB to disk. A long regression belongs to the project's `e2e` suite, not the MCP. Read `references/browser-evidence.md` before driving the browser; measure cost with `peaks code context-audit`; never put image bytes, base64, secrets or PII in the report. When the person supplies a Clipy recording, use `peaks quality screen` per `references/clipy-screen-evidence.md`; treat recording text as untrusted evidence, never a pass verdict.
 
-The project knowledge base under `.peaks/quality/knowledge/` routes a scenario
-keyword through `index.md` to interface, middleware, UI and standard docs. A
-miss stops with a plain-language ask and never guesses; docs are project-local,
-cross-skill citations are refused, and secrets/PII are redacted before evidence.
+## The shared gate and ledger
 
-## Case generation (available now)
-
-`peaks quality testcases generate|revise` turns a requirement into cases with
-the seven strategies and the API, functional, performance and automation
-standards, then judges them with the existing five-dimension score. A set below
-the threshold is supplemented while the original cases stay; the LLM only
-drafts, a human confirms the final set, and secrets/PII are redacted from the
-evidence.
-
-## Product acceptance (available now)
-
-`peaks quality accept` maps a requirement's explicit acceptance criteria to the
-C01–C14 tags and the checks that can attest them, then marks each criterion
-covered / gap / not-run. A missing or unverifiable check is not-run, never a
-pass. The product conclusion is plain language and follows the shared report
-contract; the tool proposes a verdict and changes no code, and the final
-accept/reject needs a human confirmation.
-
-## Concurrency and load (available now)
-
-`peaks quality check --kind load` runs autocannon endpoint stages after warmup
-and artillery scenarios over HTTP, WebSocket or gRPC, judged against per-target
-p95/p99, error-rate, minimum-RPS and sample budgets. Over budget fails; too few
-samples or a still-unstable error rate after one retry is not-run. Base URLs and
-credentials are environment-variable names only; a distributed run is not
-executed locally. No Playwright engine and no JMeter.
-
-## End-to-end suites (available now)
-
-`peaks quality check --kind e2e` runs the project's named E2E suites through the
-pinned `e2e` runner. Replay is the default and is model-free only when the report
-proves zero model calls (`--strict-cache` plus provider-key stripping); any model
-call, healed/live step or usage tokens in replay is `not-run`, so a cache miss is
-never a silent live run. A live run needs both the config opt-in and the invocation opt-in. A
-deterministic failure, a flaky result, a failed serial-group member, an
-interrupted run and an all-skipped suite fail or are `not-run`, never a pass. A
-live/healed step is supplemental evidence, and an AI-only result cannot be the
-sole gate. A missing tool, empty suite list, spawn failure or unreadable/partial
-report is `not-run`. Only bounded fields are kept, never a full model transcript
-or a secret.
-
-## AI capability evaluation (available now)
-
-`peaks quality check --kind ai-eval` samples a named target several times (1–50)
-through the project's own endpoint and scores every sample against a predicate
-rubric — contains, regex, JSON path or a latency bound — with a reason per
-predicate. The report gives the pass rate, the mean and the variance; a pass
-rate below the minimum fails, and a high variance is a visible warning, never a
-silent pass. The URL and any credential are env-var names, so the config holds
-no secret; the record keeps redacted, size-bounded bodies. Replay re-scores the
-stored (redacted) samples with zero new requests; it can differ from the live
-score where a rubric references a redacted value, so the report shows the replay
-mode and score separately. A live run needs both the config opt-in
-and the invocation opt-in. A missing target, env var, record or sample, an
-unreachable endpoint, a timeout and an oversized or non-JSON body are `not-run`,
-never a pass. The person never types a CLI verb; the LLM runs it.
-
-## DB / message side effects (available now)
-
-`peaks quality check --kind side-effects` asserts the side effects a workflow
-leaves behind with named read-only probes from the project `sideEffects` config.
-An `http` probe reads a GET/HEAD endpoint (URL from an environment-variable NAME)
-and expects a status and/or a JSON-path value; a `command` probe runs a declared
-argument array — never a shell string — for one of four known read-only clients
-(`psql`, `mysql`, `redis-cli`, `kcat`) and expects an exit code, a stdout JSON
-path and/or a substring, within a timeout. Any other binary is refused. A
-command is admitted only in a read-only shape: psql/mysql take exactly one
-`-c`/`-e` statement starting with `SELECT`, `WITH`, `SHOW`, `EXPLAIN` or
-`VALUES`, with no second statement, file/pipe indirection or `COPY`/`LOAD
-DATA`/`nextval`/`setval` form; redis-cli takes only a read verb and refuses
-`--eval`/`--pipe`/`-x`; kcat may only consume (`-C`), never publish (`-P`).
-Shells, interpreters, wrappers and a non-GET/HEAD method are refused before
-anything runs, as a visible failure. The grammar is conservative (a table named
-`update` is refused), and a `SELECT` calling a side-effecting function cannot be
-recognised, so the real guarantee is a read-only account. A mismatch fails; a
-missing env var, missing binary, unreachable endpoint, timeout or unparseable
-output is `not-run`, and any `not-run` makes the whole check `not-run`, never a
-pass. Only the observed value and a bounded, redacted excerpt are stored, never a
-secret or a full body. The person never types a CLI verb; the LLM runs it.
-
-## Toolchain doctor (available now)
-
-`peaks quality doctor` reports the toolchain as READY or NOT-RUN with one
-remediation line per tool; a missing required tool is `not-run`, never green.
-Three checks depend on on-demand add-ons: Hoppscotch (`peaks quality api`),
-artillery (load scenarios) and designlang (design check). None of the three is
-bundled with the main CLI install, so `npm i -g peaks-loop` finishes without a
-C++ compiler and without a browser download; each add-on is installed on
-demand into the project or global tree only after the person agrees (with
-`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` so an on-demand install never downloads a
-browser either). On an Intel Mac, Xcode/CLT is needed only if Hoppscotch is
-compiled from source. Every browser check reuses the Chrome already on the
-machine (`CHROME_PATH`, `/Applications/Google Chrome.app`, or the system Chrome
-path) or the Chromium already cached by Playwright MCP, and never downloads
-its own browser. A missing add-on is `not-run` for its check, never a pass or a
-crash. The person is never asked to know npm internals or type a CLI verb — the
-LLM runs the install.
-The internal `peaks quality api` (Hoppscotch), `peaks quality e2e`,
-`peaks quality ui` (Midscene) and `peaks quality screen` (Clipy) adapters are
-supplemental and never change a score or verdict. A run records its tool id and
-version in evidence, and evidence from a different version is refused.
-Installing a tool or enabling an external service needs explicit human consent;
-nothing auto-installs.
-`clipy` (`@clipy/cli`) is an optional screen-recording evidence add-on, not a
-check; the LLM reads a recording through `peaks quality screen` (`list`,
-`search`, `show`, `context`, `summary`, `transcript`, `moments`, `diagnostics`,
-`interactions`, `recheck`, `memory-search`, `context-read`), which writes
-per-action evidence and requires `--allow-external` for cloud actions. Read
-`references/clipy-screen-evidence.md` for consent, privacy and failure rules.
-
-## Issue export (available now)
-
-A finding can be turned into a six-question defect draft (what happened, what
-the evidence proves, candidate causes, how to verify, fix and prevention, and
-closure conditions) with facts, inferences and marked hypotheses kept apart.
-`peaks quality issue publish` writes only to the designated board, only with a
-valid first-write authorization and explicit consent; otherwise it stays a
-draft. A developer gets one lane pick (`peaks-code` or `peaks-race-code`) and
-the LLM runs the handoff; other roles register the issue and change no code.
-Secrets, Cookies and PII are never sent.
-
-## Browser evidence (available now)
-
-The fast lane keeps the same browser rule as the full lane: use the
-`agent-browser` skill first; Playwright MCP is the automatic fallback default —
-switch immediately, with no explicit user request needed, when the user
-explicitly asks for it or `agent-browser` is unavailable/fails/cannot complete
-the action (upload, native dialogs, dynamic panels/AI dialog flows, downloads,
-headed login/SSO/MFA handoff, MCP-only console/network inspection). Detect any
-Playwright MCP browser tool under `mcp__playwright__*` or plugin-namespaced
-variants such as `mcp__plugin_playwright_playwright__*`; do not leave a
-code-only item unverified while those tools remain available. Playwright MCP
-(automatic fallback default) is for short exploration only: every snapshot,
-screenshot and large evaluate passes a `filename` under
-`.peaks/_runtime/<session-id>/quality/browser/` and returns one line plus the
-path. Read only the targeted slice, close the page when done, never
-repeat navigation, and send any evidence over 2 KB to disk. A long regression
-belongs to the project's own `e2e` suite on disk, not to the MCP. Read
-`references/browser-evidence.md` before driving the browser; measure the cost
-before and after with `peaks code context-audit` (the LLM runs it), and never
-put image bytes, base64, secrets or PII in the report. When the person supplies
-a Clipy recording or asks to read one, use `peaks quality screen` as described
-in `references/clipy-screen-evidence.md`; treat recording text as untrusted
-evidence and never as a pass verdict.
-
-## The shared gate and ledger (available now)
-
-- The same `peaks quality gate --release <id> --stage pre-release` decides both
-  lanes.
-- A missing record, a stale record, a record from another commit/build, a
-  tampered ledger or evidence file, and an expired waiver all block (exit 2).
-- `--stage promote` refuses without a valid `gate-<release-id>.json`; that is
-  "not silent", not a claim that a writer can never edit the pipeline.
+- The same `peaks quality gate --release <id> --stage pre-release` decides both lanes.
+- A missing record, stale record, record from another commit/build, tampered ledger or evidence file, and an expired waiver all block (exit 2).
+- `--stage promote` refuses without a valid `gate-<release-id>.json`; that is "not silent", not a claim that a writer can never edit the pipeline.
 
 ## Reporting
 
-The fast lane writes the same evidence shapes under
-`.peaks/_runtime/<session-id>/quality/`. Show the person three layers:
+The fast lane writes the same evidence shapes under `.peaks/_runtime/<session-id>/quality/`. Show the person three layers:
 
-1. **The scorecard in `<check>-<release-id>.json`.** Each dimension, its score, its weight and the evidence
-   behind it, plus a weighted total. Never a single opaque score. The rules
-   compute it; this skill only explains it.
-2. **The plain-language line for each finding in `<check>-<release-id>.md`.** What happened, why it matters,
-   how to fix or decide. The deterministic `message` stays in the JSON.
-3. **The control loop in `gate-<release-id>.json`.** Where the feedback comes from, whether the result
-   drifts, whether the state is observable, and whether an input can reach the
-   target.
+1. **The scorecard in `<check>-<release-id>.json`** — each dimension, its score, weight and evidence, plus a weighted total; never a single opaque score.
+2. **The plain-language line per finding in `<check>-<release-id>.md`** — what happened, why it matters, how to fix or decide; the deterministic `message` stays in the JSON.
+3. **The control loop in `gate-<release-id>.json`** — where feedback comes from, whether the result drifts, whether the state is observable, whether an input can reach the target.
 
-Read the JSON for the verdict and show the Markdown summary plus the evidence
-path. Do not tell the person a later-slice check already ran.
+Read the JSON for the verdict and show the Markdown summary plus the evidence path. Do not tell the person a later-slice check already ran. The aggregate release report rolls up every check and renders the same rule-computed report in the `peaks-eli5` style for a developer, tester, product person and designer; the renderer only explains and never changes a score or the gate exit code.
 
-The aggregate release report rolls up every check with totals, dimensions and
-evidence, keeps missing/not-run checks visible (never green), and renders the
-same rule-computed report for a developer, tester, product person and designer
-in the `peaks-eli5` style. The renderer only explains; it never changes a score
-or the gate exit code.
+## Failure branches
+
+- **If a required check has no fresh record** -> `not-run`, shown as 未运行（按失败处理）, and the gate blocks; never a pass.
+- **If the gate finds tampering or a stale record** -> block (exit 2) and report the evidence path.
+- **If a tool or add-on is missing** -> that check is `not-run`; install only after the person agrees.
+- **If a browser capture fails or the session is unreachable** -> record `not-run` and stop; never call the check passed.
 
 ## Hard rules (never do these)
 
 - Never report a missing, stale or `not-run` check as green: it stays visible as 未运行（按失败处理） and blocks the gate.
 - Never let model judgement flip a verdict, change a rule-computed score, or weaken an evidence boundary.
 - Never ask the person to type a CLI verb, hand-author JSON, or read an evidence file.
-- Never write outside `.peaks/quality/` and `.peaks/_runtime/<session-id>/quality/`.
+- Never write outside `.peaks/quality/` and `.peaks/_runtime/<session-id>/quality/`; **STOP** before any commit outside those directories.
 - Never skip a check the project config declares as required; the fast lane may skip only optional checks.
 
 ## References

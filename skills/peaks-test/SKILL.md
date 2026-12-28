@@ -123,9 +123,10 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Code Test (wrapper)
 
-Peaks-Loop Code Test is a thin wrapper that runs the project's test suite on the current repo and reports results. It is the answer to "I just want to see if the tests pass" — no PRD, no RD, no QA, no full peaks-code orchestration. Just `pnpm vitest run` and a compact summary.
-
-**This is a transparent wrapper.** The user does not stay in this skill — the test command runs, the result is summarized, and control hands off (back to the user, or to `peaks-code` if the user wants to act on the result).
+A thin wrapper that runs the project's test suite on the current repo and reports results: the
+answer to "I just want to see if the tests pass" — no PRD, no RD, no QA. It is a transparent
+wrapper: the tests run, the result is summarized, and control returns to the user (or to
+`peaks-code` if they want to act on the result).
 
 ## Sequence
 
@@ -140,14 +141,17 @@ peaks project memories --project <repo> --json  # load durable memory
 
 ## Step 1: Detect the project's test command (input: `package.json`)
 
-The Peaks-Loop project standard is `pnpm vitest run` (per `vitest.config.ts` + `package.json` scripts). For other project types, check the package.json scripts first. If the user explicitly named a different command (e.g. "跑 `pnpm test` not vitest"), use that.
+The Peaks-Loop standard is `pnpm vitest run` (per `vitest.config.ts` + `package.json` scripts). For
+other project types, check the package.json scripts first. If the user explicitly named a
+different command (e.g. "跑 `pnpm test` not vitest"), use that.
 
 ```bash
 # Default for peaks-loop itself + most TS projects with vitest
 pnpm vitest run
 ```
 
-For non-vitest projects (jest, mocha, pytest, etc.), the wrapper respects the project's existing test command. If the user says "run jest" or "run pytest", use that. Do NOT silently default to vitest.
+For non-vitest projects (jest, mocha, pytest, etc.) respect the project's existing command. If
+the user says "run jest" or "run pytest", use that. Do NOT silently default to vitest.
 
 ## Step 2: Run the test suite -> `suite.log` + `EXIT`
 
@@ -157,9 +161,15 @@ For non-vitest projects (jest, mocha, pytest, etc.), the wrapper respects the pr
 timeout 300 pnpm vitest run > suite.log 2>&1; echo "EXIT=$?"
 ```
 
-Capture both stdout and stderr — `suite.log` holds them. `EXIT=0` means the runner exited 0, i.e. tests passed; anything non-zero means they failed or the command errored out. Read `suite.log` in a separate command.
+Capture both stdout and stderr — `suite.log` holds them. `EXIT=0` means the runner exited 0, i.e.
+tests passed; anything non-zero means they failed or the command errored out. Read `suite.log` in
+a separate command.
 
-**Do NOT pipe the run into a filter or pager** (`pnpm vitest run | tail -100`). After a pipeline `$?` is the LAST command's status, so the number you read is `tail`'s, not the suite's — and a `tail`-terminated command reads 0 whether the suite passed or not. Wrapping the runner does not help either: `timeout 300 pnpm vitest run 2>&1 | tail -100` still reports `tail`'s status. Note that the Peaks-Loop `PreToolUse` hook refuses the unwrapped piped form outright; the wrapped form it cannot see, which is why the redirect above is the form this skill prescribes rather than relying on the hook.
+**Do NOT pipe the run into a filter or pager** (`pnpm vitest run | tail -100`). After a pipeline
+`$?` is the LAST command's status, and a `tail`-terminated command reads 0 whether the suite
+passed or not. Wrapping the runner does not help: `timeout 300 pnpm vitest run 2>&1 | tail -100`
+still reports `tail`'s status. The PreToolUse hook refuses the unwrapped piped form outright; the
+wrapped form it cannot see, which is why the redirect above is the prescribed form.
 
 ## Step 3: Summarize the result -> output table
 
@@ -168,53 +178,52 @@ Render a compact summary:
 - **Test files**: `X passed, Y failed, Z skipped` (from the `Test Files  X passed (Y)` line)
 - **Tests**: `A passed, B failed, C skipped` (from the `Tests  A passed | B skipped (C)` line)
 - **Wall-clock**: the `Duration` line
-- **Failures (if any)**: the first 5-10 failing test names + their failure messages, in priority order (the `FAIL` lines in the test output)
+- **Failures (if any)**: first 5–10 failing test names + failure messages, in priority order (the `FAIL` lines)
 
-**Counts come from the runner's own lines, never from an estimate.** If you state "N test
-files" from a glob or a `find`, say that it is a count of files on disk and not a run result.
-When the user names a runner the project does not have (jest, mocha, …), say so with the
-evidence — imports, config files, lockfile, CI — and offer the real runner; never substitute
-one silently and never report a run that did not happen.
+**Counts come from the runner's own lines, never from an estimate.** A count from a glob or
+`find` is a count of files on disk, not a run result. When the user names a runner the project
+does not have (jest, mocha, …), say so with evidence — imports, config files, lockfile, CI — and
+offer the real runner; never substitute silently or report a run that did not happen.
 
-Then ask the user what they want to do next via `AskUserQuestion`:
+Then ask what next via `AskUserQuestion`:
 
 | Option | What it does |
 |---|---|
-| Show the full failure list | Print all failing test names + messages (not just the first 5-10) |
-| Open a slice to fix the failures | Hand off to `peaks-code` with the failing tests as the slice's "acceptance criteria" |
-| Just summarize and exit | No further action; the user will decide later |
+| Show the full failure list | Print all failing test names + messages (not just the first 5–10) |
+| Open a slice to fix the failures | Hand off to `peaks-code` with the failing tests as the slice's acceptance criteria |
+| Just summarize and exit | No further action; the user decides later |
 
 ## Step 4: Hand off (output: `peaks-code` presence)
 
-Re-assert `peaks-code` presence so the status header reads correctly for the rest of the run:
+Re-assert `peaks-code` presence so the status header reads correctly:
 
 ```bash
 peaks skill presence:set peaks-code --project <repo> --mode <mode> --gate qa-validation
 ```
 
-Then yield control. The user's next message will land in `peaks-code` (in QA validation phase, since the failing tests are the validation surface).
+Then yield control; the user's next message lands in `peaks-code` (QA validation phase, since
+failing tests are the validation surface).
 
 ## Hard rules (do NOT skip)
 
-- **Never silently fix test failures.** The user must choose what to do via `AskUserQuestion`. Silently "auto-fix"ing a failing test would mask the failure.
-- **Never modify source code in this skill.** This is a wrapper. The actual fix (if the user wants one) is `peaks-code`'s job.
-- **Never add a new `peaks <cmd>`.** Use only existing primitives: `peaks skill presence:set`, `peaks project memories`, `peaks workspace init` (for the handoff), `peaks request transition` (if going to QA-validation). The actual test command is the project's existing test runner, not a `peaks <cmd>`.
-- **Never trust the test runner's exit code as the only signal.** Some failures print partial success (e.g. 100 passed + 1 failed); the wrapper must show the failures, not just say "exit 0".
-- **STOP before any commit or push.** This wrapper never commits or pushes the user's change; the actual fix belongs to `peaks-code` under its own gate.
+- **Never silently fix test failures.** The user chooses via `AskUserQuestion`; silently auto-fixing would mask the failure.
+- **Never modify source code in this skill.** The actual fix is `peaks-code`'s job.
+- **Never add a new `peaks <cmd>`.** Use only `peaks skill presence:set`, `peaks project memories`, `peaks workspace init` (handoff), `peaks request transition` (to QA-validation). The test command is the project's existing runner.
+- **Never trust the test runner's exit code as the only signal.** Some failures print partial success (e.g. 100 passed + 1 failed); show the failures, not just "exit 0".
+- **STOP before any commit or push.** This wrapper never commits or pushes; the fix belongs to `peaks-code` under its own gate.
 
 ## Anti-patterns (do NOT do)
 
-- Do NOT run `peaks workspace init` on the real session. The wrapper is read-only on the workspace; it only reads the test results, not the workflow state.
-- Do NOT write to `.peaks/_runtime/<sid>/`. This skill is read-only on the workspace.
-- Do NOT auto-fail the workflow if the tests fail. The user gets a summary + 3 options; the workflow state is unchanged.
-- Do NOT run `pnpm vitest run --watch` or any interactive mode. The wrapper captures the output as a one-shot run; interactive mode would block the orchestrator.
+- Do NOT run `peaks workspace init` on the real session; the wrapper is read-only on the workspace.
+- Do NOT write to `.peaks/_runtime/<sid>/`.
+- Do NOT auto-fail the workflow if tests fail; the user gets a summary + 3 options and the workflow state is unchanged.
+- Do NOT run `pnpm vitest run --watch` or any interactive mode; interactive mode would block the orchestrator.
 
 ## Cross-references
 
-- The shared Loop Engineering guidelines at `.peaks/standards/loop-engineering-guidelines.md` govern the parent workflow this wrapper serves (RL-0..RL-9).
-- The "drives a CLI on the user's behalf" pattern (mirror of `peaks-sop`) is the closest existing precedent.
-- `peaks-resume` (sibling wrapper, P2.1) is the workflow-state introspection variant; `peaks-test` is the test-execution variant.
-- The "harness a project-native test runner" pattern is intentionally minimal — the wrapper should NOT add a new CLI for running tests (would violate the dev-preference.md "default-no on new CLI" rule + the user's explicit ask for "skill-first, CLI-auxiliary").
+- Shared Loop Engineering guidelines: `.peaks/standards/loop-engineering-guidelines.md` (RL-0..RL-9).
+- `peaks-resume` (sibling wrapper) is the workflow-state variant; `peaks-test` is the test-execution variant.
+- The wrapper never adds a new CLI for running tests (dev-preference "default-no on new CLI").
 
 ## Output contract
 

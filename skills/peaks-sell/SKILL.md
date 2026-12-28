@@ -123,19 +123,14 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Sell
 
-Learn/Sell domain for a product that already runs: it turns "do users retain, pay and
-recommend" into evidence. It does not write code, does not run production and does not
-replace product discovery.
+Learn/Sell domain for a product that already runs: it turns "do users retain, pay and recommend"
+into evidence. It does not write code, run production or replace product discovery.
 
 ## Scope
 
-- **In scope:** ICP and job; positioning; pricing and the pricing test; GTM and channels;
-  unit economics (CAC, LTV, payback); retention and customer success.
-- **Out of scope:** product discovery and the MVP cut (that is `peaks-idea`), the PRD (that is
-  `peaks-prd`), implementation (that is `peaks-rd`) and production operations (that is
-  `peaks-ops`).
-- **Standards:** read `.peaks/standards/loop-engineering-guidelines.md`; this is a
-  business-evidence layer, not a code orchestrator (RL-8).
+- **In scope:** ICP and job; positioning; pricing and the pricing test; GTM and channels; unit economics (CAC, LTV, payback); retention and customer success.
+- **Out of scope:** product discovery and MVP cut (`peaks-idea`), the PRD (`peaks-prd`), implementation (`peaks-rd`), production operations (`peaks-ops`).
+- **Standards:** read `.peaks/standards/loop-engineering-guidelines.md`; a business-evidence layer, not a code orchestrator (RL-8).
 
 ## The flow (one step at a time, each with a user gate)
 
@@ -144,24 +139,13 @@ ICP/job (gate) -> positioning (gate) -> pricing (gate)
 -> channel (gate) -> unit economics (gate) -> retention (gate) -> hand off
 ```
 
-1. **ICP and job** — input: the person's narrowest customer guess and at least three real
-   conversations; output: one ICP, the job and the alternative in use today; artifact:
-   `sell/lean-canvas-<rid>.md`. Gate: the person confirms the ICP before anything else moves.
-2. **Positioning** — input: the ICP and job; output: one positioning statement, the wedge and
-   three competitors with a named difference; artifact: `sell/positioning-<rid>.md`.
-3. **Pricing test** — input: the positioning and the willingness-to-pay evidence; output: a
-   price ladder, one test and its decision rule; artifact: `sell/pricing-<rid>.md`. Gate: STOP
-   and ask the person before any price change reaches a customer.
-4. **Channel plan** — input: the ICP and positioning; output: three channels, the first ten
-   users and the cost per channel; artifact: `sell/gtm-<rid>.md`.
-5. **Unit economics** — input: the price ladder and the channel costs; output: CAC, LTV, payback
-   and the break-even assumption with its source; artifact: `sell/unit-economics-<rid>.md`.
-6. **Retention and PMF evidence** — input: real usage and payment data; output: a retention
-   curve, a PMF verdict with its evidence and the next test; artifact: the Retention section of
-   `sell/lean-canvas-<rid>.md`.
-7. **Hand off** — input: every artifact above; output: product or pricing tasks for `peaks-idea`
-   and `peaks-prd` plus a measured follow-up date; artifact: the handoff section inside
-   `sell/positioning-<rid>.md`.
+1. **ICP and job** — input: the narrowest customer guess and at least three real conversations; output: one ICP, the job and today's alternative; artifact: `sell/lean-canvas-<rid>.md`. Gate: the person confirms the ICP before anything else moves.
+2. **Positioning** — input: ICP and job; output: one positioning statement, the wedge and three competitors with a named difference; artifact: `sell/positioning-<rid>.md`.
+3. **Pricing test** — input: positioning and willingness-to-pay evidence; output: a price ladder, one test and its decision rule; artifact: `sell/pricing-<rid>.md`. Gate: STOP and ask before any price change reaches a customer.
+4. **Channel plan** — input: ICP and positioning; output: three channels, the first ten users and cost per channel; artifact: `sell/gtm-<rid>.md`.
+5. **Unit economics** — input: price ladder and channel costs; output: CAC, LTV, payback and the break-even assumption with its source; artifact: `sell/unit-economics-<rid>.md`.
+6. **Retention and PMF evidence** — input: real usage and payment data; output: a retention curve, a PMF verdict with evidence and the next test; artifact: the Retention section of `sell/lean-canvas-<rid>.md`.
+7. **Hand off** — input: every artifact above; output: product or pricing tasks for `peaks-idea` and `peaks-prd` plus a measured follow-up date; artifact: the handoff section inside `sell/positioning-<rid>.md`.
 
 ## Artifacts
 
@@ -169,52 +153,50 @@ Each artifact is the gate before the next stage; all live under
 `.peaks/_runtime/<sessionId>/sell/` (runtime, gitignored):
 
 - `sell/lean-canvas-<rid>.md` — ICP, job, alternatives, problem, solution, channels, revenue, cost, metrics, unfair advantage and retention evidence.
-- `sell/positioning-<rid>.md` — the statement, the wedge, the competitors, the evidence and the handoff.
-- `sell/pricing-<rid>.md` — the ladder, the test, the decision rule and the result.
-- `sell/gtm-<rid>.md` — channels, the first ten users, the message and the measured cost.
+- `sell/positioning-<rid>.md` — statement, wedge, competitors, evidence and handoff.
+- `sell/pricing-<rid>.md` — ladder, test, decision rule and result.
+- `sell/gtm-<rid>.md` — channels, first ten users, message and measured cost.
 - `sell/unit-economics-<rid>.md` — CAC, LTV, payback and every assumption with its source.
 
 ## Failure branches
 
-- If the customer evidence is missing -> stop and label the canvas `假设`; do not claim PMF.
+- If customer evidence is missing -> stop and label the canvas `假设`; do not claim PMF.
 - If the ICP cannot be narrowed to one segment -> keep it open and ask the person to choose; do not invent a segment.
-- If the pricing evidence is missing -> refuse a price change and run the test first; the fallback is the existing price with a recorded decision.
-- If a channel has no measured cost -> record the unit economics as `not measured` and degrade the verdict to `unknown`.
+- If pricing evidence is missing -> refuse a price change and run the test first; the fallback is the existing price with a recorded decision.
+- If a channel has no measured cost -> record unit economics as `not measured` and degrade the verdict to `unknown`.
 - If the person rejects the positioning -> re-derive it from their words and re-ask; never pick one for them.
-- If a market number has no source -> mark it `假设`, name the question that would confirm it, and never present it as fact.
+- If a market number has no source -> mark it `假设`, name the confirming question, and never present it as fact.
 
 ## Growth diagnosis (人货场 3.0)
 
 When growth is stalled or the person asks where the growth system leaks, read
-`references/growth-diagnosis.md` before proposing a plan. Use the four-factor
-model (`增长 = 用户资产 × 内容化供给 × 全域触点 × 匹配效率`), map 人 / 货 / 场 /
-匹配效率, classify each gap as 接不住 / 流转不通 / 效率不可比, and write
-`sell/growth-diagnosis-<rid>.md`. Diagnose first, choose one edge, record the
-baseline and re-measure; label unsourced numbers `假设`. This framework feeds
-the existing Learn/Sell gates and never replaces them. When customers filter and
-summarise through AI tools, also run the AI-channel diagnosis section in the same
-file (marketing 7.0: unprompted recall, AI summary test, word of mouth → prepare
-→ place → accept).
+`references/growth-diagnosis.md` before proposing a plan. Use the four-factor model (`增长 = 用户资产 ×
+内容化供给 × 全域触点 × 匹配效率`), map 人 / 货 / 场 / 匹配效率, classify each gap as 接不住 / 流转不通 /
+效率不可比, and write `sell/growth-diagnosis-<rid>.md`. Diagnose first, choose one edge, record the
+baseline and re-measure; label unsourced numbers `假设`. This framework feeds the existing
+Learn/Sell gates and never replaces them. When customers filter and summarise through AI tools,
+also run the AI-channel diagnosis section in the same file (marketing 7.0: unprompted recall, AI
+summary test, word of mouth → prepare → place → accept).
 
 ## Hard rules
 
 - Never claim PMF without real user evidence: retention, payment or a recommendation, each with its source.
 - Never invent market data; an unsourced TAM, competitor price or churn rate is `假设`, not a fact.
-- Do not price or plan GTM before the ICP and the positioning exist.
+- Do not price or plan GTM before the ICP and positioning exist.
 - STOP: never publish a price change or a customer-facing offer without the person's explicit choice; the LLM proposes, the person picks.
 - Never require the person to type a CLI verb or hand-author JSON; the LLM runs every command.
 - Never let a missing measurement read as a positive verdict.
 
 ## What the person does
 
-Only two things: speak and pick. The person chooses the ICP, the positioning and the price
-direction; the LLM runs every command and writes every artifact, including the
-`peaks evaluate --preset business` scorecard. The person never types a CLI verb, never fills a
-field the LLM can read from the repository, and never approves invented market data.
+Only speak and pick: the person chooses the ICP, the positioning and the price direction; the LLM
+runs every command and writes every artifact, including the `peaks evaluate --preset business`
+scorecard. The person never types a CLI verb, never fills a field the LLM can read from the
+repository, and never approves invented market data.
 
 ## References
 
-- `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-0..RL-9) this skill is bound by.
+- `.peaks/standards/loop-engineering-guidelines.md` — shared red lines (RL-0..RL-9).
 - `references/operating-model.md` — the six Learn/Sell blocks and the question behind each.
 - `references/artifacts.md` — the five artifact templates.
 - `references/hard-gates.md` — the evidence a pricing or PMF claim must carry.

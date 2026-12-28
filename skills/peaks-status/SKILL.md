@@ -123,9 +123,11 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Code Status (wrapper)
 
-Peaks-Loop Code Status is a thin wrapper that renders a compact status table for the current peaks-code orchestrator state. It is the answer to "I just want to know where we are" — no PRD, no RD, no QA, no full peaks-code orchestration. Just read the existing CLI state and render a 1-screen summary.
+A thin wrapper that renders a compact 1-screen status table for the current peaks-code orchestrator
+state: no PRD, no RD, no QA. It is a transparent wrapper — after the table renders, control returns
+to the user (or to `peaks-code` if they want to act).
 
-**This is a transparent wrapper.** The user does not stay in this skill — the status table is rendered, and control hands off (back to the user, or to `peaks-code` if the user wants to act on the status).
+Flow: presence → read (1a/1b/1c) → status table → AskUserQuestion → handoff.
 
 ## Skill presence (MANDATORY first action)
 
@@ -136,42 +138,46 @@ peaks project memories --project <repo> --json  # load durable memory
 
 ## Hard gate — all three reads, or no table
 
-A status answer is invalid unless **all three** reads ran and are cited with
-their command and result:
+A status answer is invalid unless **all three** reads ran and are cited with command and result:
 
 1. skill presence (`peaks skill presence --json`),
 2. the bound session's state (`peaks session info "$sid" --json`),
 3. `peaks project dashboard --project <repo> --json`.
-
-The MCP `peaks_status` call does **not** include the dashboard; if it was used,
-the dashboard read is still required via Bash. If a read fails, say which one
-failed and why — never render a table from a subset, and never present a stale
-request's roles as the in-flight state.
+The MCP `peaks_status` call does **not** include the dashboard; if used, the dashboard read is
+still required via Bash. If a read fails, say which one failed and why — never render a table from
+a subset, and never present a stale request's roles as the in-flight state.
 
 ## Step 1: Read the current state
 
-Use only existing primitives (no new commands). **Important contract note**: `peaks session list` does NOT support `--project` (verified by dogfood 2026-06-04); it returns all sessions globally. To scope to the current project, read `.peaks/.session.json` for the bound `sessionId`, then use `peaks session info <sid>` for the bound session's full state, and filter `peaks session list` output by `projectRoot` to find other sessions in the same project.
+Use only existing primitives (no new commands). `peaks session list` does NOT support `--project`;
+it returns all sessions globally. Read `.peaks/.session.json` for the bound `sessionId`, use
+`peaks session info <sid>` for its full state, and filter `peaks session list` by `projectRoot` to
+find this project's sessions.
 
 ### 1a. The three paths that have an MCP tool — ONE call
 
-`peaks_status` returns `peaks skill presence --json`, `peaks session list --json` and — when `rid` and `role` are given — `peaks request show <rid> --role <role> --json --project <project>`. Each CLI result comes back VERBATIM under its own key (`skill-presence`, `session-list`, `request-show`); a key is absent when that call was not run. Call it once and read the keys.
+`peaks_status` returns `peaks skill presence --json`, `peaks session list --json` and — when `rid`
+and `role` are given — `peaks request show <rid> --role <role> --json --project <project>`. Each
+CLI result comes back VERBATIM under its key (`skill-presence`, `session-list`, `request-show`); a
+key is absent when that call was not run. Call it once and read the keys.
 
-- Pass `rid` and `role` only when a specific request is in flight (the `rid` from Step 1c). When it is not, call with just `project` and read the two keys that come back.
-- If the tool is not available, or the call fails, or the result carries `isError`, **fall back to Step 1b** — do not report a partial read as if it were the whole picture. A failed call is a failed call; the keys you did not get are not "nothing there".
+- Pass `rid` and `role` only when a specific request is in flight (from Step 1c); otherwise call
+  with just `project` and read the two keys that come back.
+- If the tool is not available, or the call fails, or the result carries `isError`, **fall back to
+  Step 1b** — do not report a partial read as the whole picture. A failed call is a failed call;
+  the keys you did not get are not "nothing there".
 
 ### 1b. Bash fallback — the same three commands, always available
 
-Run these when 1a did not answer (MCP not installed / not registered / call failed). They are the SAME argv the tool runs, so the output is identical:
+Run these when 1a did not answer (MCP not installed / not registered / call failed). They are the
+SAME argv the tool runs, so the output is identical:
 
 ```bash
 # 1. Active skill presence
 peaks skill presence --json
 
-# 4. All sessions globally (then post-filter to current project)
+# 4. All sessions globally (then post-filter to current project by projectRoot)
 peaks session list --json
-# Note: this returns all sessions across all projects; the wrapper filters by
-# matching `projectRoot` against the bound session's `projectRoot` to show only
-# the sessions for THIS project. Sessions from other projects are ignored.
 
 # 6. Per-request detail (if a specific rid is in flight) — one call per role
 peaks request show <rid> --role <role> --json --project <project>
@@ -181,7 +187,7 @@ peaks request show <rid> --role <role> --json --project <project>
 ### 1c. Paths with no MCP tool — always Bash
 
 ```bash
-# 2. The bound session id (from .peaks/.session.json — local read, no CLI)
+# 2. The bound session id (local read, no CLI)
 sid=$(cat .peaks/.session.json | python3 -c "import sys,json; print(json.load(sys.stdin)['sessionId'])")
 
 # 3. The bound session's full state
@@ -191,9 +197,9 @@ peaks session info "$sid" --json
 peaks project dashboard --project <repo> --json
 ```
 
-`peaks project dashboard` is deliberately **not** in the MCP surface: it shells out to `git` to resolve the project root, which the read-only definition forbids. It stays on Bash.
-
-All of these calls are read-only. Total cost: sub-second.
+`peaks project dashboard` is deliberately **not** in the MCP surface: it shells out to `git` to
+resolve the project root, which the read-only definition forbids. It stays on Bash.
+All of these calls are read-only; total cost is sub-second.
 
 ## Step 2: Render the status table
 
@@ -218,27 +224,18 @@ Standards: 5/5 existing (no delta)
 Health: skill-doctor 35/35 pass
 ```
 
-If the session is fresh (no in-flight slice), render a different layout:
-
-```
-=== peaks-code status ===
-Session: 2026-06-04-session-b60252
-Active:  peaks-code (mode: full-auto, gate: startup)
-Workspace: /Users/yuanyuan/.../peaks-loop/.peaks/2026-06-04-session-b60252
-
-No in-flight slice. Ready for a new request.
-Health: skill-doctor 35/35 pass
-```
+If the session is fresh (no in-flight slice), render `No in-flight slice. Ready for a new request.`
+with the same Session/Active/Workspace/Health lines instead of the role table.
 
 ## Step 3: Ask the user what to do next
 
 | Option | What it does |
 |---|---|
-| Continue from the current gate | Hand off to `peaks-code` with the gate already at the current state. Existing artifacts are preserved. |
+| Continue from the current gate | Hand off to `peaks-code` with the gate already at the current state; existing artifacts are preserved. |
 | Open a new slice in this session | Keep the workspace, treat the current request as a new slice (new `rid`). |
-| Just summarize and exit | No further action; the user will decide later. |
+| Just summarize and exit | No further action; the user decides later. |
 
-## Step 4: Hand off (if user picked option 1 or 2)
+## Step 4: Hand off (if the user picked option 1 or 2)
 
 Re-assert `peaks-code` presence so the status header reads correctly for the rest of the run:
 
@@ -250,24 +247,22 @@ Then yield control.
 
 ## Hard rules (do NOT skip)
 
-- **Never write to `.peaks/_runtime/<sid>/`.** This skill is read-only on the workspace; it only reads existing CLI state.
-- **Never add a new `peaks <cmd>`.** Use only the existing read-only CLI primitives: `peaks skill presence`, `peaks session list`, `peaks session info`, `peaks project dashboard`, `peaks request show` — plus the `peaks_status` MCP tool, which is those same argv behind one call. **Note**: `peaks session list` does not support `--project`; filter its output by `projectRoot` post-hoc.
-- **A failed MCP call is not an empty answer.** If `peaks_status` is unavailable or returns `isError`, run the Step 1b commands. Never render a table from the keys that happened to come back while a failed key is silently missing.
-- **Never auto-progress the workflow.** The status table is informational only. The user chooses what to do via `AskUserQuestion`. Never silent about what comes next — always present the 3 options.
-- **Never expose sensitive data in the table.** Do NOT include full PRD bodies, full tech-doc bodies, or any test code in the table. Just state names, paths, and counts.
+- **Never write to `.peaks/_runtime/<sid>/`.** Read-only on the workspace.
+- **Never add a new `peaks <cmd>`.** Use only `peaks skill presence`, `peaks session list`, `peaks session info`, `peaks project dashboard`, `peaks request show` — plus the `peaks_status` MCP tool (same argv behind one call). `peaks session list` does not support `--project`; filter by `projectRoot`.
+- **A failed MCP call is not an empty answer.** If `peaks_status` is unavailable or returns `isError`, run the Step 1b commands; never render a table from the keys that happened to come back.
+- **Never auto-progress the workflow.** The table is informational; the user chooses via `AskUserQuestion` among the 3 options.
+- **Never expose sensitive data in the table.** Names, paths and counts only — no PRD bodies, tech-doc bodies or test code.
 
 ## Anti-patterns (do NOT do)
 
-- Do NOT run `peaks workspace init` on the real session. The wrapper is read-only.
-- Do NOT run `peaks request transition` (would change state). The wrapper is informational only.
-- Do NOT write the status to a file (e.g. `.peaks/_runtime/<sid>/status.md`). The user can see it in the chat; persisting it adds noise to the workspace.
-- Do NOT block on slow CLI calls. The 5 read-only calls are sub-second each. If any takes >5s, fail fast and report the slow command.
+- Do NOT run `peaks workspace init` or `peaks request transition` on the real session.
+- Do NOT write the status to a file (e.g. `.peaks/_runtime/<sid>/status.md`).
+- Do NOT block on slow CLI calls: the 5 reads are sub-second; if any takes >5s, fail fast and report the slow command.
 
 ## Cross-references
 
-- The "drives a CLI on the user's behalf" pattern (mirror of `peaks-sop`) is the closest existing precedent.
-- `peaks-resume` (P2.1) and `peaks-test` (P2.2) are the sibling wrappers. `peaks-resume` focuses on workflow-state introspection + resume decision; `peaks-status` is the broader 5-CLI snapshot. The two are complementary, not redundant.
-- The "read 5 CLI primitives, render 1 table" pattern is intentionally minimal — the wrapper does NOT add a new status-introspection CLI command (would violate the dev-preference.md "default-no on new CLI" rule).
+`peaks-resume` (workflow-state introspection + resume decision) and `peaks-test` are sibling
+wrappers, complementary not redundant. The wrapper never adds a status-introspection CLI command.
 
 ## Output contract
 

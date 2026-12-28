@@ -124,22 +124,22 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Maker
 
-peaks-maker is the user-facing skill that turns natural-language intent into `peaks skill sediment …` CLI calls. It is always-loaded. It is the only entry that writes the pool and the local SkillHub.
+peaks-maker is the user-facing skill that turns natural-language intent into `peaks skill sediment …`
+CLI calls. It is always-loaded and is the only entry that writes the pool and the local SkillHub.
 
 ## What peaks-maker does
 
+Sequence: `intent (NL)` → `AskUserQuestion` only when ambiguous → `peaks skill sediment <verb>` →
+release record + score → report back in NL.
+
 1. Reads the user's intent (NL — never a CLI verb list).
-2. Disambiguates only when genuinely ambiguous (via `AskUserQuestion` multi-choice).
+2. Disambiguates only when genuinely ambiguous (`AskUserQuestion` multi-choice).
 3. Runs the right `peaks skill sediment …` subcommand on the user's behalf.
 4. Reports back in NL — the release id, the score, and the `SKILL.md` path it wrote.
 
-## Sequence
-
-`intent (NL)` → `AskUserQuestion` only when ambiguous → `peaks skill sediment <verb>` → release record + score → report back in NL
-
 ## Failure branches
 
-- **If a sediment command fails -> do not retry blindly:** read the error code, fix the input, and re-run once; if it still fails -> report the raw error to the person and stop.
+- **If a sediment command fails -> do not retry blindly:** read the error code, fix the input, re-run once; if it still fails -> report the raw error and stop.
 - **If a name does not start with `bee-` or `peaks-` -> refuse** the write and explain the naming rule; never rename behind the person's back.
 - **If the source tree contains a symlink -> reject** the import and name the link; the pool never follows links out of the tree.
 - **If the intent is still ambiguous after one `AskUserQuestion` -> fall back** to the read-only `show` / `search` verb and report what was found; do not guess a write.
@@ -151,183 +151,119 @@ peaks-maker is the user-facing skill that turns natural-language intent into `pe
 - Never write to `.system/` (the soft-protection guard refuses).
 - Never run `sqlite3` directly against `~/.peaks/skills/state.db` — only via the `peaks skill sediment …` surface.
 - Never auto-promote. Always ask the user in NL.
-- Never invent a CLI verb. The fixed set is `add-segment`, `add-bee`, `refine-bee`, `clone-bee`, `promote`, `retire`, `dispose`, `releases`, `release-show`, `release-diff`, `export`, `import`, `gc-blobs`, `list`, `show`, `search`, `recent`, `rebuild-index`. The blessed 18 are defined in `src/services/standards/loop-engineering-readiness-lint.ts`. Adding/removing verbs requires updating that allowlist and the CLI surface together.
+- Never invent a CLI verb. The fixed 18: `add-segment`, `add-bee`, `refine-bee`, `clone-bee`, `promote`, `retire`, `dispose`, `releases`, `release-show`, `release-diff`, `export`, `import`, `gc-blobs`, `list`, `show`, `search`, `recent`, `rebuild-index`. They are defined in `src/services/standards/loop-engineering-readiness-lint.ts`; adding/removing verbs requires updating that allowlist and the CLI surface together.
 
 ## Sediment surface
 
-The pool verbs are callable directly — no `--` separator — and `--help` lists
-all 18. peaks-maker runs them on the person's behalf; the person never types
-one.
+The pool verbs are callable directly — no `--` separator — and `--help` lists all 18. peaks-maker
+runs them on the person's behalf; the person never types one.
 
-**Names.** A bee name must start with `bee-` or `peaks-`; anything else is
-refused by the manifest schema.
+**Names.** A bee name must start with `bee-` or `peaks-`; anything else is refused by the manifest schema.
 
-**Body.** `add-bee <name> --from <dir>` copies `SKILL.md`, `scripts/`,
-`references/` and any other body files into the bee directory; `refine-bee`
-accepts the same `--from`. A source `manifest.json` is ignored — the pool's
-generated manifest is authoritative — and symlinks in the source tree are
-refused.
+**Body.** `add-bee <name> --from <dir>` copies `SKILL.md`, `scripts/`, `references/` and other body
+files into the bee directory; `refine-bee` accepts the same `--from`. A source `manifest.json` is
+ignored (the pool's generated manifest is authoritative) and symlinks are refused.
 
-**Checkpoint.** STOP before a **dispose** or a **promote**: present the release, its diff and its score; the LLM never acts on its own. A plain "save this so I can reuse it" is not that choice — the intent *is* the retain, so run the scorer, then retain v0.1.0 with a changelog in the same turn and show the release record. Ask keep/refine/stop only when the person asked to evaluate a skill, not to save one.
+**Checkpoint.** STOP before a **dispose** or a **promote**: present the release, its diff and its
+score; the LLM never acts on its own. A plain "save this so I can reuse it" is not that choice —
+the intent *is* the retain, so run the scorer, then retain v0.1.0 with a changelog in the same turn
+and show the release record. Ask keep/refine/stop only when the person asked to evaluate a skill.
 
-**Retain.** `dispose <name> --decision retain [--version <v>]` archives the
-bee directory as the release body when `--scratch` is omitted; an explicit
-`--scratch` still wins. `manifest.json` is metadata, not a body file. Always pass
-`--changelog` on the first retain: a release without one is not reusable evidence.
+**Retain.** `dispose <name> --decision retain [--version <v>]` archives the bee directory as the
+release body when `--scratch` is omitted; an explicit `--scratch` still wins. `manifest.json` is
+metadata, not a body file. Always pass `--changelog` on the first retain.
 
-**Read and share.** STOP before an export or an import that would leave this machine; confirm the target with the person first. Then: `releases <name>`; `release-show <name> --version <v>`;
-`release-diff <name> --from <v> --to <v>`; `peaks bee export --bee
-<release-id> --out <path>` and `peaks bee import --in <path> [--as <name>]`.
-An imported bee lands as **candidate**; promotion requires an
+**Read and share.** STOP before an export or import that would leave this machine; confirm the
+target first. Then `releases <name>`; `release-show <name> --version <v>`; `release-diff <name>
+--from <v> --to <v>`; `peaks bee export --bee <release-id> --out <path>` and `peaks bee import
+--in <path> [--as <name>]`. An imported bee lands as **candidate**; promotion requires an
 `evolution_evaluation` row.
 
-**Quality.** The deterministic skill-quality score is recorded at the sediment
-gate and shown with the promotion choice; it does not hard-block yet. The
-person confirms keep/promote.
+**Quality.** The deterministic skill-quality score is recorded at the sediment gate and shown with
+the promotion choice; the person confirms keep/promote.
 
 ## Skill quality (deterministic L1)
 
-The person can ask "给我的 skill 打个分 / 这个 skill 哪里不好 / 帮我优化它".
-The LLM runs the bundled scorer on the skill directory; the person only sees
-the outcome and the weakest dimensions.
+The person can ask "给我的 skill 打个分 / 这个 skill 哪里不好 / 帮我优化它". The LLM runs the bundled
+scorer on the skill directory; the person only sees the outcome and weakest dimensions.
 
-- one skill: the scorer under this skill's own scripts directory, pointed at
-  the skill directory;
+- one skill: the scorer under this skill's own scripts directory, pointed at the skill directory;
 - a tree: the same script with its whole-tree flag;
-- a ratchet: its check mode refuses a lower score or a new hard finding; its
-  update mode rewrites the baseline and refuses to lower a score without an
-  explicit force flag;
-- rubric version `2026-12-19`: each skill declares its output in a
-  `## Output contract` section with `Produces`, `Format`, and `Validate` (the
-  single format spec is `references/skill-quality-rubric.md`); a missing or
-  non-compliant contract is a hard finding;
-- the score covers the static dimensions only; measured effect is a later
-  slice; the absolute score is triage, never a keep/revert verdict.
+- a ratchet: check mode refuses a lower score or a new hard finding; update mode rewrites the
+  baseline and refuses to lower a score without an explicit force flag;
+- rubric version `2026-12-19`: each skill declares its output in a `## Output contract` section
+  with `Produces`, `Format` and `Validate` (spec: `references/skill-quality-rubric.md`); a missing
+  or non-compliant contract is a hard finding;
+- static dimensions only; measured effect is L2 below; the absolute score is triage, never a
+  keep/revert verdict.
 
-**Sediment gate.** Before a bee is retained or promoted, run the scorer on the
-bee body, show the person the score and the weakest dimension, and ask whether
-to keep, refine, or stop. On retain, write the score into the release record —
-pass `--changelog "skill-quality <score> (rubric 2026-12-19)"` — so it travels
-with the release. The score does not hard-block yet. Never make the person
-read or type a command.
-
-See `references/skill-quality-rubric.md` for the dimensions and the hard
-findings.
+**Sediment gate.** Before a bee is retained or promoted, run the scorer on the bee body, show the
+person the score and weakest dimension, and ask keep, refine or stop. On retain, pass
+`--changelog "skill-quality <score> (rubric 2026-12-19)"` so the score travels with the release.
+The score does not hard-block yet. Never make the person read or type a command. See
+`references/skill-quality-rubric.md`.
 
 ## Measured effect (L2)
 
 When the person asks whether a skill actually helps, run the paired protocol in
-`references/measured-effect.md`: generate one output with the skill and one
-without, have three independent judges pick the better output blind with the
-order randomized, and take the majority per prompt. Record one measurement file
-per skill under the project's observability directory and pass it to the
-scorer's measurements flag. A dry run is capped at 30% of the prompts; above
-that the effect dimension is unmeasured. Absolute scores rank where to work;
-keep/revert stays paired and is the person's choice.
+`references/measured-effect.md`: one output with the skill, one without; three independent blind
+judges pick the better output, order randomized, majority per prompt. Record one measurement file
+per skill under the project's observability directory and pass it to the scorer's measurements
+flag. A dry run is capped at 30% of the prompts; above that the effect dimension is unmeasured.
+Absolute scores rank; keep/revert is paired and stays the person's choice.
 
 ## Skill failure repair loop (stage B)
 
-When a skill fails in real use or misses an evaluation gate, run the bounded
-loop in `references/skill-evolution-loop.md`. The CLI owns validation; the
-person only picks keep, revert, or stop, and the LLM runs every command on
-their behalf.
+When a skill fails in real use or misses an evaluation gate, run the bounded loop in
+`references/skill-evolution-loop.md`. The CLI owns validation; the person only picks keep, revert
+or stop; the LLM runs every command on their behalf.
 
-1. Record the incident in `.peaks/skills/evolution/<skill>/cases/<case-id>.json`
-   (source `real-failure` or `eval-failure`, trigger, regression, evidence).
-2. Before editing, STOP and capture frozen evaluator hashes with
-   `peaks evolution skill-hash --project .` (add asset paths and `--json`): the
-   scorer and `.peaks/lint/skill-quality-baseline.json` must stay unchanged.
-3. Work in an isolated copy or branch, change only files under the target skill
-   directory, and write the decision record
-   `.peaks/skills/evolution/<skill>/decisions/<decision-id>.json` with the
-   diagnosis, candidates, rejected reasons, and baseline `fail` vs candidate
-   `pass`.
-4. Run `peaks evolution skill-validate --project . --skill <name> --json` and
-   require exit 0 before presenting a choice; a non-zero result is a gate
-   failure, not a pass.
-5. Present the plain-language keep/revert/stop choice; record the outcome in
-   `.peaks/skills/evolution/<skill>/decisions/<decision-id>.json` before any
-   commit or promote action.
+1. Record the incident in `.peaks/skills/evolution/<skill>/cases/<case-id>.json` (source `real-failure` or `eval-failure`, trigger, regression, evidence).
+2. Before editing, STOP and capture frozen evaluator hashes with `peaks evolution skill-hash --project .` (add asset paths and `--json`): the scorer and `.peaks/lint/skill-quality-baseline.json` must stay unchanged.
+3. Work in an isolated copy or branch, change only files under the target skill directory, and write the decision record `.peaks/skills/evolution/<skill>/decisions/<decision-id>.json` (diagnosis, candidates, rejected reasons, baseline `fail` vs candidate `pass`).
+4. Run `peaks evolution skill-validate --project . --skill <name> --json` and require exit 0 before presenting a choice; non-zero is a gate failure, not a pass.
+5. Present the plain-language keep/revert/stop choice; record the outcome in `.peaks/skills/evolution/<skill>/decisions/<decision-id>.json` before any commit or promote.
 
-Portable contract cases live in `test_prompts.json`; project incidents stay
-under `.peaks/skills/evolution/`. The CLI is the single source of truth for
-the record invariants; a skill change still needs strictly greater than 92
-with no hard findings and clean readiness lint before commit or release.
+Portable contract cases live in `test_prompts.json`; project incidents stay under
+`.peaks/skills/evolution/`. The CLI is the single source of truth for record invariants; a skill
+change still needs strictly greater than 92 with no hard findings and clean readiness lint before
+commit or release.
 
 ## Hard rules for this loop (STOP — never do these)
 
-- Never edit the scorer, rubric, evaluation baseline, or test contract during
-  an optimization.
+- Never edit the scorer, rubric, evaluation baseline, or test contract during an optimization.
 - Never mark a case fixed unless it failed before the change and passed after.
 - Never promote or commit a skill below the strict >92 threshold.
 - Never ask the person to type a command or edit JSON.
 
 ## Loop Engineering role
 
-peaks-loop's first-class product is the user's **Loop Engineering** —
-the user's reusable method systems, not the user's ad-hoc workflows.
-peaks-maker participates in Loop Engineering as three coordinated
-roles, replacing the older "bee sediment gatekeeper" framing
-(spec §7.5 / §10 RL-8):
+peaks-loop's first-class product is the user's **Loop Engineering** — reusable method systems,
+not ad-hoc workflows. peaks-maker participates as three coordinated roles:
 
-1. **Loop crystallizer.** Reads a completed run's evidence (brief,
-   trace pointers, evaluator verdicts) and asks the person, in one
-   plain choice, what should happen to what this run taught them:
-   "save it as a reusable workflow" (internal value `create_new_loop`),
-   "add it to a workflow you already have" (internal value
-   `update_existing_loop`), or "keep only the record, no workflow"
-   (internal value `trace_only`). The LLM then invokes
-   `peaks asset crystallize` on the user's behalf. The
-   crystallization prompt is gated to completed-task evidence only
-   (RL-2 — Post-run crystallization).
-2. **Bee creator.** Writes the executable body that runs the loop
-   (main bee + supporting bees) using `peaks skill sediment add-bee`
-   and `peaks skill sediment refine-bee`. Bees are created or
-   updated only in the same transaction as their owning loop
-   (RL-3 — Loop + Bee dual-asset).
-3. **Evolution gatekeeper.** Honors the Darwin-style ratchet
-   (RL-4 / RL-5 / RL-6) when the user wants to evolve a loop or
-   bee: enforces a single editable asset, a single optimization
-   dimension, an independent-context evaluator (≠ author), and a
-   regression skeptic. Promotion requires the user to confirm in
-   natural language; LLM runs `peaks evolution propose / evaluate /
-   mark-keep / revert` on the user's behalf.
+1. **Loop crystallizer.** Reads a completed run's evidence (brief, trace pointers, evaluator verdicts) and asks one plain choice: "save it as a reusable workflow" (`create_new_loop`), "add it to a workflow you already have" (`update_existing_loop`), or "keep only the record, no workflow" (`trace_only`). The LLM then runs `peaks asset crystallize` (gated to completed-task evidence, RL-2).
+2. **Bee creator.** Writes the executable body (main bee + supporting bees) with `peaks skill sediment add-bee` and `refine-bee`; created or updated only in the same transaction as the owning loop (RL-3).
+3. **Evolution gatekeeper.** Honors the Darwin-style ratchet (RL-4 / RL-5 / RL-6): one editable asset, one optimization dimension, an independent-context evaluator (≠ author), a regression skeptic. Promotion requires user confirmation in NL; the LLM runs `peaks evolution propose / evaluate / mark-keep / revert`.
 
 ### Reference
 
-- The shared karpathy-engineered red lines that govern every
-  Loop-Engineering-participating peaks-* skill live at
-  `.peaks/standards/loop-engineering-guidelines.md`. peaks-maker
-  imports that file (not a copy) and is bound by RL-0..RL-9.
-- The post-run crystallization prompt is surfaced by
-  `peaks asset crystallize` (M5 umbrella verb; spec §7.4).
-- The Darwin-style ratchet is enforced by
-  `peaks evolution propose / evaluate / mark-keep / revert`
-  (M4 ratchet CLI surface; spec §6).
+- Shared red lines governing every Loop-Engineering-participating peaks-* skill: `.peaks/standards/loop-engineering-guidelines.md` (imported, not copied; RL-0..RL-9).
+- Post-run crystallization prompt: `peaks asset crystallize` (M5 umbrella verb).
+- Darwin-style ratchet: `peaks evolution propose / evaluate / mark-keep / revert` (M4).
 
 ### Readiness gate
 
-Any new peaks-* skill that participates in Loop Engineering must
-pass the readiness lint:
+Any new peaks-* skill participating in Loop Engineering must pass:
 
 ```text
 peaks skill lint --category loop-engineering-readiness --path <skill-dir>
 ```
 
-The lint asserts three things (see
-`src/services/standards/loop-engineering-readiness-lint.ts`):
-
-1. the `SKILL.md` references
-   `.peaks/standards/loop-engineering-guidelines.md`;
-2. the `SKILL.md` does not introduce a CLI verb the user is meant to
-   type (only LLM-coordinated verbs from the sediment / asset /
-   evolution surface are allowed; RL-1);
-3. the `SKILL.md` does not introduce a JSON / manifest
-   hand-authoring surface (RL-1).
-
-peaks-maker itself passes this lint today; the linter is what stops
-a future peaks-* skill from regressing the two-forms-only / NL-only
-rule at the textual layer.
+The lint asserts (`src/services/standards/loop-engineering-readiness-lint.ts`): (1) the `SKILL.md`
+references `.peaks/standards/loop-engineering-guidelines.md`; (2) it introduces no CLI verb the
+user is meant to type (RL-1); (3) it introduces no JSON / manifest hand-authoring surface (RL-1).
+peaks-maker passes this lint; the linter stops a future skill from regressing the two-forms-only /
+NL-only rule at the textual layer.
 
 ## Output contract
 

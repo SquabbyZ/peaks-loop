@@ -123,18 +123,22 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Code Resume (wrapper)
 
-Peaks-Loop Code Resume is a thin wrapper that handles the **most common high-frequency request shape**: "I was in the middle of something, continue it." It detects the current session's deepest completed gate, surfaces a resume option, then yields to the main `peaks-code` skill (which runs the actual workflow from the matching gate onwards).
+A thin wrapper for the most common high-frequency request shape: "I was in the middle of
+something, continue it." It detects the current session's deepest completed gate, surfaces a
+resume option, then yields to `peaks-code`, which runs the actual workflow from that gate onward.
 
-**This is a transparent wrapper.** The user does not stay in this skill — once the resume option is confirmed, control hands off to `peaks-code`. The wrapper exists only to (a) detect the in-flight slice without the LLM re-reading 3-5 artifact files, and (b) surface the resume option as a `AskUserQuestion` before the main loop skips ahead.
+**Transparent wrapper.** After the resume option is confirmed, control hands off to `peaks-code`.
+The wrapper exists to (a) detect the in-flight slice without re-reading 3–5 artifact files, and
+(b) surface the resume option as an `AskUserQuestion` before the main loop skips ahead.
 
 ## Sequence
 
-The wrapper runs four steps, each feeding the next: classify → confirm → hand off → resume.
+Four steps, each feeding the next — classify → confirm → hand off → resume:
 
 1. **Read the session binding** — input `.peaks/_runtime/<sessionId>/session.json` or the live presence lease; output the `sessionId`.
-2. **Classify** — run the detection script with that id; output one label (`fresh` / `complete` / `resume:<gate>` / `in-flight:<state>`).
+2. **Classify** — run the detection with that id; output one label (`fresh` / `complete` / `resume:<gate>` / `in-flight:<state>`).
 3. **Confirm** — put the detection-derived contract into an `AskUserQuestion`; output the person's pick.
-4. **Hand off** — re-assert the matching `peaks-code` presence lease and yield; output the resume point (§Step 3).
+4. **Hand off** — re-assert the matching `peaks-code` presence lease and yield; output the resume point (Step 3).
 
 ## Failure branches
 
@@ -154,80 +158,84 @@ peaks project memories --project <repo> --json  # load durable memory
 The canonical detector is the CLI, not the test fixture:
 
 ```bash
-peaks session resume --session-id "$sid" --json   # the real classifier; prefers this
+peaks session resume --session-id "$sid" --json   # the real classifier; prefer this
 ```
 
-`tests/fixtures/skill-resume-mode-detect.sh` is the fixture the skill was prototyped on —
-it hard-codes the retired date-stamped layout, and it only agrees with the CLI when
-handed `.peaks/_runtime`. Use it as a fallback when the CLI subcommand is missing, and
-never as the only reading. If the two disagree, the CLI wins and the answer says so.
+`tests/fixtures/skill-resume-mode-detect.sh` is the prototype fixture — it hard-codes the retired
+date-stamped layout and agrees with the CLI only when handed `.peaks/_runtime`. Use it as a
+fallback when the CLI subcommand is missing, never as the only reading. If they disagree, the CLI
+wins and the answer says so.
 
 ```bash
-# 1. Confirm the current session id — the binding file when it exists, else the
-#    live presence lease (`.peaks/.session.json` is absent in newer workspaces).
+# 1. Current session id — binding file if it exists, else live presence lease
 sid=$(node -e "const f=require('fs');const p='.peaks/.session.json';if(f.existsSync(p))process.stdout.write(String(JSON.parse(f.readFileSync(p,'utf8')).sessionId))")
 # empty? take data.sessionId from: peaks skill presence --json
 
 # 2. Fallback detector
 bash tests/fixtures/skill-resume-mode-detect.sh "$sid" .peaks/_runtime
-# Possible outputs: fresh | complete | resume:rd-planning | resume:qa-validation
-#                  | resume:txt-handoff | in-flight:<state>
+# Outputs: fresh | complete | resume:rd-planning | resume:qa-validation | resume:txt-handoff | in-flight:<state>
 ```
 
 ## Step 2: Branch on the detection
 
-**If `fresh`**: no in-flight slice. Tell the user "No in-flight slice in this session." Then hand off to `peaks-code` for a fresh start (set presence back, then run `peaks workspace init --project <repo> --json` and continue with Step 1 of `peaks-code`).
+**If `fresh`**: no in-flight slice. Tell the user "No in-flight slice in this session." Then hand
+off to `peaks-code` for a fresh start (`peaks workspace init --project <repo> --json`, Step 1 of
+`peaks-code`).
 
-**If `complete`**: the workflow is already done. Tell the user "This session is complete — your previous slice already shipped." Then suggest a fresh start (`peaks-code`) or close-out.
+**If `complete`**: tell the user "This session is complete — your previous slice already
+shipped." Then suggest a fresh start (`peaks-code`) or close-out.
 
 **If `resume:<gate>`**: surface a resume option via `AskUserQuestion`:
 
 | Option | What it does |
 |---|---|
-| Resume from `<gate>` (Recommended) | Hand off to `peaks-code` with the gate already at the matching point. The main loop skips ahead; the existing artifacts are preserved as-is. |
-| Start a fresh slice | Treat the current request as a new slice (new `rid`). Existing artifacts are preserved but not auto-resumed. |
+| Resume from `<gate>` (Recommended) | Hand off to `peaks-code` with the gate at the matching point; existing artifacts preserved as-is. |
+| Start a fresh slice | Treat the current request as a new slice (new `rid`); existing artifacts preserved but not auto-resumed. |
 | Abandon the in-flight slice | Mark the in-flight slice as `deferred` (`peaks request transition <rid> --role rd --state deferred --reason "user abandoned"`) and start fresh. |
 
 **If `in-flight:<state>`**: the slice is mid-implementation. Surface a CONFIRM (not a resume):
 
 > "The slice is mid-implementation (state: `<state>`). The only valid option is to resume the in-flight gate. Continue?"
 
-Use `AskUserQuestion` with a single option (Confirm and resume from `<state>`). Do NOT auto-resume mid-implementation.
+Use `AskUserQuestion` with a single option (Confirm and resume from `<state>`). Do NOT
+auto-resume mid-implementation.
 
-**The picker is derived from the detection, not from your reading.** `in-flight:<state>` offers exactly one option; `resume:<gate>` offers exactly the three in the table. Anything else you noticed while looking around — a draft waiting at a publish gate, an unaccepted audit, another campaign still in flight — belongs in one prose sentence after the picker, never as an extra option. Widening the picker turns a resume gate into a menu the person did not ask for.
+**The picker is derived from the detection, not from your reading.** `in-flight:<state>` offers
+exactly one option; `resume:<gate>` offers exactly the three in the table. Anything else you
+noticed — a draft at a publish gate, an unaccepted audit, another campaign in flight — belongs in
+one prose sentence after the picker, never as an extra option.
 
 ## Step 3: Hand off to peaks-code
 
-After the user confirms, **re-assert `peaks-code` presence** so the status header reads correctly for the rest of the run:
+After the user confirms, **re-assert `peaks-code` presence**:
 
 ```bash
 peaks skill presence:set peaks-code --project <repo> --mode <mode> --gate <matching-gate>
 ```
 
-Then tell the user: "Resuming from `<gate>`. The main peaks-code skill will take over from there." and yield control. The user's next message will land in the `peaks-code` main loop, which will pick up the workflow from the matching gate.
+Then tell the user "Resuming from `<gate>`. The main peaks-code skill will take over from there."
+and yield control. The user's next message lands in the `peaks-code` main loop.
 
 ## Hard rules (do NOT skip)
 
 - **Never silently auto-resume.** Always use `AskUserQuestion` first. The detection is a discovery; the user's confirmation is the gate.
-- **The header reports the lease, not the skill.** When the run is read-only and `presence:set` was not executed, the status header must show the marker actually on disk. Never name this skill as the driver while the lease still names another one — say which marker is live and why it was left alone.
-- **Never auto-resume mid-implementation.** For `in-flight:<state>`, the only valid option is "Confirm and resume from `<state>`" — never "Start a fresh slice" or "Abandon" without the user's explicit choice.
-- **Never write code or modify files in this skill.** This is a wrapper. The actual work (PRD, RD, QA, SC, TXT) is the main `peaks-code` skill's job.
-- **Never add a new `peaks <cmd>`.** Use the existing CLI primitives: `peaks workspace init`, `peaks project dashboard`, `peaks session list`, `peaks skill runbook`, `peaks skill doctor`, `peaks scan archetype`, `peaks request transition`. The detection script (`tests/fixtures/skill-resume-mode-detect.sh`) is the only executable this skill invokes.
+- **The header reports the lease, not the skill.** When `presence:set` was not executed, show the marker actually on disk; never name this skill as driver while the lease names another.
+- **Never auto-resume mid-implementation.** For `in-flight:<state>`, the only option is "Confirm and resume from `<state>`", never fresh or abandon.
+- **Never write code or modify files in this skill.** PRD, RD, QA, SC and TXT belong to `peaks-code`.
+- **Never add a new `peaks <cmd>`.** Use only `peaks workspace init`, `peaks project dashboard`, `peaks session list`, `peaks skill runbook`, `peaks skill doctor`, `peaks scan archetype`, `peaks request transition`. The detection script (`tests/fixtures/skill-resume-mode-detect.sh`) is the only executable this skill invokes.
 
 ## Anti-patterns (do NOT do)
 
-- Do NOT re-read 3-5 artifact files to determine the workflow state. The detection script does this in <1ms; re-reading is the bug Step 0.7 was added to prevent.
-- Do NOT skip the `AskUserQuestion` even if the user says "just continue". The user might have changed their mind, or there might be multiple in-flight slices.
-- Do NOT write to `.peaks/_runtime/<sid>/` files. This skill is read-only on the workspace; it only reads the session binding (or the presence lease) + runs the detection script.
-- Do NOT run `peaks workspace init` on a real session (would bind a new session id). Only run it on a fresh detection where no session exists.
+- Do NOT re-read 3–5 artifact files to determine workflow state; the detector does it in <1ms.
+- Do NOT skip the `AskUserQuestion` even if the user says "just continue".
+- Do NOT write to `.peaks/_runtime/<sid>/` files; the wrapper is read-only on the workspace.
+- Do NOT run `peaks workspace init` on a real session (would bind a new session id).
 
 ## Cross-references
 
-- The detection logic is canonical at `tests/fixtures/skill-resume-mode-detect.sh` (added in slice 003). Nothing covers the classification outcomes in unit tests today — the 8-case suite was retired in `f17aa377`.
-- The SKILL.md prose at `skills/peaks-code/SKILL.md` Step 0.7 (added in slice 003) is the same logic, written for LLM consumption. This wrapper reuses the same script — there is no parallel implementation.
-- The "drives a CLI on the user's behalf" pattern (mirror of `peaks-sop`) is the closest existing precedent for this wrapper.
-
-Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.
+- Detection logic lives at `tests/fixtures/skill-resume-mode-detect.sh`; nothing covers the classification outcomes in unit tests today (the 8-case suite was retired in `f17aa377`).
+- `skills/peaks-code/SKILL.md` Step 0.7 uses the same script — no parallel implementation.
+- Shared loop-engineering rules: `.peaks/standards/loop-engineering-guidelines.md`.
 
 ## Output contract
 

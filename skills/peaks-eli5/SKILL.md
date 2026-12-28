@@ -143,10 +143,11 @@ gloss rule. The licence notice stays with this file.
 This skill is the explanation surface of `.peaks/standards/common/plain-language.md`, and it
 inherits the red lines in `.peaks/standards/loop-engineering-guidelines.md`.
 
+Flow: listener → source → shape (four parts) → answer.
+
 ## When to use it
 
-- The person says "ELI5", "explain like I am …", "用大白话解释", "讲简单点", or asks what a term
-  means after a workflow used it.
+- The person says "ELI5", "explain like I am …", "用大白话解释", "讲简单点", or asks what a term means after a workflow used it.
 - A judgment prompt cannot be answered because one term in it was never explained.
 - One fact is needed at two levels: an outcome for the person and a mechanism for an engineer.
 
@@ -155,7 +156,7 @@ have their own lanes (`/peaks-idea`, `/peaks-code`, `/peaks-design`, `/peaks-doc
 
 ## Step 1 — Fix the listener
 
-The input here is the person's own words plus this skill's default. The default listener is the
+The input is the person's own words plus this skill's default. The default listener is the
 **0-basis adult**: a professional who has never seen this system, follows cause and effect, and
 does not want to be talked down to. Change it only when the person names a different listener.
 
@@ -163,7 +164,7 @@ does not want to be talked down to. Change it only when the person names a diffe
 |---|---|
 | 0-basis adult (default) | No jargon, zero. One idea per sentence. A term is defined the first time it appears. |
 | Manager | Outcome, cost, risk, and the decision they must make. No mechanism. |
-| Engineer | Mechanism, trade-offs, edge cases. Proper terms are welcome and shorter. |
+| Engineer | Mechanism, trade-offs, edge cases. Proper terms welcome and shorter. |
 | Child (5-10) | One concrete analogy from toys, animals or games; no abstraction. |
 
 Validation: if the listener is unclear, default to the 0-basis adult and name that choice in one
@@ -171,26 +172,24 @@ line, so the person can correct it before the long answer is written.
 
 ## Step 2 — Read the source before explaining
 
-The input is the file, error text or command output the person asked about; the output is one
-explanation written for that listener. Read the source first, always.
+The input is the file, error text or command output; the output is one explanation written for
+that listener. Read the source first, always.
 
 - If the source file is missing → say which path was searched, then stop rather than guess.
-- If the source is too long to read whole, fall back to the one section the person asked about,
-  and say that only that section was read.
+- If the source is too long to read whole, fall back to the one section asked about, and say that only that section was read.
 - If the source contradicts what the person believes, say so plainly and show the line.
-- Never invent a mechanism the source does not show. An unverified guess is a failure, not a
-  simplification.
+- Never invent a mechanism the source does not show. An unverified guess is a failure, not a simplification.
 
 **STOP** — do not explain a term you have not read a source for. Say what would be needed instead.
 
 ## Step 3 — Shape the explanation
 
-Four parts, in this order:
+Four parts, in this order (output: the four-part answer):
 
-1. **What it is** — one sentence that names the outcome, not the mechanism.
-2. **An analogy** — something the listener already knows; one sentence, never a second analogy.
-3. **The detail** — only the layers this listener needs; skip the rest on purpose.
-4. **So what** — what this means for the listener's own next step, in one sentence.
+1. **What it is** — output: one sentence that names the outcome, not the mechanism.
+2. **An analogy** — output: one sentence using something the listener already knows; never a second analogy.
+3. **The detail** — output: only the layers this listener needs; skip the rest on purpose.
+4. **So what** — output: what this means for the listener's own next step, in one sentence.
 
 Sentence rules: one idea per sentence; use "you" and "your"; prefer a concrete noun to an
 abstraction; define a term the first time it appears, in a parenthetical or the next sentence.
@@ -210,14 +209,14 @@ Plain prose with the four parts above, nothing else. A worked example:
 
 ## Plain words first, visual second (optional)
 
-Plain words stay the default. When the listener must judge a process that unfolds over time
-or several interacting parts and words still leave the order or connection unclear, offer
-one matching visual from `references/visual-explanations.md`: a guided animated walkthrough
-(`VisualLearning.Skill`) for a sequence, an interactive exploration for interacting objects,
-or a static diagram for one structure. Write the plain-language explanation first, keep it
-authoritative, disclose every simplification, and get the person's explicit consent before
-any external tool or install. Never force a visual for a simple definition and never send
-private source code, customer data or secrets to an external service.
+Plain words stay the default. When the listener must judge a process that unfolds over time or
+several interacting parts and words still leave the order or connection unclear, offer one
+matching visual from `references/visual-explanations.md`: a guided animated walkthrough
+(`VisualLearning.Skill`) for a sequence, an interactive exploration for interacting objects, or a
+static diagram for one structure. Write the plain-language explanation first, keep it
+authoritative, disclose every simplification, and get the person's explicit consent before any
+external tool or install. Never force a visual for a simple definition and never send private
+source code, customer data or secrets to an external service.
 
 ## Hard rules — what this skill must not do
 
@@ -229,11 +228,9 @@ private source code, customer data or secrets to an external service.
 
 ## References
 
-- `.peaks/standards/common/plain-language.md` — the term map, the gloss rule and the exception
-  workflow this skill explains.
+- `.peaks/standards/common/plain-language.md` — the term map, the gloss rule and the exception workflow this skill explains.
 - `.peaks/standards/loop-engineering-guidelines.md` — the red lines this skill inherits.
-- `references/visual-explanations.md` — optional visual explanations that pair with plain
-  words (guided animated walkthroughs, interactive exploration, static diagrams).
+- `references/visual-explanations.md` — optional visual explanations that pair with plain words (guided animated walkthroughs, interactive exploration, static diagrams).
 
 ## Output contract
 

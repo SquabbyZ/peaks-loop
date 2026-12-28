@@ -123,164 +123,130 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Idea
 
-Product discovery for a code repository's product work: from a sentence or a document to a brief
-that `peaks-prd` can write into a PRD. It does not write PRDs, design pages, or code — it makes
-the requirement clear enough that those steps have something true to work from.
+Product discovery for a code repository's product work: from a sentence or document to a brief
+`peaks-prd` can write into a PRD. It does not write PRDs, design pages or code.
 
 ## Scope
 
-- **In scope:** product mode detection, raw-material intake, the five-field confirmation table,
-  the three perspectives (process / data / role), the entity and state model, the four rule
-  classes, minimum value units, priority scoring, the roadmap, and the handoff brief.
-- **Out of scope:** writing the PRD (that is `peaks-prd`), visual direction (that is
-  `peaks-design`), implementation (that is `peaks-rd` inside `peaks-code`), and anything
-  non-product (research, content, marketing).
-- **Sibling lanes:** `peaks-prd` turns this brief into a PRD; `peaks-design` turns the
-  five-state page list into a design direction; `peaks-code` implements. This skill never
-  takes over their work, and they never ask it to decide for the person.
+- **In scope:** mode detection, raw-material intake, the five-field confirmation table, three
+  perspectives (process / data / role), the entity and state model, four rule classes, minimum
+  value units (MVU), priority scoring, roadmap, handoff brief.
+- **Out of scope:** PRD writing (`peaks-prd`), visual direction (`peaks-design`), implementation
+  (`peaks-rd` inside `peaks-code`), non-product work.
+- **Sibling lanes:** `peaks-prd` turns the brief into a PRD; `peaks-design` turns the five-state
+  page list into a design direction; `peaks-code` implements.
 
 ## The flow (one step at a time, each with a user gate)
 
-1. **Mode.** From the person's words, infer `toC` / `toB` / `toG` with the evidence that drove
-   the guess, then ask the person to confirm the mode as a plain choice. The mode changes the
-   question set and the weight of compliance — not the skeleton. A project that already records
-   a mode in its contract reuses it and says so.
-2. **Intake.** Collect the raw material (pasted text, Feishu link read through `peaks-feishu`
-   when available, meeting notes) into a fact list. Every line names who said it and where it
-   came from. Anything the material does not say is recorded as **unmentioned**, never filled
-   in. List every inference as a **doubt** with its basis; more than three doubts means stop
-   and ask the person for more material. When the source is a Feishu link and the capability
-   cannot read it (not installed, or a cross-tenant document), fall back to the browser capture
-   path in `peaks-prd`; only when both fail, ask the person to paste the text — and say which
-   step failed rather than pretending the document was read.
-3. **Confirm the requirement.** Fill the five-field table in `brief-<rid>.md`: who raised it (requester and business
-   owner), the verbatim words, one concrete scenario (who, when, stuck where), a measurable
-   acceptance condition, and what this version will **not** do. Pin a vague request before
-   confirming: replay it back on the spot, let the requester draw "changes / does not
-   change", add the counter-examples, and write the three lines down (what changes, what
-   does not, when it takes effect) for a yes. Then run the six-dimension readiness check
-   (`references/readiness-checklist.md`) beside the five-field table and calibrate the
-   acceptance and not-doing wording with the pairs in `references/requirement-examples.md`.
-   The person confirms the acceptance column and the not-doing column before anything else moves.
-4. **Model.** Write `model-<rid>.md`: three perspectives first — process, data, role — then the entities (at most 15;
-   every requirement hangs on exactly one), each entity's state machine with the three abnormal
-   paths (cancelled, stuck, returned), the data-flow impact (mark every box a change touches;
-   more than two boxes means it is not a small requirement), and the four rule classes
-   (validation, flow, business logic, exception).
-5. **Slice and rank.** First run the value judgment in `references/value-judgment.md`: the
-   evidence chain and the three layers (real pain → perceptible result → input/output
-   matching this stage), plus the seven-dimension score when a review needs one ruler. A
-   request that hits a fatal line or lacks its evidence chain is recorded as **not now** or
-   **to be verified** with the reason; it is not sliced. Cut **at least one** minimum value unit (independently shippable + a
-   complete value experience + the smallest feature set) and record each unit in
-   `mvu-<rid>.md`; a requirement that claims to be
-   unsplittable is recorded as a risk with the reason, never silently shipped whole. Score
-   priority on business value, compliance rigidity, cost and strategic fit (0–3 each; the LLM
-   proposes scores with reasons, the person confirms the **order**, and may edit scores). The
-   order is the roadmap.
-6. **Hand off.** Write the idea brief for `peaks-prd`, the five-state page list (empty, loading,
-   error, no permission, over-limit) for `peaks-design`, and the doubts that remain. An open
-   doubt may cross the handoff only when the person explicitly accepts it; the acceptance is
-   recorded in the handoff section, never left implicit.
+Flow: mode → intake → confirm → model → slice/rank → handoff.
+
+1. **Mode** → mode + evidence in `brief-<rid>.md`. Infer `toC` / `toB` / `toG` from the person's
+   words with evidence, then ask them to confirm the mode as a plain choice. The mode changes the
+   question set and compliance weight, not the skeleton. A mode already recorded in the project
+   contract is reused and said so.
+2. **Intake** → fact list. Collect raw material (pasted text, a Feishu link via `peaks-feishu`,
+   meeting notes). Every line names who said it and its source. Unstated items are
+   **unmentioned**, never filled in. Each inference is a **doubt** with its basis; more than three
+   doubts means stop and ask for more material. If a Feishu link fails, fall back to the browser
+   capture path in `peaks-prd`; if both fail, ask the person to paste the text and name which step
+   failed.
+3. **Confirm the requirement** → five-field table in `brief-<rid>.md`: who raised it (requester
+   and business owner), verbatim words, one concrete scenario (who, when, stuck where), a
+   measurable acceptance condition, and what this version will **not** do. Pin a vague request:
+   replay it back, let the requester draw "changes / does not change", add counter-examples, and
+   write the three lines (what changes, what does not, when it takes effect) for a yes. Run the
+   six-dimension readiness check (`references/readiness-checklist.md`) and calibrate with
+   `references/requirement-examples.md`. The person confirms acceptance and not-doing before
+   anything moves.
+4. **Model** → `model-<rid>.md`: process / data / role perspectives first; at most 15 entities,
+   each requirement on exactly one; each entity's state machine with three abnormal paths
+   (cancelled, stuck, returned); data-flow impact (mark every changed box; more than two boxes is
+   not a small requirement); four rule classes (validation, flow, business logic, exception).
+5. **Slice and rank** → `mvu-<rid>.md`. Run the value judgment in
+   `references/value-judgment.md`: evidence chain (real pain → perceptible result → input/output
+   matching this stage) plus the seven-dimension score when needed. A fatal line or missing
+   evidence chain means **not now** or **to be verified** with the reason; it is not sliced. Cut
+   **at least one** MVU (independently shippable + complete value experience + smallest feature
+   set); an unsplittable claim becomes a risk with a reason. Score priority on business value,
+   compliance rigidity, cost and strategic fit (0–3 each; LLM proposes, person confirms the
+   **order** and may edit). The order is the roadmap.
+6. **Hand off** → handoff section in `brief-<rid>.md`: the brief for `peaks-prd`, the five-state
+   page list (empty, loading, error, no permission, over-limit) for `peaks-design`, and remaining
+   doubts. An open doubt crosses only on the person's explicit acceptance, recorded in the handoff.
 
 ### Setpoint freeze — the confirmed product setpoint does not move
 
-After the person confirms the acceptance column and the not-doing column, those two fields
-**freeze**. Record `setpoint: frozen`, `acceptedBy`, `acceptedAt` and the person's verbatim
-choice in `brief-<rid>.md`; quote the choice, never paraphrase it.
+Once accepted, the acceptance and not-doing fields **freeze**: record `setpoint: frozen`,
+`acceptedBy`, `acceptedAt` and the verbatim choice in `brief-<rid>.md`. A later change is a new
+confirmation producing a new brief version; keep the prior version. Never edit a frozen field in
+place — the brief's hash is what `peaks code control slice declare --setpoint <brief path>` records
+at slice declaration, so a silent edit shows as drift. The LLM runs that command; the person only
+speaks or picks.
 
-A later change is a new confirmation that produces a new version of the brief: the person
-confirms the new acceptance or not-doing, the file keeps the prior version and its
-confirmation, and the change is recorded. Never edit a frozen field in place — the brief's
-hash is what `peaks code control slice declare --setpoint <brief path>` records when the
-slice is declared, so a silent edit shows as drift. The LLM runs that command; the person
-only speaks or picks.
+## Brainstorm, grill, shape — the native loop
 
-## Brainstorm, grill, shape — the native loop (no plugin required)
+A grilling plugin, `superpowers:brainstorming` or `superpowers:writing-plans`, when installed,
+may enrich a phase — never run the session or replace the brief.
 
-This loop is the behaviour, written here so a machine with only peaks-loop gets the full result.
-A grilling plugin (`mattpocock-skills`), `superpowers:brainstorming` or
-`superpowers:writing-plans`, when installed, may enrich a phase — never run the session, never
-replace the brief.
+1. **Diverge — brainstorm.** Write 3–5 candidate directions in the brief: who each serves, the one
+   thing it does best, cost, and the assumption it would die on. Add **prior art** (2–3 comparable
+   products, standards or post-mortems, one labelled takeaway each) and an **edge-case catalogue**
+   (other people touching the same data, empty / duplicate / late / revoked input, permission and
+   tenancy boundaries, offline and retry, volume ×100, abuse and quota).
+2. **Converge — grill in rounds.** Ask questions whose prerequisites are settled, one round at a
+   time, with a recommended answer so "yes" is valid; wait, then recompute. Kill a candidate on a
+   named test (`does not help the goal`, `already solved`, `the person does not want it`), never
+   on taste. Never ask for a fact the repository already records.
+3. **Shape — the plan in `brief-<rid>.md`.** Chosen direction and why; rejected alternatives and
+   the test that killed them; milestone slices from the MVU step; acceptance per slice; risks and
+   open questions with owners.
 
-1. **Diverge — brainstorm before questions.** Write 3–5 candidate directions or solutions. Each
-   carries: who it serves, the one thing it does best, what it costs, and the assumption it would
-   die on. Add **prior art**: 2–3 comparable products, standards or public post-mortems, and the
-   one thing worth taking from each — every borrowed idea is labelled with its source and is
-   never pasted wholesale. Add an **edge-case catalogue**: other people who touch the same data,
-   empty / duplicate / late / revoked input, permission and tenancy boundaries, offline and retry,
-   volume ×100, abuse and quota, and what the person sees at each.
-2. **Converge — grill in rounds.** Ask the questions whose prerequisites are settled, one round at
-   a time; attach your recommended answer to each so "yes" is a valid reply; wait for the person,
-   then recompute. Kill a candidate on a named test (`does not help the goal`, `already solved`,
-   `the person does not want it`), never on taste. Do not front-load every question, and never ask
-   for a fact the repository already records.
-3. **Shape — the plan the brief carries.** The chosen direction and why; the rejected alternatives
-   with the test that killed them; the milestone slices from the MVU step; acceptance per slice;
-   risks and open questions with who answers them. This is the plan shape a plan-writing plugin
-   advises, produced here from the file.
-
-**The gate before PRD is `peaks-audit`.** Before the brief is handed off, run the six-dimension
-audit and record the accepted goal: the audit goal, its acceptance criteria and the person's
-confirmation. A brief without an accepted audit goal is not ready for `peaks-prd` — say which
-dimension is missing instead of passing it on.
+**The gate before PRD is `peaks-audit`.** Run the six-dimension audit and record the accepted goal,
+its acceptance criteria and the person's confirmation. A brief without an accepted audit goal is
+not ready for `peaks-prd` — name the missing dimension instead of passing it on.
 
 ## Failure branches
 
 - **If the Feishu read fails -> fall back** to the browser capture path in `peaks-prd`; if both fail -> ask the person to paste the text and name which step failed.
-- **If more than three doubts are open -> draft a hypothesis, not a verdict.** Still produce the three artifacts — mode with its evidence, five-field table, entity model with a state machine — but every inferred line carries `假设` and the question that would confirm it, and the answer ends with the picks. Deferring the model leaves the person nothing to react to; the rule is that nothing is presented as decided, not that nothing is written.
-- **If the material is unreadable (one sentence with no object, or a source that failed) -> stop** and ask for material; do not invent the product.
-- **If the five-field table is missing acceptance or not-doing -> keep it open**, label those two cells 未提及, and ask; the gate to PRD stays closed, but the brief is still written.
-- **If the person rejects the inferred mode -> re-infer** from their words and re-ask; do not pick one for them.
-- **If a reference cannot read a source -> say so** and record it as unmentioned; do not pretend the source was read.
+- **If more than three doubts are open -> draft a hypothesis, not a verdict.** Produce the three artifacts with each inferred line marked `假设` and the question that would confirm it; nothing is presented as decided.
+- **If the material is unreadable -> stop** and ask for material; do not invent the product.
+- **If the table lacks acceptance or not-doing -> keep it open**, label those cells 未提及, and ask; the PRD gate stays closed, the brief is still written.
+- **If the person rejects the inferred mode -> re-infer** from their words and re-ask; do not pick for them.
+- **If a reference cannot read a source -> say so** and record it as unmentioned.
 
 ## Artifacts
 
-Written under `.peaks/_runtime/<sessionId>/idea/` (runtime, gitignored):
-
-Flow: `brief-<rid>.md` → `model-<rid>.md` → `mvu-<rid>.md` → handoff inside `brief-<rid>.md` for `peaks-prd`.
-
-- `brief-<rid>.md` — fact list, doubts, five-field table, mode and its evidence.
-- `model-<rid>.md` — entities, state machines, data-flow impact, rule classes.
-- `mvu-<rid>.md` — minimum value units, priority scores with reasons, roadmap.
-- The handoff section inside `brief-<rid>.md` carries what `peaks-prd` reads; nothing is copied
-  into the repository.
+Under `.peaks/_runtime/<sessionId>/idea/` (runtime, gitignored): `brief-<rid>.md` (facts, doubts,
+five-field table, mode + evidence, handoff), `model-<rid>.md` (entities, state machines, data-flow
+impact, rule classes), `mvu-<rid>.md` (MVUs, priority scores with reasons, roadmap). Nothing is
+copied into the repository.
 
 ## What the person does
 
-Only two things: speak (or paste) and pick. They confirm the mode, the acceptance condition,
-the not-doing list, and the MVP cut. They never type a command, never hand-author JSON, and
-never fill a field the LLM could read from the material itself.
+Only speak (or paste) and pick: confirm the mode, acceptance condition, not-doing list and MVP
+cut. Never type a command, hand-author JSON, or fill a field the LLM could read from the material.
 
 ## Hard rules
 
-- **Never fabricate.** A user quote, a frequency, a metric or a competitor claim that the
-  material does not contain is a doubt, not a fact.
-- **Never decide for the person.** Mode, acceptance, not-doing and the MVP cut are theirs; the
-  LLM proposes and explains.
-- **The five-field table is the entry gate.** Missing acceptance or missing not-doing means the
-  requirement is not ready — say so, do not proceed.
-- **Receiving a request is not proof of value.** A request without its evidence chain stays
-  **to be verified**; the value verdict and the seven-dimension score are recommendations
-  the person confirms, never decisions the LLM makes alone.
-- **No PRD here.** When the brief is ready, hand off; do not start writing the PRD in this skill.
-- **No page design here.** The five-state list is a requirement, not a visual direction.
+- **Never fabricate.** A quote, frequency, metric or competitor claim not in the material is a doubt, not a fact.
+- **Never decide for the person.** Mode, acceptance, not-doing and the MVP cut are theirs.
+- **The five-field table is the entry gate.** Missing acceptance or not-doing means not ready — say so, do not proceed.
+- **Receiving a request is not proof of value.** Without its evidence chain a request stays **to be verified**; the verdict and seven-dimension score are recommendations the person confirms.
+- **No PRD here** — hand off when the brief is ready. **No page design here** — the five-state list is a requirement.
 - **Mode is evidence-based.** A guess without evidence is a question, not a mode.
-- **Nothing numeric is a requirement yet.** MVU order, week ranges, acceptance thresholds, page counts and capacity figures are **candidates** in the brief — label each one `候选` and tie it to the question that would confirm it. Never present a default scope ("fixed assets, single legal entity") as the plan; an unstated fact stays a blocking question.
-- **STOP before any publish or push:** never commit the brief — it stays under `.peaks/_runtime/<sessionId>/idea/`, gitignored, so nothing from this skill lands in the repository.
+- **Nothing numeric is a requirement yet.** MVU order, week ranges, thresholds, page counts and capacity figures are **candidates** labelled `候选` and tied to the confirming question; never present a default scope as the plan.
+- **STOP before any publish or push:** never commit the brief — it stays under `.peaks/_runtime/<sessionId>/idea/`.
 
 ## References
 
-- `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines (RL-0..RL-9) this skill is bound by.
-- `references/modes.md` — the toC / toB / toG question sets and compliance emphases.
-- `references/modes.md` §消费者决策模型选型对照 — toC decision-type and journey-stage prompts; LLM-internal heuristic, no extra user questions or checkpoints.
-- `references/methods.md` — the method cards behind each step (intake, confirmation, modeling,
-  MVU, ranking, change control, research).
-- `references/artifacts.md` — the three artifact templates and the handoff shape.
-- `references/value-judgment.md` — evidence chain, three-layer value judgment and the seven-dimension score.
-- `references/readiness-checklist.md` — the six-dimension readiness check before a requirement is confirmed.
-- `references/requirement-examples.md` — weak/strong pairs calibrating pain, result, acceptance, not-doing, boundary and test cases.
-- `references/external-skill-catalog.md` — reference-only catalog of external requirement-analysis AI skills (five situations → which skill to look at; four things to settle before starting).
+- `.peaks/standards/loop-engineering-guidelines.md` — shared red lines (RL-0..RL-9).
+- `references/modes.md` — toC / toB / toG question sets and compliance emphases; §消费者决策模型选型对照 for decision-type and journey-stage prompts (LLM-internal heuristic, no extra user questions).
+- `references/methods.md` — method cards behind each step.
+- `references/artifacts.md` — the three artifact templates and handoff shape.
+- `references/value-judgment.md` — evidence chain, three-layer value judgment, seven-dimension score.
+- `references/readiness-checklist.md` — six-dimension readiness check before confirmation.
+- `references/requirement-examples.md` — weak/strong pairs for pain, result, acceptance, not-doing, boundary and test cases.
+- `references/external-skill-catalog.md` — reference-only catalog of external requirement-analysis AI skills.
 
 ## Output contract
 

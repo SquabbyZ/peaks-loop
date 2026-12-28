@@ -123,224 +123,94 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Canvas
 
-Visualization lane for a code repository: from a visualization request to an accepted visual artifact
-with data correctness, honest encoding, measured performance and screenshots you can compare.
-`peaks-canvas` is the full lane; `peaks-race-canvas` is the single-chart fast lane.
+Visualization lane for a code repository: from a visualization request to an accepted visual artifact with data correctness, honest encoding, measured performance and screenshots you can compare. `peaks-canvas` is the full lane; `peaks-race-canvas` is the single-chart fast lane.
 
 ## Scope (RL-8 — front-end visualization in code repositories only)
 
-This skill imports `.peaks/standards/loop-engineering-guidelines.md` and is a sibling lane, never a
-subclass or variant of `peaks-code` or `peaks-design`.
+Imports `.peaks/standards/loop-engineering-guidelines.md`; a sibling lane, never a subclass of `peaks-code` or `peaks-design`.
 
-- **In scope:** data charts and dashboards, knowledge graphs / ontology / Wiki relationship views,
-  node-link and flow diagrams, 2D/3D canvas scenes and visualization animation in a code repository;
-  choosing the visual and the data encoding, the renderer substrate, interaction and motion, data
-  states, accessibility, performance budget, export and visual evidence.
-- **Out of scope:** the project design system, page-level visual style, design tokens and page
-  audits (that is `peaks-design`); ordinary feature development where a small visual is incidental
-  (that is `peaks-code`); brand, print or slide design; pure image generation; backend/API design.
-- **Sibling-lane boundary:** `peaks-code` and `peaks-design` never dispatch `peaks-canvas`, and
-  `peaks-canvas` never takes over a feature-development flow or the design contract. When a request
-  is another lane's shape, recommend the switch to the person instead of stretching this boundary.
-- **Primary-deliverable triage (say it in one line):** page overall style / design system →
-  `peaks-design`; the visualization itself → `peaks-canvas` (quick single-chart tweak →
-  `peaks-race-canvas`); ordinary business feature with a small chart → `peaks-code`. If two lanes
-  seem to fit, ask the person one plain question about which outcome they want most.
-- **Mixed design + visualization request:** split it — `peaks-design` owns/changes the design
-  contract and tokens first; `peaks-canvas` then consumes the agreed tokens for the visual
-  (read-only) and recommends that switch instead of rewriting global style.
+- **In scope:** data charts and dashboards, knowledge graphs / ontology / Wiki relationship views, node-link and flow diagrams, 2D/3D canvas scenes and visualization animation in a code repository — encoding, renderer substrate, interaction/motion, data states, accessibility, performance budget, export and visual evidence.
+- **Out of scope:** the project design system, page-level visual style, design tokens and page audits (`peaks-design`); ordinary feature development where a small visual is incidental (`peaks-code`); brand, print or slide design; pure image generation; backend/API design.
+- **Sibling-lane boundary:** `peaks-code` and `peaks-design` never dispatch `peaks-canvas`, and `peaks-canvas` never takes over a feature-development flow or the design contract; recommend the switch.
+- **Primary-deliverable triage:** page overall style / design system → `peaks-design`; the visualization itself → `peaks-canvas` (quick single-chart tweak → `peaks-race-canvas`); business feature with a small chart → `peaks-code`. If two lanes fit, ask the person one plain question about the outcome they want most.
+- **Mixed design + visualization request:** `peaks-design` owns the design contract and tokens first; `peaks-canvas` then consumes the agreed tokens read-only.
 
 ## Owned vs delegated
 
-Owned by this skill:
+Owned: the visualization request and acceptance (brief, data sample/contract, encoding spec, renderer decision, interaction/states, performance budget, accessibility, export plan), the evidence set and delivery gate, and the full-lane vs fast-lane decision.
 
-- the visualization request and its acceptance: brief, data sample/contract, encoding spec,
-  renderer decision, interaction and states, performance budget, accessibility and export plan;
-- the visual acceptance evidence set and the final delivery gate;
-- deciding whether the work is a full-lane visualization or a single-chart fast-lane tweak.
-
-Delegated, and never done here:
-
-- **`peaks-rd`** owns every `src/**` and `tests/**` edit. This orchestrator never calls Edit/Write
-  on source; it dispatches `peaks sub-agent dispatch rd` with the spec and acceptance as hard
-  constraints.
-- **`peaks-qa`** owns verification and regression evidence; dispatch it after implementation.
-- **`peaks-design`** owns the `design/` contract, page style and design audit. Read the contract and
-  tokens when they exist; never rewrite them from this lane.
-- **`peaks-prd`** is dispatched only when a visualization request needs a requirement frame first.
+Delegated, never done here: **`peaks-rd`** owns every `src/**` and `tests/**` edit (dispatch `peaks sub-agent dispatch rd` with the spec as hard constraints; this window never edits source); **`peaks-qa`** owns verification and regression evidence (dispatch after implementation); **`peaks-design`** owns the `design/` contract, page style and design audit (read its tokens; never rewrite them); **`peaks-prd`** only when a requirement frame is needed first.
 
 ## First-version branches
 
-1. **Knowledge graph / ontology / Wiki / node-link (primary).** Relationship views with nodes,
-   links, labels, focus, zoom/pan, filter/search, clustering or expand/collapse; includes an
-   optional 3D mode. This is the first branch because the maintainer's real demand is an
-   ontology/Wiki graph inside a qiankun micro-frontend sub-app alongside many tables and forms.
-   Output: the graph spec (data/encoding/interaction/performance/acceptance).
-2. **Data charts and dashboards.** Chart type by data relationship and task, honest axes and
-   baselines, colour meaning, labels, tooltip and selection, states, responsive layout. Output:
-   the chart spec and the states list.
-3. **3D / Canvas / WebGL / animation (deep checks next batch).** Spatial scenes, custom shaders and
-   motion explainers get their full branch later; the shared skeleton, renderer/perf rules, FPS
-   monitoring and library playbooks (for example `library-3d-force-graph.md`) already apply now
-   when a 3D relationship view or WebGL scene is requested with hardware support and a 2D
-   fallback. Output: the 3D/WebGL spec and its fallback plan.
+1. **Knowledge graph / ontology / Wiki / node-link (primary).** Relationship views with nodes, links, labels, focus, zoom/pan, filter/search, clustering or expand/collapse, optional 3D. Output: the graph spec (data/encoding/interaction/performance/acceptance).
+2. **Data charts and dashboards.** Chart type by data relationship and task, honest axes and baselines, colour meaning, labels, tooltip and selection, states, responsive layout. Output: the chart spec and states list.
+3. **3D / Canvas / WebGL / animation.** Spatial scenes, shaders and motion explainers share the skeleton, renderer/perf rules, FPS monitoring and playbooks (e.g. `library-3d-force-graph.md`) when a 3D view or WebGL scene is requested with hardware support and a 2D fallback. Output: the 3D/WebGL spec and fallback plan.
 
-Read `references/visualization-methodology.md` for the checks and `references/visualization-libraries.md`
-for the library catalog before writing the spec.
+Read `references/visualization-methodology.md` for the checks and `references/visualization-libraries.md` for the library catalog before writing the spec.
 
 ## Default flow
 
-1. **Triage.** Confirm the primary deliverable is a visualization; otherwise name the lane that
-   owns it and stop. Read the project `design/` contract when present and the relevant source files;
-   note the framework, existing renderer/library, qiankun or other micro-frontend host, and the
-   device/GPU assumptions.
-2. **Brief.** Write `.peaks/_runtime/<sessionId>/canvas/brief-<rid>.md`: who reads the visual, what
-   decision it serves, visual kind, data source, must-have result, acceptance and what this version
-   will not do. Ask the person only for facts the repository cannot answer; use plain language.
-3. **Spec.** Write `.peaks/_runtime/<sessionId>/canvas/spec-<rid>.md`: data sample and contract
-   (fields, grain, null/empty/late/duplicate rules, metric calibre, privacy), visual type and
-   rationale, encoding (position, size, colour meaning, labels, legend, annotation), interaction and
-   states, responsive breakpoints/layout, renderer decision with hardware probe and fallback,
-   performance budget with fixtures, accessibility, export and micro-frontend lifecycle checks.
-   Confirm the direction and acceptance
-   with the person before any source edit.
-4. **Implement.** Dispatch `peaks sub-agent dispatch rd` with the spec, acceptance and rejected
-   alternatives as hard constraints. No source edit happens in this window.
-5. **Verify.** Dispatch `peaks sub-agent dispatch qa`, then collect the evidence set under the
-   downstream project's `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/`: before/after
-   screenshots (fixed data fixture, paused animation, fixed camera/viewport/DPR), data checks,
-   state matrix, a11y check, performance numbers (FPS average and p95, long-frame share, layout
-   ms, heap), renderer fallback and micro-frontend cleanup check. In a downstream project, use
-   the `agent-browser` skill first (Playwright MCP is the automatic fallback default — switch
-   immediately, no explicit request needed, when `agent-browser` is unavailable/fails/cannot
-   complete the action, including upload, dialogs, dynamic panels, downloads, headed login, or
-   MCP-only console/network inspection; detect any Playwright MCP browser tool under
-   `mcp__playwright__*` or plugin-namespaced variants such as `mcp__plugin_playwright_playwright__*`)
-   to drive the running
-   app through its tools (navigate, evaluate an in-page rAF/PerformanceObserver sampler, capture
-   screenshots) and save the returned JSON/screenshots to the evidence folder; use Chrome DevTools MCP or a
-   CDP trace when available for trace-level root cause, otherwise bisect layers via
-   `browser_evaluate` (see `references/analysis-feedback.md`). No Playwright dependency is added
-   to the app just for MCP measurement.
-6. **Gate.** A pass needs the evidence to match the spec. If a check or measurement fails → return
-   to peaks-rd with the finding and re-measure the same fixture; never call it passed without
-   evidence. Output: updated `evidence/<rid>/`. A `blocked` environment problem is not a pass.
-7. **Deliver.** Summarise what changed, the numbers and paths, remaining risks and any open person
-   choice. Output: the delivery summary with evidence paths. Never commit runtime screenshots into
-   the repository.
+1. **Triage.** Confirm the primary deliverable is a visualization; otherwise name the owning lane and stop. Read the project `design/` contract when present and relevant source files; note framework, existing renderer/library, qiankun or other micro-frontend host, and device/GPU assumptions.
+2. **Brief.** Write `.peaks/_runtime/<sessionId>/canvas/brief-<rid>.md`: who reads it, what decision it serves, visual kind, data source, must-have result, acceptance and what this version will not do. Ask only for facts the repository cannot answer, in plain language.
+3. **Spec.** Write `.peaks/_runtime/<sessionId>/canvas/spec-<rid>.md`: data sample and contract (grain, null/empty/late/duplicate rules, metric calibre, privacy), visual type, encoding (position, size, colour meaning, labels, legend, annotation), interaction/states, breakpoints, renderer decision with hardware probe and fallback, performance budget with fixtures, accessibility, export and micro-frontend lifecycle. Confirm direction and acceptance with the person before any source edit.
+4. **Implement.** Dispatch `peaks sub-agent dispatch rd` with the spec, acceptance and rejected alternatives as hard constraints. No source edit happens in this window.
+5. **Verify.** Dispatch `peaks sub-agent dispatch qa`, then collect evidence under `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/`: before/after screenshots (fixed fixture, paused animation, fixed camera/viewport/DPR), data checks, state matrix, a11y check, performance numbers (FPS avg/p95, long-frame share, layout ms, heap), renderer fallback and micro-frontend cleanup. Use `agent-browser` first; Playwright MCP is the automatic fallback default (switch immediately when `agent-browser` is unavailable/fails/cannot complete the action; detect `mcp__playwright__*` or plugin-namespaced variants such as `mcp__plugin_playwright_playwright__*`). Save sampled JSON/screenshots to the evidence folder; Chrome DevTools MCP or a CDP trace for root cause, else bisect layers via `browser_evaluate` (see `references/analysis-feedback.md`). No Playwright dependency is added to the app.
+6. **Gate.** A pass needs evidence to match the spec. If a check or measurement fails -> return to peaks-rd with the finding and re-measure the same fixture; never call it passed without evidence. A `blocked` environment problem is not a pass. Output: updated `evidence/<rid>/`.
+7. **Deliver.** Summarise what changed, the numbers and paths, remaining risks and any open person choice; output the delivery summary with evidence paths. Never commit runtime screenshots into the repository.
 
 ## Analyse and optimise an existing visualization (feedback loop)
 
-When the visual already exists — for example a G6 project that needs practical optimisation — do
-not restyle blindly. Run the loop in `references/analysis-feedback.md`:
+When the visual already exists (for example a G6 project needing optimisation), do not restyle blindly. Run `references/analysis-feedback.md`:
 
-1. **Baseline:** fixed fixture/scenario, environment and hardware acceleration, screenshots, FPS
-   average/p95/long frames, layout ms, heap, and a CDP/DevTools Performance trace if the cause is
-   unclear; save the record under `evidence/<rid>/`.
-2. **Locate the cause:** split Scripting / Layout / Paint-Composite / GPU / GC, bisect layers one at
-   a time, check per-frame work and leaks; write ranked findings in
-   `.peaks/_runtime/<sessionId>/canvas/analysis-<rid>.md` (symptom → cause → evidence → one-lever
-   fix → risk → expected effect). Pair with `references/visualization-libraries.md` §8 for the right
-   FPS meter (lite-fps-meter default, stats-gl for WebGL, @wesbos/fps-meter for degradation,
-   monitor-api for broader app diagnosis; CDP/DevTools for root cause).
-3. **Apply one lever at a time:** update `spec-<rid>.md`, dispatch RD for source edits, QA/evidence
-   re-measured on the identical fixture; keep only changes that hit the target without breaching a
-   guard metric; revert and record otherwise.
-4. **Feedback:** append each attempt and lesson to `feedback-<rid>.md` (before/after numbers, guard
-   checks, kept/reverted, next time) so later iterations do not repeat the same dead end.
-5. **Monitoring and early warning:** when the visualization should be watched after delivery,
-   write `canvas/monitor-<rid>.md` per `references/monitoring-alerting.md` — pick a tool per
-   environment from the five FPS packages (`lite-fps-meter` default dev meter, `stats.js` minimal
-   panel, `stats-gl` for WebGL/Three, `@wesbos/fps-meter` for low-FPS degradation, `monitor-api`
-   for app-level FPS/heap/long-task/React signals), set candidate thresholds + cooldown, define
-   the L1–L4 degrade ladder, keep collection local by default (no external upload/PII), and clean
-   up every monitor on unmount/remount.
+1. **Baseline:** fixed fixture/scenario, environment and hardware acceleration, screenshots, FPS average/p95/long frames, layout ms, heap, and a CDP/DevTools trace if the cause is unclear; save the record under `evidence/<rid>/`.
+2. **Locate the cause:** split Scripting / Layout / Paint-Composite / GPU / GC, bisect layers one at a time, check per-frame work and leaks; write ranked findings in `.peaks/_runtime/<sessionId>/canvas/analysis-<rid>.md` (symptom → cause → evidence → one-lever fix → risk → expected effect). Pair with `references/visualization-libraries.md` §8 for the FPS meter.
+3. **Apply one lever at a time:** update `spec-<rid>.md`, dispatch RD for source edits, QA re-measures on the identical fixture; keep only changes that hit the target without breaching a guard metric; revert and record otherwise.
+4. **Feedback:** append each attempt and lesson to `feedback-<rid>.md` (before/after numbers, guard checks, kept/reverted, next time).
+5. **Monitoring and early warning:** write `canvas/monitor-<rid>.md` per `references/monitoring-alerting.md` — pick from the five FPS packages (`lite-fps-meter` default dev meter, `stats.js` minimal panel, `stats-gl` for WebGL/Three, `@wesbos/fps-meter` for low-FPS degradation, `monitor-api` for app-level FPS/heap/long-task/React signals), set thresholds + cooldown, define the L1–L4 degrade ladder, keep collection local (no external upload/PII), clean up every monitor on unmount/remount.
 
 ## Renderer and performance gate
 
-- **Decide the substrate explicitly:** DOM/SVG, Canvas 2D, WebGL or WebGPU. Start from the
-  primitive count, update frequency, DPR, accessibility needs and whether the scene is truly 3D.
-  The common ~1,000 primitive boundary is a starting heuristic, not a law; verify with fixtures
-  (for example 100 / 1,000 / 5,000 / 10,000 nodes or marks) and record the measured result.
-- **Probe hardware capability before promising WebGL/3D.** Without a discrete GPU or with WebGL
-  unavailable/software-rendered, choose Canvas 2D for larger graphs or SVG for small/static ones,
-  and plan a visible fallback and notice. `3d-force-graph`/Three.js are WebGL — they need this
-  check and a 2D fallback path (for example `force-graph` or `cytoscape.js`).
-- **Performance is an acceptance item.** Default budget candidate, confirmed per project: FPS
-  average ≥ 50 and p95 frame ≤ 33 ms during interaction, no sustained long frames over 100 ms,
-  layout computation within the agreed bound, no unbounded memory growth. Measure with a fixed
-  fixture; use `stats-gl` / `stats.js` / a `requestAnimationFrame` sampler / browser trace — never
-  guess from the look. When a visual tweak lowers FPS beyond budget, return it to RD or revert it.
-- **Page Web Vitals beside canvas FPS:** for load and interaction cost around the visualization,
-  `peaks web open <url>` + `peaks web metrics --json` reports official web-vitals LCP/CLS/INP;
-  `peaks perf vitals script` generates a field reporter and `peaks perf vitals summary --input
-  <file> --json` summarizes JSON/JSONL by p75 + rating. These complement the rAF/FPS budget;
-  missing measurements stay gaps, never fabricated numbers.
-- **Never trade correctness for sparkle:** no flashing/hijacking motion, no colour-only encoding,
-  no clipped or misleading axes/baselines.
+- **Decide the substrate explicitly:** DOM/SVG, Canvas 2D, WebGL or WebGPU — from primitive count, update frequency, DPR, accessibility needs and whether the scene is truly 3D. The ~1,000 primitive boundary is a heuristic, not a law; verify with fixtures (100 / 1,000 / 5,000 / 10,000 marks) and record the measurement.
+- **Probe hardware before promising WebGL/3D.** Without a discrete GPU or with WebGL unavailable/software-rendered, use Canvas 2D for larger graphs or SVG for small/static ones and plan a visible fallback. `3d-force-graph`/Three.js are WebGL and need a 2D fallback (for example `force-graph` or `cytoscape.js`).
+- **Performance is an acceptance item.** Default budget candidate, confirmed per project: FPS average ≥ 50 and p95 frame ≤ 33 ms during interaction, no sustained long frames over 100 ms, layout within the agreed bound, no unbounded memory growth. Measure with a fixed fixture (`stats-gl` / `stats.js` / a rAF sampler / browser trace) — never guess from the look.
+- **Page Web Vitals beside canvas FPS:** `peaks web open <url>` + `peaks web metrics --json` reports LCP/CLS/INP; `peaks perf vitals script|summary --input <file> --json` summarizes field JSON/JSONL by p75 + rating. Missing measurements stay gaps, never fabricated numbers.
+- **Never trade correctness for sparkle:** no flashing/hijacking motion, no colour-only encoding, no clipped or misleading axes/baselines.
 
 ## Agent tuning loop (canvas edition)
 
-Canvas/WebGL cannot be reliably steered by screenshots and adjectives alone. Keep tuning explicit:
-
-- Put the tunable levers in a serialisable visual config (force/layout parameters and seed,
-  node/link style tokens, label density, clustering/expand/collapse, camera, transition timing,
-  FPS budget) — not scattered magic numbers.
-- Change **one lever at a time**, record the before/after data (visual screenshot plus dependent
-  metric such as FPS, overlap count, layout ms), and keep only changes that improve the target
-  without breaching another budget.
-- When a requested change touches a risk surface (new data contract/API, renderer switch, new
-  library, shared component or design tokens, multi-file logic, export/public sharing), escalate
-  from the fast lane to this full lane or to `peaks-code`.
-- For screenshots: use a deterministic fixture, pause animation, fix camera/viewport/DPR and seed
-  the layout. Pixel diff alone is weak for Canvas/WebGL (content not in the DOM, motion and camera
-  vary); pair it with data checks, a DOM/SVG snapshot when applicable and an accessible table/text
-  fallback. Do not demand normal-page pixel parity from a dynamic canvas.
+- Put tunable levers in a serialisable visual config (force/layout parameters and seed, node/link style tokens, label density, clustering, camera, transition timing, FPS budget) — not magic numbers.
+- Change **one lever at a time**, record before/after data (screenshot plus FPS, overlap count, layout ms), keep only changes that improve the target without breaching another budget.
+- A change touching a risk surface (new data contract/API, renderer switch, new library, shared component or design tokens, multi-file logic, export/public sharing) escalates to this full lane or `peaks-code`.
+- For screenshots use a deterministic fixture, pause animation, fix camera/viewport/DPR and seed the layout. Pixel diff alone is weak for Canvas/WebGL; pair it with data checks, a DOM/SVG snapshot when applicable and an accessible table/text fallback.
 
 ## Micro-frontend (qiankun and similar) checks
 
-- Mount and unmount cleanly: cancel rAF, timers, listeners, ResizeObserver and WebGL contexts; no
-  leaked handles after route switch.
-- Size from the sub-app container, react to resize, and restore on remount.
-- Keep styles isolated from the host and the many tables/forms; do not leak global selectors.
-- Respect dependency sharing and bundle weight; avoid shipping a second heavy chart engine when
-  the page already has one, and avoid blocking the main thread beside tables/forms.
+- Mount and unmount cleanly: cancel rAF, timers, listeners, ResizeObserver and WebGL contexts; no leaked handles after route switch.
+- Size from the sub-app container, react to resize, restore on remount; keep styles isolated from the host and its tables/forms.
+- Respect dependency sharing and bundle weight; avoid shipping a second heavy chart engine when the page already has one; do not block the main thread beside tables/forms.
 - Read the project's micro-frontend conventions if they exist; never change the host app here.
 
 ## Hard rules (do NOT do)
 
 - Never edit `src/**` or `tests/**` in this window; never change the `design/` contract or tokens.
-- Never install a library or external skill on the person's behalf; any new dependency needs an
-  explicit yes, a licence check and a bundle/perf note. The FPS monitoring packages are runtime
-  libraries installed with the project package manager (devDependencies for dev-only meters,
-  dependencies if shipped to canary/production) — `npx` is not their invocation form.
+- Never install a library or external skill on the person's behalf; a new dependency needs an explicit yes, a licence check and a bundle/perf note. FPS monitoring packages are runtime libraries installed with the project package manager (devDependencies for dev-only meters, dependencies if shipped) — `npx` is not their invocation form.
 - Never send private data, customer data or tokens to an external render/image service.
 - Never fabricate screenshots, numbers, FPS readings or a `pass`; a missing measurement is a gap.
 - Never take over `peaks-code`, `peaks-design` or `peaks-qa` work; recommend the right lane.
-- The person only speaks or picks; the LLM runs every command. Never ask the person to type a CLI
-  verb, edit JSON or fill a form outside the picker.
+- The person only speaks or picks; the LLM runs every command — never ask the person to type a CLI verb, edit JSON or fill a form outside the picker.
 
 ## References
 
-- `references/visualization-methodology.md` — selection, data and encoding, renderer decision,
-  performance budgets, root-cause FPS diagnosis, accessibility, evidence protocol and
-  micro-frontend checks.
-- `references/visualization-libraries.md` — reference-only library catalog (charts, graphs, maps,
-  3D, animation, tables, FPS tools) with licences and cautions.
-- `references/library-cytoscape.md` — condensed playbook from the Cytoscape.js manual (Canvas 2D
-  graph: batch API, layouts, performance, no-GPU default).
-- `references/library-3d-force-graph.md` — condensed playbook from the 3d-force-graph manual
-  (WebGL 3D graph: options, force config, pause/cooldown, hardware fallback).
-- `references/library-g6.md` — G6 v5 API essentials and practical optimisation checklist for an
-  existing G6 project; also records the AntV official skills repo as reference-only.
-- `references/analysis-feedback.md` — optimisation analysis report, diagnosis sequence, feedback
-  log template and measurement-tool choice.
-- `references/monitoring-alerting.md` — monitoring and early-warning with the five FPS tools
-  (`lite-fps-meter`, `stats.js`, `stats-gl`, `@wesbos/fps-meter`, `monitor-api`): roles, thresholds,
-  degrade ladder, `monitor-<rid>.md` plan, privacy and cleanup.
+- `references/visualization-methodology.md` — selection, data and encoding, renderer decision, performance budgets, root-cause FPS diagnosis, accessibility, evidence protocol and micro-frontend checks.
+- `references/visualization-libraries.md` — reference-only library catalog (charts, graphs, maps, 3D, animation, tables, FPS tools).
+- `references/library-cytoscape.md` — Cytoscape.js playbook (Canvas 2D graph: batch API, layouts, performance, no-GPU default).
+- `references/library-3d-force-graph.md` — 3d-force-graph playbook (WebGL 3D graph: options, force config, pause/cooldown, hardware fallback).
+- `references/library-g6.md` — G6 v5 API essentials and optimisation checklist for a G6 project.
+- `references/analysis-feedback.md` — optimisation analysis report, diagnosis sequence, feedback log template and measurement-tool choice.
+- `references/monitoring-alerting.md` — monitoring with the five FPS tools: roles, thresholds, degrade ladder, `monitor-<rid>.md` plan, privacy and cleanup.
 - `.peaks/standards/loop-engineering-guidelines.md` — the shared red lines.
-- Library playbooks are added only for libraries the project actually uses; the skill keeps at
-  most 8 reference documents and each ≤250 lines (7 used now).
+- Playbooks are added only for libraries the project actually uses; at most 8 reference documents, each ≤250 lines (7 used now).
 
 ## Output contract
 

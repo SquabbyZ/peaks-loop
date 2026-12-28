@@ -121,102 +121,49 @@ the work moves to another skill, hand the state over; never reset it.
 - **Ownership.** Claims belong to the caller id when present, falling back to the session id only for a claim with no caller, so two terminals sharing a session id still see each other's claims as held by someone else.
 - **The person never types these.** The LLM runs `peaks terminal ...` on the person's behalf and reports the outcome; the person only speaks or picks a choice. These commands are coordination, not a gate.
 
-## Single-scope-axis naming convention
-
-> **Read once at the top of this file; the rest of the skill is written against it.**
-
-The `.peaks/` workspace is partitioned by a **single scope axis** (session-id, at `.peaks/_runtime/<sessionId>/...`) with a nested **sub-agent axis** under `.peaks/_sub_agents/<sessionId>/...`. Use `<sessionId>` placeholders (NEVER bare `<sid>`). The peaks-loop change-id axis was removed in slice `2026-06-29-change-id-root-removal`; reviewable artifacts now live under `.peaks/_runtime/<sessionId>/<role>/...` only. OpenSpec's independent `openspec/changes/<change-id>/` vocabulary (L4) is preserved untouched. CLI mapping: session-id → `peaks session *`; sub-agent → `peaks sub-agent *`. Normative by documentation only — the guard that once asserted (a) zero bare `<sid>`, (b) an axis label on every runtime path, and (c) this callout's presence was deleted in `457b9a87`. Comply by convention.
-
 # Peaks-Loop Final Review
 
-Prepare 4-dim business review evidence for human acceptance. The LLM does the work; the human judges the outcome.
+Prepare 4-dim business review evidence for human acceptance. The LLM assembles the evidence; the human judges the outcome.
 
 ## Service entry point (authoritative)
 
-The single source of truth for the 4-dim review is the service:
+The single source of truth is `src/services/final-review/final-review-service.ts`:
 
 ```ts
-// src/services/final-review/final-review-service.ts
 export async function prepareFinalReview(
   rid: string,
   opts: PrepareFinalReviewOptions
 ): Promise<FinalReviewOutput>;
 ```
 
-Where `PrepareFinalReviewOptions` is:
+`PrepareFinalReviewOptions` is `{ projectRoot: string; sessionId: string; llmRunner: LlmRunner }` (`LlmRunner` imported from `src/services/audit/audit-goal-service.ts:16`, the same provider-injection seam as `audit-goal-service`; no provider is baked in).
 
-```ts
-interface PrepareFinalReviewOptions {
-  readonly projectRoot: string;
-  readonly sessionId: string;
-  readonly llmRunner: LlmRunner; // imported from src/services/audit/audit-goal-service.js
-}
-```
-
-The service is the **gate primitive** that closes the 10% human / 90% LLM loop. It reads the approved audit-goal JSON from `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json`, **collects real evidence from disk** (`qa/test-reports`, `qa/test-cases`, `qa/security-findings`, `qa/performance-findings`, `rd/{tech-doc,bug-analysis-<rid>,code-review-<rid>,security-review}.md`, `prd/handoff.md`), inlines it into the 4-dim review prompt under byte bounds, calls an injected `LlmRunner` exactly once, parses the response, and validates that all four required dimensions are present. It throws `IncompleteFinalReviewError` on malformed JSON or missing dimensions — callers MUST treat that as a gate failure (return to human for re-prompting) and never let autonomous work proceed on a partial review.
-
-> **Evidence-backed verdicts (added 2026-09-12).** The service previously sent the model only `successCriteria` and no evidence at all, so it could not honestly grade anything — a real run returned 4/4 `inconclusive`, and a model willing to confabulate could have returned `pass`. Verdicts are now gated **structurally**, not by prompt wording: any `pass` whose supporting sources were all missing/empty is rewritten to `inconclusive` + `confidence: low` (`fail` is never softened), and `allPass` is derived from the gated verdicts so it can only narrow. Every non-`found` evidence source renders an explicit `STATUS: MISSING (<why>)` in the prompt, so the model always knows what it does not know.
-
-> The `LlmRunner` interface is intentionally minimal so this service reuses the same provider injection seam as `audit-goal-service` and the slice LLMArbitrator (`src/services/audit/audit-goal-service.ts:16`). No provider implementation is baked in at this layer.
+The service reads the approved audit-goal JSON from `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json`, **collects real evidence from disk** (`qa/test-reports`, `qa/test-cases`, `qa/security-findings`, `qa/performance-findings`, `rd/{tech-doc,bug-analysis-<rid>,code-review-<rid>,security-review}.md`, `prd/handoff.md`), inlines it under byte bounds, calls the injected `LlmRunner` exactly once, parses the response and validates that all four dimensions are present. Malformed JSON or a missing dimension throws `IncompleteFinalReviewError` — a gate failure, never a partial review. Verdicts are gated structurally, not by prompt wording: a `pass` whose supporting sources are all missing/empty is rewritten to `inconclusive` + `confidence: low` (`fail` is never softened), `allPass` is derived from the gated verdicts, and every non-`found` source renders `STATUS: MISSING (<why>)` so the model knows what it does not know.
 
 ## Precondition
 
-All of the following MUST be true before invoking this skill:
+All of these MUST hold before invoking the skill:
 
-- **RD complete** — implementation merged and the slice boundary recorded at `.peaks/sc/slice-decomposition/<rid>.json` (or `peaks slice check --rid <rid> --json` returns `pass`).
-- **QA complete** — `test-cases` + `test-reports` + `security-findings` + `performance-findings` present under `.peaks/_runtime/<sessionId>/qa/...` and all applicable gates A/A2/A3/A4/B/C/E/F satisfied (per `skills/bee/peaks-qa/references/qa-transition-gates.md`).
-- **Security check complete** — slice 025 project-level security test plan executed; no open CRITICAL/HIGH findings.
-- **Performance baseline complete** — slice 025 project-level perf baseline recorded; no regression beyond the agreed threshold.
-- **Approved audit-goal on disk** — `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json` exists and contains `successCriteria` (the service feeds these into the LLM user prompt verbatim).
+- **RD complete** — implementation merged and the slice boundary recorded at `.peaks/sc/slice-decomposition/<rid>.json`, or `peaks slice check --rid <rid> --json` returns `pass`.
+- **QA complete** — `test-cases`, `test-reports`, `security-findings` and `performance-findings` under `.peaks/_runtime/<sessionId>/qa/...`, with every applicable gate satisfied (`skills/bee/peaks-qa/references/qa-transition-gates.md`).
+- **Security and performance** — no open CRITICAL/HIGH findings and no regression beyond the agreed threshold.
+- **Approved audit-goal on disk** — `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json` exists and carries `successCriteria`.
 
-If any precondition is missing, **STOP** and route back to the responsible skill. Do not paper over a missing artifact with a hand-written successCriteria — the review must reflect what the human originally approved.
+If any precondition is missing, **STOP** and route back to the responsible skill. Do not hand-write a `successCriteria` to paper over a missing artifact — the review must reflect what the human originally approved.
 
 ## Invocation
-
-> **Correction (2026-09-12).** An earlier revision of this file claimed `peaks prepare-final-review`
-> "does NOT yet exist" and told callers to hand-roll a `prepareFinalReview()` caller instead.
-> **That was wrong.** The CLI wrapper exists and is registered —
-> `src/cli/commands/final-review-commands.ts` (`W5 Fix M2`), command registered at its line ~130.
-> The hand-rolled snippet that used to sit here also had the wrong flag shape (`--rid <rid>`);
-> **the rid is positional**. Use the CLI.
 
 ```bash
 peaks prepare-final-review <rid> --session-id <sid> [--project <path>] [--llm-provider <name>] [--json]
 ```
 
-- `<rid>` is **positional** (not `--rid`). It resolves to `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json`.
-- **`--session-id` is REQUIRED.** It is not inferred from the active binding: the CLI validates it and
-  refuses an empty value.
-  > **⚠️ 2026-10-12 correction.** This line read *"`--session-id` defaults to the active workspace
-  > binding when omitted"* and the usage line above showed it as optional. **Both were false** —
-  > omitting it fails with `MISSING_REQUIRED_FLAG` (`final-review-prepare-command.ts:84` returns that
-  > code — **not `MISSING_REQUIRED_OPTION`, which is what the handoff §2.14 recorded and what an
-  > earlier version of this line repeated**; the wrong identifier had been copied between documents
-  > without anyone reading the code. `final-review-commands.ts:51` declares the option as required, so
-  > it is not inferred from the binding.) The validator also rejects `..`, `/` and `\` in the value.
-  > segment and rejects an empty string). Recorded as a doc-behind-code drift in
-  > `.peaks/docs/backlog.md` §7.14; fixed here.
-- **`--llm-provider` defaults to `stub`.** `stub` runs no real review — it returns a
-  `status: scaffold-only` / `providerBinding: stub` envelope so the route's reachability can be proven
-  without spending a model call.
-- **A real provider is reachable.** `--llm-provider anthropic` returns `status: review-complete` with
-  `providerBinding: anthropic-messages-api`.
-  > **⚠️ 2026-10-12 correction.** This block previously asserted the opposite — *"`stub` is the only
-  > provider that works today"*, plus a "verified 2026-09-12" measurement of
-  > `status: not-applicable` / `serviceWired: false` / `providerBinding: unknown`, concluding there was
-  > **no reachable path to a real 4-dim review**. **That is no longer true and was measured false twice
-  > on 2026-10-12** (once per slice), on both a `feature` and a `bugfix` rid.
-  >
-  > What the old note was really describing is a *different* problem, and it is worth keeping: a real
-  > review's four dimensions can still come back `inconclusive` — but because of **evidence delivery**,
-  > not the provider. The assembler inlines a source **whole or not at all** against a per-file cap, so
-  > a thorough artifact (a 42 KB test-case file, a 28 KB PRD handoff) is truncated and the dimension
-  > cannot be judged. **Writing more evidence can therefore make a dimension less judgeable.** See
-  > `.peaks/_runtime/2026-10-12-session-74bd69/sc/rollout-findings.md` §S-7.
+- `<rid>` is **positional** (not `--rid`); it resolves to `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json`.
+- `--session-id` is **REQUIRED** (`src/cli/commands/final-review-commands.ts` declares it required; omitting it fails with `MISSING_REQUIRED_FLAG`). The validator rejects `..`, `/`, `\` and an empty string.
+- `--llm-provider` defaults to `stub`: a `status: scaffold-only` / `providerBinding: stub` envelope that spends no model call. A real provider is reachable — `--llm-provider anthropic` returns `status: review-complete` / `providerBinding: anthropic-messages-api`.
 - `--json` is required for machine consumption (peaks-code, peaks-txt, downstream CI).
+- Evidence delivery is whole-or-not-at-all against `MAX_EVIDENCE_BYTES_PER_FILE` (10,240 bytes, derived from the total): a thorough 42 KB test-case file is truncated and its dimension cannot be judged. When **every** source supporting a dimension exceeds the cap, the prompt carries a `## Evidence delivery reachability (structural)` block naming the source and size, and that dimension is permanently `inconclusive`.
 
-Calling the service directly (`prepareFinalReview(rid, { projectRoot, sessionId, llmRunner })`) remains
-valid for callers that need a custom `LlmRunner` injection seam, but it is no longer the only path.
+Calling `prepareFinalReview(rid, { projectRoot, sessionId, llmRunner })` directly remains valid for a custom `LlmRunner`.
 
 ## Output
 
@@ -225,109 +172,55 @@ A `FinalReviewOutput` (`src/services/final-review/final-review-types.ts:50`):
 ```ts
 interface FinalReviewOutput {
   readonly rid: string;
-  readonly generatedAt: string;                   // ISO timestamp
+  readonly generatedAt: string;                      // ISO timestamp
   readonly dimensions: readonly DimensionEvidence[]; // EXACTLY 4
-  readonly overallSummary: string;                 // one paragraph
-  readonly allPass: boolean;                       // all 4 verdicts === 'pass'
+  readonly overallSummary: string;                   // one paragraph
+  readonly allPass: boolean;                         // all 4 verdicts === 'pass'
   readonly needsAttention: readonly DimensionKind[]; // dims that are 'fail' or 'inconclusive'
 }
 ```
 
-Each `DimensionEvidence` carries:
+Each `DimensionEvidence` carries `dimension`, `verdict` (`pass | fail | inconclusive`), `summary`, `evidence` (list of `EvidenceItem` `{ kind, description, artifact?, link? }` with `kind` ∈ `test-result | test-coverage | manual-spot-check | pre-post-diff | regression-suite | ac-mapping`) and `confidence` (`high | medium | low`).
 
-- `dimension` — one of the four required `DimensionKind` values
-- `verdict` — `pass | fail | inconclusive`
-- `summary` — one short paragraph
-- `evidence` — list of `EvidenceItem` (`{ kind, description, artifact?, link? }`) with `EvidenceKind` ∈ `test-result | test-coverage | manual-spot-check | pre-post-diff | regression-suite | ac-mapping`
-- `confidence` — `high | medium | low`
-
-The service enforces that **all 4 dimensions are present**; a missing dimension throws `IncompleteFinalReviewError` and the call is a gate failure. Treat `allPass === true` + empty `needsAttention` as a clean handoff to the human **only where it is reachable at all**: if the pre/post baseline for dimension 4 cannot be **computed** at all (see dimension 4 below), that dimension is permanently `inconclusive` and `allPass` is structurally `false` on every run — a `false` there means "no comparison was shown to the reviewer", not "the work regressed". The same delivery rule applies to **dimension 1's approved-scope contract** (`prd/handoff.md`): a contract that is absent, empty, unreadable, or too large to reach the reviewer costs that dimension its `pass` (a `scope-contract-gate` marker says so in the summary). Read both as "the reviewer was not given the document this verdict needs", never as "the work regressed". A computed baseline or a present contract is no longer at the mercy of the byte budget: both sources hold a floor in the allocator, so the budget-starved delivery failures left are the ones with no document behind them. One failure is NOT the budget's to fix, and the service says so in as many words: when **every** source on disk that supports a dimension is larger than the per-file cap (`MAX_EVIDENCE_BYTES_PER_FILE`, 10,240 bytes — derived from the total, so raising the total does not raise it), that dimension can never be delivered — not on this run and not on any run. The reviewer gets a `## Evidence delivery reachability (structural)` block naming the source and its size, and the dimension's summary carries a `delivery-reachability` marker with the same arithmetic. Read that `inconclusive` as "no evidence for this dimension can reach the reviewer", never as "the reviewer was unsure". Two cases worth naming: `needsAttention` is populated by the SERVICE too, not only by the verdicts — a delivered baseline whose own `VERDICT: ` line reports `STRUCTURAL DRIFT DETECTED` puts dimension 4 in `needsAttention` and clears `allPass` even when the reviewer passed it, because a detected removal is not "nothing needs attention"; and every dimension named by the reachability block above lands there too (it can never be `pass`), so the field tells you *why* it is red. And anything else — `allPass === false`, a `fail` verdict, or an `inconclusive` verdict — must come back to the LLM loop with a re-prompt (do not ask the human to interpret raw LLM output).
+All 4 dimensions are enforced; a missing one throws `IncompleteFinalReviewError` and the call is a gate failure. Treat `allPass === true` + empty `needsAttention` as a clean handoff only where reachable: a baseline that cannot be computed, or a scope contract (`prd/handoff.md`) that is absent, empty, unreadable or too large, makes that dimension permanently `inconclusive` and `allPass` structurally `false` — read it as "the reviewer was not given the document this verdict needs", never as "the work regressed" (a `scope-contract-gate` or `delivery-reachability` marker says so). `needsAttention` is populated by the SERVICE too: a delivered baseline whose `VERDICT: ` line reports `STRUCTURAL DRIFT DETECTED` lands there and clears `allPass` even when the reviewer answered `pass`. Anything else — `allPass === false`, a `fail`, or an `inconclusive` — returns to the LLM loop for a re-prompt; do not ask the human to interpret raw LLM output.
 
 ## The 4 dimensions (one-line summary)
 
 Full evidence contract per dimension: `references/4-dimensions.md`.
 
-1. **functional-completeness** — every AC from the approved audit-goal maps to a passing test (`evidence.kind === 'ac-mapping'` + `test-result`), and the approved-scope contract (`prd/handoff.md`) was delivered to the reviewer in full.
-2. **problem-resolution** — there is a targeted test for the original problem case (`evidence.kind === 'test-result'` against the original repro).
-3. **no-new-bugs** — the regression suite is green AND the LLM surfaces 0 net-new failures (`evidence.kind === 'regression-suite'` + `manual-spot-check`).
-4. **existing-functionality-intact** — a pre/post baseline diff (test count, public API surface, key behavior) shows no unintended drift (`evidence.kind === 'pre-post-diff'`).
+1. **functional-completeness** — every AC from the approved audit-goal maps to a passing test (`ac-mapping` + `test-result`), and the approved-scope contract (`prd/handoff.md`) was delivered to the reviewer in full.
+2. **problem-resolution** — a targeted `test-result` covers the original problem case.
+3. **no-new-bugs** — the regression suite is green AND the LLM surfaces 0 net-new failures (`regression-suite` + `manual-spot-check`).
+4. **existing-functionality-intact** — a pre/post baseline diff (test count, public API surface, key behavior) shows no unintended drift (`pre-post-diff`).
 
-> **Status of this dimension — updated 2026-09-12 (the `pre-post-diff` producer now ships).**
-> The producer exists. `peaks prepare-final-review` runs a read-only git comparison of a base ref
-> against the working tree and writes `.peaks/_runtime/<sessionId>/final-review/api-diff.txt`
-> — the test-file and non-test `.ts` / `.tsx` source-file lists, the `it(` / `test(` case counts
-> before/after, and the added/removed top-level `export` names over changed `.ts` / `.tsx` files —
-> and maps that artifact into this dimension's `supports`. The service also attaches it to the
-> dimension as an `EvidenceItem` of kind `pre-post-diff` whose `artifact` points at that file.
-> The dimension can reach `pass` — when a baseline could actually be computed **and was delivered to the
-> reviewer**. Both halves are required. The source holds a floor in the evidence allocation, so a
-> budget that runs out no longer drops it; if it ever is dropped the reviewer's prompt says
-> `STATUS: COMPUTED ON DISK, NOT DELIVERED`
-> instead of claiming a comparison it does not carry, the dimension's `pass` is downgraded to
-> `inconclusive`, and no `pre-post-diff` `EvidenceItem` is attached to it. A baseline the reviewer never
-> saw is not evidence, exactly as a baseline that was never computed is not — the verdict may not
-> outlive the evidence that was actually handed over. Two properties make that judgement structural
-> rather than arithmetic: a source is delivered only when the bytes the reviewer received carry its
-> conclusion (for this artifact, its opening `VERDICT:` line), and the delivered conclusion is then
-> READ — a `STRUCTURAL DRIFT DETECTED` line puts this dimension in `needsAttention` and clears
-> `allPass` even when the reviewer answered `pass`, because a detected removal is a question for a
-> human, not a clean handoff.
->
-> **A baseline that cannot be computed is never invented.** No base ref resolving, a base ref that
-> resolves to HEAD itself (an empty range — what a shallow clone's `merge-base` produces on its
-> default path), or a project that is not a git work tree, all mean the same thing: no artifact is
-> written, the reviewer is told why in the prompt, and a `pass` on this dimension is downgraded to
-> `inconclusive` — for EVERY one of those causes, with no exemptions. "This project keeps no
-> baseline" is the CAUSE of the missing evidence; it is not a reason to trust the claim the
-> evidence was supposed to support, and a permanently-`inconclusive` dimension is the honest
-> reading of a comparison that never happened. The base ref comes from `--base <ref>`; the default
-> is the merge-base with `origin/HEAD`, then `origin/main`, then `origin/master`, then `HEAD~1`,
-> and when none of those resolve the reason says so and names `--base` as the way out.
->
-> **What that means for `allPass`.** On a project that is not a git work tree — or where no base ref
-> resolves — this dimension is permanently `inconclusive`, so `allPass === true` can never be reached
-> there, however complete the other nine evidence sources are. That is the intended reading and not a
-> bug to work around: nothing was ever compared, so there is no answer to hand over. Likewise, a
-> project whose evidence set outgrows the reviewer's input budget leaves this block OMITTED, and the
-> honest envelope then says `inconclusive` rather than asserting a comparison the reviewer was never
-> shown.
->
-> **Boundary:** the export comparison is a line-anchored regex, not a type checker — it detects a
-> removed or renamed export and cannot detect a changed signature. Type-only exports count, both
-> spellings (`export type { T }` and `export { type T }`). File-level DELETION is visible, because
-> it is read from the file lists rather than inferred from the counts — a module with no
-> `export ` line and no `it(` is still reported when it is deleted. And the reverse direction is
-> guarded too: a name that appears on both sides of the diff, a `git mv`, and an `it(` ->
-> `test.each(` conversion are reported as changes, not as removals. The artifact carries a
-> wall-clock timestamp, so two runs over the same base differ on that line and on nothing else.
-> And still do **not** "fix" a red dimension by re-mapping `qa/test-reports` into its `supports`:
-> that turns the gate green without producing the baseline diff the definition above requires.
+Dimension 4's producer ships: `peaks prepare-final-review` runs a read-only git comparison of a base ref against the working tree and writes `.peaks/_runtime/<sessionId>/final-review/api-diff.txt` — test-file and non-test `.ts`/`.tsx` lists, `it(`/`test(` counts before/after, added/removed top-level `export` names — and attaches it as a `pre-post-diff` `EvidenceItem`. Both halves are required: computed **and** delivered; a dropped baseline is downgraded to `inconclusive` and no `pre-post-diff` item is attached. A baseline that cannot be computed is never invented: no base ref, a base ref resolving to HEAD (a shallow clone's empty range), or a non-git tree leaves no artifact, says why in the prompt and downgrades `pass` to `inconclusive`, with no exemptions. `--base <ref>` overrides the default chain: merge-base with `origin/HEAD`, then `origin/main`, then `origin/master`, then `HEAD~1`. On a project where no base resolves, `allPass === true` can never be reached — intended, not a bug. Boundary: the export comparison is a line-anchored regex (detects a removed/renamed export or deleted file, not a changed signature). Do **not** "fix" a red dimension by re-mapping `qa/test-reports` into its `supports`.
 
-## Human's role
+## Failure branches
 
-The human reviews evidence, **judges business outcomes (NOT code)**. The LLM produces structured evidence. Two internal names appear below, each explained once: `allPass` is the overall answer (true when every check passed, false when at least one did not), and `needsAttention` is the list of items that need a person's decision. The human's job is to:
+- **If `IncompleteFinalReviewError` is thrown** -> **STOP**: a gate failure, not a recoverable error; return to the human/re-prompt loop and never let autonomous work proceed.
+- **If a precondition is missing** -> **STOP** and route back to the responsible skill.
+- **If a dimension is `fail` or `inconclusive`** -> otherwise re-prompt the LLM with the gap; never hand the human raw LLM output (a failing `pass` gate is yours to fix).
+- **If every supporting source exceeds the per-file cap** -> the evidence cannot be delivered on any run; report the reachability block as a missing-input gap, not a pass.
 
-- check that "everything passed" really matches the outcome you want — not just "the tests are green", and not just "a report file exists somewhere";
-- for each item on the attention list, accept it as it stands, change a "passed" to "failed" when the evidence is thin, or send this small piece of work back to be redone with a clearer instruction;
-- decide whether this can be released or archived — using "everything passed" plus your own read of the result, not the machine's line alone.
+## Hard rules (never)
 
-The LLM does NOT decide whether the work is shipped. The LLM only assembles evidence. The human is the final reviewer of business outcomes; the service is the gate that gives them structured evidence to review.
+Each bullet is a hard block; an exception needs the human's explicit confirmation (`AskUserQuestion`).
 
-A 90-point evaluation (`peaks evaluate --preset <preset> --input <review.json>`,
-run by the LLM) is supporting evidence the human can read alongside the 4-dim
-verdicts; it is advisory and never replaces the service's structural verdicts.
+- **Never** modify the audit-goal at `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json` — the service reads it as-is; a criteria change routes back to `peaks-audit` for re-approval.
+- **Never** call `prepareFinalReview()` twice for the same `(rid, sessionId)` without surfacing the prior result to the human.
+- **Never** substitute the 4-dim review for the QA gate family; QA gates must pass first.
+- **Never** write the review output to git or commit runtime evidence — keep it under `.peaks/_runtime/<sessionId>/final-review/<rid>.json` (gitignored); **STOP** before any commit.
+- **Never** let autonomous work proceed on `IncompleteFinalReviewError`.
 
 ## Boundaries
 
-- Do not modify the audit-goal at `.peaks/_runtime/<sessionId>/audit-goal/<rid>.json` — the service reads it as-is. If criteria need to change, route back to `peaks-audit` and re-approve.
-- Do not call `prepareFinalReview()` twice for the same `(rid, sessionId)` without first surfacing the prior result to the human. Each call costs one LLM invocation and may diverge.
-- Do not substitute the 4-dim review for the QA gate family (A/A2/A3/A4/B/C/E/F). The 4-dim review is a human-acceptance surface, not a regression gate. QA gates must pass first.
-- Do not write the review output to git. The LLM output is ephemeral — keep it under `.peaks/_runtime/<sessionId>/final-review/<rid>.json` (gitignored) and reference it from the change-id-scoped handoff at `.peaks/_runtime/<changeId>/handoff/<rid>-<change-id>.md` if downstream review needs it.
-- Do not allow autonomous work to proceed on a `IncompleteFinalReviewError` — that is a gate failure, not a recoverable runtime error.
+- The LLM does NOT decide whether the work is shipped. It only assembles evidence.
+- A 90-point evaluation (`peaks evaluate --preset <preset> --input <review.json>`, run by the LLM) is advisory supporting evidence and never replaces the service's structural verdicts.
+- The human reviews evidence and **judges business outcomes (NOT code)**. Two internal names, each explained once: `allPass` is the overall answer (true when every check passed), and `needsAttention` is the list of items that need a person's decision. For each attention item the human accepts it, flips a "passed" to "failed" when evidence is thin, or sends the work back with a clearer instruction; release/archive is the human's call.
 
 ## Compact handoff
 
-When handing off, emit: rid, `allPass`, `needsAttention[]`, output path, source service version (commit hash of `src/services/final-review/final-review-service.ts`), LLM provider used, and one-line summary. Link to the full `FinalReviewOutput` JSON instead of pasting it.
+Emit: rid, `allPass`, `needsAttention[]`, output path, source service version (commit hash of `src/services/final-review/final-review-service.ts`), LLM provider used, and a one-line summary. Link the full `FinalReviewOutput` JSON instead of pasting it.
 
 ## References
 
@@ -336,11 +229,9 @@ When handing off, emit: rid, `allPass`, `needsAttention[]`, output path, source 
 | `references/4-dimensions.md` | Per-dimension evidence contract, verdict semantics, examples. |
 | `src/services/final-review/final-review-service.ts` | Authoritative service implementation. |
 | `src/services/final-review/final-review-types.ts` | `FinalReviewOutput`, `DimensionEvidence`, verdict/evidence/confidence enums. |
-| `src/services/audit/audit-goal-service.ts:16` | Line of evidence that `LlmRunner` is reusable across audit + final-review (service-level integration). |
-| `tests/unit/final-review/final-review-service.test.ts` | Service-level unit tests (8 cases: evidence inlining, the no-evidence⇒no-`pass` gate, prompt bounds, plus contract guards). |
-| *(retired — no file)* | The Phase-4 plan prose (Task 14) this row used to cite was deleted in `e6e35842`; no file on this tree carries it, and nothing pins it since. |
+| `tests/unit/final-review/final-review-service.test.ts` | Service-level unit tests (evidence inlining, the no-evidence⇒no-`pass` gate, prompt bounds). |
 | `skills/bee/peaks-qa/SKILL.md` | Upstream QA skill — 4-dim review is downstream of all QA gates. |
-| `skills/peaks-audit/SKILL.md` | Sibling skill — produces the `audit-goal` JSON that this skill consumes. |
+| `skills/peaks-audit/SKILL.md` | Sibling skill — produces the `audit-goal` JSON this skill consumes. |
 
 ## Output contract
 
