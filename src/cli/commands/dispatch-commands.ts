@@ -20,7 +20,6 @@ import { fail, getErrorMessage } from 'peaks-loop-shared/result';
 
 import { printResult, type ProgramIO } from '../cli-helpers.js';
 import type { ContextGuardDecision } from '../../services/context/context-guard.js';
-import type { getAdapter } from '../../services/ide/ide-registry.js';
 import type { SubAgentToolCall } from '../../services/dispatch/sub-agent-dispatcher.js';
 import { type DispatchOptions } from './sub-agent-shared.js';
 import { runDispatchFromDag } from './dispatch-from-dag.js';
@@ -42,6 +41,7 @@ import type { AuditPlan } from '../../services/rd/stack-dimensions.js';
 import { writeDispatchRecord, type DispatchRecordWrite } from './dispatch-record-write.js';
 import { type DispatchContext } from './dispatch-envelope.js';
 import { emitDispatchPipelineResult } from './dispatch-pipeline-emit.js';
+import { rejectHandoffFromDagConflict, resolvePipelineHandoff } from './dispatch-handoff-mode.js';
 
 interface ComposePhaseInput {
   prompt: string;
@@ -50,22 +50,20 @@ interface ComposePhaseInput {
   rootCommand: Command;
   dispatchRecordPath: string;
   auditPlan: AuditPlan | null;
+  handoff?: ComposedDispatchPrompt['handoff'];
 }
 
 interface ToolCallPhaseInput {
-  adapter: ReturnType<typeof getAdapter>;
-  effectivePrompt: string;
+  composed: ComposedDispatchPrompt;
   lease: IsolationLease;
   dispatchRecordPath: string;
 }
 
 interface WriteRecordPhaseInput {
-  effectivePrompt: string;
+  composed: ComposedDispatchPrompt;
   toolCall: SubAgentToolCall;
   lease: IsolationLease;
   auditPlan: AuditPlan | null;
-  warnings: string[];
-  rdPolicy: ComposedDispatchPrompt['rdPolicy'];
   recordPath: string;
 }
 
@@ -112,7 +110,8 @@ async function composePromptPhase(
     asJson: ctx.asJson,
     rootCommand: input.rootCommand,
     dispatchRecordPath: input.dispatchRecordPath,
-    auditPlan: input.auditPlan
+    auditPlan: input.auditPlan,
+    ...(input.handoff !== undefined ? { handoff: input.handoff } : {})
   });
 }
 
@@ -122,9 +121,9 @@ function buildToolCallPhase(
   input: ToolCallPhaseInput
 ): SubAgentToolCall | null {
   return buildDispatchToolCall(io, {
-    adapter: input.adapter,
+    adapter: input.composed.adapter,
     role: ctx.role,
-    effectivePrompt: input.effectivePrompt,
+    effectivePrompt: input.composed.effectivePrompt,
     rid: ctx.rid,
     sid: ctx.sid,
     projectRoot: ctx.projectRoot,
@@ -146,14 +145,14 @@ function writeRecordPhase(
     sid: ctx.sid,
     rid: ctx.rid,
     role: ctx.role,
-    effectivePrompt: input.effectivePrompt,
+    effectivePrompt: input.composed.effectivePrompt,
     toolCall: input.toolCall,
     batchId: ctx.batchId,
     isolationMode: input.lease.isolationMode,
     leaseId: input.lease.leaseId,
     auditPlan: input.auditPlan,
-    warnings: input.warnings,
-    rdPolicy: input.rdPolicy,
+    warnings: input.composed.warnings,
+    rdPolicy: input.composed.rdPolicy,
     recordPath: input.recordPath
   });
 }
@@ -166,33 +165,32 @@ async function runDispatchPipeline(
 ): Promise<void> {
   const ctx = buildDispatchContext(options, role, input.asJson);
   const plannedRecordPath = planDispatchRecordPath(ctx);
+  const handoff = resolvePipelineHandoff(io, options, ctx);
+  if (handoff.status === 'refused') return;
   const lease = await acquireIsolationLease(io, options, ctx);
   if (lease === null) return;
   const { plan, auditPlan } = await resolveDispatchPlans(role, ctx, options);
   const composed = await composePromptPhase(io, options, ctx, {
-    prompt: input.prompt,
+    prompt: handoff.status === 'ok' ? handoff.prompt : input.prompt,
     decision: input.decision,
     lease,
     rootCommand: input.rootCommand,
     dispatchRecordPath: plannedRecordPath,
-    auditPlan: auditPlan.auditPlan ?? null
+    auditPlan: auditPlan.auditPlan ?? null,
+    ...(handoff.status === 'ok' ? { handoff: handoff.info } : {})
   });
   if (composed === null) return;
-  const { adapter, effectivePrompt, warnings, rdPolicy } = composed;
   const toolCall = buildToolCallPhase(io, ctx, {
-    adapter,
-    effectivePrompt,
+    composed,
     lease,
     dispatchRecordPath: plannedRecordPath
   });
   if (toolCall === null) return;
   const written = writeRecordPhase(ctx, options, {
-    effectivePrompt,
+    composed,
     toolCall,
     lease,
     auditPlan: auditPlan.auditPlan ?? null,
-    warnings,
-    rdPolicy,
     recordPath: plannedRecordPath
   });
   emitDispatchPipelineResult({
@@ -216,6 +214,7 @@ async function runDispatchAction(
   rootCommand: Command
 ): Promise<void> {
   const asJson = options.json === true;
+  if (rejectHandoffFromDagConflict(io, role, options, asJson)) return;
   // explicitly requested, lazy-import the detached handler and short-
   // circuit before the warm-path in-process pipeline runs. Branch
   // lives in the existing action handler (NOT a sibling `peaks

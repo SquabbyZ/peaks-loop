@@ -15,6 +15,8 @@ export interface RoleContract {
   readonly title: string;
   readonly reads: readonly string[];
   readonly writes: readonly string[];
+  /** Handoff sections that must exist, be non-empty and verified before dispatch. */
+  readonly requires: readonly string[];
   readonly steps: readonly string[];
   readonly completion: readonly string[];
 }
@@ -24,6 +26,7 @@ const RD_CONTRACT: RoleContract = {
   title: 'RD — implementation',
   reads: ['goal', 'plan'],
   writes: ['plan', 'changes'],
+  requires: ['goal'],
   steps: [
     'Read the goal section and every acceptance criterion (AC).',
     'Inspect the affected code; use `peaks codegraph affected` when the graph exists.',
@@ -44,6 +47,7 @@ const QA_CONTRACT: RoleContract = {
   title: 'QA — independent verification',
   reads: ['goal', 'changes'],
   writes: ['qa'],
+  requires: ['goal', 'changes'],
   steps: [
     'Re-run every verification command yourself; do not trust the RD report.',
     'Verify each AC independently and record pass/fail with evidence.',

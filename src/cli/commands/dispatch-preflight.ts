@@ -189,10 +189,10 @@ export function preflightDispatch(
   }
   const promptInput = resolvePromptInput(io, role, options, asJson);
   if (promptInput.status === 'refused') return null;
-  if (promptInput.status === 'absent') {
+  if (promptInput.status === 'absent' && options.fromHandoff !== true) {
     return rejectMissingPrompt(io, role, asJson);
   }
-  options.prompt = promptInput.prompt;
+  options.prompt = promptInput.status === 'prompt' ? promptInput.prompt : '';
 
   // Slice 4.0.8 RD §4 D4c required `--graph-node` here, before the session
   // id existed, so the only recovery it could offer was prose. The node is

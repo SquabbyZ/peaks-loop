@@ -17,6 +17,7 @@ import { writeLogEntry } from '../../services/log/logger.js';
 import { type DispatchOptions } from './sub-agent-shared.js';
 import { type IsolationLease } from './dispatch-isolation-lease.js';
 import { type DispatchRecordWrite } from './dispatch-record-write.js';
+import type { HandoffPromptInfo } from './dispatch-handoff-mode.js';
 
 export interface DispatchContext {
   projectRoot: string;
@@ -52,6 +53,8 @@ export interface DispatchEnvelopeInput {
    * `undefined` omits the key, `null` publishes it with a reason in `warnings`.
    */
   auditPlan?: AuditPlan | null;
+  /** Single-handoff prompt metadata; omitted when `--from-handoff` was not used. */
+  handoff?: HandoffPromptInfo;
 }
 
 function buildDispatchNextActions(
@@ -128,7 +131,8 @@ function buildDispatchEnvelopeData(
     // Omitted for every role without a plan, so those envelopes stay
     // byte-identical; `null` is published when the reason is in `warnings`.
     ...(input.reviewPlan !== undefined ? { reviewPlan: input.reviewPlan } : {}),
-    ...(input.auditPlan !== undefined ? { auditPlan: input.auditPlan } : {})
+    ...(input.auditPlan !== undefined ? { auditPlan: input.auditPlan } : {}),
+    ...(input.handoff !== undefined ? { handoff: input.handoff } : {})
   };
 }
 

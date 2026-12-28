@@ -64,6 +64,7 @@ describe('Scenario: behavior — role contracts', () => {
 
     expect(contract.reads).toEqual(['goal', 'plan']);
     expect(contract.writes).toEqual(['plan', 'changes']);
+    expect(contract.requires).toEqual(['goal']);
     expect(contract.steps.length).toBeGreaterThan(0);
     expect(contract.completion.length).toBeGreaterThan(0);
   });
@@ -76,6 +77,7 @@ describe('Scenario: behavior — role contracts', () => {
 
     expect(contract.reads).toEqual(['goal', 'changes']);
     expect(contract.writes).toEqual(['qa']);
+    expect(contract.requires).toEqual(['goal', 'changes']);
   });
 
   it('when an unknown role id is passed, should throw', () => {
@@ -99,7 +101,9 @@ describe('Scenario: behavior — buildRolePrompt', () => {
     expect(result.prompt).toContain('## Steps');
     expect(result.prompt).toContain('## goal');
     expect(result.prompt).toContain('Ship the single handoff.');
-    expect(result.prompt).toContain('peaks handoff write --rid r1 --section <id> --owner rd');
+    expect(result.prompt).toContain(
+      'peaks handoff write --rid r1 --session-id s1 --section <id> --owner rd'
+    );
     expect(result.bytes).toBe(Buffer.byteLength(result.prompt, 'utf8'));
     expect(result.bytes).toBeLessThan(MAX_PROMPT_BYTES);
   });

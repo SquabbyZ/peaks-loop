@@ -31,6 +31,7 @@ import { loadRdDispatchPolicyForRole } from '../../services/dispatch/rd-dispatch
 import { cliInvocationWarnings } from './dispatch-cli-invocation-check.js';
 import { loadProjectPreferences, resolvePromptAdapter } from './dispatch-pipeline-inputs.js';
 import { buildEffectiveDispatchPrompt } from './dispatch-effective-prompt.js';
+import type { HandoffPromptInfo } from './dispatch-handoff-mode.js';
 
 export interface ComposeDispatchPromptInput {
   projectRoot: string;
@@ -40,6 +41,8 @@ export interface ComposeDispatchPromptInput {
   options: DispatchOptions;
   /** The prompt the sub-agent receives, as `preflightDispatch` resolved it. */
   prompt: string;
+  /** Present when `--from-handoff` built the task body from the single handoff. */
+  handoff?: HandoffPromptInfo;
   isolationMode: 'worktree' | 'container' | null;
   leaseId: string | null;
   worktreePath: string | null;
@@ -63,6 +66,7 @@ export interface ComposedDispatchPrompt {
   warnings: string[];
   rdPolicy: ReturnType<typeof loadRdDispatchPolicyForRole>;
   mustLsFilesVerification: { path: string; exists: boolean; files: readonly string[] } | null;
+  handoff?: HandoffPromptInfo;
 }
 
 // memory preflight block (or silently skip when unavailable) via the
@@ -178,7 +182,7 @@ async function composeMemoryAugmentedBody(
   const body = buildDispatchSystemPrompt({
     taskTitle: role,
     role,
-    taskBody: rdPolicy ? `${rdPolicy.block}\n\n${prompt}` : prompt,
+    taskBody: rdPolicy && input.handoff === undefined ? `${rdPolicy.block}\n\n${prompt}` : prompt,
     memoryBlock,
     // unified Test Tool Detection injection for every role.
     contextProbe,
@@ -204,32 +208,23 @@ async function composeMemoryAugmentedBody(
   return [body, rdPolicy];
 }
 
-export async function composeDispatchPrompt(
-  io: ProgramIO,
-  input: ComposeDispatchPromptInput
-): Promise<ComposedDispatchPrompt | null> {
-  const {
-    projectRoot,
-    sid,
-    rid,
-    role,
-    options,
-    isolationMode,
-    leaseId,
-    worktreePath,
-    worktreeBranch,
-    decision,
-    asJson,
-    rootCommand,
-    prompt
-  } = input;
-  const projectPrefs = loadProjectPreferences(projectRoot);
-  const adapter = resolvePromptAdapter(io, projectRoot, role, asJson);
-  if (adapter === null) return null;
-
+async function composeFromAdapter(
+  input: ComposeDispatchPromptInput,
+  adapter: ReturnType<typeof getAdapter>,
+  projectPrefs: ProjectPreferences
+): Promise<ComposedDispatchPrompt> {
+  const { projectRoot, sid, rid, role } = input;
   const [memoryAugmentedBody, rdPolicy] = await composeMemoryAugmentedBody(input, projectPrefs);
-  const isolationBlock = buildIsolationBlock(isolationMode, leaseId, worktreePath, worktreeBranch);
-  const { mustLsFilesVerification, mustLsFilesBlock } = buildMustLsFilesBlock(options, projectRoot);
+  const isolationBlock = buildIsolationBlock(
+    input.isolationMode,
+    input.leaseId,
+    input.worktreePath,
+    input.worktreeBranch
+  );
+  const { mustLsFilesVerification, mustLsFilesBlock } = buildMustLsFilesBlock(
+    input.options,
+    projectRoot
+  );
   // What the downstream gate will demand of this role, named in advance. `''`
   // when this role has no gated artifacts under this type, so an unaffected
   // role's prompt stays byte-identical. Injection is idempotent — a caller
@@ -256,12 +251,30 @@ export async function composeDispatchPrompt(
   });
   const warnings = collectPromptWarnings({
     role,
-    decision,
-    prompt,
-    rootCommand,
+    decision: input.decision,
+    prompt: input.prompt,
+    rootCommand: input.rootCommand,
     scratchWarning: scratch.warning
   });
-  return { adapter, effectivePrompt, warnings, mustLsFilesVerification, rdPolicy };
+  const handoff = input.handoff;
+  return {
+    adapter,
+    effectivePrompt,
+    warnings,
+    mustLsFilesVerification,
+    rdPolicy,
+    ...(handoff !== undefined ? { handoff } : {})
+  };
+}
+
+export async function composeDispatchPrompt(
+  io: ProgramIO,
+  input: ComposeDispatchPromptInput
+): Promise<ComposedDispatchPrompt | null> {
+  const projectPrefs = loadProjectPreferences(input.projectRoot);
+  const adapter = resolvePromptAdapter(io, input.projectRoot, input.role, input.asJson);
+  if (adapter === null) return null;
+  return composeFromAdapter(input, adapter, projectPrefs);
 }
 
 // Findings travel as WARNINGS, never as a refusal, and they are read off the

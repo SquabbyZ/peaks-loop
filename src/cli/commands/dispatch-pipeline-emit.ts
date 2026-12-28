@@ -53,7 +53,8 @@ export function emitDispatchPipelineResult(input: PipelineEmitInput): void {
     mustLsFilesVerification: composed.mustLsFilesVerification,
     lease: input.lease,
     ...(plan.reviewPlan !== undefined ? { reviewPlan: plan.reviewPlan } : {}),
-    ...(auditPlan.auditPlan !== undefined ? { auditPlan: auditPlan.auditPlan } : {})
+    ...(auditPlan.auditPlan !== undefined ? { auditPlan: auditPlan.auditPlan } : {}),
+    ...(composed.handoff !== undefined ? { handoff: composed.handoff } : {})
   };
   const warnings = [...composed.warnings, ...plan.warnings, ...auditPlan.warnings];
   emitDispatchEnvelope(input.io, envelopeInput, warnings, input.pipeline.asJson);

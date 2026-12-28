@@ -51,6 +51,14 @@ function applyDispatchPromptOptions(command: Command): Command {
     .option(
       '--prompt-file <path>',
       'read the prompt (multi-line/large allowed) from a UTF-8 file; mutually exclusive with --prompt'
+    )
+    .option(
+      '--from-handoff',
+      'build the task prompt from the single handoff via buildRolePrompt (rd|qa only; --request-id required; --prompt becomes extra context)'
+    )
+    .option(
+      '--handoff-error-file <path>',
+      'file listing previous verify errors, one per line, passed to buildRolePrompt as errorFeedback (only with --from-handoff)'
     );
 }
 

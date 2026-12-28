@@ -37,8 +37,8 @@ function listBlock(title: string, entries: readonly string[], numbered: boolean)
   return `## ${title}\n${lines.join('\n')}`;
 }
 
-function outputContractLine(contract: RoleContract, rid: string): string {
-  const command = `peaks handoff write --rid ${rid} --section <id> --owner ${contract.id} --status verified --body @<file>`;
+function outputContractLine(contract: RoleContract, rid: string, sessionId: string): string {
+  const command = `peaks handoff write --rid ${rid} --session-id ${sessionId} --section <id> --owner ${contract.id} --status verified --body @<file>`;
   return `## Output contract\nPersist your result with \`${command}\` (sections: ${contract.writes.join(', ')}).`;
 }
 
@@ -69,7 +69,7 @@ export function buildRolePrompt(input: BuildRolePromptInput): BuildRolePromptRes
     listBlock('Steps', contract.steps, true),
     listBlock('Completion criteria', contract.completion, false),
     ...optionalContextBlocks(input),
-    outputContractLine(contract, input.handoff.rid)
+    outputContractLine(contract, input.handoff.rid, input.handoff.sessionId)
   ];
 
   const fixed = fixedBlocks.join(BLOCK_SEPARATOR);
