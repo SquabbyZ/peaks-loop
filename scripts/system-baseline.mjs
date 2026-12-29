@@ -42,7 +42,7 @@ const SKILL_DOC = /(^|\/)SKILL\.md$/;
 const REFERENCE_DOC = /^skills\/.*\/references\/.*\.md$/;
 const BACKLOG_ARCHIVE = /^\.peaks\/docs\/backlog-archive-.*\.md$/;
 const ADR_FILE = /^docs\/adr\/[0-9].*\.md$/;
-const CONCURRENCY_PHRASE = 'Evaluate Bash vs `peaks exec`';
+const CONCURRENCY_PHRASE = 'write one manifest and call `peaks exec --manifest <file> --json`';
 const LOOP_HYGIENE_PHRASE = 'peaks:loop-hygiene';
 
 function die(message, code = 1) {

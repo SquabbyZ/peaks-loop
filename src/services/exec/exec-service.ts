@@ -15,6 +15,8 @@ import {
   systemSnapshot,
   type SystemSnapshot
 } from '../dispatch/dispatch-waves.js';
+import { OBSERVABILITY_SCHEMA_VERSION } from '../observability/observability-schema.js';
+import { emitObservabilityEvent } from '../observability/observability-service.js';
 import { getSessionDir } from '../session/getSessionDir.js';
 import { getSessionIdCanonical } from '../session/session-manager.js';
 import { executePlanWithGo, resolveGoRunner } from './exec-go-runner.js';
@@ -66,6 +68,7 @@ export type ExecRunResult = {
 
 type PreparedPlan = {
   readonly plan: ExecPlan;
+  readonly sessionId: string;
   readonly sessionDir: string;
   readonly outDir: string;
   readonly planPath: string;
@@ -161,7 +164,8 @@ function preparePlan(options: ExecServiceOptions, projectRoot: string): Prepared
   const parsed = parseExecManifest(text, projectRoot);
   const jobs = normalizeJobs(options.jobs, parsed.jobs, options.systemSnapshot);
   const runId = resolveRunId(options.runId);
-  const sessionDir = getSessionDir(projectRoot, resolveSessionId(projectRoot, options.sessionId));
+  const sessionId = resolveSessionId(projectRoot, options.sessionId);
+  const sessionDir = getSessionDir(projectRoot, sessionId);
   const outDir = join(sessionDir, 'exec', runId);
   mkdirSync(outDir, { recursive: true });
   const plan: ExecPlan = {
@@ -173,7 +177,7 @@ function preparePlan(options: ExecServiceOptions, projectRoot: string): Prepared
   };
   const planPath = join(outDir, 'plan.json');
   writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\n`, 'utf8');
-  return { plan, sessionDir, outDir, planPath };
+  return { plan, sessionId, sessionDir, outDir, planPath };
 }
 
 async function runSelected(
@@ -210,6 +214,44 @@ async function runSelected(
   return { report: await runNode(), fallbackReason: resolution.reason };
 }
 
+function emitExecRunEvent(
+  projectRoot: string,
+  prepared: PreparedPlan,
+  preference: ExecRunnerPreference,
+  selected: SelectedRun
+): void {
+  const { report, fallbackReason } = selected;
+  const { summary } = report;
+  try {
+    emitObservabilityEvent(
+      {
+        schemaVersion: OBSERVABILITY_SCHEMA_VERSION,
+        ts: new Date().toISOString(),
+        sessionId: prepared.sessionId,
+        category: 'exec-run',
+        detail: {
+          runId: report.runId,
+          runner: report.runner,
+          runnerPreference: preference,
+          fallbackReason,
+          jobs: report.jobs,
+          total: summary.total,
+          passed: summary.passed,
+          failed: summary.failed,
+          timedOut: summary.timedOut,
+          errored: summary.errored,
+          cancelled: summary.cancelled,
+          durationMs: report.durationMs
+        }
+      },
+      { projectRoot }
+    );
+  } catch (error) {
+    // Fire-and-forget: an observability write never changes the exec result.
+    void error;
+  }
+}
+
 export async function executeExecRun(options: ExecServiceOptions): Promise<ExecRunResult> {
   const projectRoot = resolve(options.projectRoot);
   const preference = options.runner ?? 'auto';
@@ -230,6 +272,7 @@ export async function executeExecRun(options: ExecServiceOptions): Promise<ExecR
   const selected = await runSelected(prepared, preference, options);
   const summaryPath = join(prepared.outDir, 'summary.json');
   writeFileSync(summaryPath, `${JSON.stringify(selected.report, null, 2)}\n`, 'utf8');
+  emitExecRunEvent(projectRoot, prepared, preference, selected);
   return {
     runnerPreference: preference,
     runner: selected.report.runner,

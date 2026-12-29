@@ -1,0 +1,12 @@
+{
+  "rid": "2026-12-29-exec-trigger-and-observability",
+  "kind": "execution",
+  "discoveryPoint": "targeted vitest (exec+observability+skill-block) + sync-skill-blocks --check",
+  "setpoint": {
+    "kind": "brief",
+    "path": ".peaks/_runtime/2026-12-29-session-518718/rd/setpoint-2026-12-29-exec-trigger-and-observability.md",
+    "sha256": "ea68f7867a70428c74be8a732a381663b31ebf1ce901830511ec8c0399ac1985",
+    "declaredAt": "2026-12-29T10:21:14.854Z"
+  },
+  "setpointHistory": []
+}

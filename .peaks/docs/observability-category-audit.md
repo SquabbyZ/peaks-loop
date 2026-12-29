@@ -53,15 +53,16 @@ program ran.
 | `token-usage` | `src/services/observability/observability-service.ts` (`emitTokenUsageEvent`), called by `src/cli/commands/final-review-prepare-command.ts` | `peaks prepare-final-review <rid>` records an input/output token count; the event says whether the count came from the provider or from an estimate | **no — 0** | ① conditional — fires only in the final-review prepare flow |
 | `gate` | `src/services/artifacts/rd-gate-event.ts` (`emitRdGateEvent`), reached from the recorder built by `rdGateRecorder` and called by `src/services/artifacts/rd-transition-gates.ts` | an RD transition gate reaches a decision; the gate id, the phase, the declared type and the outcome (`pass` / `block` / `bypass`) are recorded | **no — 0** | ① conditional — fires only in the RD transition-gates flow |
 | `task-outcome` | `src/services/observability/task-outcome.ts` (`emitTaskOutcomeEvent`), reached from `src/cli/commands/observability-commands-task-record.ts` | `peaks observability task record` writes one local task-level outcome (kind, method, template identity, affected scopes/files, duration, outcomes; `--from-commit` can derive git stats), and `task export` renders commit/taskId/scope columns | **no — 0** | ① conditional — fires only on the explicit task-record flow |
+| `exec-run` | `src/services/exec/exec-service.ts` (`emitExecRunEvent`), called by `executeExecRun` after a real run writes `summary.json` | a real `peaks exec` run (a `--dry-run` run emits nothing); `detail` carries the run id, runner, runner preference, fallback reason, jobs, task counts (`total` / `passed` / `failed` / `timedOut` / `errored` / `cancelled`) and duration | **no — 0** | ① conditional — fires only when `peaks exec` runs a real manifest |
 
-## The eight that have never fired
+## The nine that have never fired
 
-Eight of the twelve declared categories have **never** fired in this
+Nine of the thirteen declared categories have **never** fired in this
 repository's recorded history: `mode-gate`, `context-trigger`, `post-compact`,
-`cycle`, `monotonic-trigger`, `token-usage`, `gate`, and `task-outcome`. Six
-of those are among the ten categories that predate the RD transition gates;
-`gate` and `task-outcome` are the newest ones, and they are counted here for
-the reason given in the next section.
+`cycle`, `monotonic-trigger`, `token-usage`, `gate`, `task-outcome`, and
+`exec-run`. Six of those are among the ten categories that predate the RD
+transition gates; `gate`, `task-outcome` and `exec-run` are the newest ones,
+and they are counted here for the reason given in the next section.
 
 Each one has a live emitter and a reachable command behind it, so each is
 **① conditional** rather than ② or ③: the flow that produces it is one this
@@ -85,7 +86,7 @@ live evidence; it is a forward-looking declaration. Do not read a
 
 ## Two findings that are about a detail, not about a category
 
-The table above judges the twelve categories. Two smaller gaps sit underneath
+The table above judges the thirteen categories. Two smaller gaps sit underneath
 one of them and are worth naming, because each is a declared thing with no
 producer — the same shape as the category-level problem, one level down.
 

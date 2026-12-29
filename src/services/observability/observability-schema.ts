@@ -60,7 +60,13 @@ export const OBSERVABILITY_CATEGORIES = [
   // used, optional template identity, affected scopes/files and outcomes;
   // read back by `peaks observability task export`. APPENDED for the same
   // index-stability reason as every category above.
-  'task-outcome'
+  'task-outcome',
+  // One real `peaks exec` run (not --dry-run). Emitted by `executeExecRun()` in
+  // `src/services/exec/exec-service.ts` after the summary is written; detail
+  // carries the run id, runner, runner preference, fallback reason, jobs, task
+  // counts (`total` / `passed` / `failed` / `timedOut` / `errored` /
+  // `cancelled`) and duration. APPENDED, same index-stability reason as above.
+  'exec-run'
 ] as const;
 export type ObservabilityCategory = (typeof OBSERVABILITY_CATEGORIES)[number];
 
