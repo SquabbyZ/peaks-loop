@@ -71,7 +71,7 @@ async function discoverCandidates(projectRoot: string): Promise<string[]> {
 }
 
 async function hasFrontendEvidence(appRoot: string): Promise<boolean> {
-  const report = await scanArchetype({ projectRoot: appRoot });
+  const report = await scanArchetype({ projectRoot: appRoot, nestedFrontend: false });
   return report.detected.frontendEvidence !== null || report.frontendOnly;
 }
 

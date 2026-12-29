@@ -26,6 +26,7 @@ import { buildArchetypeSignals } from './archetype-signals.js';
 
 export type ArchetypeScanOptions = {
   projectRoot: string;
+  nestedFrontend?: boolean;
 };
 
 /**
@@ -96,6 +97,9 @@ function classifyArchetype(
   const manifestSpecific = classifyManifestSpecific(detected, hasBackend, signals);
   if (manifestSpecific !== null) return manifestSpecific;
 
+  if (!detected.hasPackageJson && !hasBackend && detected.frontendEvidence === null) {
+    return { archetype: 'unknown', confidence: 'low', signals };
+  }
   return classifyUnmanifested(detected, hasBackend, signals);
 }
 
@@ -241,13 +245,13 @@ function decideIntegrationMode(report: ArchetypeFacts): {
 }
 
 export async function scanArchetype(options: ArchetypeScanOptions): Promise<ArchetypeReport> {
-  const { projectRoot } = options;
+  const { projectRoot, nestedFrontend: nested = true } = options;
   const stack = probeProjectStack(projectRoot);
   const { deps } = await readPackageJsonDeps(projectRoot);
   const hasPackageJson = stack.hasRootPackageJson;
   const hasBin = await readRootBin(projectRoot);
   const backendFrameworks = await detectBackendFrameworks(deps);
-  const frontendEvidence = await detectFrontendEvidence(projectRoot, deps);
+  const frontendEvidence = await detectFrontendEvidence(projectRoot, deps, { nested });
   const hasNext = Object.prototype.hasOwnProperty.call(deps, 'next');
   const hasNextApiRoutes = await detectNextApiRoutes(projectRoot, hasNext);
   const backendDirsPresent = await detectBackendDirs(projectRoot);

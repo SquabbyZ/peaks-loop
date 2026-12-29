@@ -179,4 +179,15 @@ describe('scanArchetype multi-language archetypes', () => {
     expect(report.frontendOnly).toBe(true);
     expect(report.detected.frontendEvidence).toBe('react');
   });
+
+  it('when a directory has no package.json and no backend or frontend evidence, should report unknown', async () => {
+    // given: an empty project directory with no manifest and no evidence
+    // when: the archetype scan runs
+    // then: it stays unknown instead of becoming a greenfield stub
+    const root = join(ws().path, 'empty-dir');
+    mkdirSync(root, { recursive: true });
+    const report = await scanArchetype({ projectRoot: root });
+    expect(report.archetype).toBe('unknown');
+    expect(report.confidence).toBe('low');
+  });
 });

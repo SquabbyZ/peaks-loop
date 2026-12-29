@@ -171,7 +171,8 @@ async function nestedFrontendEvidence(
  *  spelling; nested node areas are checked afterwards. */
 export async function detectFrontendEvidence(
   projectRoot: string,
-  deps: Record<string, string>
+  deps: Record<string, string>,
+  options: { nested?: boolean } = {}
 ): Promise<string | null> {
   const framework = firstDeclared(deps, FRONTEND_FRAMEWORK_DEPS);
   if (framework !== null) return framework;
@@ -179,6 +180,7 @@ export async function detectFrontendEvidence(
   if (style !== null) return style;
   const rootAsset = await assetUnderApplicationRoots(projectRoot);
   if (rootAsset !== null) return rootAsset;
+  if (options.nested === false) return null;
   return nestedFrontendEvidence(projectRoot, discoverProjectStack({ projectRoot }));
 }
 
