@@ -14,7 +14,8 @@ import {
   OCR_DELEGATE_OUTPUT_CONTRACT,
   OcrEccReviewPromptError,
   buildOcrEccReviewPrompt,
-  composeOcrEccReviewPrompt
+  composeOcrEccReviewPrompt,
+  composeOcrEccReviewersPrompt
 } from '../src/services/agent/review/index.js';
 import {
   ENVELOPE_SEVERITIES,
@@ -24,59 +25,60 @@ import {
 
 const AGENT_TEXT = '# ECC code reviewer\nCheck correctness and error handling.';
 
+const BASE_PACKET: DelegatePacket = {
+  schema_version: '1',
+  mode: 'delegate',
+  state: 'awaiting-envelope',
+  findings: null,
+  rid: 'ocr-ecc-v06',
+  session: '2026-12-28-session-969edb',
+  git: { from: 'main', to: 'HEAD', commit: null },
+  detection: {
+    languages: ['typescript'],
+    changed_file_count: 2,
+    unsupported_files: ['README.md']
+  },
+  cost: {
+    total_files: 2,
+    reviewable_count: 1,
+    excluded_count: 1,
+    total_insertions: 12,
+    total_deletions: 3
+  },
+  selected_files: [
+    {
+      path: 'src/a.ts',
+      status: 'modified',
+      insertions: 12,
+      deletions: 3,
+      language: 'typescript',
+      pattern: '**/*.ts'
+    }
+  ],
+  excluded_files: [
+    {
+      path: 'README.md',
+      status: 'modified',
+      insertions: 1,
+      deletions: 0,
+      exclude_reason: 'unsupported_ext'
+    }
+  ],
+  rules: [
+    {
+      group_id: 1,
+      source: 'system',
+      pattern: '**/*.ts',
+      files: ['src/a.ts'],
+      rule: '#### Dead Code\n- Remove unused declarations'
+    }
+  ],
+  warnings: [],
+  raw_output: null
+};
+
 function packetWith(overrides: Partial<DelegatePacket> = {}): DelegatePacket {
-  return {
-    schema_version: '1',
-    mode: 'delegate',
-    state: 'awaiting-envelope',
-    findings: null,
-    rid: 'ocr-ecc-v06',
-    session: '2026-12-28-session-969edb',
-    git: { from: 'main', to: 'HEAD', commit: null },
-    detection: {
-      languages: ['typescript'],
-      changed_file_count: 2,
-      unsupported_files: ['README.md']
-    },
-    cost: {
-      total_files: 2,
-      reviewable_count: 1,
-      excluded_count: 1,
-      total_insertions: 12,
-      total_deletions: 3
-    },
-    selected_files: [
-      {
-        path: 'src/a.ts',
-        status: 'modified',
-        insertions: 12,
-        deletions: 3,
-        language: 'typescript',
-        pattern: '**/*.ts'
-      }
-    ],
-    excluded_files: [
-      {
-        path: 'README.md',
-        status: 'modified',
-        insertions: 1,
-        deletions: 0,
-        exclude_reason: 'unsupported_ext'
-      }
-    ],
-    rules: [
-      {
-        group_id: 1,
-        source: 'system',
-        pattern: '**/*.ts',
-        files: ['src/a.ts'],
-        rule: '#### Dead Code\n- Remove unused declarations'
-      }
-    ],
-    warnings: [],
-    raw_output: null,
-    ...overrides
-  };
+  return { ...BASE_PACKET, ...overrides };
 }
 
 let dir = '';
@@ -139,7 +141,9 @@ describe('Scenario: behavior — composeOcrEccReviewPrompt', () => {
     expect(result.prompt).toContain('cost: not measured');
     expect(result.prompt).toContain('### Selected files (review these)\n(none)');
   });
+});
 
+describe('Scenario: behavior — composeOcrEccReviewPrompt contract and refusal', () => {
   it('when the agent body is blank, should refuse instead of composing an empty reviewer prompt', () => {
     // given: a whitespace-only agent body
     // when: composeOcrEccReviewPrompt runs
@@ -251,6 +255,22 @@ describe('Scenario: behavior — buildOcrEccReviewPrompt fail-closed', () => {
       buildOcrEccReviewPrompt({ packet: packetWith(), dirOverride: agentsDir });
     } catch (error) {
       expect((error as OcrEccReviewPromptError).code).toBe('ECC_AGENT_EMPTY');
+    }
+  });
+});
+
+describe('Scenario: behavior — composeOcrEccReviewersPrompt', () => {
+  it('when a reviewer body is blank, should throw EMPTY_AGENT_TEXT', () => {
+    // given: a reviewer entry with a whitespace-only body
+    // when: composeOcrEccReviewersPrompt runs
+    // then: it refuses instead of composing an empty section
+    try {
+      composeOcrEccReviewersPrompt({
+        reviewers: [{ name: 'python-reviewer', agentText: '   ', languages: ['python'] }],
+        packet: packetWith()
+      });
+    } catch (error) {
+      expect((error as OcrEccReviewPromptError).code).toBe('EMPTY_AGENT_TEXT');
     }
   });
 });

@@ -1,6 +1,6 @@
 ---
 name: peaks-race-canvas
-description: Fast lane for single-visualization work — this window edits one chart, graph or visual component directly, with no sub-agents and no paperwork. Use when one existing visualization needs a bounded tweak you can hold in your head and check with a before/after screenshot, one data sample and a quick performance reading (a label layout, colour or style token, tooltip, small interaction, data mapping, state fix, or layout/force tweak). Not for a new data contract or API, a renderer switch or new library, shared design tokens or components, multi-file logic, performance-sensitive large-data work, export/public sharing, or a full new visualization — those belong to peaks-canvas or peaks-code; page style belongs to peaks-race-design. Triggers on /peaks-race-canvas, "peaks race canvas", 快速改可视化, 改这张图, 调一下关系图, 调一下图表, 修一下画布.
+description: Fast lane for single-visualization work — this window edits one chart, graph or visual component directly, with fewer stages than peaks-canvas and no paperwork; sub-agents are allowed for the read-only ECC review. Use when one existing visualization needs a bounded tweak you can hold in your head and check with a before/after screenshot, one data sample and a quick performance reading (a label layout, colour or style token, tooltip, small interaction, data mapping, state fix, or layout/force tweak). Not for a new data contract or API, a renderer switch or new library, shared design tokens or components, multi-file logic, performance-sensitive large-data work, export/public sharing, or a full new visualization — those belong to peaks-canvas or peaks-code; page style belongs to peaks-race-design. Triggers on /peaks-race-canvas, "peaks race canvas", 快速改可视化, 改这张图, 调一下关系图, 调一下图表, 修一下画布.
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. edit one, edit all 39. -->
@@ -125,7 +125,8 @@ the work moves to another skill, hand the state over; never reset it.
 
 Fast lane for one visualization in a code repository: fix or polish a single chart, graph or visual
 component in this window, verify it with a before/after screenshot, one data sample and a quick
-performance reading, and report what changed. No sub-agents, no paperwork, no orchestration.
+performance reading, and report what changed. Fewer stages than peaks-canvas, no paperwork, no
+orchestration; the only sub-agent is the read-only ECC review.
 
 ## When this lane applies
 
@@ -160,16 +161,24 @@ this fast lane.
    `.peaks/_runtime/<sessionId>/canvas/evidence/<rid>/` (no Playwright dependency is added to the
    app).
 3. **Make one bounded change.** Input: the before snapshot. Output: the edited component and a
-   one-line change note. Change one lever at a time (label placement, colour token, tooltip
-   content, one interaction handler, one layout/force parameter, one state style). A closely
-   related group for one rule (label density + its zoom threshold) counts as one lever when
-   verified as one unit. Keep data shape and renderer unchanged. No global style, no new package
-   without explicit consent, no external service.
+   one-line change note. Before the first edit, select the ECC capabilities for the files you will
+   touch: `peaks ecc coding-context --files <the files you will edit> --json` (or
+   `--project . --json` when the file list is not known yet), and follow the ECC rules and agents
+   in `data.block` — page/component code is source code. Change one lever at a time (label
+   placement, colour token, tooltip content, one interaction handler, one layout/force parameter,
+   one state style). A closely related group for one rule (label density + its zoom threshold)
+   counts as one lever when verified as one unit. Keep data shape and renderer unchanged. No
+   global style, no new package without explicit consent, no external service.
 4. **Verify after.** Capture the same fixture/viewport screenshot; re-read the same data sample to
    confirm numbers/labels; check touched states (empty, loading, error, no data, dark/light,
    narrow width); re-measure FPS/frame time if animation, heavy interaction or performance was the
    subject; confirm no console error or leaked listener/timer/rAF/WebGL context. Output: the
-   verification record and `evidence` files.
+   verification record and `evidence` files. **STOP** for the ECC review gate.
+
+## ECC review before commit
+
+After Verify after and before the commit, run the dynamic ECC review; sub-agent dispatch is allowed here (the review sub-agent is read-only). Build the OCR delegation packet with `peaks code-review run-ocr-18 --delegate --rid <rid> --from <base> --to HEAD --json`, then compose the reviewer prompt with `peaks code-review ocr-ecc-prompt --packet <packetPath> --out <promptPath> --json` — it selects the ECC reviewer agents matching the changed files' languages (`typescript-reviewer`, `vue-reviewer`, `python-reviewer`, `go-reviewer`, general `code-reviewer` for unmatched languages) and returns `agents`, `languages`, `unmatchedLanguages` and `bytes`. Dispatch a read-only review sub-agent with that prompt, write its returned JSON findings envelope to a file, and record it with `peaks code-review ocr-delegate-record --packet <packetPath> --envelope <envelopePath> --json`. **STOP** for `critical` / `high` / `error` findings: fix them before the commit, then re-record. If ECC agents are not materialized (`ECC_AGENTS_NOT_MATERIALIZED`), run `peaks ecc install --json` once and retry; not-run is not clean — write `OCR unavailable` / `ECC unavailable` plus the state instead of recording a clean review. Output: the findings record.
+
 5. **Report.** Tell the person in plain language what changed, the before/after screenshots and
    readings, checks done, and anything left or escalated. Output: plain-language report with
    evidence paths. Never claim a pass without evidence. STOP before commit: do not commit unless

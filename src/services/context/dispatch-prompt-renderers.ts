@@ -64,6 +64,20 @@ export function renderProjectStackBlock(projectStackBlock: string | null | undef
 }
 
 /**
+ * Render the ECC coding-capabilities insertion for a dispatch prompt.
+ *
+ * - `undefined` / `null` / empty string → empty (byte-identical degradation).
+ * - non-empty `string` → the composed ECC block, normalized to end on its own
+ *   paragraph (`\n\n`) so the next block starts cleanly.
+ */
+export function renderEccCodingBlock(eccCodingBlock: string | null | undefined): string {
+  if (eccCodingBlock === undefined || eccCodingBlock === null) return '';
+  const trimmed = eccCodingBlock.trimEnd();
+  if (trimmed.length === 0) return '';
+  return `${trimmed}\n\n`;
+}
+
+/**
  * Render the fresh-context insertion for a dispatch prompt.
  *
  * - `undefined` / `null` → empty (the composer is byte-identical to the

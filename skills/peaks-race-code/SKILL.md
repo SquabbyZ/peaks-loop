@@ -1,6 +1,6 @@
 ---
 name: peaks-race-code
-description: Fast lane for code work — this window edits source directly, with no sub-agents except the read-only batch fan-out and the file-set parallel-write dispatch, and no paperwork. Use it when a code task is small enough that opening a second context window is the whole cost, i.e. trivial and everyday small features and bug fixes whose diff you can hold in your head. Not for a task that touches one of the risk surfaces the fast-lane norm names (`references/fast-lane-norm.md`), and not for work that needs a durable audit trail — those belong to peaks-code; read the norm before you decide. Triggers on "/peaks-race-code", "peaks race", "race this", "fast lane", "直接改，别走全流程".
+description: Fast lane for code work — this window edits source directly with fewer stages than peaks-code and no Gate A–G paperwork; sub-agents are allowed for the read-only batch fan-out, the ECC review and the file-set parallel-write dispatch. Use it when a code task is small enough that opening a second context window is the whole cost, i.e. trivial and everyday small features and bug fixes whose diff you can hold in your head. Not for a task that touches one of the risk surfaces the fast-lane norm names (`references/fast-lane-norm.md`), and not for work that needs a durable audit trail — those belong to peaks-code; read the norm before you decide. Triggers on "/peaks-race-code", "peaks race", "race this", "fast lane", "直接改，别走全流程".
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. edit one, edit all 39. -->
@@ -140,6 +140,10 @@ peaks skill presence:set peaks-race-code --project . --gate startup
 - **Nothing is blocked before the fact.** The gate bites only where `peaks hooks install` installed its hook entry; the commit-side rule is detect-only.
 - A second gate exists and this section does not speak for it: `peaks hooks install --scope global` copies `src/services/hooks/pre-tool-code-gate.sh` into the IDE skills dir (project scope copies nothing) and nothing wires it up; if a harness points at it, it execs `peaks code-gate` and only its no-Node-CLI fallback denies hard-blocked families unconditionally.
 
+## ECC coding capabilities before you edit
+
+Before the first source edit, select the ECC capabilities that match the files you will touch: `peaks ecc coding-context --files <comma-separated files> --json` (when the file list is not known yet, `peaks ecc coding-context --project . --json`). The envelope returns `data.block` plus `languages`, `frameworks`, `rules`, `agents` and `skills`; follow the selected ECC rules and agents in `data.block` while you edit — it dynamically picks the rule directories and language agents such as `typescript-reviewer`, `react-reviewer`, `react-build-resolver`, `python-reviewer`, `go-reviewer` and `vue-reviewer` from the files' languages and the project's frameworks. Re-run it when you start touching a different language. When this lane dispatches a write sub-agent (the parallel-write dispatch or a batch fix), prepend the same `data.block` to that sub-agent's prompt. If the command reports `ECC_PACKAGE_MISSING`, the bundled ECC dependency is broken → reinstall peaks-loop and continue with the project's own conventions, saying the ECC block was unavailable.
+
 ## Completion proofs — four, and they are actions, not a document
 
 Show the command and its real output. "It should pass" is not a proof.
@@ -147,6 +151,18 @@ Show the command and its real output. "It should pass" is not a proof.
 1. & 2. **The shared acceptance gate** — whatever §1 of `references/fast-lane-norm.md` says, no more and no less; run it and do not restate it in the trace as if this file said it.
 3. **An honest commit.** The message says what changed and why. The pre-commit hook lints staged files but never the message and there is no commit-msg hook; the only mechanical support is `tests/unit/standards/no-ai-co-author-trailer.test.ts` (reads `git log`, fails; remedy rewrites history). Never add an AI-attribution trailer, and never say one was blocked.
 4. **A retractable unit.** Before landing, after the gate: land the change on one commit (or branch), list the changed files, and state the exact undo command out loud.
+
+## ECC review before commit
+
+After the acceptance gate passes and before the commit, run the dynamic ECC review; sub-agent dispatch IS allowed in this lane — the difference from `peaks-code` is fewer stages, not a sub-agent ban.
+
+1. **Build the OCR delegation packet.** `peaks code-review run-ocr-18 --delegate --rid <rid> --from <base> --to HEAD --json` writes the packet and returns its path (usually `.peaks/_runtime/<sessionId>/rd/ocr-delegate/<rid>-packet.json`). Output: the packet path.
+2. **Compose the reviewer prompt.** `peaks code-review ocr-ecc-prompt --packet <packetPath> --out <promptPath> --json` selects the ECC reviewer agents matching the changed files' languages (`typescript-reviewer` for TS/JS, `python-reviewer`, `go-reviewer`, `vue-reviewer`, `database-reviewer` for sql/prisma, …, general `code-reviewer` for unmatched languages) and returns `agents`, `languages`, `unmatchedLanguages` and `bytes`. Output: the prompt file and the selected `agents`.
+3. **Dispatch the review sub-agent.** Give the composed prompt to a read-only review sub-agent (dispatch is allowed in this lane); it returns the single JSON findings envelope defined in the prompt's Required output contract. Output: the envelope file.
+4. **Record the findings.** Write the returned envelope to a file and run `peaks code-review ocr-delegate-record --packet <packetPath> --envelope <envelopePath> --json`. Output: the findings record beside the packet.
+5. **Close the findings.** **STOP** for `critical` / `high` / `error` findings — fix them before the commit, then re-record. Output: the updated findings record.
+
+If ECC agents are not materialized (`ECC_AGENTS_NOT_MATERIALIZED`), run `peaks ecc install --json` once and retry; when ECC still cannot be materialized, write `ECC unavailable` plus the state into the trace. Not-run is not clean: on `ocr-unavailable`, `no-routed-language`, `unsupported-files-only`, or when ECC cannot be materialized, write `OCR unavailable` / `ECC unavailable` (plus the state) into the trace instead of recording a clean review.
 
 ## Design fidelity diff (when the lane built a page from a draft)
 
@@ -168,12 +184,12 @@ The list of changes that do not belong in a fast lane lives in `references/fast-
 ## Traces
 
 - Create the session workspace once: `peaks workspace init --project .` (precondition of `presence:set`).
-- Write one short record at `.peaks/_runtime/<sessionId>/race/<rid>.md`: the need in one sentence; the lane and who chose it; the files changed; the four proofs with actual results and commands; any risk row hit and the user's override.
+- Write one short record at `.peaks/_runtime/<sessionId>/race/<rid>.md`: the need in one sentence; the lane and who chose it; the files changed; the four proofs with actual results and commands; any risk row hit and the user's override; the ECC review outcome — the reviewer agents used and the findings-record path, or the not-run reason (`OCR unavailable` / `ECC unavailable` plus state).
 - **Memory only for boundaries and new pitfalls.** Sediment into `.peaks/memory/` when the change drew a risk boundary or tripped something new; everyday small changes stay in the runtime record.
 
 ## What this lane does not write
 
-No sub-agent dispatches (except batch mode's read-only diagnosis fan-out and the parallel-write dispatch). No Gate A–G file chain. No `peaks request transition` state machine. No planning/review documents (tech doc, bug analysis, review envelope, audit envelope, QA report, verdict). No job shape, slice DAG, swarm fan-out, PRD phase or orchestrator-to-implementer handoff.
+Sub-agent dispatch is allowed: the read-only batch-mode diagnosis fan-out, the read-only ECC review sub-agent, and the parallel-write dispatch. The lane writes the OCR delegate packet and its findings record, but no Gate A–G file chain. No `peaks request transition` state machine. No planning/review documents (tech doc, bug analysis, audit envelope, QA report, verdict). No job shape, slice DAG, swarm fan-out, PRD phase or orchestrator-to-implementer handoff.
 
 Keep the zero-wall-clock habits: read a file before editing it, the TDD micro-cycle, the four Karpathy guidelines, one codegraph query for the affected surface, one sentence before you start on what you will change and why, and nothing dropped in the project root.
 

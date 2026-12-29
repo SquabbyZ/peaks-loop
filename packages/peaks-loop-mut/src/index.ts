@@ -21,6 +21,8 @@ export * from './services/agent/ocr/index.js';
 
 export * from './services/agent/review/index.js';
 
+export * from './services/agent/ecc-coding/index.js';
+
 export { MUT_ERROR_CODES, MutToolchainError } from './services/mut/stryker-errors.js';
 export {
   assertTestFilesUsable,

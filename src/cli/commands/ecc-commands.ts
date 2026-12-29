@@ -29,6 +29,7 @@ import {
 } from 'peaks-loop-mut';
 import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../cli-helpers.js';
 import { fail, ok, type ResultEnvelope } from 'peaks-loop-shared/result';
+import { registerEccCodingContextCommand } from './ecc-coding-context-command.js';
 
 type EccShowOptions = { section?: string; maxLines?: string; json?: boolean };
 
@@ -71,6 +72,8 @@ export function registerEccCommands(program: Command, io: ProgramIO): void {
       )
       .option('--max-lines <n>', 'cap stdout at N lines (default: unlimited)')
   ).action((name: string, options: EccShowOptions) => runEccShow(io, name, options));
+
+  registerEccCodingContextCommand(ecc, io);
 }
 
 function runEccInstall(io: ProgramIO, options: { json?: boolean }): void {

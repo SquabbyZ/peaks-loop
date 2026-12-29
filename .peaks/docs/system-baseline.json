@@ -1,17 +1,17 @@
 {
   "version": "5.1.41",
   "metrics": {
-    "trackedFiles": 6519,
-    "srcTsFiles": 2355,
-    "testFiles": 1993,
+    "trackedFiles": 6534,
+    "srcTsFiles": 2358,
+    "testFiles": 1997,
     "skillTopLevel": 30,
     "skillDocs": 39,
     "referenceDocs": 217,
     "backlogArchives": 28,
     "adrFiles": 9,
     "capabilities": {
-      "registered": 383,
-      "referenced": 249,
+      "registered": 385,
+      "referenced": 251,
       "unreferenced": 134
     },
     "concurrencySkills": 30,
@@ -23,7 +23,7 @@
     "usage": [
       {
         "metric": "capabilities.registered",
-        "value": 383,
+        "value": 385,
         "ceiling": 400,
         "status": "ok"
       },

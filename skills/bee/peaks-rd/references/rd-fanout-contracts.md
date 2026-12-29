@@ -32,26 +32,26 @@ end of implementation, RD fires 3 sub-agents in parallel via
 > **Karpathy pointer (Slice 1/6):** Each of the 3 sub-agents below operates under the 4 Karpathy guidelines. The canonical reference is `andrej-karpathy-skills:karpathy-guidelines` (full text) and `../SKILL.md` §"Karpathy enforcement". The dispatch primitive also injects the verbatim context block from `rd-sub-agent-dispatch.md` §"Karpathy-guidelines context" into every sub-agent prompt. Sub-agents MUST NOT silently drop the block.
 
 - **Sub-agent 1 — code-reviewer** runs `code-review` against the diff and
-  writes `rd/code-review-<rid>.md`. **v2.11.0 Tier 7 (Group D) + 2026-09-09-ecc-dynamic:**
-  the dispatch goes through the **ECC bridge** (`src/services/code-review/ecc-bridge.ts`)
-  with fallback order **native plugin → cache-backed generic agent → inline**:
+  writes `rd/code-review-<rid>.md`. **Dynamic ECC reviewers (primary, v0.9):**
+  `peaks code-review run-ocr-18 --delegate --rid <rid> --from <base> --to HEAD --json`
+  → `peaks code-review ocr-ecc-prompt --packet <packetPath> --out <promptPath> --json`
+  (agents chosen dynamically from the packet's `selected_files[].language`, general
+  `code-reviewer` fallback) → dispatch one generic read-only reviewer sub-agent →
+  `peaks code-review ocr-delegate-record --packet <packetPath> --envelope <envelopePath> --json`
+  → write `rd/code-review-<rid>.md` from the recorded findings.
+  **Fallback (no ECC materialized agents / plugin):** `peaks ecc install` when missing,
+  then the **ECC bridge** (`src/services/code-review/ecc-bridge.ts`) order
+  **native plugin → cache-backed generic agent → inline**:
   - `detectEcc` state `ready` → `Agent({ subagent_type: 'ecc:code-reviewer', ... })`
-    (`DEFAULT_NATIVE_ECC_AGENT_ID` — plugin `ecc` + agent `code-reviewer`)
-    returns `{ passed, violations[], gateAction }`.
+    (`DEFAULT_NATIVE_ECC_AGENT_ID`) returns `{ passed, violations[], gateAction }`.
   - `detectEcc` state `ready-via-cache` → resolve the materialized agent's REAL
     name with `resolveMaterializedAgentName(['code-reviewer', 'code-review'])`
-    (upstream ships `code-reviewer.md`; a hardcoded `code-review.md` never
-    resolves), read `~/.peaks/agents/ecc/<resolved>.md`, pass it through as
-    `detectEcc({ ..., cacheAgentName: resolved })`, compose the prompt with
-    `buildCacheBackedEccPrompt({ rid, instructions, diff })`,
-    dispatch a **generic** sub-agent, and validate the reply with `isEccEnvelope`.
-    If nothing is materialized, run `peaks ecc install` first — it copies the
-    agents from the bundled `ecc-universal` dependency (local, no network);
-    `ECC_PACKAGE_MISSING` → reinstall peaks-loop, and degrade to inline.
+    (upstream ships `code-reviewer.md`), read `~/.peaks/agents/ecc/<resolved>.md`,
+    compose with `buildCacheBackedEccPrompt({ rid, instructions, diff })`, dispatch
+    a **generic** sub-agent, validate with `isEccEnvelope`; `ECC_PACKAGE_MISSING`
+    → reinstall peaks-loop, degrade to inline.
   - Any other state (plugin-missing / agent-missing / dispatch-failed /
-    envelope-malformed) → inline review; the `code-review-ecc-degraded-to-inline`
-    TXT note records the fallback.
-
+    envelope-malformed) → inline review; `code-review-ecc-degraded-to-inline` TXT note.
   Every dispatchable envelope is rendered by the SAME `adaptEccEnvelopeToRdCodeReview`
   adapter to the canonical markdown. Materialized ECC instructions live under
   `~/.peaks/agents/ecc/`; peaks-loop NEVER writes into `~/.claude/`.

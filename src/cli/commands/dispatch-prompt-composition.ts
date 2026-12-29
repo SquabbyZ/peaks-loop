@@ -14,6 +14,7 @@ import {
   deriveMemoryQuery
 } from '../../services/context/memory-preflight-service.js';
 import { buildDispatchSystemPrompt } from '../../services/context/build-dispatch-system-prompt.js';
+import { loadEccCodingBlock } from '../../services/context/ecc-coding-dispatch-block.js';
 import { readSessionCapsule } from '../../services/dispatch/session-capsule.js';
 import { computeUiLibraryDispatchBlock } from '../../services/standards/ui-library-dispatch-block.js';
 import { readFreshContextBlock } from '../../services/fresh-context/fresh-context-block.js';
@@ -194,6 +195,7 @@ async function composeMemoryAugmentedBody(
     // when the rd/ui detection ran (null = no library → no block,
     // undefined = non-frontend role → legacy prompt unchanged).
     ...(projectStackBlock !== undefined ? { projectStackBlock } : {}),
+    ...loadEccCodingBlock(projectRoot, role),
     // Same optionality contract for the fresh-context block: set only
     // when the rd/prd read ran (null = no block on disk → no block,
     // undefined = non-rd/prd role → legacy prompt unchanged).

@@ -1,6 +1,6 @@
 ---
 name: peaks-race-design
-description: Fast lane for design work — this window edits the page directly, with no sub-agents and no paperwork. Use it when a single page or component needs a visual direction, a prototype restored into that one page, or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, "peaks race design", 直接改设计, 快速改 UI, 这个页面看着不对, 页面很丑, 帮我美化, 设计打分, 还原这个页面, 按原型改这个页面.
+description: Fast lane for design work — this window edits the page directly with fewer stages than the full design lane and no paperwork; sub-agents are allowed for the read-only per-route audit and the ECC review. Use it when a single page or component needs a visual direction, a prototype restored into that one page, or a polish pass that a screenshot can check (spacing, type scale, a first-screen direction, a card that looks off). Not for a design system, many routes, shared components, or any work needing a durable audit trail — those belong to peaks-design or peaks-code, and a repo that adopted a design contract still runs its gate. Triggers on /peaks-race-design, "peaks race design", 直接改设计, 快速改 UI, 这个页面看着不对, 页面很丑, 帮我美化, 设计打分, 还原这个页面, 按原型改这个页面.
 ---
 
 <!-- peaks:loop-hygiene — HAND-MAINTAINED block, NOT generated; byte-identical in every SKILL.md, enforced by tests/unit/skills/loop-hygiene-block.test.ts. edit one, edit all 39. -->
@@ -123,11 +123,15 @@ the work moves to another skill, hand the state over; never reset it.
 
 # Peaks-Loop Race Design
 
-Fast lane for design work in a code repository: this window edits the page directly, inspects real screenshots, and skips the sub-agent paperwork. Use it for one page or one component whose visual delta you can hold in your head and re-check in a screenshot — a spacing pass, a type scale, a card that "looks off", a first-screen direction.
+Fast lane for design work in a code repository: this window edits the page directly, inspects real screenshots, and skips the full-lane paperwork; sub-agents stay read-only. Use it for one page or one component whose visual delta you can hold in your head and re-check in a screenshot — a spacing pass, a type scale, a card that "looks off", a first-screen direction.
 
 **Not this skill** when the work is cross-cutting (design system, many routes, shared component), needs a durable audit trail or acceptance gates, or touches a risk surface in `../peaks-code/references/fast-lane-norm.md` — those belong to `peaks-design` or `peaks-code`. A fast lane is a smaller window, not a lower bar: if the repo adopted a design contract, the delivery gate still applies.
 
 **Probe before you start.** Run `peaks code orchestrator-can-do --lane race --race-subtasks <n> --race-files <n> --race-risk <list>` first; when `raceVerdict.mustHandoff` is true, stop and hand the work to `peaks-code`.
+
+## ECC coding capabilities before you edit
+
+Page and component edits are source edits. Before the first edit, select the ECC capabilities that match the files you will touch: `peaks ecc coding-context --files <comma-separated files> --json` (when the file list is not known yet, `peaks ecc coding-context --project . --json`). The envelope returns `data.block` plus `languages`, `frameworks`, `rules`, `agents` and `skills`; follow the selected ECC rules and agents in `data.block` while you edit — it dynamically picks the rule directories and language agents such as `typescript-reviewer`, `react-reviewer`, `react-build-resolver`, `vue-reviewer` and `python-reviewer` from the files' languages and the project's frameworks. Re-run it when you start touching a different language.
 
 ## The five moves (what actually makes AI-made UI look right)
 
@@ -203,7 +207,19 @@ Reading and judging may run per route in parallel; writes stay single-threaded.
 - **Page writes stay single-threaded.** Only this window edits the page, once, after merging the readers' verdicts; parallelism stops before `Edit`, `Write` or the delivery gate. **One gate over the union**; a red route is not re-gated per route.
 - **Capture in parallel.** One round takes desktop and phone screenshots, interaction states and the current `design check` in the same turn.
 - **A failed reader or capture is ERROR, never a pass** (never "the route looked fine"): rerun it or read serially, and say the audit was degraded.
-- **No rid, no artifact contract, no worktree lease** — read-only auditing binds and leases nothing; runtime screenshots are never committed.
+- **No rid, no artifact contract, no worktree lease** — read-only auditing binds and leases nothing; the delivery gate is never reached, so runtime screenshots are never committed.
+
+## ECC review before commit
+
+After the acceptance gate passes and before the commit, run the dynamic ECC review; sub-agent dispatch IS allowed in this lane — the difference from `peaks-design` is fewer stages, not a sub-agent ban.
+
+1. **Build the OCR delegation packet.** `peaks code-review run-ocr-18 --delegate --rid <rid> --from <base> --to HEAD --json` writes the packet and returns its path (usually `.peaks/_runtime/<sessionId>/rd/ocr-delegate/<rid>-packet.json`). Output: the packet path.
+2. **Compose the reviewer prompt.** `peaks code-review ocr-ecc-prompt --packet <packetPath> --out <promptPath> --json` selects the ECC reviewer agents matching the changed files' languages (`typescript-reviewer` for TS/JS, `vue-reviewer`, `python-reviewer`, `go-reviewer`, `database-reviewer` for sql/prisma, …, general `code-reviewer` for unmatched languages) and returns `agents`, `languages`, `unmatchedLanguages` and `bytes`. Output: the prompt file and the selected `agents`.
+3. **Dispatch the review sub-agent.** Give the composed prompt to a read-only review sub-agent (dispatch is allowed in this lane); it returns the single JSON findings envelope defined in the prompt's Required output contract. Output: the envelope file.
+4. **Record the findings.** Write the returned envelope to a file and run `peaks code-review ocr-delegate-record --packet <packetPath> --envelope <envelopePath> --json`. Output: the findings record beside the packet.
+5. **Close the findings.** **STOP** for `critical` / `high` / `error` findings — fix them before the commit, then re-record. Output: the updated findings record.
+
+If ECC agents are not materialized (`ECC_AGENTS_NOT_MATERIALIZED`), run `peaks ecc install --json` once and retry; when ECC still cannot be materialized, write `ECC unavailable` plus the state into the trace. Not-run is not clean: on `ocr-unavailable`, `no-routed-language`, `unsupported-files-only`, or when ECC cannot be materialized, write `OCR unavailable` / `ECC unavailable` (plus the state) instead of recording a clean review.
 
 ## Failure branches
 
@@ -219,7 +235,7 @@ STOP before any write, commit or delete in this section — the fast lane still 
 - Never invent numbers, testimonials or product claims; cut the tell instead.
 - Never pick a visual direction for the person; the three candidates are their pick.
 - Never commit runtime screenshots — only redacted or synthetic captures.
-- Never fan out parallel writes; only the read-only audit may run per route.
+- Never fan out parallel writes; only read-only sub-agents (the per-route audit and the ECC review) may run in parallel.
 - Never treat a failed reader as a pass; ERROR is not "no problem".
 
 ## Boundaries

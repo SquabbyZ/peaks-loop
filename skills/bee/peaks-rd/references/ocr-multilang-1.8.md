@@ -272,6 +272,23 @@ mirrors OCR's own `LlmComment`, so the mapping is shared:
   Unknown values are refused rather than mapped to `info`.
 - `category` is optional; it becomes `ruleId`.
 
+**Dynamic ECC reviewer prompt (v0.9).** When ECC agents are materialized, compose
+the reviewer prompt before the host review:
+
+```
+peaks code-review ocr-ecc-prompt --packet <packet-path> --out <prompt-path> --json
+```
+
+The verb selects the ECC reviewer agents matching the packet's
+`selected_files[].language` (`typescript-reviewer`, `python-reviewer`,
+`go-reviewer`, `vue-reviewer`, `database-reviewer` for sql/prisma, …; general
+`code-reviewer` for unmatched languages), composes their bodies + the OCR packet +
+the findings output contract into one prompt, and returns `agents`, `languages`,
+`unmatchedLanguages` and `bytes`. Dispatch a read-only reviewer sub-agent with
+that prompt and record its returned envelope with `ocr-delegate-record`. If ECC
+agents are not materialized (`ECC_AGENTS_NOT_MATERIALIZED`), run
+`peaks ecc install --json` once and retry.
+
 ```
 peaks code-review ocr-delegate-record --packet <packet-path> --envelope <envelope-path> --json
 ```
@@ -325,11 +342,16 @@ from ever producing a finding.
 - Allowlist snapshot: `src/services/lint/ocr-18-allowlist.ts`
 - Detect / acquire: `src/services/lint/detect-ocr-18.ts`, `src/services/lint/ocr-18-acquire.ts`
 - CLI: `src/cli/commands/code-review-commands.ts`, `src/cli/commands/code-review-run-ocr-18.ts`,
-  `src/cli/commands/code-review-ocr-delegate.ts`
+  `src/cli/commands/code-review-ocr-delegate.ts`, `src/cli/commands/code-review-ocr-ecc-prompt.ts`
+- Dynamic ECC reviewer layer: `packages/peaks-loop-mut/src/services/agent/review/language-agents.ts`,
+  `packages/peaks-loop-mut/src/services/agent/review/compose.ts`,
+  `packages/peaks-loop-mut/src/services/agent/review/build.ts`
 - Tests: `tests/unit/services/lint/ocr-multilang-adapter.test.ts`,
   `tests/unit/services/lint/ocr-18-delegate-payload.test.ts`,
   `tests/unit/services/lint/ocr-18-delegate-packet.test.ts`,
   `tests/unit/services/lint/ocr-18-delegate-record.test.ts`,
   `tests/unit/cli/commands/code-review-run-ocr-18.test.ts`,
-  `tests/unit/cli/commands/code-review-ocr-delegate.test.ts`
+  `tests/unit/cli/commands/code-review-ocr-delegate.test.ts`,
+  `tests/unit/cli/commands/code-review-ocr-ecc-prompt.test.ts`,
+  `packages/peaks-loop-mut/tests/ocr-ecc-review.test.ts`
 - ECC bridge (the production JS/TS ESLint path): `src/services/code-review/ecc-bridge.ts`

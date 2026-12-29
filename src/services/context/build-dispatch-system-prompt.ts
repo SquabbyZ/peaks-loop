@@ -23,6 +23,7 @@ import {
 import {
   renderCapsulePointer,
   renderCodegraphBlock,
+  renderEccCodingBlock,
   renderFactForceGateBlock,
   renderFreshContextBlock,
   renderProjectStackBlock
@@ -74,6 +75,14 @@ export interface DispatchPromptInput {
    *   block and the memory/task content.
    */
   projectStackBlock?: string | null;
+  /**
+   * `## ECC coding capabilities (auto-selected)` markdown block, rendered from
+   * the detected language/framework capabilities of the project by the dispatch
+   * site for rd/ui. `undefined` / `null` / empty → no block (legacy prompt
+   * stays byte-identical); a non-empty string renders verbatim between the
+   * project-stack block and the fresh-context block.
+   */
+  eccCodingBlock?: string | null;
   /**
    * `## Fresh context` block (≤5 binding directives from a Context7 →
    * WebSearch preflight), read from `.peaks/_runtime/<sessionId>/fresh-context.md`.
@@ -130,6 +139,7 @@ export function buildDispatchSystemPrompt(input: DispatchPromptInput): string {
     contextProbe,
     codegraphBlock,
     projectStackBlock,
+    eccCodingBlock,
     freshContextBlock,
     capsule
   } = input;
@@ -143,12 +153,13 @@ export function buildDispatchSystemPrompt(input: DispatchPromptInput): string {
   const contextBlock = renderContextBlock(contextProbe ?? null);
   const codegraphText = renderCodegraphBlock(codegraphBlock);
   const projectStackText = renderProjectStackBlock(projectStackBlock);
+  const eccCodingText = renderEccCodingBlock(eccCodingBlock);
   const freshContextText = renderFreshContextBlock(freshContextBlock);
   const capsuleText = renderCapsulePointer(capsule);
   if (memoryBlock.available === true && typeof memoryBlock.block === 'string') {
-    return `${testToolText}${worktreeText}${LIFECYCLE_RULES}\n${REPORT_CAP_BLOCK}\n${factForceGateText}${contextBlock}${codegraphText}${projectStackText}${freshContextText}${capsuleText}${memoryBlock.block}\n## Task\n${taskBody}`;
+    return `${testToolText}${worktreeText}${LIFECYCLE_RULES}\n${REPORT_CAP_BLOCK}\n${factForceGateText}${contextBlock}${codegraphText}${projectStackText}${eccCodingText}${freshContextText}${capsuleText}${memoryBlock.block}\n## Task\n${taskBody}`;
   }
-  return `${testToolText}${worktreeText}${LIFECYCLE_RULES}\n${REPORT_CAP_BLOCK}\n${factForceGateText}${contextBlock}${codegraphText}${projectStackText}${freshContextText}${capsuleText}${taskBody}`;
+  return `${testToolText}${worktreeText}${LIFECYCLE_RULES}\n${REPORT_CAP_BLOCK}\n${factForceGateText}${contextBlock}${codegraphText}${projectStackText}${eccCodingText}${freshContextText}${capsuleText}${taskBody}`;
 }
 
 /**

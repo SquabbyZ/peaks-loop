@@ -20,6 +20,17 @@ export interface OcrEccReviewPromptResult {
   readonly bytes: number;
 }
 
+export interface OcrEccReviewer {
+  readonly name: string;
+  readonly agentText: string;
+  readonly languages: readonly string[];
+}
+
+export interface ComposeOcrEccReviewersPromptInput {
+  readonly reviewers: readonly OcrEccReviewer[];
+  readonly packet: DelegatePacket;
+}
+
 /**
  * The exact JSON envelope `parseEnvelope` validates. Derived from the
  * validator's own severity set so the contract cannot drift from it.
@@ -124,17 +135,33 @@ function packetSection(packet: DelegatePacket): string {
   ].join('\n');
 }
 
-/** Compose the reviewer prompt from one agent body and one delegation packet. */
-export function composeOcrEccReviewPrompt(
-  input: ComposeOcrEccReviewPromptInput
-): OcrEccReviewPromptResult {
-  const agentText = input.agentText.trim();
-  if (agentText.length === 0) {
+function assertAgentBody(agentText: string): string {
+  const trimmed = agentText.trim();
+  if (trimmed.length === 0) {
     throw new OcrEccReviewPromptError(
       'EMPTY_AGENT_TEXT',
       'ECC reviewer agent body is empty; refusing to build a prompt with no reviewer instructions'
     );
   }
+  return trimmed;
+}
+
+function promptTail(packet: DelegatePacket): string[] {
+  return [
+    packetSection(packet),
+    ...warningsBlock(packet),
+    '## Required output',
+    '',
+    OCR_DELEGATE_OUTPUT_CONTRACT,
+    ''
+  ];
+}
+
+/** Compose the reviewer prompt from one agent body and one delegation packet. */
+export function composeOcrEccReviewPrompt(
+  input: ComposeOcrEccReviewPromptInput
+): OcrEccReviewPromptResult {
+  const agentText = assertAgentBody(input.agentText);
   const prompt = [
     '# Code review (OCR delegation + ECC reviewer)',
     '',
@@ -142,12 +169,60 @@ export function composeOcrEccReviewPrompt(
     '',
     agentText,
     '',
-    packetSection(input.packet),
-    ...warningsBlock(input.packet),
-    '## Required output',
+    ...promptTail(input.packet)
+  ].join('\n');
+  return { prompt, bytes: Buffer.byteLength(prompt, 'utf8') };
+}
+
+function filesForLanguage(packet: DelegatePacket, language: string): string[] {
+  return packet.selected_files
+    .filter((file) => file.language === language)
+    .map((file) => file.path);
+}
+
+function routingLines(reviewers: readonly OcrEccReviewer[], packet: DelegatePacket): string[] {
+  const lines: string[] = [];
+  for (const reviewer of reviewers) {
+    for (const language of reviewer.languages) {
+      const files = filesForLanguage(packet, language);
+      const shown = files.length === 0 ? '(no selected files)' : files.join(', ');
+      lines.push(`- ${language}: ${shown} -> ${reviewer.name}`);
+    }
+  }
+  return lines.length === 0 ? ['- (no languages detected)'] : lines;
+}
+
+/**
+ * Compose the combined reviewer prompt from every resolved ECC reviewer agent
+ * body and the delegation packet, with a routing section naming which agent
+ * reviews each language's files.
+ */
+export function composeOcrEccReviewersPrompt(
+  input: ComposeOcrEccReviewersPromptInput
+): OcrEccReviewPromptResult {
+  if (input.reviewers.length === 0) {
+    throw new OcrEccReviewPromptError(
+      'EMPTY_AGENT_TEXT',
+      'no ECC reviewer agent was resolved; refusing to build a prompt with no reviewer instructions'
+    );
+  }
+  const instructions = input.reviewers.flatMap((reviewer) => [
+    `### ${reviewer.name}`,
     '',
-    OCR_DELEGATE_OUTPUT_CONTRACT,
+    assertAgentBody(reviewer.agentText),
     ''
+  ]);
+  const prompt = [
+    '# Code review (OCR delegation + ECC reviewers)',
+    '',
+    '## Review routing',
+    '',
+    ...routingLines(input.reviewers, input.packet),
+    '',
+    '## Reviewer instructions',
+    '',
+    ...instructions,
+    ...promptTail(input.packet)
   ].join('\n');
   return { prompt, bytes: Buffer.byteLength(prompt, 'utf8') };
 }

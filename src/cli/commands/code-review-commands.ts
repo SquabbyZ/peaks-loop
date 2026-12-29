@@ -10,6 +10,7 @@ import { OCR_18_PACKAGE } from '../../services/lint/ocr-multilang-adapter.js';
 import { runDelegatePreview } from '../../services/lint/ocr-18-delegate-payload.js';
 import { registerRunOcr18Command } from './code-review-run-ocr-18.js';
 import { registerOcrDelegateRecordCommand } from './code-review-ocr-delegate-record.js';
+import { registerOcrEccPromptCommand } from './code-review-ocr-ecc-prompt.js';
 
 type DetectOptions = { json?: boolean };
 
@@ -61,6 +62,7 @@ export function registerCodeReviewCommands(program: Command, io: ProgramIO): voi
   ).action((options: DelegateOptions) => runOcr18DelegatePreview(io, options));
 
   registerOcrDelegateRecordCommand(codeReview, io);
+  registerOcrEccPromptCommand(codeReview, io);
 }
 
 function runDetectOcr18(io: ProgramIO, options: DetectOptions): void {

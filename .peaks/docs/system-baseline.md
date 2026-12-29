@@ -7,16 +7,16 @@
 
 | Metric | Value |
 |---|---:|
-| trackedFiles | 6519 |
-| srcTsFiles | 2355 |
-| testFiles | 1993 |
+| trackedFiles | 6534 |
+| srcTsFiles | 2358 |
+| testFiles | 1997 |
 | skillTopLevel | 30 |
 | skillDocs | 39 |
 | referenceDocs | 217 |
 | backlogArchives | 28 |
 | adrFiles | 9 |
-| capabilities.registered | 383 |
-| capabilities.referenced | 249 |
+| capabilities.registered | 385 |
+| capabilities.referenced | 251 |
 | capabilities.unreferenced | 134 |
 | concurrencySkills | 30 |
 | loopHygieneSkills | 39 |
@@ -26,7 +26,7 @@
 
 | Budget metric | Value | Ceiling | Status |
 |---|---:|---:|---|
-| capabilities.registered | 383 | 400 | ok |
+| capabilities.registered | 385 | 400 | ok |
 | capabilities.unreferenced | 134 | 134 | ok |
 | skills.topLevel | 30 | 30 | ok |
 | skills.skillDocs | 39 | 39 | ok |
