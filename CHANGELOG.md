@@ -1,5 +1,21 @@
 # Changelog
 
+## 5.2.0 — 2026-12-29
+
+**版本级别**：**minor**（新增单一 handoff 与角色契约、handoff 派发与 DAG 多代理、dispatch 观测字段、ECC 语言能力动态组合（编码 + 评审）、多语言/工作区/微前端项目扫描与 archetype 扩展、diff 增量门禁与 `release:full`；技能瘦身与依赖安全覆盖。既有命令、存储格式与门禁退出码语义保持兼容）。
+
+- **单一 handoff 与角色契约（`peaks-loop-mut`）**：新增 `services/handoff`（markdown 编解码、sha256 校验、原子写入）与 `services/agent/roles`（rd/qa 契约与 `buildRolePrompt`，默认 6000 字节）；CLI 增加 `peaks handoff init|write|show|verify|prompt`；`.peaks/_runtime/<sid>/handoff/<rid>.md` 作为唯一共享交接文件，错误码 `HANDOFF_SECTION_MISSING / EMPTY / SHA_MISMATCH / STATUS_NOT_VERIFIED / RID_MISMATCH`。
+- **handoff 派发与 DAG 多代理**：`peaks sub-agent dispatch --from-handoff` 由 handoff 构建角色提示词；`--from-dag` 支持节点级 `requestId` 与每节点 handoff，启动前校验并在 envelope 增加 `handoffs` 映射，未就绪时拒发（`HANDOFF_NOT_FOUND` / `HANDOFF_VERIFY_FAILED`）。
+- **dispatch 观测**：dispatch record 新增 `handoff` 元数据与 `durationMs`；`finalize` 增加 `--prompt-tokens / --completion-tokens` 写入 `tokenUsage`（保留 `totalCostUsd`，非法值 `INVALID_TOKEN_USAGE`）。
+- **OCR 1.x + ECC 组合层**：OCR 1.x 12 个模块迁入 `packages/peaks-loop-mut/src/services/agent/ocr/`（主仓路径改为 re-export shim）；新增 `services/agent/review/`（`composeOcrEccReviewPrompt` / `buildOcrEccReviewPrompt`，ECC 未落盘 fail-closed）；按 OCR 委托包的待审文件语言动态选择 ECC 评审代理（`typescript-reviewer`、`python-reviewer`、`go-reviewer`、`vue-reviewer`、`database-reviewer`…，未匹配回退 `code-reviewer`），新增 `peaks code-review ocr-ecc-prompt`；peaks-rd code-review fan-out 以该路径为主，原 ECC bridge 回退保留。
+- **编码侧动态 ECC 能力**：`peaks-loop-mut/services/agent/ecc-coding/` 按待改文件语言与项目框架选择 ECC `rules/`（common + 语言 + 框架）和语言 agent（`typescript-reviewer`、`react-reviewer` / `react-build-resolver`、`python-reviewer`…），agents 正文优先、默认 48KB 上限；新增 `peaks ecc coding-context`；`peaks sub-agent dispatch rd/ui` 系统提示词自动注入 `eccCodingBlock`（其他角色字节不变）；peaks-race-code / race-design / race-canvas 编辑前调用并允许派子代理，补提交前 ECC 评审与 `ocr-delegate-record`。
+- **多语言/工作区/微前端项目扫描**：`peaks-loop-mut/services/project/stack/` 共享盘点器（根 manifest 多语言识别、`pnpm-workspace.yaml` / `package.json workspaces` / `lerna.json` / Cargo `[workspace] members` / `go.work` 展开、有界嵌套遍历并跳过 `tools/`、`scripts/`、`examples/`、`tests/`、qiankun 微前端伞与 `registerMicroApps` 主应用识别）；`isZeroToOneProject` 改按多语言源码计数；`deriveTechStack` 输出多语言 language/packageManager 及 `frameworks` / `areas` / `microFrontend`；`scan archetype` 新增 `micro-frontend`、`backend-service`，前端证据覆盖嵌套 `web/`、`apps/*`，`tools/*/go.mod` 与 `postcss` 不再误判（peaks-loop 自身判 `cli`）；`standards/project-context`、`scan libraries`、`language-detector`、`ecc-coding` 全部改用该盘点器。
+- **增量门禁与发版**：`test:changed` 只跑 diff 相关 guard tier（`.peaks/lint/gate-baseline.json`、standards 变更、`file-size-policy.ts` 变化触发对应项）；`.husky/peaks-gate-baseline.mjs --add-new-files` 只测新增 tracked 文件（实测约 14s vs 全量约 11min）且拒绝 ceiling 上升；新增 `release:full`（全量基线 + repo gate + 全量测试）。
+- **技能瘦身与质量**：39 个 SKILL.md 总计 1,063,516 → 827,165 字节（peaks-rd / peaks-qa 正文约 12KB，评分 100；全部技能 >92 且无 hard findings），刷新 skill-quality baseline 与 `.claude-plugin/marketplace.json`；修复 peaks-mut `--kind` 声明、peaks-resume 选项文案及 v0.9 测试 BDD 三连注释。
+- **依赖与文档**：pnpm overrides 修复 16 项依赖通告（proxy-addr、cross-spawn、fast-uri、brace-expansion、browserslist、source-map-js、qs、hono、@hono/node-server、semver、baseline-browser-mapping、body-parser、esbuild、minimatch、zod、glob）；memory index `sourcePath` 改为项目根相对路径；CI 超时提升。
+- **验证与基线**：`peaks-loop-mut` 16 文件 / 131 测试、v0.10 目标测试 15 文件 / 125 测试、tier（standards/lint/root）87 文件 / 850 测试、`tests/unit/skills` 70 文件 / 623 测试通过；`pnpm build`（dist digest `3b4408dda9af`）、`pnpm typecheck`、`pnpm lint` ratchet（786 findings / 0 errors）、系统基线（trackedFiles 6556 / srcTs 2361 / testFiles 2002，capabilities 385/251/134）、增量基线（+12 gated / +10 shadow）、`release:preflight`（6 manifests + census 2468/2468）、strict `release precheck` 6 层全绿与全量集成测试 104 files / 504 passed / 2 skipped（`LC_ALL=C LANG=C pnpm test:integration`，exit 0）通过。
+- 无新增直接 npm 依赖；五个 workspace 包各升一个 patch：peaks-loop-internal-runtime 0.0.164、peaks-loop-mut 0.1.178、peaks-loop-shared 0.0.213、peaks-loop-shared-channel 0.0.181、peaks-loop-workspace-runtime 0.0.98。
+
 ## 5.1.41 — 2026-12-25
 
 **版本级别**：**patch**（修复多命令并行执行与浏览器验证兜底：Claude Code 下禁止同轮多个 Bash 调用，独立命令批次先评估并优先 `peaks exec`、不适合再回退单次 Bash；`agent-browser` 不可用/失败/能力不足时立即自动切换 Playwright MCP，并接受插件命名空间工具；`peaks gate enforce` stdin 读取增加完成 JSON 快速返回与 2 秒超时；补全像素级检查能力矩阵与 pixelmatch / `@playwright/test` 配方。既有命令、存储格式与门禁退出码语义保持兼容）。
