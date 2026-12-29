@@ -82,10 +82,10 @@ afterEach(() => {
 describe('render — entry shape and status output', () => {
   it('when claude-code entries are resolved, should emit the PostToolUse entry once with the exact command', () => {
     // given: the canonical claude-code entry set
-    const entries = resolveHookEntries('claude-code');
     // when: the post-edit entry is picked out
-    const found = entries.filter((entry) => entry.sentinel === HOOK_POST_EDIT_SENTINEL);
     // then: one entry, with event, matcher and command as specified
+    const entries = resolveHookEntries('claude-code');
+    const found = entries.filter((entry) => entry.sentinel === HOOK_POST_EDIT_SENTINEL);
     expect(found).toHaveLength(1);
     expect(found[0]?.event).toBe('PostToolUse');
     expect(found[0]?.event).toBe(HOOK_POST_EDIT_EVENT);
@@ -99,11 +99,11 @@ describe('render — entry shape and status output', () => {
 
   it('when hooks status reads the installed file, should report the post-edit entry', () => {
     // given: a project with a fresh claude-code install
+    // when: installed entries are read from settings
+    // then: the post-edit row is reported with its matcher and sentinel
     const root = makeProject();
     applyHookInstall('project', root, { ide: 'claude-code' });
-    // when: installed entries are read from settings
     const entries = readInstalledEntriesFromSettings(readSettings(root), 'claude-code');
-    // then: the post-edit row is reported with its matcher and sentinel
     expect(entries).toContainEqual({
       matcher: HOOK_POST_EDIT_MATCHER,
       sentinel: HOOK_POST_EDIT_SENTINEL
@@ -116,18 +116,18 @@ describe('render — entry shape and status output', () => {
 describe('behavior — install / status / uninstall round-trip', () => {
   it('when installed, should write the entry after the existing entries and preserve foreign hooks', () => {
     // given: a settings file with an existing foreign PostToolUse entry
+    // when: the install runs and runs again
+    // then: the entry is present, the foreign entry is preserved and the re-run is a no-op
     const root = makeProject();
     writeSettings(root, {
       hooks: {
         PostToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo hi' }] }]
       }
     });
-    // when: the install runs and runs again
     const first = applyHookInstall('project', root, { ide: 'claude-code' });
     const afterFirst = readFileSync(settingsPath(root), 'utf8');
     const second = applyHookInstall('project', root, { ide: 'claude-code' });
     const afterSecond = readFileSync(settingsPath(root), 'utf8');
-    // then: the entry is present, the foreign entry is preserved and the re-run is a no-op
     expect(first.applied).toBe(true);
     expect(second.applied).toBe(false);
     expect(afterSecond).toBe(afterFirst);
@@ -147,6 +147,8 @@ describe('behavior — install / status / uninstall round-trip', () => {
 
   it('when uninstalled, should remove the post-edit entry and keep foreign hooks', () => {
     // given: an installed project carrying a foreign PostToolUse entry
+    // when: the uninstall runs
+    // then: the peaks entry is gone, the foreign entry remains
     const root = makeProject();
     writeSettings(root, {
       hooks: {
@@ -155,9 +157,7 @@ describe('behavior — install / status / uninstall round-trip', () => {
     });
     applyHookInstall('project', root, { ide: 'claude-code' });
     expect(findPostEdit(postToolUseEntries(root))).toBeDefined();
-    // when: the uninstall runs
     const result = removeHookInstall('project', root, { ide: 'claude-code' });
-    // then: the peaks entry is gone, the foreign entry remains
     expect(result.removed).toBe(true);
     const postToolUse = postToolUseEntries(root);
     expect(findPostEdit(postToolUse)).toBeUndefined();
@@ -171,9 +171,9 @@ describe('behavior — install / status / uninstall round-trip', () => {
 
   it('when every other adapter is resolved, should carry no post-edit entry', () => {
     // given: every hookable adapter other than claude-code
-    const otherIdes = listAdapterIds().filter((ide) => ide !== 'claude-code' && hasHookSpec(ide));
     // when: their entry sets are inspected
     // then: none carries the post-edit entry or sentinel
+    const otherIdes = listAdapterIds().filter((ide) => ide !== 'claude-code' && hasHookSpec(ide));
     expect(otherIdes.length).toBeGreaterThan(0);
     for (const ide of otherIdes) {
       const entries = resolveHookEntries(ide);
@@ -190,8 +190,9 @@ describe('behavior — install / status / uninstall round-trip', () => {
 
   it('when the install is uninstalled, should the sentinel be in the removal set', () => {
     // given: the legacy sentinel set for claude-code
-    const sentinels = resolveLegacySentinels('claude-code');
+    // when: the sentinel set is inspected
     // then: uninstall/status find the entry by its sentinel
+    const sentinels = resolveLegacySentinels('claude-code');
     expect(sentinels).toContain(HOOK_POST_EDIT_SENTINEL);
   });
 });
@@ -199,13 +200,13 @@ describe('behavior — install / status / uninstall round-trip', () => {
 describe('integration — CLI registration', () => {
   it('when the hooks command is registered, should expose post-edit with --project and no default', () => {
     // given: the registered hooks command tree
+    // when: the post-edit subcommand is looked up
+    // then: it is registered with an optional --project that carries no default
     const { io } = makeCapturedIo();
     const program = new Command();
     registerHooksCommands(program, io);
     const hooks = program.commands.find((cmd) => cmd.name() === 'hooks');
-    // when: the post-edit subcommand is looked up
     const postEdit = hooks?.commands.find((cmd) => cmd.name() === 'post-edit');
-    // then: it is registered with an optional --project that carries no default
     expect(postEdit).toBeDefined();
     const project = postEdit?.options.find((opt) => opt.long === '--project');
     expect(project).toBeDefined();
@@ -215,13 +216,14 @@ describe('integration — CLI registration', () => {
 
   it('when the descriptions are read, should name the post-edit entry', () => {
     // given: the registered hooks command tree
+    // when: parent, install and uninstall descriptions are read
+    // then: all three name the post-edit entry
     const { io } = makeCapturedIo();
     const program = new Command();
     registerHooksCommands(program, io);
     const hooks = program.commands.find((cmd) => cmd.name() === 'hooks');
     const install = hooks?.commands.find((cmd) => cmd.name() === 'install');
     const uninstall = hooks?.commands.find((cmd) => cmd.name() === 'uninstall');
-    // then: parent, install and uninstall descriptions name the entry
     expect(hooks?.description()).toContain(HOOK_POST_EDIT_SENTINEL);
     expect(install?.description()).toContain(HOOK_POST_EDIT_SENTINEL);
     expect(uninstall?.description()).toContain(HOOK_POST_EDIT_SENTINEL);
@@ -231,15 +233,15 @@ describe('integration — CLI registration', () => {
 describe('a11y — command help text', () => {
   it('when the post-edit help is rendered, should describe format-then-report and the exit code', () => {
     // given: the post-edit command as Commander holds it
+    // when: its help is rendered
+    // then: it says PostToolUse, format, stderr and exit 2
     const { io } = makeCapturedIo();
     const program = new Command();
     registerHooksCommands(program, io);
     const postEdit = program.commands
       .find((cmd) => cmd.name() === 'hooks')
       ?.commands.find((cmd) => cmd.name() === 'post-edit');
-    // when: its help is rendered
     const help = postEdit?.helpInformation() ?? '';
-    // then: it says PostToolUse, format, stderr and exit 2
     expect(help).toContain('PostToolUse');
     expect(help).toMatch(/format/i);
     expect(help).toMatch(/stderr/i);
