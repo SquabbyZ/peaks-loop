@@ -40,6 +40,7 @@ import {
 import { printInstallApplied, printInstallDryRun } from './hooks-install-envelopes.js';
 import { registerHooksStatusCommand } from './hooks-status-command.js';
 import { registerHooksUninstallCommand } from './hooks-uninstall-command.js';
+import { registerHooksPostEditCommand } from './hooks-post-edit-command.js';
 
 /**
  * This module's own directory — `<root>/src/cli/commands` in the source tree,
@@ -220,14 +221,14 @@ export function registerHooksCommands(program: Command, io: ProgramIO): void {
   const hooks = program
     .command('hooks')
     .description(
-      "Manage the Peaks-managed hook entries in the adapter's settings.json (default: .claude/settings.json for Claude, .trae/settings.json for Trae). The installed set is the adapter's own peaks-managed entries — for Claude Code: peaks gate enforce (Bash and MCP tool calls), peaks code-gate (Edit|Write|MultiEdit), peaks outer-cache write, peaks session primer, peaks session reinject, peaks compact settle — plus the Layer-3 permissions.deny entries (worktree governance) and the adapter's statusLine entry; a project-scope install also writes a managed codegraph post-commit hook. The other adapters install their own single hook entry. The legacy progress-start hook (auto-spawn sub-agent progress terminal) is not installed (slice #014) — sub-agent progress is now surfaced via the dispatch + heartbeat flow (`peaks sub-agent dispatch` / `peaks sub-agent heartbeat`). The IDE is auto-detected from env / cwd; override with --ide <id>."
+      "Manage the Peaks-managed hook entries in the adapter's settings.json (default: .claude/settings.json for Claude, .trae/settings.json for Trae). The installed set is the adapter's own peaks-managed entries — for Claude Code: peaks gate enforce (Bash and MCP tool calls), peaks code-gate (Edit|Write|MultiEdit), peaks hooks post-edit (Edit|Write|MultiEdit after the edit), peaks outer-cache write, peaks session primer, peaks session reinject, peaks compact settle — plus the Layer-3 permissions.deny entries (worktree governance) and the adapter's statusLine entry; a project-scope install also writes a managed codegraph post-commit hook. The other adapters install their own single hook entry. The legacy progress-start hook (auto-spawn sub-agent progress terminal) is not installed (slice #014) — sub-agent progress is now surfaced via the dispatch + heartbeat flow (`peaks sub-agent dispatch` / `peaks sub-agent heartbeat`). The IDE is auto-detected from env / cwd; override with --ide <id>."
     );
 
   addJsonOption(
     hooks
       .command('install')
       .description(
-        `Install the peaks-managed hook entries into the adapter's settings.json — for Claude Code: peaks gate enforce (Bash and MCP tool calls), peaks code-gate (Edit|Write|MultiEdit), peaks outer-cache write, peaks session primer, peaks session reinject, peaks compact settle — plus the Layer-3 permissions.deny entries (worktree governance); the other adapters install their own single hook entry. The legacy progress-start entry is not installed (slice #014). The install also writes the adapter's statusLine entry (peaks statusline) when the adapter declares statusline support, and in project scope a managed codegraph post-commit hook so a local commit refreshes the index; an existing post-commit hook is preserved and the managed block is delimited. Idempotent: re-runs converge and only add what is missing. Project scope by default. --global additionally copies the two hook scripts (pre-tool-code-gate.sh and pre-tool-superpowers-bridge.sh) and writes the package-root pointer pre-tool-code-gate.package-root into the user-global ~/.claude/skills/peaks-code/hooks/ directory; the project scope copies nothing there.`
+        `Install the peaks-managed hook entries into the adapter's settings.json — for Claude Code: peaks gate enforce (Bash and MCP tool calls), peaks code-gate (Edit|Write|MultiEdit), peaks hooks post-edit (Edit|Write|MultiEdit after the edit), peaks outer-cache write, peaks session primer, peaks session reinject, peaks compact settle — plus the Layer-3 permissions.deny entries (worktree governance); the other adapters install their own single hook entry. The legacy progress-start entry is not installed (slice #014). The install also writes the adapter's statusLine entry (peaks statusline) when the adapter declares statusline support, and in project scope a managed codegraph post-commit hook so a local commit refreshes the index; an existing post-commit hook is preserved and the managed block is delimited. Idempotent: re-runs converge and only add what is missing. Project scope by default. --global additionally copies the two hook scripts (pre-tool-code-gate.sh and pre-tool-superpowers-bridge.sh) and writes the package-root pointer pre-tool-code-gate.package-root into the user-global ~/.claude/skills/peaks-code/hooks/ directory;\nthe project scope copies nothing there.`
       )
       .option(
         '--global',
@@ -244,4 +245,5 @@ export function registerHooksCommands(program: Command, io: ProgramIO): void {
 
   registerHooksUninstallCommand(hooks, io);
   registerHooksStatusCommand(hooks, io);
+  registerHooksPostEditCommand(hooks, io);
 }

@@ -39,6 +39,7 @@ import {
   HOOK_CODE_GATE_MATCHER,
   HOOK_CODE_GATE_SENTINEL,
   mcpMatcherEntry,
+  postEditHookEntry,
   type PeaksHookEntry
 } from './hooks-codegate-entries.js';
 
@@ -46,6 +47,10 @@ export {
   HOOK_CODE_GATE_SENTINEL,
   HOOK_CODE_GATE_MATCHER,
   HOOK_CODE_GATE_EVENT,
+  HOOK_POST_EDIT_SENTINEL,
+  HOOK_POST_EDIT_MATCHER,
+  HOOK_POST_EDIT_EVENT,
+  HOOK_POST_EDIT_COMMAND,
   resolveLegacySentinels,
   type PeaksHookEntry
 } from './hooks-codegate-entries.js';
@@ -147,6 +152,8 @@ export function resolveHookEntries(ide: IdeId, _skipProgress = false): PeaksHook
       command: spec.hookCodeGateCommand,
       event: HOOK_CODE_GATE_EVENT
     });
+    // After the edit: format + lint report on the edited file only.
+    entries.push(postEditHookEntry());
     // The post-compaction engineering-state re-injection. A THIRD SessionStart
     // entry, on a DIFFERENT matcher (`compact`) than the outer-cache and primer
     // entries (matcher `''`, i.e. every source). The matcher is what scopes it:

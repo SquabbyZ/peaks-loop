@@ -39,6 +39,26 @@ export const HOOK_CODE_GATE_MATCHER = 'Edit|Write|MultiEdit';
 export const HOOK_CODE_GATE_EVENT = 'PreToolUse';
 
 /**
+ * Edit-time format + lint report entry. Fires AFTER an edit, so it runs the
+ * project's own Prettier (write mode) then ESLint (report only) on the single
+ * edited file. Lands in the committed settings file, same as `peaks code-gate`.
+ */
+export const HOOK_POST_EDIT_SENTINEL = 'peaks hooks post-edit';
+export const HOOK_POST_EDIT_MATCHER = 'Edit|Write|MultiEdit';
+export const HOOK_POST_EDIT_EVENT = 'PostToolUse';
+export const HOOK_POST_EDIT_COMMAND = `peaks hooks post-edit --project "\${CLAUDE_PROJECT_DIR}"`;
+
+/** The `PostToolUse` entry descriptor for the edit-time format + lint hook. */
+export function postEditHookEntry(): PeaksHookEntry {
+  return {
+    sentinel: HOOK_POST_EDIT_SENTINEL,
+    matcher: HOOK_POST_EDIT_MATCHER,
+    command: HOOK_POST_EDIT_COMMAND,
+    event: HOOK_POST_EDIT_EVENT
+  };
+}
+
+/**
  * The read-only MCP surface as a hook entry: the same command under the
  * adapter's MCP matcher, or `undefined` for a harness that declares no MCP
  * naming. A hook fires only for the matchers its OWN entry names, so without this
@@ -91,7 +111,8 @@ export function resolveLegacySentinels(ide: IdeId): ReadonlyArray<string> {
       HOOK_OUTER_CACHE_SENTINEL,
       HOOK_WORKSPACE_INIT_SENTINEL,
       HOOK_POST_COMPACT_REINJECT_SENTINEL,
-      HOOK_COMPACT_SETTLE_SENTINEL
+      HOOK_COMPACT_SETTLE_SENTINEL,
+      HOOK_POST_EDIT_SENTINEL
     ];
   }
   return base;

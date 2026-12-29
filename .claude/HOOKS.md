@@ -20,9 +20,12 @@ point MUST go through one of the three helpers in
 | `2`       | **Block** — host MUST prevent the tool call. `emitBlock` sets this.  | Refuse.       |
 | Other     | **Hook error** — host treats as `PreToolUse:Bash hook error` noise.  | Log + allow.  |
 
-`emitBlock` is the only helper that sets a non-zero `process.exitCode`
-(currently `2`; see `HOOK_BLOCK_EXIT_CODE`). `emitHint` and `emitDecision`
-leave `process.exitCode` alone — the host reads the decision from stdout.
+`emitBlock` and `emitPostEditFeedback` are the only helpers that set a
+non-zero `process.exitCode` (currently `2`; see `HOOK_BLOCK_EXIT_CODE`).
+`emitPostEditFeedback` sets exit 2 WITHOUT a stdout JSON envelope: on a
+PostToolUse event the report on stderr is what the host hands back to the model.
+`emitHint` and `emitDecision` leave `process.exitCode` alone — the host reads
+the decision from stdout.
 
 ### Why exit-2 matters (Fact-Forcing Gate)
 
@@ -45,6 +48,7 @@ interpreted the failure as a hook error rather than a deliberate block.
 The helpers enforce this:
 - `emitHint` writes to `io.stderr` only.
 - `emitBlock` writes the deny JSON to `io.stdout` AND surfaces the reason to `io.stderr`.
+- `emitPostEditFeedback` writes the lint report to `io.stderr` only and sets exit 2; nothing on stdout.
 - `emitDecision` writes the (pre-shaped) decision JSON to `io.stdout` only.
 
 ### Trailing newline
@@ -156,6 +160,7 @@ pins the contract).
 | `peaks gate enforce --project "${CLAUDE_PROJECT_DIR}"` | `PreToolUse` `Bash`                          | `src/cli/commands/gate-commands.ts` (claude-code)    | every Bash call          | `emitBlock` deny JSON on stdout, exit=2; `emitHint` on stderr for warnings / debug envelope | `tests/unit/gate-commands.test.ts` (10 tests) + `tests/unit/hooks/contract.test.ts` (cross-platform) |
 | `peaks hook handle --project ...`                    | `PreToolUse` (per-IDE `toolMatcher`); Trae uses `beforeToolCall` event name | `src/cli/commands/hook-handle.ts`                   | per-IDE hook event       | `emitDecision` for the IDE-shaped envelope; `emitHint` for warnings / debug; `emitBlock` reserved for the no-root-pollution deny path | `tests/unit/hooks/output.test.ts` (12 tests) + `tests/unit/hooks/contract.test.ts` |
 | `peaks code-gate --project "${CLAUDE_PROJECT_DIR}" --json` (`.claude/settings.json`, written by `peaks hooks install`) | `PreToolUse` `Edit\|Write\|MultiEdit`         | `src/cli/commands/code-gate-command.ts` → `src/services/hooks/pre-tool-code-gate.ts`; the shell sibling `src/services/hooks/pre-tool-code-gate.sh` is a **thin wrapper** over that command (its own copy of the rule runs only where no Node CLI is reachable) | every `Edit` / `Write` / `MultiEdit` call | `emitBlock` deny JSON + exit=2 on a hard-blocked path family, unless the caller named in the payload owns a `peaks-race-code` lease **or** an implementer dispatch (`rd` / `qa` / `ui`) is `queued`, `running` or `finalizing` for the canonical session. The second is a session-scoped **discipline** window, not a security boundary: while it is open the orchestrator can also edit, and a missing or unreadable dispatch index keeps it closed; exit 0 (no decision) otherwise. Vendor-neutral: it reads the standard `{tool, input}` payload, takes its project root from the argument its entry passes, and reads no IDE env var itself. | `tests/unit/services/hooks/code-gate.test.ts` + `tests/unit/services/hooks/code-gate-dispatch-window.test.ts` + `tests/unit/hooks/code-gate-driver.test.ts` + `tests/unit/hooks/code-gate-dispatch-window.test.ts` + `tests/unit/hooks/code-gate-thin-wrapper.test.ts` + `tests/integration/hooks-install-preserves-workspace-init.test.ts` |
+| `peaks hooks post-edit --project "${CLAUDE_PROJECT_DIR}"` (`.claude/settings.json`, written by `peaks hooks install`) | `PostToolUse` `Edit\|Write\|MultiEdit`       | `src/cli/commands/hooks-post-edit-command.ts` → `src/services/hooks/post-edit-hook.ts` | every `Edit` / `Write` / `MultiEdit` call, after it completes | Formats the one edited file with the project's own Prettier (`--write`, project-local binary, Prettier config required), then runs the project's own ESLint (JSON report, report-only, no `--fix`) on it. Error-severity findings (`severity === 2`) → `emitPostEditFeedback` writes a capped report (file, rule id, line, message) to stderr and sets exit=2 so the host hands it back to the model; clean, warnings-only, unsupported/excluded/missing path, no configured tool or `postEditHook: false` → exit 0 with no output. No config or no project-local binary → no subprocess; a formatting failure restores the file; a tool error or timeout never fails the edit. | `tests/unit/hooks/post-edit-hook.test.ts` + `tests/unit/hooks/post-edit-install.test.ts` + `tests/unit/hooks/output.test.ts` + `tests/unit/hooks/contract.test.ts` |
 | ~~`node "…/services/hooks/write-gate.js"`~~ **RETIRED (TEMPLATE_VERSION 1.8.0, S10)** | ~~`PreToolUse` `Write\|Edit\|MultiEdit`~~ (`.claude/settings.local.json`) | was `src/services/hooks/write-gate.js`, emitted by `src/services/workspace/claude-settings-template.ts`. The script and its install site are **deleted**; `mergeTemplateOwnedHooks` drops the entry from files an earlier release wrote. | was: every file write | **The abstention rationale is kept because it is WHY this was deleted and not repaired.** The handler always abstained: exit 0, no stdout/stderr, on every path. Never returned 2, and deliberately never returned any other non-zero code either — because in the Claude Code hook protocol only exit 2 blocks and only stderr of a blocking hook is surfaced to the model; any other non-zero exit is a NON-BLOCKING ERROR that the transcript reports as `hook error` / `Failed with non-blocking status code:` once per edit. The contract before it said "exit 1 = fall through to the gate" — there is no fall-through: all matching PreToolUse hooks run in parallel and their results merge (`deny` > `defer` > `ask` > `allow`), so abstaining neither approves the call nor suppresses a sibling's deny. Correct abstention, but an INSTALLED no-op — and installation was what made it wrong: it put a `node "C:/…/nvm/v24.14.0/…"` command in every consumer's file, pinned to whichever Node version directory the install resolved, plus a `shell: powershell` pin. The `.peaks/**` exemption this handler was originally written for is declared by the `env` block (`EXTERNAL_GATE_EXEMPT_ENV`) and is unaffected by the deletion. | was `tests/unit/workspace/write-gate-decision-table.test.ts`; retirement is pinned by `tests/unit/workspace/settings-local-hooks-entry-ownership.test.ts` |
 | `bash "${CLAUDE_PROJECT_DIR}/src/services/hooks/pre-tool-peaks-current-directory-scope.sh"` and `…pre-tool-piping-a-test-run-reports-the-pipes-exit-code.sh` (**this repository only**) | `PreToolUse` `Bash` (`.claude/settings.json`, TRACKED) | `src/services/hooks/pre-tool-*.sh`, registered by hand in this repo's tracked `.claude/settings.json` | every Bash call | `peaks-current-directory-scope` exits 2 + stderr unless the user explicitly authorises a global-state mutation (`npm i -g`, writes under `~/.claude`); `piping-a-test-run-reports-the-pipes-exit-code` exits 2 + stderr and hands back the fix (redirect to a file, or read `PIPESTATUS`) when a test run is piped into a pager. Both are pinned `shell: "bash"`: `powershell` flattens the scripts' exit 2 to exit 1, which under the hook protocol is a NON-BLOCKING ERROR — the refusal would become a log line and the command would run. | `tests/unit/hooks/feedback-promoted-pretool-hooks.test.ts` (refusals, allows, plants, payload shapes, and the registration) |
 | ~~those same two `bash …/src/services/hooks/pre-tool-*.sh` commands~~ **RETIRED from the CONSUMER template (TEMPLATE_VERSION 1.10.0)** | ~~`PreToolUse` `Bash`~~ (a consumer's `.claude/settings.local.json`) | was emitted by `src/services/workspace/claude-settings-template.ts` into a **consumer** project's file. 1.10.0 removed the emission, and `isRetiredTemplateEntry` (in `claude-settings-template-merge.ts`) drops the entries from any file a 1.9.0 install already wrote — declaring less cannot retire an entry on its own. | was: every Bash call | **They are peaks-loop's OWN development hooks, not a consumer's.** In a consumer the command could never resolve: `${CLAUDE_PROJECT_DIR}` there is the CONSUMER's root and `src/**` is not in the npm `files` list, so every downstream project carried two dead `Bash` entries — while this repository, whose `.claude/settings.local.json` is gitignored, got no tracked copy of the registration either, so 1.9.0's stated goal (a fresh clone carries it) was unmet in both directions. The scripts stay in `src/services/hooks/`; the registration moved to this repo's tracked `.claude/settings.json` (row above). | retirement + convergence: `tests/unit/workspace/settings-local-hooks-entry-ownership.test.ts` |
@@ -191,6 +196,61 @@ Rules that keep them from fighting:
    `peaks workspace init` converges a stale local file; the same call is what
    refreshes the stale installed template copy
    (`.peaks/.claude-settings-template.json`).
+
+### 6.2 Edit-time format + lint (`peaks hooks post-edit`)
+
+`peaks hooks install --ide claude-code` writes one `PostToolUse` entry to the
+consumer's committed `.claude/settings.json`:
+
+```json
+{
+  "matcher": "Edit|Write|MultiEdit",
+  "hooks": [
+    {
+      "type": "command",
+      "command": "peaks hooks post-edit --project \"${CLAUDE_PROJECT_DIR}\""
+    }
+  ]
+}
+```
+
+The handler reads the PostToolUse payload from stdin (`tool_input.file_path`),
+resolves that one file against `--project`, and:
+
+1. **Skips silently (exit 0, no output)** when the path is outside the project
+   root, under `.peaks/` or `node_modules`, missing or not a regular file, has
+   an unsupported extension, or the project configures no relevant tool.
+2. **Detects the project's own tools** from config plus project-local binaries
+   only: Prettier when a Prettier config exists (`prettier.config.*`,
+   `.prettierrc*`, or `package.json#prettier`) and a local Prettier binary is
+   present; ESLint when an ESLint config exists (`.eslintrc*`,
+   `eslint.config.*`, or `package.json#eslintConfig`) and a local ESLint binary
+   is present. No config or no local binary → no subprocess (peaks never uses
+   `npx` and ships no formatter or linter).
+3. **Formats first**: runs Prettier `--write` on that one file. A formatting
+   failure restores the original content.
+4. **Then lints (report only)**: runs ESLint without `--fix`, parses its JSON
+   output, and keeps `severity === 2` findings. A clean or warnings-only file
+   exits 0 with no output. A file with errors exits 2 and prints a capped
+   stderr report (file, rule id, line, message) via `emitPostEditFeedback`, so
+   the host hands it back to the model for an immediate fix.
+
+Every tool run is bounded by a timeout; a crashed or timed-out tool never
+fails the edit.
+
+**Opt-out (per project, default on):** set `postEditHook` to `false` in the
+project's `.peaks/preferences.json` (`peaks preferences set --key postEditHook
+--value false`), or manually:
+
+```json
+{
+  "schema_version": "2.0.0",
+  "postEditHook": false
+}
+```
+
+When `postEditHook` is `false` the handler exits 0 silently without spawning
+any tool. When the key is absent it is active (default `true`).
 
 ### Companion hooks (out of scope per NG5)
 

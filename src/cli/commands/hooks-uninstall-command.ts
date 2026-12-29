@@ -69,7 +69,7 @@ export function registerHooksUninstallCommand(hooks: Command, io: ProgramIO): vo
     hooks
       .command('uninstall')
       .description(
-        'Remove the peaks-managed hook entries from the target settings.json — for Claude Code: peaks gate enforce (Bash and MCP tool calls), peaks code-gate (Edit|Write|MultiEdit), peaks outer-cache write, peaks session primer, peaks session reinject, peaks compact settle — plus the Layer-3 permissions.deny entries (worktree governance); the other adapters remove their own single hook entry. A legacy progress-start entry left behind by an install from before slice #014 is removed too (sentinel-based scan). The adapter statusLine entry and (project scope) the peaks-managed codegraph post-commit block are removed with the same scope rule; any other post-commit content is preserved. Third-party hooks are preserved.'
+        'Remove the peaks-managed hook entries from the target settings.json — for Claude Code: peaks gate enforce (Bash and MCP tool calls), peaks code-gate (Edit|Write|MultiEdit), peaks hooks post-edit (Edit|Write|MultiEdit after the edit), peaks outer-cache write, peaks session primer, peaks session reinject, peaks compact settle — plus the Layer-3 permissions.deny entries (worktree governance); the other adapters remove their own single hook entry. A legacy progress-start entry left behind by an install from before slice #014 is removed too (sentinel-based scan). The adapter statusLine entry and (project scope) the peaks-managed codegraph post-commit block are removed with the same scope rule; any other post-commit content is preserved. Third-party hooks are preserved.'
       )
       .option(
         '--global',

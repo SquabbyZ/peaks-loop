@@ -1,7 +1,7 @@
 /**
  * peaks hook output contract. See `.claude/HOOKS.md` for the canonical doc.
  *
- * Four helpers, one job: enforce the stdout/stderr/exit-code discipline
+ * Five helpers, one job: enforce the stdout/stderr/exit-code discipline
  * that every peaks-managed hook command MUST follow. Centralising the
  * contract here lets us:
  *   1. Pin the contract in cross-platform tests (tests/unit/hooks/contract.test.ts).
@@ -48,6 +48,13 @@
  *       communicated entirely via the stdout JSON; the host reads
  *       permissionDecision='deny' to block. Setting exit=2 on top
  *       of the JSON would be double-signaling.
+ *
+ *   emitPostEditFeedback(io, reason)
+ *     - Writes `peaks: <reason>` to io.stderr with a trailing newline.
+ *     - Writes NOTHING to io.stdout (no PreToolUse deny JSON on a PostToolUse
+ *       event).
+ *     - Sets process.exitCode = 2 so the host hands the stderr report back to
+ *       the model.
  *
  *   emitResultDocument(io, envelope)
  *     - Writes the command's result envelope to io.stdout as ONE JSON
@@ -131,6 +138,23 @@ export function emitDecision(io: ProgramIO, decision: DecisionShape | string): s
   io.stdout(serialized);
   io.stdout('\n');
   return serialized;
+}
+
+/**
+ * Post-edit feedback — the PostToolUse feedback path. Writes the report to
+ * stderr only, sets process.exitCode = 2 so the host hands the report back to
+ * the model, and emits nothing on stdout. This is NOT `emitBlock`: that helper
+ * carries a PreToolUse-shaped JSON envelope, which is the wrong event shape on
+ * a PostToolUse hook.
+ */
+export type EmitPostEditFeedbackResult = { readonly stderr: string; readonly reason: string };
+
+export function emitPostEditFeedback(io: ProgramIO, reason: string): EmitPostEditFeedbackResult {
+  const safeReason = reason.length > 0 ? reason : 'post-edit lint errors';
+  const line = `peaks: ${safeReason}\n`;
+  io.stderr(line);
+  process.exitCode = HOOK_BLOCK_EXIT_CODE;
+  return { stderr: line, reason: safeReason };
 }
 
 /**

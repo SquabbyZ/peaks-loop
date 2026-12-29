@@ -158,6 +158,12 @@ export interface ProjectPreferences {
    */
   readonly autoCompactProfile?: AutoCompactProfilePreference;
   /**
+   * Edit-time format + lint report hook (PostToolUse). Optional and additive:
+   * absent resolves to the default `true`. Set to `false` to opt this project
+   * out — the hook then exits 0 without spawning any tool.
+   */
+  readonly postEditHook?: boolean;
+  /**
    * Bounded-subtask step budget (positive integer, default 24). Optional and
    * additive: an older preferences file without it keeps loading and resolves
    * to the default rather than to an unbounded cap.
@@ -247,6 +253,7 @@ export const DEFAULT_PREFERENCES: ProjectPreferences = {
     runtime_clean_grace_hours: 24
   },
   autoCompactProfile: 'standard',
+  postEditHook: true,
   subtaskMaxSteps: DEFAULT_SUBTASK_MAX_STEPS,
   subtaskMaxCostUsd: DEFAULT_SUBTASK_MAX_COST_USD,
   swarmSpeculative: {

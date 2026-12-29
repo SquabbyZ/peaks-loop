@@ -27,7 +27,8 @@ export type HookInstallOptions = {
    * INSTALLED: it defaults to unset and the entry resolver ignores it, so an
    * install always writes the adapter's whole peaks-managed entry set — for
    * Claude Code: `peaks gate enforce` (Bash and MCP tool calls),
-   * `peaks code-gate` (Edit|Write|MultiEdit), `peaks outer-cache write`,
+   * `peaks code-gate` (Edit|Write|MultiEdit), `peaks hooks post-edit`
+   * (Edit|Write|MultiEdit after the edit), `peaks outer-cache write`,
    * `peaks session primer`, `peaks session reinject`, `peaks compact settle`
    * — plus the Layer-3 `permissions.deny` entries (worktree governance);
    * the other adapters install their own single hook entry. No code path

@@ -85,6 +85,11 @@ export function savePreferences(
   projectRoot: string,
   overrides: Partial<ProjectPreferences>
 ): ProjectPreferences {
+  if (overrides.postEditHook !== undefined && typeof overrides.postEditHook !== 'boolean') {
+    throw new Error(
+      `PREFERENCES_VALUE_INVALID: postEditHook must be a boolean (default true) (got ${JSON.stringify(overrides.postEditHook)}).`
+    );
+  }
   rejectInvalidBorderOverride(
     overrides,
     'subtaskMaxSteps',
@@ -170,6 +175,7 @@ function mergePreferences(
   // finite code default and never silently becomes unbounded / cleared.
   return {
     ...shallow,
+    postEditHook: typeof shallow.postEditHook === 'boolean' ? shallow.postEditHook : true,
     subtaskMaxSteps: isValidSubtaskMaxSteps(shallow.subtaskMaxSteps)
       ? shallow.subtaskMaxSteps
       : DEFAULT_SUBTASK_MAX_STEPS,

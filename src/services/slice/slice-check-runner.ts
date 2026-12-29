@@ -25,8 +25,8 @@ export interface ResolvedCommand {
   readonly args: readonly string[];
 }
 
-/** The CLIs `slice check` spawns. */
-export type LocalCliName = 'tsc' | 'vitest';
+/** The project-local CLIs this repo resolves (slice checks and the post-edit hook). */
+export type LocalCliName = 'tsc' | 'vitest' | 'prettier' | 'eslint';
 
 /**
  * Each name resolves to the JS entry its package declares, as a path relative
@@ -41,7 +41,9 @@ export type LocalCliName = 'tsc' | 'vitest';
  */
 const LOCAL_CLI_ENTRIES: Readonly<Record<LocalCliName, readonly string[]>> = {
   tsc: ['typescript', 'bin', 'tsc'],
-  vitest: ['vitest', 'vitest.mjs']
+  vitest: ['vitest', 'vitest.mjs'],
+  prettier: ['prettier', 'bin', 'prettier.cjs'],
+  eslint: ['eslint', 'bin', 'eslint.js']
 };
 
 export function localCliPath(projectRoot: string, name: LocalCliName): string {

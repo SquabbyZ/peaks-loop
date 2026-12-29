@@ -29,6 +29,7 @@ const ALLOWED_KEYS: ReadonlySet<keyof ProjectPreferences> = new Set<keyof Projec
   'swarmSpeculative',
   'loopAutonomousEnabled',
   'autoCompactProfile',
+  'postEditHook',
   'subtaskMaxSteps',
   'subtaskMaxCostUsd'
 ]);
@@ -94,6 +95,13 @@ function normalizeBorderBudgetValue(
 
 /** Validate a preference value against the key-specific guard before saving. */
 function normalizePreferenceValue(key: string, value: unknown): unknown {
+  if (key === 'postEditHook') {
+    if (typeof value === 'boolean') return value;
+    const shown = typeof value === 'number' ? String(value) : JSON.stringify(value);
+    throw new Error(
+      `PREFERENCES_VALUE_INVALID: postEditHook must be a boolean (default true) (got ${shown}).`
+    );
+  }
   if (key === 'subtaskMaxSteps') {
     return normalizeBorderBudgetValue(key, value, {
       valid: isValidSubtaskMaxSteps,

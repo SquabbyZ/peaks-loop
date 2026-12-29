@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-29T11:38:21.600Z",
+  "updatedAt": "2026-12-29T14:11:44.527Z",
   "hot": {
     "rule": [
       {
@@ -354,6 +354,14 @@
         "sourcePath": ".peaks/memory/peaks-workspace-clean-archives-by-age-not-by-validity.md",
         "sourceArtifact": ".peaks/_runtime/2026-10-20-session-c620de/txt/handoff.md",
         "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "posttooluse-feedback-uses-exit-2-stderr-never-emitblock-s-pretooluse-json-new-source-files-need-gate-baseline-rows",
+        "kind": "rule",
+        "description": "() writes a PreToolUse-shaped JSON envelope ( + ), so a  hook must not reuse it; the repo-pinned feedback path for Po...",
+        "sourcePath": ".peaks/memory/posttooluse-feedback-uses-exit-2-stderr-never-emitblock-s-pretooluse-json-new-source-files-need-gate-baseline-rows.md",
+        "sourceArtifact": ".peaks/_runtime/2026-12-29-session-518718/txt/handoff.md",
+        "updatedAt": "2026-12-29"
       },
       {
         "name": "removing-a-tool-removes-the-guarantees-it-made-implicitly",
