@@ -120,19 +120,25 @@ fi
 # Home-rooted only. `.peaks/` and `~/.claude` are different things: a project's
 # own `.peaks/**` write is exactly what the sibling hooks are built around, so
 # the pattern never matches a relative path.
+#
+# The absolute-path forms require exactly ONE home segment before `.claude` /
+# `.peaks`. A `case` glob cannot express that (`*` spans `/`, so
+# `/Users/alice/work/repo/.peaks/x` matched `/Users/*/.peaks/*`); regex `=~`
+# does, and Bash 3.2 supports it. Separators allow a repeated backslash because
+# the command string arrives JSON-escaped (`C:\\Users\\...`).
 is_global_path() {
   local token="$1"
   case "${token}" in
     '~/.claude'|'~/.claude/'*|'~/.peaks'|'~/.peaks/'*) return 0 ;;
     '$HOME/.claude'|'$HOME/.claude/'*|'$HOME/.peaks'|'$HOME/.peaks/'*) return 0 ;;
     '${HOME}/.claude'|'${HOME}/.claude/'*|'${HOME}/.peaks'|'${HOME}/.peaks/'*) return 0 ;;
-    /home/*/.claude|/home/*/.claude/*|/home/*/.peaks|/home/*/.peaks/*) return 0 ;;
-    /Users/*/.claude|/Users/*/.claude/*|/Users/*/.peaks|/Users/*/.peaks/*) return 0 ;;
-    [A-Za-z]:/Users/*/.claude|[A-Za-z]:/Users/*/.claude/*) return 0 ;;
-    [A-Za-z]:/Users/*/.peaks|[A-Za-z]:/Users/*/.peaks/*) return 0 ;;
-    [A-Za-z]:\\Users\\*\\.claude|[A-Za-z]:\\Users\\*\\.claude\\*) return 0 ;;
-    [A-Za-z]:\\Users\\*\\.peaks|[A-Za-z]:\\Users\\*\\.peaks\\*) return 0 ;;
   esac
+  if [[ "${token}" =~ ^/(home|Users)/[^/\\]+/\.(claude|peaks)(/.*)?$ ]]; then
+    return 0
+  fi
+  if [[ "${token}" =~ ^[A-Za-z]:[\\/]+Users[\\/]+[^\\/]+[\\/]+\.(claude|peaks)([\\/].*)?$ ]]; then
+    return 0
+  fi
   return 1
 }
 

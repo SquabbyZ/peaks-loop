@@ -147,6 +147,62 @@ describe('peaks-current-directory-scope — global-state mutations are refused',
     });
   }
 
+  it(
+    'when a command writes a project-local absolute .peaks path, should allow it',
+    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
+    () => {
+      // given: absolute .peaks paths inside a project directory, not the home-rooted global tree
+      // when: the hook judges each writing command
+      // then: none of them is refused
+      const commands = [
+        'mv /Users/alice/work/peaks-loop/.peaks/docs/a.md /Users/alice/work/peaks-loop/.peaks/docs/b.md',
+        'cp src/a.ts /home/alice/repos/peaks-loop/.peaks/out.ts',
+        'cp x C:/Users/alice/work/repo/.peaks/x.md'
+      ];
+      for (const command of commands) {
+        expect(runBashHook(SCOPE_HOOK, command).status).toBe(0);
+      }
+    }
+  );
+
+  it(
+    'when a command writes a project-local absolute .claude path, should allow it',
+    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
+    () => {
+      // given: absolute .claude paths inside a project directory, not the home-rooted ~/.claude tree
+      // when: the hook judges each writing command
+      // then: none of them is refused
+      const commands = [
+        'echo ok > /Users/alice/work/repo/.claude/settings.local.json',
+        'cp x /home/alice/projects/x/.claude/settings.json'
+      ];
+      for (const command of commands) {
+        expect(runBashHook(SCOPE_HOOK, command).status).toBe(0);
+      }
+    }
+  );
+
+  it(
+    'when a command writes a single-segment home-rooted absolute .claude or .peaks path, should refuse it',
+    { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
+    () => {
+      // given: absolute global paths whose parent is exactly one home segment
+      // when: the hook judges each writing command
+      // then: each is refused by this rule
+      const commands = [
+        'cp x /Users/alice/.peaks/skills/out',
+        'echo ok > /Users/alice/.claude/settings.json',
+        'cp x /home/alice/.peaks/out',
+        'echo ok > /home/alice/.claude/settings.json',
+        'cp x C:/Users/alice/.peaks/out',
+        'echo ok > C:\\Users\\alice\\.claude\\settings.json'
+      ];
+      for (const command of commands) {
+        expect(refuses(SCOPE_HOOK, command, SCOPE_RULE)).toBe(true);
+      }
+    }
+  );
+
   it('ignores non-Bash tools and an empty payload', { timeout: SUBPROCESS_TEST_TIMEOUT_MS }, () => {
     const readCall = JSON.stringify({
       tool_name: 'Read',

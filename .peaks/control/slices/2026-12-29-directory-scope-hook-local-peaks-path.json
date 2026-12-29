@@ -1,0 +1,12 @@
+{
+  "rid": "2026-12-29-directory-scope-hook-local-peaks-path",
+  "kind": "execution",
+  "discoveryPoint": "targeted vitest file + direct hook payload runs",
+  "setpoint": {
+    "kind": "brief",
+    "path": ".peaks/_runtime/2026-12-29-session-518718/rd/setpoint-2026-12-29-directory-scope-hook-local-peaks-path.md",
+    "sha256": "69e41b55fe0f5983e778f2ad63fc163152d6b6a8a59ba4bf958fbc091a03b0c5",
+    "declaredAt": "2026-12-29T08:16:11.574Z"
+  },
+  "setpointHistory": []
+}
