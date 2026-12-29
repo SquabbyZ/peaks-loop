@@ -129,6 +129,14 @@ Single scope axis: workspace paths use `<sessionId>` placeholders (never bare `<
 
 Flow: `goal` → plan → code + tests → review fan-out → `rd:qa-handoff` gate → `qa` verification → `final` gate.
 
+## Default runbook
+
+Skip steps that do not apply; never skip the artifact, coverage gate or red-line scope step. Full CLI sequence: `references/rd-runbook.md` (steps #0–#8).
+
+1. Confirm runbook integrity: `peaks skill runbook peaks-rd --json`.
+2. Read the handoff and upstream scope, then run the standards preflight (`peaks standards init/update --project <path> --dry-run`).
+3. Write the RD artifacts (`rd/requests/<rid>.md`, `rd/quality-contract-<rid>.md`), implement the minimal change with tests, and run the review fan-out before the transition.
+
 ## Skill presence (MANDATORY first action — main-loop context only)
 
 **Sub-agent guard (F29).** When `peaks-code` dispatches this skill as a sub-agent, do NOT call `peaks skill presence:set` — `peaks-code` owns the presence lease. Return the compact result envelope instead.

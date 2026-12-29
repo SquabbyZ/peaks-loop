@@ -20,7 +20,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createProductionStrykerInvoker } from 'peaks-loop-mut';
@@ -116,8 +124,9 @@ describe('peaks mut — real Stryker run, project scoped', () => {
       // AC-2 (negative half): the caller's cwd was not mutated.
       expect(readFileSync(decoy, 'utf8')).toBe(decoyBefore);
 
-      // The invoker restores the CWD it found.
-      expect(process.cwd()).toBe(callerCwd);
+      // The invoker restores the CWD it found. macOS canonicalizes cwd
+      // (`/var` → `/private/var`), so compare both through realpath.
+      expect(process.cwd()).toBe(realpathSync(callerCwd));
     },
     REAL_RUN_TIMEOUT_MS
   );

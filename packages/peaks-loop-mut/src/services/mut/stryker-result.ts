@@ -9,6 +9,7 @@
  *     normalized to `/`, so the report — and therefore `MUT.sig`, which is a
  *     digest of the report — is identical on Windows and on POSIX.
  */
+import { existsSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, sep } from 'node:path';
 
 import type { StrykerRawResult } from './mut-runner.js';
@@ -39,6 +40,7 @@ type Mutants = ReadonlyArray<StrykerMutant>;
  */
 export function normalizeMutants(mutants: Mutants, project: string): StrykerRawResult {
   const { mutantsKilled, mutantsSurvived, mutantsTimeout } = countStatuses(mutants);
+  const realProject = realpathOrOriginal(project);
 
   // Bucket mutants by fileName to populate perFile. deriveFollowups iterates
   // m.byFile to emit per-file followups (e.g. low_kill_rate) — leaving this
@@ -58,10 +60,7 @@ export function normalizeMutants(mutants: Mutants, project: string): StrykerRawR
     // project, which is the safest failure mode. The separators are
     // normalized to "/" so the report — and therefore MUT.sig, which is a
     // digest of the report — is identical on Windows and on POSIX.
-    const file =
-      isAbsolute(m.fileName) && m.fileName.startsWith(project)
-        ? relative(project, m.fileName).split(sep).join('/')
-        : m.fileName;
+    const file = projectRelativeFile(m.fileName, project, realProject);
     let bucket = byFile.get(file);
     if (!bucket) {
       bucket = { killed: 0, survived: 0, survivedEntries: [] };
@@ -94,6 +93,36 @@ export function normalizeMutants(mutants: Mutants, project: string): StrykerRawR
     mutantsTimeout,
     perFile
   };
+}
+
+/**
+ * Resolve a Stryker file name against the project root.
+ *
+ * On macOS `tmpdir()` yields `/var/folders/...` while Stryker reports the
+ * realpath `/private/var/folders/...`; the prefix check alone would miss and
+ * leave an absolute path in the report. Both sides are compared through
+ * `realpath` when available, then the original prefix check is the fallback.
+ */
+function projectRelativeFile(fileName: string, project: string, realProject: string): string {
+  if (isAbsolute(fileName)) {
+    const realFile = existsSync(fileName) ? realpathOrOriginal(fileName) : fileName;
+    const rel = relative(realProject, realFile);
+    if (!rel.startsWith('..') && !isAbsolute(rel)) {
+      return rel.split(sep).join('/');
+    }
+    if (fileName.startsWith(project)) {
+      return relative(project, fileName).split(sep).join('/');
+    }
+  }
+  return fileName;
+}
+
+function realpathOrOriginal(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
 }
 
 function countStatuses(mutants: Mutants): {

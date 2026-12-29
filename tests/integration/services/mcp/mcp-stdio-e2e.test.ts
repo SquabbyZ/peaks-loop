@@ -152,6 +152,21 @@ function withoutInvocationId(envelope: Record<string, unknown>): Record<string, 
   return rest;
 }
 
+/** ISO-8601 UTC timestamp in the call-time fields, e.g. `2026-12-29T04:17:06Z`. */
+const ISO_TIMESTAMP = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g;
+
+/** Replace every call-time ISO timestamp inside a nextActions value. */
+function normalizeTimestamps(value: unknown): unknown {
+  if (typeof value === 'string') return value.replace(ISO_TIMESTAMP, 'NORMALIZED_TIMESTAMP');
+  if (Array.isArray(value)) return value.map(normalizeTimestamps);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, normalizeTimestamps(entry)])
+    );
+  }
+  return value;
+}
+
 /**
  * Blank call-time volatile fields before a deep-equal.
  *
@@ -160,18 +175,28 @@ function withoutInvocationId(envelope: Record<string, unknown>): Record<string, 
  * - `data.lastHeartbeat` is refreshed and written on every `skill presence`
  *   call while a presence lease is active (since 5.1.24), so two snapshots
  *   taken seconds apart necessarily differ on it.
+ * - `nextActions` command text embeds the same call-time timestamp
+ *   (`--to 2026-12-29T04:17:06Z`), so ISO timestamps there are normalized too.
  */
 function withoutVolatileFields(envelope: unknown): unknown {
   const copy = structuredClone(envelope) as {
     data?: {
       lastHeartbeat?: unknown;
-      evolution?: { afterWindow?: { window?: { to?: unknown } } };
+      nextActions?: unknown;
+      evolution?: { afterWindow?: { window?: { to?: unknown }; nextActions?: unknown } };
     };
   };
   const window = copy.data?.evolution?.afterWindow?.window;
   if (window !== undefined) window.to = 'normalized-window-end';
   if (copy.data !== undefined && 'lastHeartbeat' in copy.data) {
     copy.data.lastHeartbeat = 'normalized-last-heartbeat';
+  }
+  if (copy.data?.nextActions !== undefined) {
+    copy.data.nextActions = normalizeTimestamps(copy.data.nextActions);
+  }
+  const afterWindow = copy.data?.evolution?.afterWindow;
+  if (afterWindow?.nextActions !== undefined) {
+    afterWindow.nextActions = normalizeTimestamps(afterWindow.nextActions);
   }
   return copy;
 }

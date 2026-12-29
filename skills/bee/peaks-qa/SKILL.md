@@ -124,6 +124,14 @@ Single scope axis: workspace paths are `.peaks/_runtime/<sessionId>/...`; use `<
 
 Flow: `goal` + `changes` → independent re-run → AC pass/fail → test report → `qa:verdict` gate → `final` review.
 
+## Default runbook
+
+Skip steps that do not apply; never skip the boundary check, unit test gate, validation report or browser gate. Full CLI sequence: `references/qa-runbook.md` (steps #0–#9).
+
+1. Confirm runbook integrity: `peaks skill runbook peaks-qa --json`.
+2. Read the upstream scope and run the standards preflight (`peaks standards init/update --project <path> --dry-run`).
+3. Write the QA artifacts (`qa/test-cases/<rid>.md`, `qa/test-reports/<rid>.md`, `qa/requests/<rid>.md`) and re-run every verification command before the verdict.
+
 ## Skill presence (MANDATORY first action — main-loop context only)
 
 **Sub-agent guard (F29).** When `peaks-code` dispatches this skill as a sub-agent, do NOT call `peaks skill presence:set` — `peaks-code` owns the presence lease. Return the compact result envelope instead.
