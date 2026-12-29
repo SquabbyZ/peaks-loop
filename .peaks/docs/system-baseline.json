@@ -1,18 +1,18 @@
 {
-  "version": "5.2.0",
+  "version": "5.2.1",
   "metrics": {
-    "trackedFiles": 6556,
-    "srcTsFiles": 2361,
-    "testFiles": 2002,
+    "trackedFiles": 6571,
+    "srcTsFiles": 2364,
+    "testFiles": 2007,
     "skillTopLevel": 30,
     "skillDocs": 39,
     "referenceDocs": 217,
     "backlogArchives": 28,
     "adrFiles": 9,
     "capabilities": {
-      "registered": 385,
+      "registered": 386,
       "referenced": 251,
-      "unreferenced": 134
+      "unreferenced": 135
     },
     "concurrencySkills": 30,
     "loopHygieneSkills": 39,
@@ -23,14 +23,14 @@
     "usage": [
       {
         "metric": "capabilities.registered",
-        "value": 385,
+        "value": 386,
         "ceiling": 400,
         "status": "ok"
       },
       {
         "metric": "capabilities.unreferenced",
-        "value": 134,
-        "ceiling": 134,
+        "value": 135,
+        "ceiling": 135,
         "status": "ok"
       },
       {

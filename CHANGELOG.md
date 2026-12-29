@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.2.1 — 2026-12-29
+
+**版本级别**：**patch**（新增下游项目「编辑后格式化 + 报告检查问题」钩子与 `peaks exec` 运行观测；共享并发块改为硬触发并补充方法路由入口；修复目录范围钩子对项目内 `.peaks` 绝对路径的误判。既有命令、存储格式与门禁退出码语义保持兼容）。
+
+- **编辑后格式化与检查钩子（面向下游项目）**：`peaks hooks install` 为 Claude Code 新增 `PostToolUse` 入口（matcher `Edit|Write|MultiEdit`，命令 `peaks hooks post-edit --project "${CLAUDE_PROJECT_DIR}"`），状态/卸载/幂等沿用既有 sentinel 机制，其他 IDE 适配器不变；新命令从 stdin 负载读取 `tool_input.file_path`，仅当消费者项目自身配置与本地二进制存在时运行其 Prettier（`--write`，仅该文件）与 ESLint（`--format json`，不 `--fix`），错误级问题通过新输出助手 `emitPostEditFeedback` 以退出码 2 + 精简 stderr（文件、规则、行号、信息，限长）交回模型；无配置/无本地工具/排除路径（项目外、`.peaks/`、`node_modules`、不存在、不支持扩展名）静默退出 0；`.peaks/preferences.json` 新增 `postEditHook` 布尔项（默认 `true`，`false` 关闭）；`.claude/HOOKS.md` 补审计表行与离线说明；新增 4 个测试文件共 40 条测试。
+- **`peaks exec` 观测与硬触发**：`OBSERVABILITY_CATEGORIES` 追加 `exec-run`，`executeExecRun()` 在真实运行写出 `summary.json` 后记录一条事件（`runId` / `runner` / `runnerPreference` / `fallbackReason` / `jobs` / 任务计数 / `durationMs`），`--dry-run` 不记，写入失败不影响结果；`.peaks/docs/observability-category-audit.md` 补分类行；共享并发块改为机械触发（一轮 ≥2 条独立命令 → 写一个 manifest 调 `peaks exec --manifest <file> --json`）并内联最小 manifest 示例，同步 30 个 `skills/peaks-*/SKILL.md`（`scripts/system-baseline.mjs` 的 `CONCURRENCY_PHRASE` 同步更新）；`skills/peaks-code/SKILL.md` 正文增加 `references/task-pattern-routing.md` 入口。
+- **目录范围钩子修复**：`peaks-current-directory-scope` 的 `is_global_path` 改为锚定调用正则，只把父目录恰为单个 home 段的 `~/.claude` / `~/.peaks`（含等价绝对路径与 Windows 形式）视为全局路径，项目内绝对路径如 `/Users/.../repo/.peaks/x` 不再被误判拒绝；补 3 条回归测试。
+- **验证与基线**：`tests/unit/hooks/` 44 文件 / 496 测试、`tests/unit/services/exec/` 34 测试、observability 类套件 334 测试、`tests/unit/skills/` 623 测试及集成 `hooks-install-preserves-workspace-init` 4/4 通过；`pnpm typecheck`、`pnpm lint`（787 findings / 0 errors，ratchet 保持）、`node .husky/peaks-gate.mjs repo` 通过；`post-edit` 真实本地 Prettier 3.10.2 / ESLint 10.16.0 临时项目驱动 23/23 通过；技能评分最低 98.4 且无 hard findings，质量基线已刷新。
+- 无新增直接 npm 依赖；五个 workspace 包各升一个 patch：peaks-loop-internal-runtime 0.0.165、peaks-loop-mut 0.1.179、peaks-loop-shared 0.0.214、peaks-loop-shared-channel 0.0.182、peaks-loop-workspace-runtime 0.0.99。
+
 ## 5.2.0 — 2026-12-29
 
 **版本级别**：**minor**（新增单一 handoff 与角色契约、handoff 派发与 DAG 多代理、dispatch 观测字段、ECC 语言能力动态组合（编码 + 评审）、多语言/工作区/微前端项目扫描与 archetype 扩展、diff 增量门禁与 `release:full`；技能瘦身与依赖安全覆盖。既有命令、存储格式与门禁退出码语义保持兼容）。

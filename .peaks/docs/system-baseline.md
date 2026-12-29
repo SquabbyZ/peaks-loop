@@ -1,23 +1,23 @@
 # peaks-loop system baseline
 
-- Version: `5.2.0`
+- Version: `5.2.1`
 - Budget file: `.peaks/system-baseline-budget.json` (version 1)
 
 ## Metrics
 
 | Metric | Value |
 |---|---:|
-| trackedFiles | 6556 |
-| srcTsFiles | 2361 |
-| testFiles | 2002 |
+| trackedFiles | 6571 |
+| srcTsFiles | 2364 |
+| testFiles | 2007 |
 | skillTopLevel | 30 |
 | skillDocs | 39 |
 | referenceDocs | 217 |
 | backlogArchives | 28 |
 | adrFiles | 9 |
-| capabilities.registered | 385 |
+| capabilities.registered | 386 |
 | capabilities.referenced | 251 |
-| capabilities.unreferenced | 134 |
+| capabilities.unreferenced | 135 |
 | concurrencySkills | 30 |
 | loopHygieneSkills | 39 |
 | browserEvidenceDocs | 3 |
@@ -26,8 +26,8 @@
 
 | Budget metric | Value | Ceiling | Status |
 |---|---:|---:|---|
-| capabilities.registered | 385 | 400 | ok |
-| capabilities.unreferenced | 134 | 134 | ok |
+| capabilities.registered | 386 | 400 | ok |
+| capabilities.unreferenced | 135 | 135 | ok |
 | skills.topLevel | 30 | 30 | ok |
 | skills.skillDocs | 39 | 39 | ok |
 | skills.referenceDocs | 217 | 217 | ok |

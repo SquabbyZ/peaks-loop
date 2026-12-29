@@ -1,14 +1,15 @@
-# 未被流程引用的 CLI 命令清单（134）
+# 未被流程引用的 CLI 命令清单（135）
 
-> 测量日期：2026-12-29（v5.2.0）
-> 复算：`node scripts/audit-capability-usage.mjs`（只读，退出码恒 0）→ `registered 385 / referenced 251 / unreferenced 134`，`matcher: OK`
+> 测量日期：2026-12-29（v5.2.1）
+> 复算：`node scripts/audit-capability-usage.mjs`（只读，退出码恒 0）→ `registered 386 / referenced 251 / unreferenced 135`，`matcher: OK`
 > 配套：`docs/capability-triage.md`（分类与处置口径）、`.peaks/docs/system-baseline.md`（基线数字）
 
-这份清单是 `docs/capability-triage.md` 的完整底表：审计报告的 134 个未被任何
+这份清单是 `docs/capability-triage.md` 的完整底表：审计报告的 135 个未被任何
 `skills/`、`scripts/`、`.husky/` 面引用的已注册命令，按功能域分组。作用说明取自源码
 注册处 `.description()` 原文（`src/cli/commands/**`）；注册位置是 `src/cli/` 下的相对路径。
 
 「未引用」不等于死命令：`settle`、`reinject`、`outer-cache` 由 hook 在源码里调用；
+`post-edit` 是 Claude Code `PostToolUse` 钩子的处理命令（由 `.claude/settings.json` 的钩子条目调用）；
 `migrate*`、`repair-*` 之类是手工运维动词。分类口径见 `docs/capability-triage.md`。
 
 本文件位于 `.peaks/docs/`（不在审计语料 `skills/`、`scripts/`、`.husky/` 内），写入它不会改变上面的数字。
@@ -113,7 +114,7 @@
 | `rollback` | 回滚基线到历史版本 | `baseline-rollback-commands.ts` |
 | `memory-index` | 读记忆索引（hot/warm 分层） | `project-memory-index-command.ts` |
 
-## 四、技能 / 角色 / IDE / 设计 / 工具（16）
+## 四、技能 / 角色 / IDE / 设计 / 工具（17）
 
 | 命令 | 作用 | 注册位置 |
 |---|---|---|
@@ -133,6 +134,7 @@
 | `map` | 外部能力落地地图 | `capability-commands.ts` |
 | `vendor-detect` | 检测本机 vendor CLI（claude / codex / copilot…） | `vendor-detect.ts` |
 | `ready` | loop-engineering 就绪检查别名 | `skill-loop-engineering-readiness-commands.ts` |
+| `post-edit` | PostToolUse 钩子处理：编辑后用项目自身的格式化与 lint 处理该文件 | `hooks-post-edit-command.ts` |
 
 ## 五、QA / 评审 / 发布（13）
 
