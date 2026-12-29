@@ -14,12 +14,41 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { discoverProjectStack, type ProjectStack } from 'peaks-loop-mut';
 import { z } from 'zod';
 
 import { tryParseJson } from '../../shared/json-parse.js';
+import {
+  stackAreas,
+  stackFrameworks,
+  stackHasNodeArea,
+  stackLanguage,
+  stackMicroFrontend,
+  stackPackageManager,
+  useRootPackageManager
+} from './project-scan-techstack-stack.js';
 
 /** A derived build script longer than this is truncated in the snapshot. */
 const BUILD_TOOL_MAX = 100;
+
+const EMPTY_STACK: ProjectStack = {
+  areas: [],
+  languages: [],
+  frameworks: [],
+  packageManagers: [],
+  microFrontend: null,
+  hasRootPackageJson: false,
+  hasSources: false,
+  sourceFileCount: 0
+};
+
+function safeStack(projectRoot: string): ProjectStack {
+  try {
+    return discoverProjectStack({ projectRoot });
+  } catch {
+    return EMPTY_STACK;
+  }
+}
 
 /**
  * The `package.json` keys this derivation reads, and nothing more.
@@ -118,16 +147,27 @@ function isTruncated(buildTool: string): boolean {
   return buildTool.length > BUILD_TOOL_MAX;
 }
 
-/** The `techStack` snapshot, derived from `package.json` + lockfile sentinels. */
+/** The `techStack` snapshot, derived from the stack plus root manifest signals. */
 export function deriveTechStack(projectRoot: string): Record<string, string> {
   const manifest = readManifest(projectRoot);
+  const stack = safeStack(projectRoot);
+  const rootPackageManager = detectPackageManager(projectRoot, manifest);
+  const packageManager = useRootPackageManager(stack)
+    ? rootPackageManager
+    : stackPackageManager(stack, rootPackageManager);
   const techStack: Record<string, string> = {
-    language: detectLanguage(projectRoot, manifest),
-    packageManager: detectPackageManager(projectRoot, manifest),
-    runtime: detectRuntime(manifest)
+    language: stackLanguage(stack) ?? detectLanguage(projectRoot, manifest),
+    packageManager
   };
+  if (stackHasNodeArea(stack)) techStack['runtime'] = detectRuntime(manifest);
   const buildTool = detectBuildTool(manifest);
   if (buildTool !== null) techStack['buildTool'] = buildTool;
+  const frameworks = stackFrameworks(stack);
+  if (frameworks !== null) techStack['frameworks'] = frameworks;
+  const areas = stackAreas(stack);
+  if (areas !== null) techStack['areas'] = areas;
+  const microFrontend = stackMicroFrontend(stack);
+  if (microFrontend !== null) techStack['microFrontend'] = microFrontend;
   return techStack;
 }
 
@@ -143,7 +183,10 @@ const DERIVED_KEYS: ReadonlySet<string> = new Set([
   'language',
   'packageManager',
   'runtime',
-  'buildTool'
+  'buildTool',
+  'frameworks',
+  'areas',
+  'microFrontend'
 ]);
 
 /**

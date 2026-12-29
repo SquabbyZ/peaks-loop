@@ -16,7 +16,9 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { isDirectory, pathExists, readText } from 'peaks-loop-shared/fs';
+import { discoverProjectStack, type ProjectArea, type ProjectStack } from 'peaks-loop-mut';
 
+import { readPackageJsonDeps } from './archetype-detection-manifests.js';
 import type { ArchetypeSignal } from './scan-types.js';
 
 /** Each list entry is the evidence CLASS returned to the caller, so the report
@@ -40,7 +42,6 @@ export const FRONTEND_STYLE_DEPS = [
   'tailwindcss',
   'sass',
   'less',
-  'postcss',
   'styled-components',
   '@emotion/react',
   'bootstrap'
@@ -126,9 +127,48 @@ async function assetUnderApplicationRoots(projectRoot: string): Promise<string |
   return null;
 }
 
+function nestedNodeAreas(stack: ProjectStack): ProjectArea[] {
+  return stack.areas.filter((area) => area.ecosystem === 'node' && area.path !== '');
+}
+
+async function nestedDepEvidence(projectRoot: string, area: ProjectArea): Promise<string | null> {
+  const { deps } = await readPackageJsonDeps(join(projectRoot, area.path));
+  const framework = firstDeclared(deps, FRONTEND_FRAMEWORK_DEPS);
+  if (framework !== null) return `${framework} (${area.path}/package.json)`;
+  const style = firstDeclared(deps, FRONTEND_STYLE_DEPS);
+  if (style !== null) return `${style} (${area.path}/package.json)`;
+  return null;
+}
+
+async function nestedAssetEvidence(projectRoot: string, area: ProjectArea): Promise<string | null> {
+  for (const root of FRONTEND_APPLICATION_ROOTS) {
+    const rootDir = join(projectRoot, area.path, root);
+    if (!(await isDirectory(rootDir))) continue;
+    if (await assetUnderRoot(rootDir)) return `asset-under-${area.path}/${root}`;
+  }
+  return null;
+}
+
+/** Nested frontend evidence: a `web/` package or an umbrella app declares the
+ *  framework, or its application root carries a css/html-family asset. The
+ *  shared stack walk already skips examples/ and generated trees. */
+async function nestedFrontendEvidence(
+  projectRoot: string,
+  stack: ProjectStack
+): Promise<string | null> {
+  for (const area of nestedNodeAreas(stack)) {
+    const depEvidence = await nestedDepEvidence(projectRoot, area);
+    if (depEvidence !== null) return depEvidence;
+    const assetEvidence = await nestedAssetEvidence(projectRoot, area);
+    if (assetEvidence !== null) return assetEvidence;
+  }
+  return null;
+}
+
 /** `null` when the repository has no positive frontend signal. Order is
  *  deliberate: a framework dep is stronger than a style dep, which is stronger
- *  than a file that could be a one-off. */
+ *  than a file that could be a one-off. Root evidence keeps its byte-compatible
+ *  spelling; nested node areas are checked afterwards. */
 export async function detectFrontendEvidence(
   projectRoot: string,
   deps: Record<string, string>
@@ -137,7 +177,9 @@ export async function detectFrontendEvidence(
   if (framework !== null) return framework;
   const style = firstDeclared(deps, FRONTEND_STYLE_DEPS);
   if (style !== null) return style;
-  return assetUnderApplicationRoots(projectRoot);
+  const rootAsset = await assetUnderApplicationRoots(projectRoot);
+  if (rootAsset !== null) return rootAsset;
+  return nestedFrontendEvidence(projectRoot, discoverProjectStack({ projectRoot }));
 }
 
 /** The two report signals this probe contributes, so the archetype service does

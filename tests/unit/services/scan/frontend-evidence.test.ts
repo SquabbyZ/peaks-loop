@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { readRootBin } from '../../../../src/services/scan/frontend-evidence.js';
+import {
+  detectFrontendEvidence,
+  readRootBin
+} from '../../../../src/services/scan/frontend-evidence.js';
 import { withTmpWorkspacePerTest } from '../../_setup/tmp-workspace.js';
 
 const ws = withTmpWorkspacePerTest('peaks-frontend-evidence-');
@@ -57,5 +60,35 @@ describe('readRootBin', () => {
     const hasBin = await readRootBin(projectRoot);
     // then: a path string is a CLI claim
     expect(hasBin).toBe(true);
+  });
+});
+
+describe('detectFrontendEvidence', () => {
+  it('when a nested web manifest declares react, should name it with the nested path', async () => {
+    // given: a root manifest without frontend deps and web/package.json declaring react
+    // when: the frontend evidence probe runs
+    // then: the nested framework dependency is the evidence, with its path
+    const root = ws().path;
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ dependencies: { typescript: '^5' } })
+    );
+    const webDir = join(root, 'web');
+    mkdirSync(webDir, { recursive: true });
+    writeFileSync(
+      join(webDir, 'package.json'),
+      JSON.stringify({ dependencies: { react: '^18.0.0' } })
+    );
+    const evidence = await detectFrontendEvidence(root, { typescript: '^5' });
+    expect(evidence).toBe('react (web/package.json)');
+  });
+
+  it('when only postcss is declared at the root, should report no frontend evidence', async () => {
+    // given: a root manifest whose only style dep is the build tool postcss
+    // when: the frontend evidence probe runs
+    // then: postcss alone is not frontend evidence
+    const root = writeManifest(JSON.stringify({ dependencies: { postcss: '^8.0.0' } }));
+    const evidence = await detectFrontendEvidence(root, { postcss: '^8.0.0' });
+    expect(evidence).toBeNull();
   });
 });

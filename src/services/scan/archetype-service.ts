@@ -1,7 +1,3 @@
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
-import { isDirectory } from 'peaks-loop-shared/fs';
-
 import type {
   ArchetypeReport,
   ArchetypeSignal,
@@ -24,37 +20,13 @@ import {
   LOCKFILE_STALE_DAYS,
   readPackageJsonDeps
 } from './archetype-detection.js';
+import { countSrcFiles, probeProjectStack } from './archetype-stack.js';
 import { detectFrontendEvidence, readRootBin } from './frontend-evidence.js';
 import { buildArchetypeSignals } from './archetype-signals.js';
 
 export type ArchetypeScanOptions = {
   projectRoot: string;
 };
-
-async function countSrcFiles(projectRoot: string, max = 500): Promise<number> {
-  const srcDir = join(projectRoot, 'src');
-  if (!(await isDirectory(srcDir))) {
-    return 0;
-  }
-  let count = 0;
-  const queue: string[] = [srcDir];
-  while (queue.length > 0 && count < max) {
-    const current = queue.shift();
-    if (current === undefined) break;
-    const entries = await readdir(current, { withFileTypes: true });
-    for (const entry of entries) {
-      if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-      const full = join(current, entry.name);
-      if (entry.isDirectory()) {
-        queue.push(full);
-      } else if (/\.(tsx?|jsx?|vue|svelte)$/.test(entry.name)) {
-        count += 1;
-        if (count >= max) break;
-      }
-    }
-  }
-  return count;
-}
 
 /**
  * THE backend predicate — one answer, three callers.
@@ -88,20 +60,26 @@ function decideArchetype(detected: ArchetypeReport['detected']): ArchetypeDecisi
   return classifyArchetype(detected, hasBackend, signals);
 }
 
+function high(archetype: ProjectArchetype, signals: ArchetypeSignal[]): ArchetypeDecision {
+  return { archetype, confidence: 'high', signals };
+}
+
 function classifyArchetype(
   detected: ArchetypeReport['detected'],
   hasBackend: boolean,
   signals: ArchetypeSignal[]
 ): ArchetypeDecision {
-  if (!detected.hasPackageJson) {
-    return { archetype: 'unknown', confidence: 'low', signals };
+  // Micro-frontend umbrella wins over monorepo/legacy: its qiankun host and
+  // sibling apps are the architecture, and it has no root manifest.
+  if ((detected.microFrontend ?? null) !== null) {
+    return high('micro-frontend', signals);
   }
 
   // A published CLI is not a frontend. `bin` + no backend + no frontend
   // evidence used to fall through to `frontend-monorepo` (monorepo config) or
   // `legacy-frontend`, and `decideFrontendOnly` then called it frontend-only.
   if (detected.hasBin && !hasBackend && detected.frontendEvidence === null) {
-    return { archetype: 'cli', confidence: 'high', signals };
+    return high('cli', signals);
   }
 
   // Monorepo detection runs BEFORE the backend check: a monorepo with
@@ -112,17 +90,52 @@ function classifyArchetype(
   // as a top-level classifier: any monorepo with a backend sub-package
   // is `fullstack-monorepo`; without a backend it is `frontend-monorepo`.
   if (detected.hasMonorepoConfig) {
+    return high(hasBackend ? 'fullstack-monorepo' : 'frontend-monorepo', signals);
+  }
+
+  const manifestSpecific = classifyManifestSpecific(detected, hasBackend, signals);
+  if (manifestSpecific !== null) return manifestSpecific;
+
+  return classifyUnmanifested(detected, hasBackend, signals);
+}
+
+function classifyManifestSpecific(
+  detected: ArchetypeReport['detected'],
+  hasBackend: boolean,
+  signals: ArchetypeSignal[]
+): ArchetypeDecision | null {
+  // A non-Node service with no root package.json and no frontend evidence is a
+  // backend service, not `unknown` (the old `!hasPackageJson` early bail).
+  if (hasBackend && !detected.hasPackageJson && detected.frontendEvidence === null) {
+    return high('backend-service', signals);
+  }
+  if (hasBackend && detected.srcFileCount >= LEGACY_MIN_SRC_FILES) {
+    return high('legacy-fullstack', signals);
+  }
+  // No root manifest, no backend, but frontend evidence (e.g. a `web/` app):
+  // a legacy frontend, not a greenfield stub.
+  if (!detected.hasPackageJson && !hasBackend && detected.frontendEvidence !== null) {
     return {
-      archetype: hasBackend ? 'fullstack-monorepo' : 'frontend-monorepo',
-      confidence: 'high',
+      archetype: 'legacy-frontend',
+      confidence: legacyFrontendConfidence(detected),
       signals
     };
   }
+  return null;
+}
 
-  if (hasBackend && detected.srcFileCount >= LEGACY_MIN_SRC_FILES) {
-    return { archetype: 'legacy-fullstack', confidence: 'high', signals };
-  }
+function legacyFrontendConfidence(detected: ArchetypeReport['detected']): 'high' | 'medium' {
+  const strongSignal =
+    detected.srcFileCount >= LEGACY_MIN_SRC_FILES ||
+    (detected.lockfileAgeDays !== null && detected.lockfileAgeDays > LOCKFILE_STALE_DAYS);
+  return strongSignal ? 'high' : 'medium';
+}
 
+function classifyUnmanifested(
+  detected: ArchetypeReport['detected'],
+  hasBackend: boolean,
+  signals: ArchetypeSignal[]
+): ArchetypeDecision {
   const greenfield = classifyGreenfield(detected, hasBackend, signals);
   if (greenfield !== null) return greenfield;
 
@@ -229,7 +242,9 @@ function decideIntegrationMode(report: ArchetypeFacts): {
 
 export async function scanArchetype(options: ArchetypeScanOptions): Promise<ArchetypeReport> {
   const { projectRoot } = options;
-  const { exists: hasPackageJson, deps } = await readPackageJsonDeps(projectRoot);
+  const stack = probeProjectStack(projectRoot);
+  const { deps } = await readPackageJsonDeps(projectRoot);
+  const hasPackageJson = stack.hasRootPackageJson;
   const hasBin = await readRootBin(projectRoot);
   const backendFrameworks = await detectBackendFrameworks(deps);
   const frontendEvidence = await detectFrontendEvidence(projectRoot, deps);
@@ -240,7 +255,7 @@ export async function scanArchetype(options: ArchetypeScanOptions): Promise<Arch
   const hasNextServerActions = hasNext ? await detectNextServerActions(projectRoot) : false;
   const swaggerPaths = await detectSwagger(projectRoot);
   const monorepoConfigs = await detectMonorepoConfigs(projectRoot);
-  const srcFileCount = await countSrcFiles(projectRoot);
+  const srcFileCount = await countSrcFiles(projectRoot, stack);
   const ageDays = await lockfileAgeDays(projectRoot);
 
   const detected: ArchetypeReport['detected'] = {
@@ -258,7 +273,10 @@ export async function scanArchetype(options: ArchetypeScanOptions): Promise<Arch
     backendDirsPresent,
     lockfileAgeDays: ageDays,
     hasBin,
-    frontendEvidence
+    frontendEvidence,
+    languages: stack.languages,
+    frameworks: stack.frameworks,
+    microFrontend: stack.microFrontend
   };
 
   const { archetype, confidence, signals } = decideArchetype(detected);

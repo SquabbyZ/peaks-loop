@@ -16,6 +16,7 @@ export function buildArchetypeSignals(
     backendPresenceSignal(detected, hasBackend),
     swaggerSignal(detected),
     monorepoSignal(detected),
+    microFrontendSignal(detected),
     srcSizeSignal(detected),
     lockfileAgeSignal(detected),
     ...frontendSignals(detected.hasBin, detected.frontendEvidence)
@@ -64,6 +65,23 @@ function monorepoSignal(detected: ArchetypeReport['detected']): ArchetypeSignal 
     name: 'monorepo-config',
     matched: detected.hasMonorepoConfig,
     detail: detected.hasMonorepoConfig ? detected.monorepoConfigs.join(', ') : 'no monorepo config'
+  };
+}
+
+function microFrontendSignal(detected: ArchetypeReport['detected']): ArchetypeSignal {
+  const info = detected.microFrontend ?? null;
+  if (info === null) {
+    return {
+      name: 'micro-frontend',
+      matched: false,
+      detail: 'no qiankun host or sibling app umbrella'
+    };
+  }
+  const main = info.mainApp ?? 'unknown';
+  return {
+    name: 'micro-frontend',
+    matched: true,
+    detail: `main: ${main}; apps: ${info.apps.join(', ')}; qiankun: ${info.qiankunApps.join(', ')}`
   };
 }
 

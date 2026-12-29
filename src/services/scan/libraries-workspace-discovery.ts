@@ -6,6 +6,7 @@
 import { readdir } from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import { join } from 'node:path';
+import { discoverProjectStack } from 'peaks-loop-mut';
 import { isDirectory, pathExists, readText } from 'peaks-loop-shared/fs';
 
 import { readPackageJson, type PackageJsonRecord } from './libraries-package-json.js';
@@ -179,6 +180,21 @@ export async function discoverWorkspacePackageJsons(
   }
 
   return { paths: [], source: null };
+}
+
+/**
+ * Node `package.json` paths from non-root stack areas (web/, micro-frontend
+ * apps, pnpm members), so nested manifests join the inventory even when no
+ * workspace manifest declares them.
+ */
+export function discoverStackNodePackageJsons(projectRoot: string): string[] {
+  const stack = discoverProjectStack({ projectRoot });
+  const out: string[] = [];
+  for (const area of stack.areas) {
+    if (area.ecosystem !== 'node' || area.path === '') continue;
+    out.push(join(projectRoot, ...area.path.split('/'), 'package.json'));
+  }
+  return out.sort();
 }
 
 async function expandLiteralGlob(projectRoot: string, segments: string[]): Promise<string | null> {

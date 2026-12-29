@@ -161,8 +161,9 @@ describe('(behavior) option parsing and resolver delegation', () => {
 
   it('when --max-bytes is not a positive integer, should fail INVALID_MAX_BYTES', async () => {
     // given: invalid budget tokens (zero, negative, non-numeric)
+    // when: ecc coding-context runs with each token in turn
+    // then: the envelope refuses before the resolver is called
     for (const token of ['0', '-5', 'abc']) {
-      // when: ecc coding-context runs with that token
       const { envelope, exitCode } = await runCodingContext([
         '--files',
         'src/a.ts',
@@ -170,7 +171,6 @@ describe('(behavior) option parsing and resolver delegation', () => {
         token,
         '--json'
       ]);
-      // then: the envelope refuses before the resolver is called
       expect(exitCode).toBe(1);
       expect(envelope).toMatchObject({ ok: false, code: 'INVALID_MAX_BYTES' });
     }
@@ -179,10 +179,10 @@ describe('(behavior) option parsing and resolver delegation', () => {
 
   it('when the resolver returns null, should fail ECC_CODING_CONTEXT_EMPTY', async () => {
     // given: an unrouted input whose resolver result is null
-    control.result = null;
     // when: ecc coding-context runs with --json
-    const { envelope, exitCode } = await runCodingContext(['--files', 'README.md', '--json']);
     // then: the failure names the empty selection and suggests --files / --languages
+    control.result = null;
+    const { envelope, exitCode } = await runCodingContext(['--files', 'README.md', '--json']);
     expect(exitCode).toBe(1);
     expect(envelope).toMatchObject({ ok: false, code: 'ECC_CODING_CONTEXT_EMPTY' });
     const actions = (envelope['nextActions'] as string[]).join('\n');
@@ -192,10 +192,10 @@ describe('(behavior) option parsing and resolver delegation', () => {
 
   it('when the resolver throws EccSourceError, should fail ECC_PACKAGE_MISSING', async () => {
     // given: a resolver that cannot find the ecc-universal package
-    control.thrown = control.makeSourceError('not-installed', 'cannot resolve package');
     // when: ecc coding-context runs with --json
-    const { envelope, exitCode } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     // then: the failure names the package problem and tells the user to reinstall peaks-loop
+    control.thrown = control.makeSourceError('not-installed', 'cannot resolve package');
+    const { envelope, exitCode } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     expect(exitCode).toBe(1);
     expect(envelope).toMatchObject({
       ok: false,
@@ -207,10 +207,10 @@ describe('(behavior) option parsing and resolver delegation', () => {
 
   it('when the resolver throws an unexpected error, should fail ECC_CODING_CONTEXT_FAILED', async () => {
     // given: a resolver that throws a plain Error
-    control.thrown = new Error('disk boom');
     // when: ecc coding-context runs with --json
-    const { envelope, exitCode } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     // then: the envelope surfaces the message under the fallback code
+    control.thrown = new Error('disk boom');
+    const { envelope, exitCode } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     expect(exitCode).toBe(1);
     expect(envelope).toMatchObject({
       ok: false,
@@ -224,8 +224,8 @@ describe('(render) success envelope, warnings and next actions', () => {
   it('when resolution succeeds, should publish the coding context fields', async () => {
     // given: a populated coding context result
     // when: ecc coding-context runs with --json
-    const { envelope, exitCode } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     // then: the success data carries languages through block and the public metadata
+    const { envelope, exitCode } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     expect(exitCode).toBe(0);
     expect(envelope).toMatchObject({
       ok: true,
@@ -254,10 +254,10 @@ describe('(render) success envelope, warnings and next actions', () => {
 
   it('when some agents are unavailable, should warn but still succeed', async () => {
     // given: a result whose language agents are missing from the ECC package
-    control.result = fixtureResult({ unavailableAgents: ['react-reviewer'] });
     // when: ecc coding-context runs with --json
-    const { envelope, exitCode } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     // then: the envelope stays ok and names the unavailable agent in warnings
+    control.result = fixtureResult({ unavailableAgents: ['react-reviewer'] });
+    const { envelope, exitCode } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     expect(exitCode).toBe(0);
     expect(envelope).toMatchObject({ ok: true });
     expect((envelope['warnings'] as string[]).join('\n')).toContain('react-reviewer');
@@ -265,10 +265,10 @@ describe('(render) success envelope, warnings and next actions', () => {
 
   it('when the block is truncated, should mention the byte budget in next actions', async () => {
     // given: a truncated coding context result
-    control.result = fixtureResult({ truncated: true });
     // when: ecc coding-context runs with --json
-    const { envelope } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     // then: the first next action names --max-bytes
+    control.result = fixtureResult({ truncated: true });
+    const { envelope } = await runCodingContext(['--files', 'src/a.ts', '--json']);
     expect((envelope['nextActions'] as string[])[0]).toContain('--max-bytes');
   });
 });
@@ -276,10 +276,10 @@ describe('(render) success envelope, warnings and next actions', () => {
 describe('(a11y) human-readable failure stream', () => {
   it('when the empty result fails without --json, should write code and actions to stderr', async () => {
     // given: a null resolver result and no --json flag
-    control.result = null;
     // when: ecc coding-context runs in human mode
-    const { stdout, stderr, exitCode } = await runCodingContext(['--files', 'README.md']);
     // then: stdout stays empty and stderr names the refusal code and remedy
+    control.result = null;
+    const { stdout, stderr, exitCode } = await runCodingContext(['--files', 'README.md']);
     expect(exitCode).toBe(1);
     expect(stdout).toEqual([]);
     expect(stderr.join('\n')).toContain('ECC_CODING_CONTEXT_EMPTY:');

@@ -9,7 +9,10 @@ import {
   extractEntriesFromPackageJson,
   readPackageJson
 } from './libraries-package-json.js';
-import { discoverWorkspacePackageJsons } from './libraries-workspace-discovery.js';
+import {
+  discoverStackNodePackageJsons,
+  discoverWorkspacePackageJsons
+} from './libraries-workspace-discovery.js';
 import type { LibraryEntry, LibraryReport, WorkspaceEntry } from './libraries-types.js';
 
 export { parseMajorVersion } from './libraries-package-json.js';
@@ -49,10 +52,16 @@ export async function scanLibraries(options: ScanLibrariesOptions): Promise<Libr
     projectRoot,
     state.warnings
   );
+  const stackPkgPaths = discoverStackNodePackageJsons(projectRoot);
   const isMonorepo = source !== null && workspacePkgPaths.length > 0;
+  const hasNestedPackages = stackPkgPaths.length > 0;
 
-  if (isMonorepo) {
-    await scanMonorepo(projectRoot, workspacePkgPaths, state);
+  if (isMonorepo || hasNestedPackages) {
+    const merged = [...workspacePkgPaths];
+    for (const pkgPath of stackPkgPaths) {
+      if (!merged.includes(pkgPath)) merged.push(pkgPath);
+    }
+    await scanMonorepo(projectRoot, merged, state);
   } else {
     const early = await scanSinglePackage(projectRoot, state);
     if (early !== null) return early;

@@ -28,6 +28,8 @@ const FRESH_CONTEXT_BLOCK = '## Fresh context\n\n- use React 19\n';
 describe('Scenario: behavior — ECC coding block injection', () => {
   it('when an ECC coding block is provided, should place it after Project stack and before Fresh context', () => {
     // given: a dispatch carrying memory, codegraph, project stack, ECC coding and fresh context
+    // when: the composer is invoked
+    // then: the ECC block sits after Project stack and before Fresh context
     const input = {
       taskTitle: 'rd',
       taskBody: 'TASK_BODY_SENTINEL',
@@ -40,9 +42,7 @@ describe('Scenario: behavior — ECC coding block injection', () => {
       eccCodingBlock: ECC_BLOCK,
       freshContextBlock: FRESH_CONTEXT_BLOCK
     };
-    // when: the composer is invoked
     const out = buildDispatchSystemPrompt(input);
-    // then: the ECC block sits after Project stack and before Fresh context
     const stackIdx = out.indexOf('## Project stack');
     const eccIdx = out.indexOf('## ECC coding capabilities (auto-selected)');
     const freshIdx = out.indexOf('## Fresh context');
@@ -54,56 +54,56 @@ describe('Scenario: behavior — ECC coding block injection', () => {
 
   it('when the ECC coding field is omitted, should keep the legacy prompt byte-identical', () => {
     // given: the legacy dispatch input
+    // when: the composer is invoked with no ECC coding field
+    // then: output equals the legacy shape and carries no ECC heading
     const legacy = buildDispatchSystemPrompt({
       taskTitle: 'rd',
       taskBody: 'TASK_BODY_SENTINEL',
       memoryBlock: { available: false }
     });
-    // when: the composer is invoked with no ECC coding field
     const out = buildDispatchSystemPrompt({
       taskTitle: 'rd',
       taskBody: 'TASK_BODY_SENTINEL',
       memoryBlock: { available: false }
     });
-    // then: output equals the legacy shape and carries no ECC heading
     expect(out).toBe(legacy);
     expect(out).not.toContain('## ECC coding capabilities');
   });
 
   it('when the ECC coding field is null, should keep the legacy prompt byte-identical', () => {
     // given: the legacy dispatch input
+    // when: the composer is invoked with an explicit null block
+    // then: output is byte-identical to legacy
     const legacy = buildDispatchSystemPrompt({
       taskTitle: 'rd',
       taskBody: 'TASK_BODY_SENTINEL',
       memoryBlock: { available: false }
     });
-    // when: the composer is invoked with an explicit null block
     const out = buildDispatchSystemPrompt({
       taskTitle: 'rd',
       taskBody: 'TASK_BODY_SENTINEL',
       memoryBlock: { available: false },
       eccCodingBlock: null
     });
-    // then: output is byte-identical to legacy
     expect(out).toBe(legacy);
     expect(out).not.toContain('## ECC coding capabilities');
   });
 
   it('when the ECC coding field is an empty string, should render no block', () => {
     // given: the legacy dispatch input
+    // when: the composer is invoked with an empty string block
+    // then: output is byte-identical to legacy (no dangling blank block)
     const legacy = buildDispatchSystemPrompt({
       taskTitle: 'rd',
       taskBody: 'TASK_BODY_SENTINEL',
       memoryBlock: { available: false }
     });
-    // when: the composer is invoked with an empty string block
     const out = buildDispatchSystemPrompt({
       taskTitle: 'rd',
       taskBody: 'TASK_BODY_SENTINEL',
       memoryBlock: { available: false },
       eccCodingBlock: ''
     });
-    // then: output is byte-identical to legacy (no dangling blank block)
     expect(out).toBe(legacy);
     expect(out).not.toContain('## ECC coding capabilities');
   });

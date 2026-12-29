@@ -119,9 +119,22 @@ export async function detectMonorepoConfigs(projectRoot: string): Promise<string
   return found;
 }
 
+const LOCKFILE_CANDIDATES = [
+  'pnpm-lock.yaml',
+  'package-lock.json',
+  'yarn.lock',
+  'bun.lockb',
+  'go.sum',
+  'Cargo.lock',
+  'poetry.lock',
+  'uv.lock',
+  'Pipfile.lock',
+  'composer.lock',
+  'Gemfile.lock'
+];
+
 export async function lockfileAgeDays(projectRoot: string): Promise<number | null> {
-  const candidates = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lockb'];
-  for (const candidate of candidates) {
+  for (const candidate of LOCKFILE_CANDIDATES) {
     const full = join(projectRoot, candidate);
     if (await pathExists(full)) {
       const stats = await stat(full);

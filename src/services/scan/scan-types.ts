@@ -1,9 +1,15 @@
+import type { MicroFrontendInfo } from 'peaks-loop-mut';
+
+export type { MicroFrontendInfo };
+
 export type ProjectArchetype =
   | 'greenfield'
   | 'legacy-frontend'
   | 'legacy-fullstack'
   | 'frontend-monorepo'
   | 'fullstack-monorepo'
+  | 'micro-frontend'
+  | 'backend-service'
   | 'cli'
   | 'unknown';
 
@@ -56,6 +62,13 @@ export type ArchetypeReport = {
      *  asset under an application root. `frontendOnly` is derived from this,
      *  never from "the repository is not a backend". */
     frontendEvidence: string | null;
+    /** Languages found by the shared project stack discovery (v0.10-B2). */
+    languages?: readonly string[];
+    /** Frameworks found by the shared project stack discovery (v0.10-B2). */
+    frameworks?: readonly string[];
+    /** Micro-frontend umbrella detection, or `null` when the repository is
+     *  not one (v0.10-B2). */
+    microFrontend?: MicroFrontendInfo | null;
   };
 };
 

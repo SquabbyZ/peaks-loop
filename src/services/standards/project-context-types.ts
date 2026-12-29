@@ -54,6 +54,8 @@ export type CssFramework =
 
 export type ProjectContext = {
   readonly hasPackageJson: boolean;
+  /** Package directory the UI stack was read from, relative to projectRoot; absent for root. */
+  readonly packageDir?: string;
   readonly buildTool: BuildTool;
   readonly buildConfigPath?: string;
   readonly componentLibrary: ComponentLibrary;

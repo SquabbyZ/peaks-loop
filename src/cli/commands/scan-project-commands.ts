@@ -34,7 +34,8 @@ async function runScanArchetype(options: ArchetypeOptions, io: ProgramIO): Promi
     } else if (
       report.archetype === 'legacy-frontend' ||
       report.archetype === 'legacy-fullstack' ||
-      report.archetype === 'frontend-monorepo'
+      report.archetype === 'frontend-monorepo' ||
+      report.archetype === 'micro-frontend'
     ) {
       nextActions.push(
         'Run `peaks scan existing-system --project <path>` to extract visual tokens and conventions.'

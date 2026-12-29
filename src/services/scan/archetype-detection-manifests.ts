@@ -84,7 +84,9 @@ export const CONDITIONAL_SERVICE_MANIFESTS: ReadonlyArray<readonly [string, RegE
   ['composer.json', /\b(laravel|symfony|slim)\b/i]
 ];
 
-/** Directories never worth descending into when looking for a service manifest. */
+/** Directories never worth descending into when looking for a service manifest.
+ *  Tooling and example trees can carry their own `go.mod` (`tools/peaks-exec`)
+ *  without making the repository a backend service. */
 const MANIFEST_WALK_SKIP_DIRS = new Set([
   'node_modules',
   'dist',
@@ -94,7 +96,15 @@ const MANIFEST_WALK_SKIP_DIRS = new Set([
   'target',
   'vendor',
   '__pycache__',
-  '.git'
+  '.git',
+  'tools',
+  'scripts',
+  'examples',
+  'fixtures',
+  'benchmarks',
+  'docs',
+  'test',
+  'tests'
 ]);
 
 /**

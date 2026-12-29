@@ -150,7 +150,10 @@ const TECH_STACK_LABELS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^language$/i, 'language'],
   [/^package manager$/i, 'packageManager'],
   [/^node runtime$/i, 'runtime'],
-  [/^build$/i, 'buildTool']
+  [/^build$/i, 'buildTool'],
+  [/^frameworks$/i, 'frameworks'],
+  [/^areas$/i, 'areas'],
+  [/^micro-frontend$/i, 'microFrontend']
 ];
 
 /** Cell text that carries no information — safe to fill. */

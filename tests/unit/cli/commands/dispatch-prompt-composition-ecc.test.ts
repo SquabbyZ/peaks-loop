@@ -78,11 +78,11 @@ afterEach(() => {
 describe('Scenario: behavior — ECC coding block role gate', () => {
   it('when rd composes on a TypeScript React project, should inject the ECC coding block', async () => {
     // given: a temp project with tsconfig.json and a React dependency
+    // when: the real composer runs for rd
+    // then: the block sits before the task body and names the detected capabilities
     const root = makeRoot();
     seedTypeScriptReactProject(root);
-    // when: the real composer runs for rd
     const rd = await composeReal(root, 'rd');
-    // then: the block sits before the task body and names the detected capabilities
     const blockIdx = rd.effectivePrompt.indexOf('## ECC coding capabilities (auto-selected)');
     const taskIdx = rd.effectivePrompt.indexOf('TASK_BODY_SENTINEL');
     expect(blockIdx).toBeGreaterThanOrEqual(0);
@@ -93,30 +93,30 @@ describe('Scenario: behavior — ECC coding block role gate', () => {
 
   it('when qa composes on the same project, should carry no ECC coding block', async () => {
     // given: the same TypeScript React project
+    // when: the real composer runs for qa
+    // then: a non-rd/ui role stays free of the ECC coding block
     const root = makeRoot();
     seedTypeScriptReactProject(root);
-    // when: the real composer runs for qa
     const qa = await composeReal(root, 'qa');
-    // then: a non-rd/ui role stays free of the ECC coding block
     expect(qa.effectivePrompt).not.toContain('## ECC coding capabilities');
   });
 
   it('when ui composes on the same project, should inject the ECC coding block', async () => {
     // given: the same TypeScript React project
+    // when: the real composer runs for ui
+    // then: ui shares the rd role gate for the ECC coding block
     const root = makeRoot();
     seedTypeScriptReactProject(root);
-    // when: the real composer runs for ui
     const ui = await composeReal(root, 'ui');
-    // then: ui shares the rd role gate for the ECC coding block
     expect(ui.effectivePrompt).toContain('## ECC coding capabilities (auto-selected)');
   });
 
   it('when the project has no language markers, should omit the ECC coding block', async () => {
     // given: an empty temp project root
-    const root = makeRoot();
     // when: the real composer runs for rd
-    const rd = await composeReal(root, 'rd');
     // then: no language is detected, so the block is omitted
+    const root = makeRoot();
+    const rd = await composeReal(root, 'rd');
     expect(rd.effectivePrompt).not.toContain('## ECC coding capabilities');
     expect(rd.effectivePrompt).toContain('TASK_BODY_SENTINEL');
   });

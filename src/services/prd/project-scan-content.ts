@@ -215,15 +215,18 @@ function archetypeSections(report: ArchetypeReport): string[] {
  * frontmatter and leaves this table to the create path.
  */
 function techStackSection(techStack: Readonly<Record<string, string>>): string[] {
-  return [
-    '## Tech stack',
-    '',
-    '| Concern | Value |',
-    '|---|---|',
+  const rows = [
     `| Language | ${techStack['language'] ?? '(unknown)'} |`,
     `| Package manager | ${techStack['packageManager'] ?? '(unknown)'} |`,
     `| Node runtime | ${techStack['runtime'] ?? '(unknown)'} |`,
-    `| Build | ${techStack['buildTool'] ?? '(no package.json build script)'} |`,
-    ''
+    `| Build | ${techStack['buildTool'] ?? '(no package.json build script)'} |`
   ];
+  if (techStack['frameworks'] !== undefined) {
+    rows.push(`| Frameworks | ${techStack['frameworks']} |`);
+  }
+  if (techStack['areas'] !== undefined) rows.push(`| Areas | ${techStack['areas']} |`);
+  if (techStack['microFrontend'] !== undefined) {
+    rows.push(`| Micro-frontend | ${techStack['microFrontend']} |`);
+  }
+  return ['## Tech stack', '', '| Concern | Value |', '|---|---|', ...rows, ''];
 }

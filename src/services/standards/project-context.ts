@@ -19,6 +19,7 @@ import {
   scanSampleForLegacyMarkers,
   statOrNull
 } from './project-context-support.js';
+import { resolveContextPackageDir } from './project-context-stack.js';
 import type {
   BuildTool,
   ComponentLibrary,
@@ -206,12 +207,15 @@ function sampleSourceFiles(root: string, limit: number): string[] {
 }
 
 export function detectProjectContext(projectRoot: string): ProjectContext {
-  const { exists, deps } = readPackageJson(projectRoot);
-  const { tool, path } = detectBuildTool(projectRoot);
-  const componentLibrary = detectComponentLibrary(projectRoot, deps);
-  const cssFrameworks = detectCssFrameworks(projectRoot, deps);
+  const rootPackage = readPackageJson(projectRoot);
+  const contextPackage = resolveContextPackageDir(projectRoot, rootPackage.deps);
+  const { deps } = contextPackage.rel === '' ? rootPackage : readPackageJson(contextPackage.dir);
+  const { tool, path } = detectBuildTool(contextPackage.dir);
+  const componentLibrary = detectComponentLibrary(contextPackage.dir, deps);
+  const cssFrameworks = detectCssFrameworks(contextPackage.dir, deps);
   return {
-    hasPackageJson: exists,
+    hasPackageJson: rootPackage.exists,
+    ...(contextPackage.rel !== '' ? { packageDir: contextPackage.rel } : {}),
     buildTool: tool,
     ...(path !== undefined ? { buildConfigPath: path } : {}),
     componentLibrary,
@@ -220,7 +224,7 @@ export function detectProjectContext(projectRoot: string): ProjectContext {
     stateManagement: detectStateManagement(deps),
     routing: detectRouting(deps),
     dataFetching: detectDataFetching(deps),
-    legacySignals: detectLegacySignals(projectRoot, deps),
+    legacySignals: detectLegacySignals(contextPackage.dir, deps),
     notableDeps: notableDepsList(deps)
   };
 }
