@@ -24,6 +24,7 @@ import {
   resolveMemorySourcePath
 } from '~/src/services/memory/project-memory-service/index';
 import { isArray } from '~/src/shared/array-guards';
+import { normalizePath } from '~/src/shared/path-utils';
 
 let root: string;
 let memoryDir: string;
@@ -155,7 +156,7 @@ describe('memory index portable sourcePath', () => {
     writeMemory('local.md');
     const absolute = join(memoryDir, 'local.md');
     const resolved = resolveMemorySourcePath(root, absolute);
-    expect(resolved).toBe(absolute);
+    expect(resolved).toBe(normalizePath(absolute));
   });
 
   it('when a relative sourcePath points at a missing file, should report it as an orphan', () => {

@@ -20,6 +20,7 @@ import { makeCapturedIo } from '../../_setup/io.js';
 import { writeDispatchRecord } from '../../../../src/cli/commands/dispatch-record-write.js';
 import { registerSubAgentCommands } from '../../../../src/cli/commands/sub-agent-commands.js';
 import { parseCliEnvelopeWith } from '../../../../src/cli/cli-envelope.js';
+import { normalizePath } from '../../../../src/shared/path-utils.js';
 import {
   readRecord,
   writeInitialDispatchRecord
@@ -209,6 +210,6 @@ describe('Scenario: integration — a --from-handoff dispatch threads handoff in
     >;
     expect(raw.handoff).toEqual(envelope.data.handoff);
     expect(raw.handoff).toMatchObject({ bytes: expect.any(Number), sections: ['goal'] });
-    expect((raw.handoff as { path: string }).path).toContain(`handoff/${RID}.md`);
+    expect(normalizePath((raw.handoff as { path: string }).path)).toContain(`handoff/${RID}.md`);
   });
 });
