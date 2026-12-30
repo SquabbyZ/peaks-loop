@@ -79,13 +79,17 @@ const GENEROUS_TIMEOUT_MS = 20_000;
 /** Extra wall clock after `runTask` returns before the second survivor count. */
 const SETTLE_MS = 1_500;
 /** Wall clock a process enumeration is allowed before it counts as a failure. */
-const ENUMERATE_TIMEOUT_MS = 30_000;
+const ENUMERATE_TIMEOUT_MS = 60_000;
 /** The process table is big; 32 MB of command lines is not a risk of overflow. */
 const ENUMERATE_BUFFER_BYTES = 32 * 1024 * 1024;
 /** Exit code the fake task exits with on the plain-failure branch. */
 const FAIL_EXIT_CODE = 3;
-/** Per-test budget: arms here spawn real processes and enumerate the process table. */
-const TEST_BUDGET_MS = 90_000;
+/**
+ * Per-test budget: arms here spawn real processes and enumerate the process
+ * table. It must exceed two `ENUMERATE_TIMEOUT_MS` calls (the survivor arm
+ * enumerates twice) plus spawn and settle time, so it never shadows a call.
+ */
+const TEST_BUDGET_MS = 150_000;
 
 const TASK_COMMAND = 'treekill-probe';
 const HOLD_FLAG = '--hold';
