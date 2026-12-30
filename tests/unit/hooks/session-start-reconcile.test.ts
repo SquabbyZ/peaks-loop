@@ -136,6 +136,8 @@ async function runPrimer(root: string): Promise<Envelope> {
 describe('Scenario: integration — reconcile adds missing entries and preserves the rest', () => {
   it('when an installed project is missing the 5.2.1 post-edit entry, should add it with the install shape', async () => {
     // given: an installed project with the PostToolUse entry removed, a user hook and an unrelated key
+    // when: the session-start primer runs
+    // then: the post-edit entry is added with the install shape, user content survives, no duplicate
     const root = makeProject();
     writeMarker(root, 'installed');
     applyHookInstall('project', root, { ide: 'claude-code' });
@@ -149,9 +151,7 @@ describe('Scenario: integration — reconcile adds missing entries and preserves
     seeded.hooks = seededHooks;
     seeded.userKeep = { nested: true };
     writeJson(path, seeded);
-    // when: the session-start primer runs
     const envelope = await runPrimer(root);
-    // then: the post-edit entry is added with the install shape, user content survives, no duplicate
     expect(envelope.ok).toBe(true);
     expect(envelope.data.hooksReconcile.action).toBe('reconciled');
     expect(envelope.data.hooksReconcile.added.map((entry) => entry.sentinel)).toContain(
@@ -177,12 +177,12 @@ describe('Scenario: integration — reconcile adds missing entries and preserves
 
   it('when the marker is absent but peaks hooks are present, should reconcile the missing entry', async () => {
     // given: no decision marker and an older peaks hook set missing the post-edit entry
+    // when: the session-start primer runs
+    // then: the project is treated as consented and the entry is added
     const root = makeProject();
     applyHookInstall('project', root, { ide: 'claude-code' });
     removePostEditEntry(root);
-    // when: the session-start primer runs
     const envelope = await runPrimer(root);
-    // then: the project is treated as consented and the entry is added
     expect(envelope.data.hooksReconcile.action).toBe('reconciled');
     expect(envelope.data.hooksReconcile.added.map((entry) => entry.sentinel)).toContain(
       HOOK_POST_EDIT_SENTINEL
@@ -197,12 +197,12 @@ describe('Scenario: integration — reconcile adds missing entries and preserves
 
   it('when the marker says installed and all hooks are gone, should re-add the full desired set', async () => {
     // given: an installed marker and an empty shared settings file
+    // when: the session-start primer runs
+    // then: every desired entry is back on its declared event and matcher
     const root = makeProject();
     writeMarker(root, 'installed');
     writeJson(sharedSettings(root), {});
-    // when: the session-start primer runs
     const envelope = await runPrimer(root);
-    // then: every desired entry is back on its declared event and matcher
     expect(envelope.data.hooksReconcile.action).toBe('reconciled');
     const shared = readJson(sharedSettings(root)).hooks ?? {};
     const local = readJson(localSettings(root)).hooks ?? {};
@@ -219,6 +219,8 @@ describe('Scenario: integration — reconcile adds missing entries and preserves
 
   it('when the project is already current, should write nothing and report current', async () => {
     // given: an installed project whose first primer run has already converged it
+    // when: the session-start primer runs again
+    // then: nothing was written and the outcome is current
     const root = makeProject();
     writeMarker(root, 'installed');
     applyHookInstall('project', root, { ide: 'claude-code' });
@@ -226,9 +228,7 @@ describe('Scenario: integration — reconcile adds missing entries and preserves
     const sharedBefore = readFileSync(sharedSettings(root));
     const localBefore = readFileSync(localSettings(root));
     const mtimeBefore = statSync(sharedSettings(root)).mtimeMs;
-    // when: the session-start primer runs again
     const envelope = await runPrimer(root);
-    // then: nothing was written and the outcome is current
     expect(envelope.data.hooksReconcile).toEqual({ action: 'current', added: [] });
     expect(readFileSync(sharedSettings(root)).equals(sharedBefore)).toBe(true);
     expect(readFileSync(localSettings(root)).equals(localBefore)).toBe(true);
@@ -239,6 +239,8 @@ describe('Scenario: integration — reconcile adds missing entries and preserves
 describe('Scenario: behavior — consent guard keeps non-consenting projects untouched', () => {
   it('when there is no marker and no peaks hook, should leave the project untouched', async () => {
     // given: a project with only a user-authored hook and unrelated settings
+    // when: the session-start primer runs
+    // then: it skips for lack of consent and leaves the file byte-identical
     const root = makeProject();
     const path = sharedSettings(root);
     writeJson(path, {
@@ -248,9 +250,7 @@ describe('Scenario: behavior — consent guard keeps non-consenting projects unt
       keep: 1
     });
     const before = readFileSync(path);
-    // when: the session-start primer runs
     const envelope = await runPrimer(root);
-    // then: it skips for lack of consent and leaves the file byte-identical
     expect(envelope.data.hooksReconcile).toEqual({
       action: 'skipped',
       added: [],
@@ -261,14 +261,14 @@ describe('Scenario: behavior — consent guard keeps non-consenting projects unt
 
   it('when the marker says skipped, should not add missing hooks', async () => {
     // given: a skipped marker and an older peaks hook set missing the post-edit entry
+    // when: the session-start primer runs
+    // then: it honours the skip and leaves the file byte-identical
     const root = makeProject();
     writeMarker(root, 'skipped');
     applyHookInstall('project', root, { ide: 'claude-code' });
     removePostEditEntry(root);
     const before = readFileSync(sharedSettings(root));
-    // when: the session-start primer runs
     const envelope = await runPrimer(root);
-    // then: it honours the skip and leaves the file byte-identical
     expect(envelope.data.hooksReconcile).toEqual({
       action: 'skipped',
       added: [],
@@ -281,13 +281,13 @@ describe('Scenario: behavior — consent guard keeps non-consenting projects unt
 describe('Scenario: behavior — strict satisfaction check agrees between plan and apply', () => {
   it('when a desired entry is missing, should report not installed in the plan', () => {
     // given: an installed project with the PostToolUse entry removed
+    // when: the plan is built and apply runs
+    // then: both agree the shape is incomplete and the apply repairs it
     const root = makeProject();
     applyHookInstall('project', root, { ide: 'claude-code' });
     removePostEditEntry(root);
-    // when: the plan is built and apply runs
     const plan = planHookInstall('project', root, { ide: 'claude-code' });
     const applied = applyHookInstall('project', root, { ide: 'claude-code' });
-    // then: both agree the shape is incomplete and the apply repairs it
     expect(plan.alreadyInstalled).toBe(false);
     expect(applied.applied).toBe(true);
     expect(planHookInstall('project', root, { ide: 'claude-code' }).alreadyInstalled).toBe(true);
@@ -295,6 +295,8 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
 
   it('when a desired entry carries the wrong matcher, should report not installed in the plan', () => {
     // given: an installed project whose post-edit matcher was hand-corrupted
+    // when: the plan is built and apply runs
+    // then: the wrong matcher is seen and repaired back to the declared one
     const root = makeProject();
     applyHookInstall('project', root, { ide: 'claude-code' });
     const path = sharedSettings(root);
@@ -305,10 +307,8 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
     if (entry === undefined) throw new Error('expected the post-edit entry on disk');
     entry.matcher = 'Bash';
     writeJson(path, settings);
-    // when: the plan is built and apply runs
     const plan = planHookInstall('project', root, { ide: 'claude-code' });
     const applied = applyHookInstall('project', root, { ide: 'claude-code' });
-    // then: the wrong matcher is seen and repaired back to the declared one
     expect(plan.alreadyInstalled).toBe(false);
     expect(applied.applied).toBe(true);
     expect(
@@ -320,6 +320,8 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
 
   it('when a stale peaks-managed entry is present, should report not installed in the plan', () => {
     // given: an installed project carrying a legacy progress-start entry
+    // when: the plan is built and apply runs
+    // then: the stale entry is seen and stripped
     const root = makeProject();
     applyHookInstall('project', root, { ide: 'claude-code' });
     const path = sharedSettings(root);
@@ -339,10 +341,8 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
     ];
     settings.hooks = hooks;
     writeJson(path, settings);
-    // when: the plan is built and apply runs
     const plan = planHookInstall('project', root, { ide: 'claude-code' });
     const applied = applyHookInstall('project', root, { ide: 'claude-code' });
-    // then: the stale entry is seen and stripped
     expect(plan.alreadyInstalled).toBe(false);
     expect(applied.applied).toBe(true);
     expect(
@@ -354,15 +354,15 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
 
   it('when the full desired shape is present, should plan installed and apply write nothing', () => {
     // given: an installed project whose strict desired shape is complete
+    // when: the plan is built and apply runs
+    // then: the plan is installed and apply is a byte-identical no-op
     const root = makeProject();
     applyHookInstall('project', root, { ide: 'claude-code' });
     const path = sharedSettings(root);
     const before = readFileSync(path);
     const mtimeBefore = statSync(path).mtimeMs;
-    // when: the plan is built and apply runs
     const plan = planHookInstall('project', root, { ide: 'claude-code' });
     const applied = applyHookInstall('project', root, { ide: 'claude-code' });
-    // then: the plan is installed and apply is a byte-identical no-op
     expect(plan.alreadyInstalled).toBe(true);
     expect(applied.alreadyInstalled).toBe(true);
     expect(applied.applied).toBe(false);
@@ -372,6 +372,8 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
 
   it('when hooks install --dry-run runs on a partial project, should report alreadyInstalled false', async () => {
     // given: an installed project with the post-edit entry removed
+    // when: the CLI dry-run runs
+    // then: the dry-run plan agrees the project is not already installed
     const root = makeProject();
     applyHookInstall('project', root, { ide: 'claude-code' });
     removePostEditEntry(root);
@@ -379,7 +381,6 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
     const program = new Command();
     program.exitOverride();
     registerHooksCommands(program, io);
-    // when: the CLI dry-run runs
     await program.parseAsync([
       'node',
       'peaks',
@@ -392,7 +393,6 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
       '--dry-run',
       '--json'
     ]);
-    // then: the dry-run plan agrees the project is not already installed
     const envelope = JSON.parse(captured.text()) as {
       ok: boolean;
       data: { alreadyInstalled: boolean; dryRun: boolean };
@@ -404,12 +404,12 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
 
   it('when reconcileHookInstall runs on a satisfied project, should report current without writing', () => {
     // given: an installed project whose strict desired shape is complete
+    // when: the reconcile service helper runs directly
+    // then: it reports current, adds nothing and leaves the bytes unchanged
     const root = makeProject();
     applyHookInstall('project', root, { ide: 'claude-code' });
     const before = readFileSync(sharedSettings(root));
-    // when: the reconcile service helper runs directly
     const outcome = reconcileHookInstall('project', root, { ide: 'claude-code' });
-    // then: it reports current, adds nothing and leaves the bytes unchanged
     expect(outcome).toEqual({ action: 'current', added: [] });
     expect(readFileSync(sharedSettings(root)).equals(before)).toBe(true);
     expect(readHookStatus('project', root, { ide: 'claude-code' }).installed).toBe(true);
@@ -419,14 +419,14 @@ describe('Scenario: behavior — strict satisfaction check agrees between plan a
 describe('Scenario: render — primer envelope and human summary', () => {
   it('when entries are reconciled, should report the outcome in data and a compact line', async () => {
     // given: an installed project missing the post-edit entry
+    // when: the primer runs without --json
+    // then: the data still carries the existing keys plus the reconcile outcome and a compact line
     const root = makeProject();
     writeMarker(root, 'installed');
     applyHookInstall('project', root, { ide: 'claude-code' });
     removePostEditEntry(root);
     const { io, captured } = makeCapturedIo();
-    // when: the primer runs without --json
     const result = await runPrimerAction({ project: root }, io);
-    // then: the data still carries the existing keys plus the reconcile outcome and a compact line
     expect(result.exitCode).toBe(0);
     const text = captured.text();
     expect(text).toContain('"rotationOccurred": false');
@@ -437,11 +437,11 @@ describe('Scenario: render — primer envelope and human summary', () => {
 
   it('when the reconcile is skipped, should keep the non-JSON summary without a reconcile line', async () => {
     // given: a fresh project with no marker and no peaks hooks
+    // when: the primer runs without --json
+    // then: the summary keeps its shape and prints no reconcile line
     const root = makeProject();
     const { io, captured } = makeCapturedIo();
-    // when: the primer runs without --json
     const result = await runPrimerAction({ project: root }, io);
-    // then: the summary keeps its shape and prints no reconcile line
     expect(result.exitCode).toBe(0);
     expect(captured.text()).toContain('"rotationOccurred": false');
     expect(captured.text()).not.toContain('hooks reconciled:');
@@ -451,13 +451,13 @@ describe('Scenario: render — primer envelope and human summary', () => {
 describe('Scenario: a11y — fail-soft exit code and warning', () => {
   it('when settings.json is malformed, should exit 0 with a warning and keep rotation result', async () => {
     // given: an installed marker and a settings file that is not valid JSON
+    // when: the session-start primer runs
+    // then: it still succeeds, reports the reconcile error as a warning, and rotation is intact
     const root = makeProject();
     writeMarker(root, 'installed');
     mkdirSync(dirname(sharedSettings(root)), { recursive: true });
     writeFileSync(sharedSettings(root), '{ not-json', 'utf8');
-    // when: the session-start primer runs
     const envelope = await runPrimer(root);
-    // then: it still succeeds, reports the reconcile error as a warning, and rotation is intact
     expect(envelope.ok).toBe(true);
     expect(envelope.data.hooksReconcile.action).toBe('error');
     expect(envelope.data.hooksReconcile.warning).toContain('hooks reconcile failed');
