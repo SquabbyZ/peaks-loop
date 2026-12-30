@@ -4,8 +4,9 @@
 // prompt, and the set of criteria actually applied is reported STRUCTURALLY.
 //
 // The order is pinned here because the plan leaves it open: `spec.prompt`,
-// then the criteria block (only when it is non-empty), then the scratch block.
-// With no criteria the prompt is byte-identical to the pre-slice prompt, so a
+// then the machine-injected concurrency block, then the criteria block (only
+// when it is non-empty), then the scratch block. With no criteria the prompt
+// is exactly the base prompt, the concurrency block and the scratch block, so a
 // dispatch that has nothing in force never gains an empty heading.
 //
 // `appliedCriteria` is written by the runner and read straight off the DAG
@@ -37,6 +38,7 @@ import {
   type DagEmissions
 } from '../../../src/cli/commands/dispatch-dag-runners.js';
 import { buildScratchPathInjection } from '../../../src/cli/commands/dispatch-scratch-path-block.js';
+import { CONCURRENCY_DISPATCH_BLOCK } from '../../../src/services/dispatch/concurrency-dispatch-block.js';
 import { assessMemory } from '../../../src/services/dispatch/dispatch-waves.js';
 import type { DispatchSpec } from '../../../src/services/code/dag-orchestrator.js';
 import type { Criterion, CriterionStatus } from '../../../src/services/control/criterion.js';
@@ -119,25 +121,30 @@ describe('Scenario: behavior — criteria reach the dispatch prompt', () => {
   it('when two criteria are supplied, should place the block after the prompt and before the scratch block', async () => {
     // given: two active criteria and a first-level slice
     // when:  the CLI runner builds the tool call
-    // then:  the prompt is prompt, then criteria block, then scratch block
+    // then:  the prompt is prompt, concurrency block, criteria block, scratch block
     const criteria = [criterion('c-1', 'active'), criterion('c-2', 'active')];
     const emissions = emptyEmissions();
     await runnerFor(emissions, criteria)(spec());
     const { block } = resolveCriteriaInjection(criteria);
     const scratch = buildScratchPathInjection({ projectRoot, sid: 'sid-523', role: 'rd' });
     const prompt = promptOf(emissions) as string;
-    expect(prompt).toBe(`${BASE_PROMPT}\n\n${block}\n\n${scratch.block}`);
+    expect(prompt).toBe(
+      `${BASE_PROMPT}\n\n${CONCURRENCY_DISPATCH_BLOCK}\n\n${block}\n\n${scratch.block}`
+    );
+    expect(prompt.indexOf(CONCURRENCY_DISPATCH_BLOCK)).toBeLessThan(prompt.indexOf(block));
     expect(prompt.indexOf(block)).toBeLessThan(prompt.indexOf(scratch.block));
   });
 
-  it('when no criterion is supplied, should leave the prompt identical to the pre-slice prompt', async () => {
+  it('when no criterion is supplied, should carry the base prompt plus the concurrency and scratch blocks', async () => {
     // given: no criteria
     // when:  the CLI runner builds the tool call
-    // then:  the prompt is exactly the base prompt plus the scratch block
+    // then:  the prompt is exactly the base prompt, concurrency block, scratch block
     const emissions = emptyEmissions();
     await runnerFor(emissions)(spec());
     const scratch = buildScratchPathInjection({ projectRoot, sid: 'sid-523', role: 'rd' });
-    expect(promptOf(emissions)).toBe(`${BASE_PROMPT}\n\n${scratch.block}`);
+    expect(promptOf(emissions)).toBe(
+      `${BASE_PROMPT}\n\n${CONCURRENCY_DISPATCH_BLOCK}\n\n${scratch.block}`
+    );
   });
 
   it('when a suspect criterion is supplied, should show it carrying the do-not-apply marker', async () => {

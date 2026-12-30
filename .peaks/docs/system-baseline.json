@@ -1,9 +1,9 @@
 {
-  "version": "5.2.2",
+  "version": "5.2.3",
   "metrics": {
-    "trackedFiles": 6573,
-    "srcTsFiles": 2364,
-    "testFiles": 2008,
+    "trackedFiles": 6578,
+    "srcTsFiles": 2367,
+    "testFiles": 2010,
     "skillTopLevel": 30,
     "skillDocs": 39,
     "referenceDocs": 217,
