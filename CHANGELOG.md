@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.2.2 — 2026-12-30
+
+**版本级别**：**patch**（下游项目新会话启动时自动补齐 peaks 管理的钩子条目；`peaks hooks install --dry-run` 的 `alreadyInstalled` 改为严格判定。既有命令、存储格式与门禁退出码语义保持兼容）。
+
+- **新会话启动自动补齐钩子（`peaks session primer`）**：每次 SessionStart 运行 `peaks session primer` 时，对已同意安装 peaks 钩子的下游项目（`.peaks/.peaks-init-hooks-decision.json` 标记为 `installed`，或标记缺失但初始化前已存在 peaks 管理的钩子条目）按当前 CLI 期望的完整钩子集合比对并补齐缺失/过期的 peaks 管理条目（与 `peaks hooks install` 相同的 sentinel、matcher、事件、提交/本机路由与环境豁免），写入委托 `applyHookInstall`；已满足时不写任何文件；未同意过的项目（无标记且无 peaks 钩子）与标记为 `skipped` 的项目保持不动；用户自写钩子与无关设置键保持不变。
+- **严格一致性判定单一来源**：新增 `hookTargetsAreSatisfied` 同时供 `planHookInstall`、`applyHookInstall` 与启动补齐使用；`peaks hooks install --dry-run` / `planHookInstall` 的 `alreadyInstalled` 不再用宽松的「存在任意 peaks 条目」判定——缺条目、matcher 不符或残留旧 sentinel 时如实报 `false`，与 `applyHookInstall` 一致。
+- **失败软处理与输出**：补齐出错只记录为 primer 结果中的 warning，primer 仍退出 0，轮换与 presence 清理行为不变；`peaks session primer --json` 的 `data.hooksReconcile` 报告 `action`（`reconciled` | `current` | `skipped` | `error`）、`added`、`reason`、`warning`；非 JSON 输出在原有人类摘要后追加一行紧凑的补齐结果。
+- **文档**：`.claude/HOOKS.md` 新增 §6.3 说明启动补齐行为与生效时机（Claude Code 监视 `settings.json`，改动经短暂文件稳定延迟后在当前会话内生效；较旧版本可能需重启，而非只能下一次会话生效）。
+- **验证与基线**：新增 `tests/unit/hooks/session-start-reconcile.test.ts`（15 测试）；`tests/unit/hooks/` 45 文件 / 511 测试、`tests/unit/services/skills/` 17 文件 / 216 测试、定向 primer/hooks/init 10 文件 / 128 测试、树级 `tests/unit/*.test.ts` + `tests/unit/standards` + `tests/unit/lint` 87 文件 / 850 测试通过；QA 真实 CLI 临时项目驱动 57/57 项检查通过；`pnpm typecheck`、`pnpm lint`（787 findings / 0 errors，ratchet 保持）、`node .husky/peaks-gate.mjs repo` 通过；全量集成测试 104 文件 / 504 通过 / 2 跳过（`LC_ALL=C LANG=C pnpm test:integration`，exit 0）通过；`release:preflight`、`release precheck --strict` 六层全绿。
+- 无新增直接 npm 依赖；五个 workspace 包各升一个 patch：peaks-loop-internal-runtime 0.0.166、peaks-loop-mut 0.1.180、peaks-loop-shared 0.0.215、peaks-loop-shared-channel 0.0.183、peaks-loop-workspace-runtime 0.0.100。
+
 ## 5.2.1 — 2026-12-29
 
 **版本级别**：**patch**（新增下游项目「编辑后格式化 + 报告检查问题」钩子与 `peaks exec` 运行观测；共享并发块改为硬触发并补充方法路由入口；修复目录范围钩子对项目内 `.peaks` 绝对路径的误判。既有命令、存储格式与门禁退出码语义保持兼容）。

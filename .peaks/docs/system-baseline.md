@@ -1,15 +1,15 @@
 # peaks-loop system baseline
 
-- Version: `5.2.1`
+- Version: `5.2.2`
 - Budget file: `.peaks/system-baseline-budget.json` (version 1)
 
 ## Metrics
 
 | Metric | Value |
 |---|---:|
-| trackedFiles | 6571 |
+| trackedFiles | 6573 |
 | srcTsFiles | 2364 |
-| testFiles | 2007 |
+| testFiles | 2008 |
 | skillTopLevel | 30 |
 | skillDocs | 39 |
 | referenceDocs | 217 |
