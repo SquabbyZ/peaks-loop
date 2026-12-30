@@ -201,6 +201,109 @@ describe('Scenario: behavior — the population guards are added to a mapping', 
 });
 
 // ---------------------------------------------------------------------------
+// behavior — the skill-quality baseline is exempt like the gate baseline (content-aware)
+// ---------------------------------------------------------------------------
+
+describe('Scenario: behavior — the skill-quality baseline is exempt exactly like the gate baseline', () => {
+  it('when the skill-quality baseline content moves, should run its guard suites', async () => {
+    // given: the second exempt baseline with content actually moved
+    // when:  the classifier classifies it
+    // then:  its guard suites run and the verdict is r1-readers, never the whole suite
+    const mod = await loadModule();
+    const plan = mod.classifyChanged([{ status: 'M', path: mod.SKILL_QUALITY_BASELINE_REL }]);
+
+    expect(plan.mode).toBe('subset');
+    expect(plan.code).toBe('r1-readers');
+    expect(mod.SKILL_QUALITY_GUARD_SUITES, 'the three repo readers are the guard set').toHaveLength(
+      3
+    );
+    for (const suite of mod.SKILL_QUALITY_GUARD_SUITES) {
+      expect(plan.paths, `${suite} guards the skill-quality baseline and must run`).toContain(
+        suite
+      );
+    }
+  });
+
+  it('when only its generatedAt moved, should run zero tests and say so', async () => {
+    // given: the runner's measurement — only the skill-quality stamp differs
+    // when:  the classifier is told so
+    // then:  mode is none, the verdict stays baseline-inert, and no guard suite is paid for
+    const mod = await loadModule();
+    const plan = mod.classifyChanged([{ status: 'M', path: mod.SKILL_QUALITY_BASELINE_REL }], {
+      skillQualityBaselineContentMoved: false
+    });
+
+    expect(plan.mode).toBe('none');
+    expect(plan.code).toBe('baseline-inert');
+    expect(plan.paths).toEqual([]);
+    expect(plan.reasons.join(' ')).toContain(mod.SKILL_QUALITY_BASELINE_REL);
+    expect(plan.reasons.join(' ')).toMatch(/generatedAt/);
+  });
+
+  it('when the skill-quality option is omitted, should fail closed and run its guards', async () => {
+    // given: a caller that read the artifact but never passed the fact across
+    // when:  the classifier is invoked without that option
+    // then:  the safe reading wins — content moved — so a content change cannot cost 0 tests
+    const mod = await loadModule();
+    const plan = mod.classifyChanged([{ status: 'M', path: mod.SKILL_QUALITY_BASELINE_REL }]);
+
+    expect(plan.mode, 'the omitted option must not select the 0-test verdict').toBe('subset');
+    expect(plan.paths).toEqual([...mod.SKILL_QUALITY_GUARD_SUITES]);
+  });
+
+  it('when skills paths join a generatedAt-only baseline, should stay a mapped subset', async () => {
+    // given: the 2026-12-30 shape — skills/** plus the refreshed baseline, timestamp only
+    // when:  the classifier classifies it with the baseline read as inert
+    // then:  the mapped skills tier is the answer, not the whole suite and not 0 tests
+    const mod = await loadModule();
+    const plan = mod.classifyChanged(
+      [
+        { status: 'M', path: 'skills/peaks-code/SKILL.md' },
+        { status: 'M', path: 'tests/unit/skills/concurrency-block-parity.test.ts' },
+        { status: 'M', path: mod.SKILL_QUALITY_BASELINE_REL }
+      ],
+      { skillQualityBaselineContentMoved: false }
+    );
+
+    expect(plan.mode).toBe('subset');
+    expect(plan.code).toBe('subset');
+    expect(plan.paths).toContain('tests/unit/skills');
+    expect(plan.paths).toContain('tests/unit/skills/concurrency-block-parity.test.ts');
+    expect(plan.paths).not.toContain(mod.SKILL_QUALITY_GUARD_SUITES[0]);
+  });
+
+  it('when the bare skill-quality baseline changes, should not fire the full-suite trigger', async () => {
+    // given: the path the broad `.peaks/` trigger used to catch
+    // when:  both the exemption list and the classifier are asked about it
+    // then:  it is exempt and classified as r1-readers, never full with code trigger
+    const mod = await loadModule();
+    expect(mod.FULL_FALLBACK_EXEMPT).toContain(mod.SKILL_QUALITY_BASELINE_REL);
+    const plan = mod.classifyChanged([{ status: 'M', path: mod.SKILL_QUALITY_BASELINE_REL }]);
+
+    expect(plan.mode).not.toBe('full');
+    expect(plan.code).not.toBe('trigger');
+  });
+
+  it('when both baselines are in one diff, should take the moved one as the content signal', async () => {
+    // given: a mixed diff — gate baseline inert (stamp only), skill-quality baseline moved
+    // when:  the classifier classifies it
+    // then:  the skill-quality guards run, so one inert artifact cannot mask a move
+    const mod = await loadModule();
+    const plan = mod.classifyChanged(
+      [
+        { status: 'M', path: mod.BASELINE_REL },
+        { status: 'M', path: mod.SKILL_QUALITY_BASELINE_REL }
+      ],
+      { baselineContentMoved: false, skillQualityBaselineContentMoved: true }
+    );
+
+    expect(plan.mode).toBe('subset');
+    expect(plan.code).toBe('r1-readers');
+    expect(plan.paths).toEqual([...mod.SKILL_QUALITY_GUARD_SUITES]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // behavior — mergeEntries unions statuses (AC6)
 // ---------------------------------------------------------------------------
 

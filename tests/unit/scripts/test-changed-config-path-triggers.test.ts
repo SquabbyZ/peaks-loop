@@ -149,6 +149,7 @@ const NEITHER_DOT_PATH: ReadonlyArray<readonly [string, string[]]> = [
   ['.peaks', ['.peaks/standards/x.md']],
   ['.changeset', ['.changeset/config.json']],
   ['the baseline exemption', ['.peaks/lint/gate-baseline.json']],
+  ['the skill-quality baseline exemption', ['.peaks/lint/skill-quality-baseline.json']],
   ['src + a tests area', ['src/services/demo/x.ts', 'tests/unit/services/x.test.ts']],
   ['a file-set change', ['src/services/distribution/added-runner.ts']],
   ['an empty diff', []]

@@ -79,7 +79,9 @@ type GateFixture = {
   repo: ScratchGitRepo;
   env: NodeJS.ProcessEnv;
   artifactRel: string;
+  skillQualityRel: string;
   guardSuites: readonly string[];
+  skillQualityGuardSuites: readonly string[];
 };
 
 /**
@@ -130,13 +132,25 @@ async function buildGateFixture(): Promise<GateFixture> {
   // R1's two suites, on disk, so the guard subset resolves instead of falling back to the whole
   // suite (existence is the runner's own fs filter, not a classification rule).
   for (const suite of mod.GATE_GUARD_SUITES) mkdirSync(join(repo.path, suite), { recursive: true });
+  for (const suite of mod.SKILL_QUALITY_GUARD_SUITES) {
+    mkdirSync(dirname(join(repo.path, suite)), { recursive: true });
+    writeFileSync(join(repo.path, suite), '// guard suite stub\n', 'utf8');
+  }
   mkdirSync(join(repo.path, 'node_modules', 'vitest'), { recursive: true });
   writeFileSync(join(repo.path, 'node_modules', 'vitest', 'vitest.mjs'), STUB_VITEST, 'utf8');
 
   writeArtifact(repo.path, mod.BASELINE_REL, ARTIFACT_AT_BASE);
-  gitIn(repo.path, ['add', mod.BASELINE_REL], env);
-  gitIn(repo.path, ['commit', '--quiet', '-m', 'gate artifact at its base content'], env);
-  return { repo, env, artifactRel: mod.BASELINE_REL, guardSuites: [...mod.GATE_GUARD_SUITES] };
+  writeArtifact(repo.path, mod.SKILL_QUALITY_BASELINE_REL, ARTIFACT_AT_BASE);
+  gitIn(repo.path, ['add', mod.BASELINE_REL, mod.SKILL_QUALITY_BASELINE_REL], env);
+  gitIn(repo.path, ['commit', '--quiet', '-m', 'gate artifacts at their base content'], env);
+  return {
+    repo,
+    env,
+    artifactRel: mod.BASELINE_REL,
+    skillQualityRel: mod.SKILL_QUALITY_BASELINE_REL,
+    guardSuites: [...mod.GATE_GUARD_SUITES],
+    skillQualityGuardSuites: [...mod.SKILL_QUALITY_GUARD_SUITES]
+  };
 }
 
 let gateFixturePromise: Promise<GateFixture> | undefined;
@@ -151,10 +165,21 @@ function gateFixture(): Promise<GateFixture> {
  * Put the fixture in the state an arm needs. The INDEX and the WORKTREE are named separately
  * because the whole point of this section is that those two objects can disagree.
  */
-function stageArtifact(fixture: GateFixture, indexText: string, worktreeText: string): void {
-  writeArtifact(fixture.repo.path, fixture.artifactRel, indexText);
-  gitIn(fixture.repo.path, ['add', fixture.artifactRel], fixture.env);
-  writeArtifact(fixture.repo.path, fixture.artifactRel, worktreeText);
+function stageArtifact(
+  fixture: GateFixture,
+  indexText: string,
+  worktreeText: string,
+  rel: string = fixture.artifactRel
+): void {
+  writeArtifact(fixture.repo.path, rel, indexText);
+  gitIn(fixture.repo.path, ['add', rel], fixture.env);
+  writeArtifact(fixture.repo.path, rel, worktreeText);
+}
+
+/** Put both baselines at their base content in index and worktree, so an arm starts from no diff. */
+function resetBaselines(fixture: GateFixture): void {
+  stageArtifact(fixture, ARTIFACT_AT_BASE, ARTIFACT_AT_BASE);
+  stageArtifact(fixture, ARTIFACT_AT_BASE, ARTIFACT_AT_BASE, fixture.skillQualityRel);
 }
 
 /** Run the gate's own runner in the fixture; return its exit code and everything it printed. */
@@ -262,6 +287,55 @@ describe('Scenario: integration — the runner measures the artifact against bot
       ).not.toContain('verdict: baseline-inert');
       expect(stderr).toContain('verdict: r1-readers');
       expect(stderr, 'and a suite process really ran').toContain(STUB_VITEST_MARKER);
+    },
+    SUBPROCESS_TEST_TIMEOUT_MS
+  );
+
+  it(
+    'when the skill-quality baseline content moved, should select its guard suites',
+    async () => {
+      // given: the second exempt baseline moved, the gate baseline at its base content
+      // when:  the gate's own runner classifies that diff
+      // then:  the three skill-quality readers are the selection, as a subset — never the full suite
+      const fixture = await gateFixture();
+      resetBaselines(fixture);
+      stageArtifact(
+        fixture,
+        ARTIFACT_CONTENT_MOVED,
+        ARTIFACT_CONTENT_MOVED,
+        fixture.skillQualityRel
+      );
+      const { status, stderr } = runGate(fixture);
+
+      expect(status, stderr).toBe(0);
+      expect(stderr).toContain('verdict: r1-readers');
+      for (const suite of fixture.skillQualityGuardSuites) {
+        expect(stderr).toContain(`* ${suite}`);
+      }
+      expect(stderr, 'vitest must be handed the skill-quality guard suites').toContain(
+        `${STUB_VITEST_MARKER} run ${fixture.skillQualityGuardSuites.join(' ')}`
+      );
+    },
+    SUBPROCESS_TEST_TIMEOUT_MS
+  );
+
+  it(
+    'when only the skill-quality generatedAt moved, should select zero tests and start no suite',
+    async () => {
+      // given: the no-op regeneration of the second baseline — index and worktree agree
+      // when:  the gate's own runner classifies it
+      // then:  0 test files, said out loud, and vitest is never spawned
+      const fixture = await gateFixture();
+      resetBaselines(fixture);
+      stageArtifact(fixture, ARTIFACT_STAMP_ONLY, ARTIFACT_STAMP_ONLY, fixture.skillQualityRel);
+      const { status, stderr } = runGate(fixture);
+
+      expect(status, stderr).toBe(0);
+      expect(stderr).toContain('verdict: baseline-inert');
+      expect(stderr).toContain('0 test files selected');
+      expect(stderr, 'the 0-test path must not pay for a suite process').not.toContain(
+        STUB_VITEST_MARKER
+      );
     },
     SUBPROCESS_TEST_TIMEOUT_MS
   );

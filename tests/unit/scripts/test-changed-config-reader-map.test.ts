@@ -224,6 +224,7 @@ const NEITHER_KEY: ReadonlyArray<readonly [string, string[]]> = [
   ['README', ['README.md']],
   ['a full-suite trigger', ['package.json']],
   ['the baseline exemption', ['.peaks/lint/gate-baseline.json']],
+  ['the skill-quality baseline exemption', ['.peaks/lint/skill-quality-baseline.json']],
   ['an empty diff', []]
 ];
 

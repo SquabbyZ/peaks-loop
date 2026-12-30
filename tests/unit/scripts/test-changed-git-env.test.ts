@@ -66,6 +66,8 @@ type ClassifyModule = {
   FULL_FALLBACK_TRIGGERS: readonly RegExp[];
   GATE_GUARD_SUITES: readonly string[];
   LINT_GUARD_PATH: string;
+  SKILL_QUALITY_BASELINE_REL: string;
+  SKILL_QUALITY_GUARD_SUITES: readonly string[];
   STANDARDS_GUARD_PATH: string;
 };
 
@@ -152,7 +154,11 @@ function forbiddenRuleSpellings(mod: ClassifyModule): RulePin[] {
     ['the guard suite', mod.STANDARDS_GUARD_PATH],
     ['the lint guard suite', mod.LINT_GUARD_PATH],
     ...mod.GATE_GUARD_SUITES.map((suite) => [`the gate guard suite ${suite}`, suite] as const),
+    ...mod.SKILL_QUALITY_GUARD_SUITES.map(
+      (suite) => [`the skill-quality guard suite ${suite}`, suite] as const
+    ),
     ['the baseline exemption', mod.BASELINE_REL],
+    ['the skill-quality baseline exemption', mod.SKILL_QUALITY_BASELINE_REL],
     ['the census policy path', mod.CENSUS_POLICY_REL]
   ];
   for (const [rule, value] of pathRules) {
@@ -305,7 +311,7 @@ describe('Scenario: integration — a real child process is what the gate spawns
     expect(mod.FULL_FALLBACK_TRIGGERS.length, 'an empty list would make every pin vacuous').toBe(
       10
     );
-    expect(mod.FULL_FALLBACK_EXEMPT.length).toBeGreaterThanOrEqual(1);
+    expect(mod.FULL_FALLBACK_EXEMPT.length).toBeGreaterThanOrEqual(2);
     expect(pins.length, 'an empty pin list cannot fail').toBeGreaterThan(
       mod.FULL_FALLBACK_TRIGGERS.length
     );
@@ -343,6 +349,10 @@ describe('Scenario: integration — a real child process is what the gate spawns
       [
         'the exemption as a regex literal',
         'const EXEMPT = /\\.peaks\\/lint\\/gate-baseline\\.json$/;'
+      ],
+      [
+        'the skill-quality exemption as a regex literal',
+        'const SQ_EXEMPT = /\\.peaks\\/lint\\/skill-quality-baseline\\.json$/;'
       ],
       ['a re-spaced status list', "const FILE_SET = ['A','D','R','C'];"],
       ['the census policy path', 'const POLICY = "src/services/scan/file-size-policy.ts";']

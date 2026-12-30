@@ -36,8 +36,13 @@ export type ClassifyModule = {
   GATE_GUARD_SUITES: readonly string[];
   LINT_GUARD_PATH: string;
   ROOT_TIER_SELECTOR: string;
+  SKILL_QUALITY_BASELINE_REL: string;
+  SKILL_QUALITY_GUARD_SUITES: readonly string[];
   STANDARDS_GUARD_PATH: string;
-  classifyChanged(entries: readonly Entry[], options?: { baselineContentMoved?: boolean }): Plan;
+  classifyChanged(
+    entries: readonly Entry[],
+    options?: { baselineContentMoved?: boolean; skillQualityBaselineContentMoved?: boolean }
+  ): Plan;
   isPopulationChange(status: string): boolean;
   mergeEntries(entries: readonly Entry[]): Array<{ status: string; path: string }>;
   parseNameStatus(stdout: string): Array<{ status: string; path: string }>;

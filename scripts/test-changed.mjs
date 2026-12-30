@@ -19,8 +19,9 @@
 //      c) 改的是 scripts/ 或 .claude/ 或 .github/ 或 .husky/ 或根 config → 跑全量(防漏)
 //      d) 改的是 package.json / pnpm-lock.yaml   → 跑全量(配置变更影响面不可推断)
 //      e) 没有变更                              → 跑全量(空 diff 等同"啥都没验证")
-//      f) 改的是 .peaks/lint/gate-baseline.json  → 内容真的动了才跑它的守卫套件
-//         (这就是 R1;只动 generatedAt 则跑 0 个测试并说明,见 baselineContentMoved)
+//      f) 改的是 .peaks/lint/gate-baseline.json 或 .peaks/lint/skill-quality-baseline.json
+//         → 内容真的动了才跑它的守卫套件(这就是 R1;只动 generatedAt 则跑 0 个测试并说明,
+//         见 baselineContentMoved / skillQualityBaselineContentMoved)
 //      g) 有任何 A/D/R/C(文件集合变化)          → 额外跑整树 population 守卫(这是 R2)
 //      h) 改的是 src/services/scan/file-size-policy.ts
 //                                               → 额外跑整树 population 守卫(这是 R3)
@@ -51,6 +52,7 @@ import { dirname, resolve } from 'node:path';
 import { scrubGitHookEnv } from './git-hook-env.mjs';
 import {
   BASELINE_REL,
+  SKILL_QUALITY_BASELINE_REL,
   classifyChanged,
   mergeEntries,
   parseNameStatus,
@@ -129,33 +131,22 @@ function runVitest(args) {
 }
 
 /**
- * Did the gate artifact's CONTENT move, or only its `generatedAt` stamp?
+ * Did the baseline at `rel` CONTENT move, or only its `generatedAt` stamp?
  *
- * Measured 2026-10-10: a no-op regeneration produces a ONE-line diff and that line is
- * `generatedAt`. Now that the artifact selects its guard suites, paying them for a diff with
- * nothing to test is how a gate becomes the thing people skip with `--no-verify` — which this
- * repo's own pre-push comment calls worse than no gate. So the cheap path is kept, founded on
- * that measurement this time instead of on the false 2026-09-23 "no test reads it" claim.
- *
- * FAILS CLOSED everywhere it cannot read: the file absent from `<base>` (fresh clone, first
- * commit), absent from the index (`git show :<path>` fails on a deleted or unmerged entry),
- * absent from the working tree (deleted, so a git failure or a missing blob), all report
- * "content moved" and the guard suites run.
- *
- * IT READS THE INDEX TOO, and that is the point of the second `git show`. The classification
- * answers for `--cached` PLUS the worktree (the two `git diff` calls in `main`), so a
- * measurement that read only the worktree could disagree with the diff it is answering for:
- * QA staged a moved artifact and reverted the worktree file, and the gate printed
- * `baseline-inert` — 0 test files, exit 0, vitest never spawned
- * (rid `2026-10-10-gate-classifier-baseline-coverage`, F1). One decision, one set of inputs:
- * base vs index, and base vs worktree, both compared.
+ * Measured 2026-10-10: a no-op regeneration produces a one-line diff and that line is `generatedAt`,
+ * so paying the guard suites for it is how a gate becomes the thing people skip with `--no-verify`.
+ * IT READS THE INDEX TOO: the classification answers for `--cached` PLUS the worktree, so a
+ * measurement that read only the worktree could print `baseline-inert` — 0 tests, exit 0, vitest
+ * never spawned — while the index carried a move (rid `2026-10-10-gate-classifier-baseline-coverage`,
+ * F1). One decision, one set of inputs: base vs index, and base vs worktree, both compared.
+ * FAILS CLOSED everywhere it cannot read (missing base blob, missing index blob, missing worktree).
  */
-function baselineContentMoved(base) {
-  const atBase = run('git', ['show', `${base}:${BASELINE_REL}`]);
+function baselineContentMoved(base, rel) {
+  const atBase = run('git', ['show', `${base}:${rel}`]);
   if (atBase.status !== 0) return true;
-  const atIndex = run('git', ['show', `:${BASELINE_REL}`]);
+  const atIndex = run('git', ['show', `:${rel}`]);
   if (atIndex.status !== 0) return true;
-  const worktreePath = resolve(repoRoot, BASELINE_REL);
+  const worktreePath = resolve(repoRoot, rel);
   if (!existsSync(worktreePath)) return true;
   const atBaseText = withoutGeneratedAt(atBase.stdout);
   return (
@@ -222,19 +213,20 @@ async function main() {
   // 2. 分类 —— 规则只有一处:scripts/test-changed-classify.mjs(纯函数,有单测)。
   //    这里只做它不做的事:盘上是否存在、spawn vitest、退出码、stderr 叙述。
   //
-  // The exemption that used to live here claimed `.peaks/lint/gate-baseline.json` was cheap
-  // because "no test reads it" (searched 2026-09-23). That was false, and the way it was
-  // false matters: the search looked for the PATH STRING, while the real reader reaches the
-  // artifact through `BASELINE_PATH` in tests/unit/standards/_file-size-cap-scan.ts — a
-  // constant such a grep cannot see. The rules and their reasons live in the classifier
-  // (R1/R2/R3 there); the runner contributes only the one fs/git fact below, which the pure
-  // module cannot compute for itself.
-  //
-  // Asked only when the artifact is actually in the diff, so the common push pays no extra
-  // git call.
+  // The exemption used to claim `.peaks/lint/gate-baseline.json` was cheap because "no test
+  // reads it"; false — the reader reaches it through `BASELINE_PATH` in
+  // tests/unit/standards/_file-size-cap-scan.ts, a constant a grep cannot see. The rules live
+  // in the classifier; the runner contributes only the fs/git facts below. Each baseline is
+  // asked only when it is actually in the diff, so the common push pays no extra git call.
   const baselineTouched = changed.some((entry) => entry.path === BASELINE_REL);
-  const contentMoved = !baselineTouched || baselineContentMoved(base);
-  const plan = classifyChanged(diffEntries, { baselineContentMoved: contentMoved });
+  const skillQualityTouched = changed.some((entry) => entry.path === SKILL_QUALITY_BASELINE_REL);
+  const contentMoved = !baselineTouched || baselineContentMoved(base, BASELINE_REL);
+  const skillQualityMoved =
+    !skillQualityTouched || baselineContentMoved(base, SKILL_QUALITY_BASELINE_REL);
+  const plan = classifyChanged(diffEntries, {
+    baselineContentMoved: contentMoved,
+    skillQualityBaselineContentMoved: skillQualityMoved
+  });
   for (const reason of plan.reasons) console.error('[test-changed] reason:', reason);
   console.error('[test-changed] verdict:', plan.code);
 
