@@ -7,6 +7,7 @@ import {
   evaluatePromptSize,
   type ContextGuardDecision
 } from '../../services/context/context-guard.js';
+import { CONCURRENCY_DISPATCH_BLOCK } from '../../services/dispatch/concurrency-dispatch-block.js';
 import { TEST_TOOL_DETECTION_BLOCK } from '../../services/dispatch/test-tool-detection.js';
 import { resolvePromptInput } from './dispatch-prompt-resolution.js';
 import {
@@ -198,7 +199,10 @@ export function preflightDispatch(
   // id existed, so the only recovery it could offer was prose. The node is
   // now provisioned inside the try block below, once `sid` is known.
   applyPromptLengthOverride(options);
-  if (options.prompt.length + TEST_TOOL_DETECTION_BLOCK.length > PROMPT_LIMIT_BYTES) {
+  if (
+    options.prompt.length + TEST_TOOL_DETECTION_BLOCK.length + CONCURRENCY_DISPATCH_BLOCK.length >
+    PROMPT_LIMIT_BYTES
+  ) {
     return rejectPromptTooLarge(io, role, options.prompt.length, asJson);
   }
 

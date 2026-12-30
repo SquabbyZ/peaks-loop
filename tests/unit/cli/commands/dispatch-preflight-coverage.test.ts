@@ -17,6 +17,8 @@ import {
 } from '../../../../src/cli/commands/dispatch-preflight.js';
 import type { DispatchOptions } from '../../../../src/cli/commands/sub-agent-shared.js';
 import { PROMPT_LIMIT_BYTES } from '../../../../src/cli/commands/sub-agent-shared.js';
+import { CONCURRENCY_DISPATCH_BLOCK } from '../../../../src/services/dispatch/concurrency-dispatch-block.js';
+import { TEST_TOOL_DETECTION_BLOCK } from '../../../../src/services/dispatch/test-tool-detection.js';
 
 declareDimensions('tests/unit/cli/commands/dispatch-preflight-coverage.test.ts', [
   'behavior',
@@ -237,6 +239,27 @@ describe('(behavior) prompt-length override and size guard', () => {
     const envelope = asJson(captured.text());
     expect(envelope['code']).toBe('PROMPT_TOO_LARGE');
     expect(String(envelope['message'])).toContain(String(PROMPT_LIMIT_BYTES));
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('when the prompt plus the machine blocks crosses the hard limit, should count the concurrency block', () => {
+    // given: a prompt that fits with the test block alone but not with the concurrency block
+    // when:  preflight measures the prompt against the hard limit
+    // then:  the hard-limit refusal fires and names the measured prompt size
+    const { io, captured } = makeCapturedIo();
+    const promptLength =
+      PROMPT_LIMIT_BYTES - TEST_TOOL_DETECTION_BLOCK.length - CONCURRENCY_DISPATCH_BLOCK.length + 1;
+    const result = preflightDispatch(
+      io,
+      'rd',
+      { prompt: 'x', promptLength: String(promptLength) },
+      true
+    );
+    expect(result).toBeNull();
+    const envelope = asJson(captured.text());
+    expect(envelope['code']).toBe('PROMPT_TOO_LARGE');
+    expect(String(envelope['message'])).toContain('prompt exceeds');
+    expect(String(envelope['message'])).toContain(`got ${promptLength}`);
     expect(process.exitCode).toBe(1);
   });
 

@@ -11,6 +11,7 @@ import type { SliceContract, WriteContractInput } from '../../services/dispatch/
 import type { Criterion } from '../../services/control/criterion.js';
 import { resolveCriteriaInjection } from '../../services/control/criteria-injection.js';
 import { buildScratchPathInjection } from './dispatch-scratch-path-block.js';
+import { ensureConcurrencyDispatchBlock } from '../../services/dispatch/concurrency-dispatch-block.js';
 import type { DagHandoffPrompt } from './dispatch-dag-handoff.js';
 
 /** What the CLI runner collected while `runLayeredDag` walked the levels. */
@@ -79,7 +80,10 @@ export function makeCliRunner(args: {
       role: spec.role
     });
     const handoff = args.handoffPrompts?.get(spec.sliceId);
-    const basePrompt = handoff?.prompt ?? spec.prompt;
+    // A handoff-built prompt bypasses `buildDispatchSpec`, so the concurrency
+    // block is ensured here as well; it is idempotent for a spec prompt that
+    // already carries one.
+    const basePrompt = ensureConcurrencyDispatchBlock(handoff?.prompt ?? spec.prompt);
     const prompt =
       criteriaBlock === ''
         ? `${basePrompt}\n\n${scratch.block}`

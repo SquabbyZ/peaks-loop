@@ -27,6 +27,7 @@ import { makeCapturedIo } from '../../_setup/io.js';
 import { parseCliEnvelopeWith } from '~/src/cli/cli-envelope';
 import { runDispatchFromDag } from '~/src/cli/commands/dispatch-from-dag';
 import type { DispatchOptions } from '~/src/cli/commands/sub-agent-shared';
+import { CONCURRENCY_DISPATCH_BLOCK } from '~/src/services/dispatch/concurrency-dispatch-block';
 
 declareDimensions('tests/unit/cli/commands/dispatch-from-dag-handoff.test.ts', [
   'behavior',
@@ -220,6 +221,18 @@ describe('Scenario: behavior — per-node prompts built from each handoff', () =
     expect(prompt.startsWith('# RD — implementation')).toBe(true);
     expect(prompt).toContain(`## Extra context\n${EXTRA_NOTE}`);
     expect(prompt).toContain(GOAL_A);
+  });
+
+  it('when a handoff-backed prompt is emitted, should carry the concurrency block exactly once', async () => {
+    // given: a verified goal handoff at rid r-conc and a DAG node naming it
+    // when:  dispatch runs with --from-handoff
+    // then:  the handoff prompt path still carries the canonical concurrency block once
+    seedHandoff('r-conc', [{ id: 'goal', owner: 'prd', body: GOAL_A }]);
+    const dag = writeDag([{ id: 'C', role: 'rd', requestId: 'r-conc' }]);
+    const raw = await runDag(dag, { fromHandoff: true });
+    const envelope = parseSuccess(raw);
+    const prompt = envelope.data.toolCalls[0]?.args.prompt ?? '';
+    expect(prompt.split(CONCURRENCY_DISPATCH_BLOCK).length - 1).toBe(1);
   });
 
   it('when a qa node has verified goal and changes, should verify both sections and build the qa prompt', async () => {

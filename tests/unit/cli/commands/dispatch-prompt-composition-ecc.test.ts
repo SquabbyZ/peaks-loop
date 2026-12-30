@@ -16,6 +16,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { declareDimensions } from '../../_setup/4dim-template.js';
 import { composeDispatchPrompt } from '~/src/cli/commands/dispatch-prompt-composition';
+import { CONCURRENCY_DISPATCH_BLOCK } from '~/src/services/dispatch/concurrency-dispatch-block';
+import { KARPATHY_GUIDELINES_BLOCK } from '~/src/services/dispatch/karpathy-block';
 
 // Pin the host context probe so composed prompts are comparable.
 vi.mock('~/src/services/context/auto-compact-reader', () => ({
@@ -119,5 +121,15 @@ describe('Scenario: behavior — ECC coding block role gate', () => {
     const rd = await composeReal(root, 'rd');
     expect(rd.effectivePrompt).not.toContain('## ECC coding capabilities');
     expect(rd.effectivePrompt).toContain('TASK_BODY_SENTINEL');
+  });
+
+  it('when the real composer runs, should carry the concurrency block once alongside Karpathy', async () => {
+    // given: an empty temp project root
+    // when:  the real composer assembles the rd prompt
+    // then:  the concurrency block and the Karpathy block each appear exactly once
+    const root = makeRoot();
+    const rd = await composeReal(root, 'rd');
+    expect(rd.effectivePrompt.split(CONCURRENCY_DISPATCH_BLOCK).length - 1).toBe(1);
+    expect(rd.effectivePrompt.split(KARPATHY_GUIDELINES_BLOCK).length - 1).toBe(1);
   });
 });

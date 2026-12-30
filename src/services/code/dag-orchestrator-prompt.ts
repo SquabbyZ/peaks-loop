@@ -4,6 +4,7 @@ import {
   writeContract,
   type SliceContract
 } from '../dispatch/contract-store.js';
+import { ensureConcurrencyDispatchBlock } from '../dispatch/concurrency-dispatch-block.js';
 import { formatTestToolDetection } from '../dispatch/test-tool-detection.js';
 import {
   DagPlanError,
@@ -96,7 +97,7 @@ export function buildDispatchSpec(
       sliceId,
       role: node.role,
       label: node.label ?? null,
-      prompt: `${formatTestToolDetection()}\n\n${node.prompt}`,
+      prompt: ensureConcurrencyDispatchBlock(`${formatTestToolDetection()}\n\n${node.prompt}`),
       contractBlock
     };
   }
@@ -105,11 +106,13 @@ export function buildDispatchSpec(
       sliceId,
       role: node.role,
       label: node.label ?? null,
-      prompt: defaultPrompt,
+      prompt: ensureConcurrencyDispatchBlock(defaultPrompt),
       contractBlock
     };
   }
-  const prompt = buildMvpFallbackPrompt(sliceId, node, contractBlock);
+  const prompt = ensureConcurrencyDispatchBlock(
+    buildMvpFallbackPrompt(sliceId, node, contractBlock)
+  );
   return {
     sliceId,
     role: node.role,
