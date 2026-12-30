@@ -288,6 +288,45 @@ project without a manual `peaks hooks install`.
   (`action`: `reconciled` | `current` | `skipped` | `error`, plus the `added`
   entries).
 
+### 6.4 Session-start concurrency block (`peaks session primer`)
+
+The same `SessionStart` primer also puts a small concurrency rule where every
+session sees it, even when no peaks skill is activated. The rule otherwise
+lives only inside `peaks-*` `SKILL.md` files, so a session that never activates
+a skill never loads it.
+
+- **Consent-gated.** The block is upserted only for a project that already
+  consented to peaks hooks (the same consent as §6.3: marker `installed`, or
+  marker absent with peaks-managed hooks already present). A `skipped` marker,
+  no marker, or no peaks hooks leaves every instruction file untouched. First-
+  time projects are never given an instruction file.
+- **Target file.** If `CLAUDE.md` exists with a standalone `@AGENTS.md` pointer
+  line and `AGENTS.md` exists, the block goes into `AGENTS.md` (Claude Code
+  imports it; never duplicated in both). Otherwise, if `CLAUDE.md` exists — the
+  file Claude Code reads — it goes there. Otherwise, if `AGENTS.md` exists, it
+  goes there. When neither file exists, the primer skips and creates nothing.
+- **Marker-bounded and idempotent.** The block is wrapped in
+  `<!-- peaks:concurrency:start -->` … `<!-- peaks:concurrency:end -->` and
+  holds a short `## Peaks-Loop concurrency` section with two bullets: two or
+  more independent commands go through one `peaks exec --manifest <file> --json`
+  (not a Bash call per command, not `&`/`wait`/`xargs -P` aggregation); a single
+  command, dependency chain, interactive/streaming output or shell syntax stays
+  on harness Bash. Absent block → appended at the end with blank-line spacing;
+  identical block → no write; stale block → only the marker region is replaced.
+  Every byte outside the markers is preserved. A lone, reversed or duplicated
+  marker is left untouched and reported as an error, never half-written.
+- **When it takes effect.** The harness reads `CLAUDE.md` / `AGENTS.md` when a
+  session starts, so a block written at `SessionStart` applies from the next
+  session (or after a reload), the same caveat as the §6.3 settings reconcile.
+- **Fail-soft and observable.** Any failure (unwritable file, symlink escaping
+  the project root, unexpected throw, malformed markers) becomes a warning in
+  the primer result; the primer still exits 0 and its rotation/presence and
+  hooks reconcile results are unchanged. The `--json` envelope reports additively
+  in `data.concurrencyBlock` (`action`: `added` | `updated` | `current` |
+  `skipped` | `error`, plus `file` and `warning` when relevant). Non-JSON output
+  keeps its existing summary and adds one compact line only when the block was
+  added or updated.
+
 ### Companion hooks (out of scope per NG5)
 
 The companion (`peaks companion ...`) family has a separate contract

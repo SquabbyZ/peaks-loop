@@ -76,3 +76,10 @@ External reference: https://github.com/affaan-m/everything-claude-code is used a
   - .peaks/standards/typescript/coding-style.md
 - Conflict note: keep the existing body unchanged and resolve any disagreement manually before the next standards update.
 <!-- peaks-standards:index:end -->
+
+<!-- peaks:concurrency:start -->
+## Peaks-Loop concurrency
+
+- Two or more independent commands → one `peaks exec --manifest <file> --json` (parallel by default; per-task logs, timeouts, process-tree cleanup); never issue one Bash tool call per independent command and do not hand-aggregate independent commands into one Bash with `&`/`wait`/`xargs -P`.
+- A single command, a dependency chain, interactive/streaming output, or shell syntax → harness Bash.
+<!-- peaks:concurrency:end -->

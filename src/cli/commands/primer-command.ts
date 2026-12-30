@@ -26,6 +26,10 @@
  *      applyHookInstall, so the current desired set lands exactly as
  *      `peaks hooks install` would. Errors become warnings and never change
  *      the exit code.
+ *   5. Fail-soft, consent-gated upsert of the small marker-bounded concurrency
+ *      block into the project's AGENTS.md / CLAUDE.md, so sessions that never
+ *      activate a peaks skill still see the concurrency rule. It applies from
+ *      the next session (the harness reads instruction files at session start).
  *
  * SKIPS (per RD §4.2.1):
  *   - bootstrapProjectScan
@@ -45,19 +49,19 @@
 import type { Command } from 'commander';
 import type { ProgramIO } from '../cli-helpers.js';
 import { printResult } from '../cli-helpers.js';
-import { fail, ok } from 'peaks-loop-shared/result';
+import { fail } from 'peaks-loop-shared/result';
 import {
   resolveCanonicalProjectRootStrict,
   InvalidProjectRootError
 } from '../../services/config/config-safety.js';
 import { ensureSessionWithRotation } from '../../services/session/session-manager.js';
 import { clearStalePresenceOnRotation } from '../../services/skills/skill-presence-service.js';
-import { gcStalePresenceLeases } from '../../services/skills/presence-lease-service.js';
+import { applySessionStartConcurrencyBlock } from '../../services/standards/concurrency-block.js';
 import {
   applySessionStartHooksReconcile,
-  resolveSessionStartHooksConsent,
-  type SessionStartHooksReconcile
+  resolveSessionStartHooksConsent
 } from './hooks-command-shared.js';
+import { printPrimerResult, type PrimerClearOutcome } from './primer-result.js';
 import { readDecisionMarker } from './workspace/helpers.js';
 
 export type PrimerOptions = {
@@ -121,12 +125,6 @@ function resolvePrimerProjectRoot(io: ProgramIO, opts: PrimerOptions): string | 
 
 type PrimerRotation = Awaited<ReturnType<typeof ensureSessionWithRotation>>;
 
-type PrimerClearOutcome = {
-  cleared: boolean;
-  reason: string | null;
-  recordedOuter?: string;
-} | null;
-
 function clearPrimerPresence(projectRoot: string, rotation: PrimerRotation): PrimerClearOutcome {
   // VERIFIED single-options-object signature (see
   // skill-presence-service.ts:584-588). Mirror the real caller
@@ -140,61 +138,6 @@ function clearPrimerPresence(projectRoot: string, rotation: PrimerRotation): Pri
     currentOuterSessionId: process.env.PEAKS_OUTER_SESSION_ID ?? process.env.CLAUDE_CODE_SESSION_ID,
     rotatedOutSessionId: rotation.previousSessionId
   });
-}
-
-function formatReconciledLine(outcome: SessionStartHooksReconcile): string {
-  const sentinels = outcome.added.map((entry) => entry.sentinel);
-  const detail =
-    sentinels.length > 0
-      ? `${sentinels.length} ${sentinels.length === 1 ? 'entry' : 'entries'}: ${sentinels.join(', ')}`
-      : 'peaks-managed entries';
-  return `hooks reconciled: added ${detail} (Claude Code applies settings changes after a brief delay)`;
-}
-
-function printPrimerResult(
-  io: ProgramIO,
-  opts: PrimerOptions,
-  projectRoot: string,
-  rotation: PrimerRotation,
-  rotationOccurred: boolean,
-  clearOutcome: PrimerClearOutcome,
-  hooksReconcile: SessionStartHooksReconcile
-): void {
-  // Sync call (verified presence-lease-service.ts:383-414) —
-  // documented as legacy-compat no-op on 4.0.11-A sid-scoped
-  // data; iterates `input.leases ?? []` and gets `[]` on the
-  // real init-command.ts:463-466 caller.
-  const gcOutcome = gcStalePresenceLeases({
-    projectRoot,
-    trigger: 'manual'
-  });
-  printResult(
-    io,
-    ok(
-      'session.primer',
-      {
-        projectRoot,
-        sessionId: rotation.sessionId,
-        rotationOccurred,
-        ...(rotation.previousSessionId !== null
-          ? { previousSessionId: rotation.previousSessionId }
-          : {}),
-        clearOutcome,
-        gcOutcome: {
-          removed: gcOutcome.removed,
-          retained: gcOutcome.retained
-        },
-        hooksReconcile
-      },
-      hooksReconcile.action === 'error' && hooksReconcile.warning !== undefined
-        ? [hooksReconcile.warning]
-        : []
-    ),
-    opts.json
-  );
-  if (!opts.json && hooksReconcile.action === 'reconciled') {
-    io.stdout(formatReconciledLine(hooksReconcile));
-  }
 }
 
 export async function runPrimerAction(
@@ -233,15 +176,20 @@ export async function runPrimerAction(
     rotation.previousSessionId !== null && rotation.rotationReason === 'outer-session-mismatch';
   const clearOutcome = rotationOccurred ? clearPrimerPresence(projectRoot, rotation) : null;
   const hooksReconcile = applySessionStartHooksReconcile(projectRoot, hooksConsent);
-  printPrimerResult(
+  const concurrencyBlock = applySessionStartConcurrencyBlock(
+    projectRoot,
+    hooksConsent.status === 'consented'
+  );
+  printPrimerResult({
     io,
-    opts,
+    json: opts.json === true,
     projectRoot,
     rotation,
     rotationOccurred,
     clearOutcome,
-    hooksReconcile
-  );
+    hooksReconcile,
+    concurrencyBlock
+  });
   return { exitCode: 0 };
 }
 
@@ -267,7 +215,11 @@ export function registerPrimerCommand(program: Command, io: ProgramIO): void {
         'reconcile of the peaks-managed hook entries for projects that already consented ' +
         'to peaks hooks (applies the same desired set as `peaks hooks install`; Claude Code ' +
         'applies settings.json changes after a brief file-stability delay, older versions ' +
-        'may need a restart). Does NOT bootstrap project scan / materialize settings / ' +
+        'may need a restart). For the same consented projects it also upserts a small ' +
+        'marker-bounded concurrency block (`<!-- peaks:concurrency:start -->` … ' +
+        '`<!-- peaks:concurrency:end -->`) into the project AGENTS.md or CLAUDE.md; it takes ' +
+        'effect from the next session because the harness reads instruction files at session ' +
+        'start. Does NOT bootstrap project scan / materialize settings / ' +
         'prompt for first-time hook installation. ' +
         'Idempotent; safe to run on every SessionStart.'
     )
