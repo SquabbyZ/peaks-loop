@@ -69,6 +69,36 @@ export function entryIsPeaksManaged(
     return sentinels.some((sentinel) => cmd.includes(sentinel));
   });
 }
+/** The on-disk peaks-managed entry carrying `desired`'s sentinel under its declared matcher. */
+function findDesiredOnDisk(
+  peaksPresent: ReadonlyArray<HookMatcherEntry>,
+  desired: PeaksHookEntry
+): HookMatcherEntry | undefined {
+  return peaksPresent.find(
+    (entry) =>
+      (entry.matcher ?? '') === desired.matcher &&
+      (entry.hooks ?? []).some((h) => String(h.command ?? '').includes(desired.sentinel))
+  );
+}
+
+/**
+ * The desired entries absent from `settings`: not on disk on their event key, or
+ * present only under a different matcher. Uses the same per-entry test as
+ * `shapeMatchesDesired`, so "what is missing" cannot disagree with "is satisfied".
+ */
+export function missingDesiredEntries(
+  settings: Record<string, unknown>,
+  entries: ReadonlyArray<PeaksHookEntry>,
+  allPeaksSentinels: ReadonlyArray<string>
+): PeaksHookEntry[] {
+  return entries.filter((desired) => {
+    const peaksPresent = readHookEventEntries(settings, desired.event).filter((entry) =>
+      entryIsPeaksManaged(entry, allPeaksSentinels)
+    );
+    return findDesiredOnDisk(peaksPresent, desired) === undefined;
+  });
+}
+
 export function isInstalledForEntries(
   settings: Record<string, unknown>,
   entries: ReadonlyArray<PeaksHookEntry>
@@ -136,11 +166,7 @@ export function shapeMatchesDesired(
       // every time, so the second one never looked installed and every install
       // rewrote the file. A wrong matcher is still un-repaired — it fails to
       // match and the caller rewrites.
-      const onDisk = peaksPresent.find(
-        (entry) =>
-          (entry.matcher ?? '') === desired.matcher &&
-          (entry.hooks ?? []).some((h) => String(h.command ?? '').includes(desired.sentinel))
-      );
+      const onDisk = findDesiredOnDisk(peaksPresent, desired);
       if (onDisk === undefined) return false;
     }
   }

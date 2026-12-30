@@ -252,6 +252,42 @@ project's `.peaks/preferences.json` (`peaks preferences set --key postEditHook
 When `postEditHook` is `false` the handler exits 0 silently without spawning
 any tool. When the key is absent it is active (default `true`).
 
+### 6.3 Session-start reconcile (`peaks session primer`)
+
+Every installed consumer project runs `peaks session primer` from its
+`SessionStart` hook. Alongside session rotation and presence cleanup, the primer
+reconciles the project's peaks-managed hook entries against the current CLI's
+desired set, so a newer peaks-loop release that adds or changes an entry (for
+example 5.2.1's `PostToolUse` `peaks hooks post-edit`) reaches an existing
+project without a manual `peaks hooks install`.
+
+- **Consent is required.** The reconcile acts only on a project that already
+  consented to peaks hooks: `.peaks/.peaks-init-hooks-decision.json` says
+  `installed`, or the marker is absent while peaks-managed hook entries are
+  already present in the project's settings. A first-time project with no
+  marker and no peaks-managed hooks is left untouched, and a project whose
+  marker says `skipped` is never modified. First-time consent answers stay with
+  `peaks workspace init`.
+- **Same desired set as `peaks hooks install`.** When the strict desired shape
+  is not satisfied, the primer calls the same installer (`applyHookInstall`), so
+  every missing or stale peaks-managed entry is written with the same sentinels,
+  matchers, events, committed vs machine-local routing, env exemptions and
+  `permissions.deny` block `peaks hooks install` writes. Non-peaks hook entries
+  and unrelated settings keys are preserved, and an already-current project is
+  not written at all.
+- **When it takes effect.** Claude Code watches `settings.json` and applies a
+  new or updated hook entry after a brief file-stability delay, so an entry
+  added by the SessionStart reconcile can take effect in the same session on
+  recent versions. Older versions (before v2.1.257, when `.claude/` was created
+  after the session started) need a restart or the next session. The reconcile
+  still runs at SessionStart on every new session.
+- **Fail-soft and observable.** A reconcile error (malformed or unwritable
+  settings, unexpected throw) becomes a warning in the primer result; the
+  primer still exits 0 and its rotation/presence cleanup is unaffected. The
+  `--json` envelope reports the outcome additively in `data.hooksReconcile`
+  (`action`: `reconciled` | `current` | `skipped` | `error`, plus the `added`
+  entries).
+
 ### Companion hooks (out of scope per NG5)
 
 The companion (`peaks companion ...`) family has a separate contract

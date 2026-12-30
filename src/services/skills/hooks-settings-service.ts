@@ -9,7 +9,6 @@ import {
   resolveHookEntries,
   hasHookSpec,
   resolveLegacySentinels,
-  hasExternalGateExemptions,
   withExternalGateExemptions,
   type PeaksHookEntry
 } from './hooks-codegate-superpowers.js';
@@ -61,7 +60,6 @@ import {
 } from './hooks-settings-paths.js';
 import {
   describeEntryTargets,
-  isInstalledForEntries,
   readSettingsFile,
   targetIsSatisfied,
   withHooksInstalled
@@ -85,7 +83,7 @@ import type {
 /** Default (claude-code) hook command. */
 export const HOOK_ENFORCE_COMMAND = `peaks gate enforce --project "\${CLAUDE_PROJECT_DIR}" --json`;
 
-function resolveSettingsPath(
+export function resolveSettingsPath(
   scope: HookScope,
   ide: IdeId,
   projectRoot: string | undefined
@@ -94,7 +92,7 @@ function resolveSettingsPath(
   return adapter.settings.resolveSettingsFile(scope, scope === 'global' ? homedir() : projectRoot);
 }
 
-function resolveIde(options: HookInstallOptions | undefined): IdeId {
+export function resolveIde(options: HookInstallOptions | undefined): IdeId {
   return options?.ide ?? 'claude-code';
 }
 
@@ -108,7 +106,7 @@ function resolveIde(options: HookInstallOptions | undefined): IdeId {
  * teammate reads, so that entry lands in the machine-local file instead; routing keys
  * off its own `machineLocal` flag, never off `process.platform`.
  */
-function resolveHookTargets(
+export function resolveHookTargets(
   scope: HookScope,
   ide: IdeId,
   projectRoot: string | undefined
@@ -182,21 +180,19 @@ export const PEAKS_HOOK_ENTRIES: ReadonlyArray<PeaksHookEntry> = (() => {
   ];
 })();
 
+/** True only when every resolved target already holds the full desired shape (declared matcher, no stale entry, env exemptions). Single source for plan/apply/reconcile. */
+export function hookTargetsAreSatisfied(targets: ReadonlyArray<HookTarget>, ide: IdeId): boolean {
+  const allSentinels = resolveLegacySentinels(ide);
+  return targets.every((target) => targetIsSatisfied(target, allSentinels));
+}
+
 export function planHookInstall(
   scope: HookScope,
   projectRoot?: string,
   options?: HookInstallOptions
 ): HookInstallPlan {
-  // The env clause mirrors `applyHookInstall`'s: without it the dry run claims "nothing
-  // to do" about a file the install is about to write.
-  return readInstallEnvelope(scope, projectRoot, options, (targets) =>
-    targets.every((t) => {
-      const settings = readSettingsFile(t.settingsPath);
-      return (
-        isInstalledForEntries(settings, t.entries) &&
-        (t.envExemptions !== true || hasExternalGateExemptions(settings))
-      );
-    })
+  return readInstallEnvelope(scope, projectRoot, options, (targets, ide) =>
+    hookTargetsAreSatisfied(targets, ide)
   ).plan;
 }
 
@@ -213,9 +209,7 @@ export function applyHookInstall(
     targets,
     settingsPath,
     plan: baseResult
-  } = readInstallEnvelope(scope, projectRoot, options, (t, i) =>
-    t.every((target) => targetIsSatisfied(target, resolveLegacySentinels(i)))
-  );
+  } = readInstallEnvelope(scope, projectRoot, options, (t, i) => hookTargetsAreSatisfied(t, i));
   const allSentinels = resolveLegacySentinels(ide);
   if (baseResult.alreadyInstalled) return { ...baseResult, applied: false };
   // The `permissions.deny` block rides the same atomic write as the hook entries, so

@@ -6,7 +6,7 @@
  * task regulation: "don't add a flag to workspace init"). Cleaner
  * permission boundary — primer cannot be mistaken for init by users.
  *
- * Performs only 3 things:
+ * Performs 4 things:
  *   1. ensureSessionWithRotation(projectRoot) — the real rotation
  *      entry point (verified at
  *      src/services/session/session-binding-bridge.ts:461-527).
@@ -20,12 +20,17 @@
  *   3. gcStalePresenceLeases({ projectRoot, trigger: 'manual' }) —
  *      sync; documented as legacy-compat no-op on 4.0.11-A sid-scoped
  *      data.
+ *   4. Fail-soft reconcile of peaks-managed hook entries for projects that
+ *      already consented to peaks hooks (marker `installed`, or marker absent
+ *      with peaks-managed hooks already present). It delegates the write to
+ *      applyHookInstall, so the current desired set lands exactly as
+ *      `peaks hooks install` would. Errors become warnings and never change
+ *      the exit code.
  *
  * SKIPS (per RD §4.2.1):
  *   - bootstrapProjectScan
  *   - materializeClaudeSettingsLocal
- *   - resolveFirstTimeHooksInstall
- *   - applyHookInstall (prevents accidental first-launch hook install)
+ *   - resolveFirstTimeHooksInstall (first-time consent stays with workspace init)
  *
  * Mounted as a CHILD of the existing `session` commander group at
  * `src/cli/commands/core/session-command.ts:32` (verified pattern:
@@ -48,6 +53,12 @@ import {
 import { ensureSessionWithRotation } from '../../services/session/session-manager.js';
 import { clearStalePresenceOnRotation } from '../../services/skills/skill-presence-service.js';
 import { gcStalePresenceLeases } from '../../services/skills/presence-lease-service.js';
+import {
+  applySessionStartHooksReconcile,
+  resolveSessionStartHooksConsent,
+  type SessionStartHooksReconcile
+} from './hooks-command-shared.js';
+import { readDecisionMarker } from './workspace/helpers.js';
 
 export type PrimerOptions = {
   project: string;
@@ -131,13 +142,23 @@ function clearPrimerPresence(projectRoot: string, rotation: PrimerRotation): Pri
   });
 }
 
+function formatReconciledLine(outcome: SessionStartHooksReconcile): string {
+  const sentinels = outcome.added.map((entry) => entry.sentinel);
+  const detail =
+    sentinels.length > 0
+      ? `${sentinels.length} ${sentinels.length === 1 ? 'entry' : 'entries'}: ${sentinels.join(', ')}`
+      : 'peaks-managed entries';
+  return `hooks reconciled: added ${detail} (Claude Code applies settings changes after a brief delay)`;
+}
+
 function printPrimerResult(
   io: ProgramIO,
   opts: PrimerOptions,
   projectRoot: string,
   rotation: PrimerRotation,
   rotationOccurred: boolean,
-  clearOutcome: PrimerClearOutcome
+  clearOutcome: PrimerClearOutcome,
+  hooksReconcile: SessionStartHooksReconcile
 ): void {
   // Sync call (verified presence-lease-service.ts:383-414) —
   // documented as legacy-compat no-op on 4.0.11-A sid-scoped
@@ -149,21 +170,31 @@ function printPrimerResult(
   });
   printResult(
     io,
-    ok('session.primer', {
-      projectRoot,
-      sessionId: rotation.sessionId,
-      rotationOccurred,
-      ...(rotation.previousSessionId !== null
-        ? { previousSessionId: rotation.previousSessionId }
-        : {}),
-      clearOutcome,
-      gcOutcome: {
-        removed: gcOutcome.removed,
-        retained: gcOutcome.retained
-      }
-    }),
+    ok(
+      'session.primer',
+      {
+        projectRoot,
+        sessionId: rotation.sessionId,
+        rotationOccurred,
+        ...(rotation.previousSessionId !== null
+          ? { previousSessionId: rotation.previousSessionId }
+          : {}),
+        clearOutcome,
+        gcOutcome: {
+          removed: gcOutcome.removed,
+          retained: gcOutcome.retained
+        },
+        hooksReconcile
+      },
+      hooksReconcile.action === 'error' && hooksReconcile.warning !== undefined
+        ? [hooksReconcile.warning]
+        : []
+    ),
     opts.json
   );
+  if (!opts.json && hooksReconcile.action === 'reconciled') {
+    io.stdout(formatReconciledLine(hooksReconcile));
+  }
 }
 
 export async function runPrimerAction(
@@ -188,6 +219,12 @@ export async function runPrimerAction(
   if (projectRoot === null) {
     return { exitCode: 1 };
   }
+  // Capture consent before rotation: session init materializes the local
+  // settings template, which must not look like pre-existing peaks consent.
+  const hooksConsent = resolveSessionStartHooksConsent(
+    projectRoot,
+    readDecisionMarker(projectRoot)?.decision ?? null
+  );
   // Real rotation entry point (verified
   // src/services/session/session-binding-bridge.ts:461-527).
   // NOT the invented `runRotationCheck` from cycle-2 RD.
@@ -195,7 +232,16 @@ export async function runPrimerAction(
   const rotationOccurred =
     rotation.previousSessionId !== null && rotation.rotationReason === 'outer-session-mismatch';
   const clearOutcome = rotationOccurred ? clearPrimerPresence(projectRoot, rotation) : null;
-  printPrimerResult(io, opts, projectRoot, rotation, rotationOccurred, clearOutcome);
+  const hooksReconcile = applySessionStartHooksReconcile(projectRoot, hooksConsent);
+  printPrimerResult(
+    io,
+    opts,
+    projectRoot,
+    rotation,
+    rotationOccurred,
+    clearOutcome,
+    hooksReconcile
+  );
   return { exitCode: 0 };
 }
 
@@ -217,8 +263,12 @@ export function registerPrimerCommand(program: Command, io: ProgramIO): void {
   session
     .command('primer')
     .description(
-      'Lightweight SessionStart primer: rotation + presence cleanup. ' +
-        'Does NOT bootstrap project scan / materialize settings / install hooks. ' +
+      'Lightweight SessionStart primer: rotation + presence cleanup, plus a fail-soft ' +
+        'reconcile of the peaks-managed hook entries for projects that already consented ' +
+        'to peaks hooks (applies the same desired set as `peaks hooks install`; Claude Code ' +
+        'applies settings.json changes after a brief file-stability delay, older versions ' +
+        'may need a restart). Does NOT bootstrap project scan / materialize settings / ' +
+        'prompt for first-time hook installation. ' +
         'Idempotent; safe to run on every SessionStart.'
     )
     .requiredOption('--project <path>', 'Project root (must be non-empty canonical path)')

@@ -1,0 +1,12 @@
+{
+  "rid": "2026-12-30-session-start-hook-reconcile",
+  "kind": "execution",
+  "discoveryPoint": "targeted vitest (primer + hooks install/settings + init-decision + new reconcile tests) + pnpm typecheck + pnpm lint",
+  "setpoint": {
+    "kind": "brief",
+    "path": ".peaks/_runtime/2026-12-29-session-518718/rd/setpoint-2026-12-30-session-start-hook-reconcile.md",
+    "sha256": "97daa1b59a701a2c946c11f3745b6daac09322abb8f5b4b9413f4bef2849e98a",
+    "declaredAt": "2026-12-30T02:13:14.502Z"
+  },
+  "setpointHistory": []
+}
