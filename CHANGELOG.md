@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.2.6 — 2026-12-31
+
+**版本级别**：**patch**（修复 `peaks exec` 默认根解析在 Windows 8.3 短路径下的家目录边界判断：不再越过 home 边界产生错误的越界提示；既有命令、存储格式与门禁退出码语义保持兼容）。
+
+- **Windows 家目录边界修复（`peaks exec` 默认根解析）**：`src/services/exec/exec-project-root.ts` 的 `boundaryKey` 改用 `realpathSync.native` 优先（Windows 上展开 8.3 短路径，失败时回退 `realpathSync` / 解析后字面路径），并把 home 自身及其任何祖先作为硬边界（`findNearestPeaksRoot` / `collectProjectRoots` 都在此停止）——修复在 Windows runner 上临时目录短路径（`C:\Users\RUNNER~1\…`）与长名 home（`C:\Users\runneradmin`）对不上、走过 home 把用户目录里的 `.peaks` 当候选根、给任务 cwd 越界错误加上错误提示的问题；macOS/Linux 行为不变。新增 3 条跨平台回归测试（短路径形态 HOME、符号链接/junction 别名、大小写差异），`tests/unit/services/exec/exec-project-root.test.ts` 13 测试。
+- **验证与基线**：`tests/unit/services/exec` 7 文件 / 64 测试、`tests/unit/cli/exec-fast-{argv,path,path-lifecycle,project-root}` 4 文件 / 15 测试、树级 `tests/unit/standards tests/unit/lint tests/unit/*.test.ts` 87 文件 / 850 测试通过；`pnpm typecheck`、`pnpm lint`（786 findings / 0 errors，ratchet 保持）、`node .husky/peaks-gate.mjs repo` 通过；`system-baseline` 刷新为 5.2.6；全量集成测试 104 文件 / 504 通过 / 2 跳过（`LC_ALL=C LANG=C pnpm test:integration`，exit 0）通过；`release:preflight`、`release precheck --strict` 六层全绿。
+- 无新增直接 npm 依赖；五个 workspace 包各升一个 patch：peaks-loop-internal-runtime 0.0.170、peaks-loop-mut 0.1.184、peaks-loop-shared 0.0.219、peaks-loop-shared-channel 0.0.187、peaks-loop-workspace-runtime 0.0.104。
+
 ## 5.2.5 — 2026-12-31
 
 **版本级别**：**patch**（`peaks feishu connect` 支持 `--scope` 并返回超链接优先的授权信封、`peaks-feishu` 技能补齐飞书链接路由与单浏览器登录指引；修复 `peaks exec` 在自带 `.peaks` 的嵌套子目录里默认 project root/session 漂移到子项目的问题。既有命令、存储格式与门禁退出码语义保持兼容）。
