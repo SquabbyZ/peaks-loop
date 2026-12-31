@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.2.5 — 2026-12-31
+
+**版本级别**：**patch**（`peaks feishu connect` 支持 `--scope` 并返回超链接优先的授权信封、`peaks-feishu` 技能补齐飞书链接路由与单浏览器登录指引；修复 `peaks exec` 在自带 `.peaks` 的嵌套子目录里默认 project root/session 漂移到子项目的问题。既有命令、存储格式与门禁退出码语义保持兼容）。
+
+- **`peaks feishu connect --scope <scopes>`（飞书授权超链接）**：逗号分隔的 lark-cli scope 严格校验后透传给 `lark-cli auth login --scope <joined> --no-wait --json`（空/空白/换行/元字符/畸形 → `FEISHU_SCOPE_INVALID`，不回显原值、不启动 lark-cli）；带 `--scope` 时不再因已有用户 token 短路（缺 scope 必须重新设备授权）；返回信封给出经 `validateFeishuUrl` 校验的可点击授权超链接与“打开链接授权”的指令、可选 `scopes`，不再引导生成二维码；`--device-code` 续接流程不变；`missing_scope` 的 nextAction 指向 `peaks feishu connect --scope <missing scopes>`。扩展 `tests/unit/services/feishu/feishu-connect.test.ts` 与 `tests/unit/cli/feishu-commands.test.ts`。
+- **`peaks-feishu` 技能指引**：网页专属链接（如 `/record/...` 录屏页、lark-cli 拒绝的链接）直接走浏览器，别先在 OpenAPI 上耗；遇 `missing_scope` 用 `peaks feishu connect --scope …` 拿超链接授权再用 `--device-code` 完成，不手搓 `lark-cli auth login` + 二维码；浏览器登录只选一个浏览器身份复用、先查是否已登录、别在 Chrome 与 agent-browser 间反复要人登录。`test_prompts.json` 增 `feishu-3`；技能评分 100、loop-engineering-readiness 0 finding、技能质量基线已刷新。
+- **`peaks exec` 嵌套子目录 project root 解析修复**：新增 `src/services/exec/exec-project-root.ts` —— 从 cwd 向上列候选根（安全 `.peaks` 标记或 `.git`，近→远）；默认取最近根，除非某祖先根有严格更新的 `.peaks/_runtime/.outer-session-cache.json`（活跃外层会话所在项目）；显式 `--project` 永远优先；嵌套根缓存缺失/损坏/同刻/祖先异常都保守回退到近根；同一解析结果统一用于 CLI 动作、快路径、daemon 身份（socket 哈希 / daemon.json）与 session 解析；任务 cwd 越界仍报 `EXEC_MANIFEST_INVALID` 但点名包围它的 `.peaks` 候选根并提示 `peaks exec --project <root>`。新增 `tests/unit/services/exec/exec-project-root.test.ts`（10 测试）与 `tests/unit/cli/exec-fast-project-root.test.ts`（4 测试）。
+- **验证与基线**：新增 14 条测试；`tests/unit/services/feishu` 8 文件 / 95 测试、`tests/unit/cli/feishu-commands.test.ts` 1 / 9、`tests/unit/services/exec` 7 文件 / 61 测试、`tests/unit/cli` 456 文件 / 4655 测试、`tests/unit/skills` 70 文件 / 623 测试、树级 `tests/unit/standards tests/unit/lint tests/unit/*.test.ts` 87 文件 / 850 测试通过；`pnpm typecheck`、`pnpm lint`（786 findings / 0 errors，ratchet 保持）、`node .husky/peaks-gate.mjs repo` 通过；门禁基线增 1 个 gated 行 + 2 个 shadow 文件（上限不变）、`system-baseline` 刷新为 5.2.5；全量集成测试 104 文件 / 504 通过 / 2 跳过（`LC_ALL=C LANG=C pnpm test:integration`，exit 0）通过；`release:preflight`、`release precheck --strict` 六层全绿。
+- 无新增直接 npm 依赖；五个 workspace 包各升一个 patch：peaks-loop-internal-runtime 0.0.169、peaks-loop-mut 0.1.183、peaks-loop-shared 0.0.218、peaks-loop-shared-channel 0.0.186、peaks-loop-workspace-runtime 0.0.103。
+
 ## 5.2.4 — 2026-12-31
 
 **版本级别**：**patch**（CLI 按被调用子命令懒加载，启动从 ~1.6–2.5 s 降到 ~0.1–0.5 s；新增会话级常驻 `peaks exec` 服务与薄客户端快路径，暖调用 ~0.16 s；并发口径统一为"所有命令都走一份 `peaks exec` 清单"并同步 30 个技能。既有命令、存储格式与门禁退出码语义保持兼容）。
