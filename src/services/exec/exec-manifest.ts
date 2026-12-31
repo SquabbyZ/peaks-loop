@@ -8,6 +8,7 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { isInsidePath } from '../../shared/path-utils.js';
+import { findNearestPeaksRoot } from './exec-project-root.js';
 import { normalizeArgvDetailed } from './exec-windows-argv.js';
 import {
   EXEC_DEFAULT_TIMEOUT_MS,
@@ -26,8 +27,8 @@ const MAX_ARG_COUNT = 256;
 
 type UnknownRecord = Record<string, unknown>;
 
-function invalid(message: string): ExecInputError {
-  return new ExecInputError('EXEC_MANIFEST_INVALID', message);
+function invalid(message: string, nextActions?: readonly string[]): ExecInputError {
+  return new ExecInputError('EXEC_MANIFEST_INVALID', message, nextActions);
 }
 
 function isRecord(value: unknown): value is UnknownRecord {
@@ -113,10 +114,23 @@ function readEnv(record: UnknownRecord, context: string): Record<string, string>
   return env;
 }
 
+function outsideRootError(candidate: string, projectRoot: string, context: string): ExecInputError {
+  const hintRoot = findNearestPeaksRoot(candidate);
+  if (hintRoot === null || resolve(hintRoot) === resolve(projectRoot)) {
+    return invalid(`${context}.cwd must stay inside the project root`);
+  }
+  return invalid(
+    `${context}.cwd must stay inside the project root; it is inside project "${hintRoot}". Run peaks exec --project ${hintRoot} … to target that project.`,
+    [
+      `Re-run with \`peaks exec --project ${hintRoot} --manifest <file> …\` to use that project root.`
+    ]
+  );
+}
+
 function resolveTaskCwd(raw: string | undefined, projectRoot: string, context: string): string {
   const candidate = raw === undefined ? projectRoot : resolve(projectRoot, raw);
   if (!isInsidePath(candidate, projectRoot)) {
-    throw invalid(`${context}.cwd must stay inside the project root`);
+    throw outsideRootError(candidate, projectRoot, context);
   }
   let isDirectory: boolean;
   try {

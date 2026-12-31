@@ -33,6 +33,14 @@ function warningText(fallbackReason: string | null): string[] {
   return fallbackReason === null ? [] : [`Go runner unavailable: ${fallbackReason}`];
 }
 
+function failureNextActions(error: unknown): string[] {
+  const fallback = 'Fix the manifest or environment named in the message, then retry.';
+  if (error instanceof ExecInputError && error.nextActions !== undefined) {
+    return [...error.nextActions, fallback];
+  }
+  return [fallback];
+}
+
 /** Print a completed run and return the process exit code it implies. */
 export function renderExecSuccess(io: ProgramIO, result: ExecRunResult, asJson: boolean): number {
   const exitCode = result.dryRun || result.report?.status === 'pass' ? 0 : 1;
@@ -58,9 +66,7 @@ export function renderExecFailure(
 ): number {
   printResult(
     io,
-    fail(EXEC_COMMAND, errorCode(error), getErrorMessage(error), labels, [
-      'Fix the manifest or environment named in the message, then retry.'
-    ]),
+    fail(EXEC_COMMAND, errorCode(error), getErrorMessage(error), labels, failureNextActions(error)),
     asJson
   );
   return 1;

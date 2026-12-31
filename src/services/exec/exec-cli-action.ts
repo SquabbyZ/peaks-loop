@@ -6,7 +6,7 @@
 // `exec-result-render.ts`); the daemon never re-implements error codes.
 
 import type { ProgramIO } from '../../cli/cli-helpers.js';
-import { resolveProjectRootFromCwd } from '../perf/perf-baseline-service.js';
+import { resolveExecProjectRoot } from './exec-project-root.js';
 import { renderExecFailure, renderExecSuccess } from './exec-result-render.js';
 import { executeExecRun } from './exec-service.js';
 import { EXEC_MAX_JOBS, ExecInputError, type ExecRunnerPreference } from './exec-types.js';
@@ -76,7 +76,7 @@ function resolveRoots(
   const projectRoot =
     options.project !== undefined
       ? options.project
-      : resolveProjectRootFromCwd(context.cwd ?? process.cwd());
+      : resolveExecProjectRoot(context.cwd ?? process.cwd());
   return {
     projectRoot,
     projectLabel: projectRoot,

@@ -81,11 +81,13 @@ export type ExecManifest = {
 
 export class ExecInputError extends Error {
   readonly code: string;
+  readonly nextActions?: readonly string[];
 
-  constructor(code: string, message: string) {
+  constructor(code: string, message: string, nextActions?: readonly string[]) {
     super(message);
     this.name = 'ExecInputError';
     this.code = code;
+    if (nextActions !== undefined && nextActions.length > 0) this.nextActions = nextActions;
   }
 }
 

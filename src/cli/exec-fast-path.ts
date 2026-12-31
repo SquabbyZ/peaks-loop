@@ -13,7 +13,8 @@ import { resolve } from 'node:path';
 
 import type { ProgramIO } from './cli-helpers.js';
 import { parseExecFastArgv, type ParsedExecFastArgv } from './exec-fast-argv.js';
-import { findProjectRootLight, resolveManifestPathLight } from './exec-fast-root.js';
+import { resolveManifestPathLight } from './exec-fast-root.js';
+import { resolveExecProjectRoot } from '../services/exec/exec-project-root.js';
 
 const defaultIo: ProgramIO = {
   stdout: (text) => process.stdout.write(`${text}\n`),
@@ -44,9 +45,7 @@ export async function tryExecFastPath(argv: readonly string[]): Promise<number |
   if (parsed === null) return null;
   const cwd = process.cwd();
   const projectRoot =
-    parsed.project === undefined
-      ? (findProjectRootLight(cwd) ?? cwd)
-      : resolve(cwd, parsed.project);
+    parsed.project === undefined ? resolveExecProjectRoot(cwd) : resolve(cwd, parsed.project);
   const projectLabel = parsed.project ?? projectRoot;
   const { resolveExecDaemonSessionId } = await import('../services/exec/exec-daemon-session.js');
   const { runViaExecDaemon } = await import('../services/exec/exec-daemon-client.js');
