@@ -88,11 +88,6 @@
       "versions": ["v2.14.0"]
     },
     {
-      "path": "src/cli/program.ts",
-      "occurrences": 2,
-      "versions": ["v2.14.0"]
-    },
-    {
       "path": "src/services/artifacts/prerequisite-path-resolver.ts",
       "occurrences": 1,
       "versions": ["v2.14.0"]

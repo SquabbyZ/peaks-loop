@@ -30,12 +30,13 @@ import {
   type ExecPlan,
   type ExecReport,
   type ExecRunnerPreference,
-  type ExecRunnerUsed
+  type ExecRunnerUsed,
+  EXEC_UNBOUND_SESSION_ID
 } from './exec-types.js';
 
 const MAX_MANIFEST_BYTES = 1_048_576;
 const BYTES_PER_MEGABYTE = 1000 * 1000;
-const RUNTIME_FALLBACK_SESSION = 'unbound';
+const RUNTIME_FALLBACK_SESSION = EXEC_UNBOUND_SESSION_ID;
 const RUN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const RUN_ID_TIMESTAMP_LENGTH = 14;
 const RUN_ID_RANDOM_BYTES = 3;
@@ -157,6 +158,17 @@ function normalizeJobs(
 
 function resolveSessionId(projectRoot: string, override: string | undefined): string {
   return override ?? getSessionIdCanonical(projectRoot) ?? RUNTIME_FALLBACK_SESSION;
+}
+/** Effective job count for a manifest; the exec daemon uses it for its admission cap. */
+export function resolveExecJobs(options: {
+  readonly projectRoot: string;
+  readonly manifestPath: string;
+  readonly jobs?: number;
+  readonly systemSnapshot?: SystemSnapshot;
+}): number {
+  const projectRoot = resolve(options.projectRoot);
+  const parsed = parseExecManifest(readManifest(projectRoot, options.manifestPath), projectRoot);
+  return normalizeJobs(options.jobs, parsed.jobs, options.systemSnapshot);
 }
 
 function preparePlan(options: ExecServiceOptions, projectRoot: string): PreparedPlan {

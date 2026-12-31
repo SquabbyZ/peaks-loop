@@ -23,13 +23,24 @@ const mockState = vi.hoisted(() => ({
   commands: [] as FakeCommand[]
 }));
 
-vi.mock('../../../src/cli/program.js', () => ({
-  createProgram: () => ({
+function fakeProgramForMock() {
+  return {
     name: () => 'peaks',
     commands: mockState.commands,
     parseAsync: () =>
       mockState.error === null ? Promise.resolve() : Promise.reject(mockState.error)
-  })
+  };
+}
+
+vi.mock('../../../src/cli/program.js', () => ({
+  createProgram: () => fakeProgramForMock()
+}));
+
+// Fast-path entry (routed commands use the light program shell + lazy routes)
+// gets the same fake program so the wrapper's error handling stays the subject.
+vi.mock('../../../src/cli/program-shell.js', () => ({
+  createProgramShell: () => fakeProgramForMock(),
+  createRootProgram: () => fakeProgramForMock()
 }));
 
 declareDimensions('tests/unit/cli/index-wrapper.test.ts', [

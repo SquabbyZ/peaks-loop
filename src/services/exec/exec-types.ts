@@ -8,6 +8,7 @@ export const EXEC_DEFAULT_TIMEOUT_MS = 600_000;
 export const EXEC_MAX_JOBS = 32;
 export const EXEC_MAX_TASKS = 256;
 export const EXEC_LOG_FILE_EXT = '.log';
+export const EXEC_UNBOUND_SESSION_ID = 'unbound';
 
 export type ExecRunnerPreference = 'auto' | 'go' | 'node';
 export type ExecRunnerUsed = 'go' | 'node';
