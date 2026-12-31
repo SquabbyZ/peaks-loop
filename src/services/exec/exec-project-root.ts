@@ -14,7 +14,7 @@
 // without pulling in the session/services module graph.
 
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 
 import { defaultStateRoot } from 'peaks-loop-workspace-runtime/state-root';
@@ -31,25 +31,51 @@ type OuterCacheRead =
   | { readonly status: 'malformed' }
   | { readonly status: 'valid'; readonly capturedAtMs: number };
 
-function boundaryKey(path: string): string {
+/**
+ * Native realpath expands Windows 8.3 short names (`RUNNER~1` -> `runneradmin`)
+ * while the portable `realpathSync` keeps them verbatim. Both the home keys and
+ * every walked directory go through it so a short-name spelling still meets the
+ * home boundary.
+ */
+function resolveRealPath(path: string): string {
   const resolved = resolve(path);
-  let realPath = resolved;
+  if (!existsSync(resolved)) return resolved;
   try {
-    realPath = existsSync(resolved) ? realpathSync(resolved) : resolved;
+    const reader = typeof realpathSync.native === 'function' ? realpathSync.native : null;
+    return reader === null ? realpathSync(resolved) : reader(resolved);
   } catch {
-    realPath = resolved;
+    try {
+      return realpathSync(resolved);
+    } catch {
+      // Unreadable or vanished path: the resolved spelling is the best boundary key.
+      return resolved;
+    }
   }
+}
+
+function boundaryKey(path: string): string {
+  const realPath = resolveRealPath(path);
   return process.platform === 'win32' || process.platform === 'darwin'
     ? realPath.toLowerCase()
     : realPath;
 }
 
-function homeBoundaryKeys(): Set<string> {
+function homeBoundaryKeys(): ReadonlySet<string> {
   return new Set(
     [homedir(), process.env.HOME, process.env.USERPROFILE]
       .filter((path): path is string => typeof path === 'string' && path.length > 0)
       .map(boundaryKey)
   );
+}
+
+/** Home itself and every directory above it can never be a project-root candidate. */
+function isHomeBoundary(key: string, homes: ReadonlySet<string>): boolean {
+  if (homes.has(key)) return true;
+  const prefix = key.endsWith(sep) ? key : `${key}${sep}`;
+  for (const home of homes) {
+    if (home.startsWith(prefix)) return true;
+  }
+  return false;
 }
 
 function isPeaksRoot(dir: string): boolean {
@@ -63,7 +89,7 @@ function isPeaksRoot(dir: string): boolean {
 export function findNearestPeaksRoot(startPath: string): string | null {
   const homes = homeBoundaryKeys();
   let current = resolve(startPath);
-  while (current !== dirname(current) && !homes.has(boundaryKey(current))) {
+  while (current !== dirname(current) && !isHomeBoundary(boundaryKey(current), homes)) {
     if (isPeaksRoot(current)) return current;
     current = dirname(current);
   }
@@ -75,7 +101,7 @@ function collectProjectRoots(cwd: string): string[] {
   let current = resolve(cwd);
   let pkgRoot: string | null = null;
   const roots: string[] = [];
-  while (current !== dirname(current) && !homes.has(boundaryKey(current))) {
+  while (current !== dirname(current) && !isHomeBoundary(boundaryKey(current), homes)) {
     if (isPeaksRoot(current) || existsSync(join(current, '.git'))) {
       roots.push(current);
     } else if (pkgRoot === null && existsSync(join(current, 'package.json'))) {

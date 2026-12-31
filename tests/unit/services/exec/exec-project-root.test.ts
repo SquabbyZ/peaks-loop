@@ -6,7 +6,16 @@
 // explicit `--project`, session/outDir targeting, and the outside-root hint.
 // Dimensions covered: behavior, integration, render, a11y.
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,7 +24,10 @@ import { declareDimensions } from '../../_setup/4dim-template.js';
 import type { ProgramIO } from '../../../../src/cli/cli-helpers.js';
 import { runExecCliAction } from '../../../../src/services/exec/exec-cli-action.js';
 import { parseExecManifest } from '../../../../src/services/exec/exec-manifest.js';
-import { resolveExecProjectRoot } from '../../../../src/services/exec/exec-project-root.js';
+import {
+  findNearestPeaksRoot,
+  resolveExecProjectRoot
+} from '../../../../src/services/exec/exec-project-root.js';
 import { ExecInputError } from '../../../../src/services/exec/exec-types.js';
 
 declareDimensions('tests/unit/services/exec/exec-project-root.test.ts', [
@@ -108,6 +120,45 @@ function nestedFixture(): NestedFixture {
   const nestedCwd = join(nested, 'src');
   mkdirSync(nestedCwd, { recursive: true });
   return { ancestor, nested, nestedCwd };
+}
+
+function restoreEnv(key: 'HOME' | 'USERPROFILE', value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[key];
+    return;
+  }
+  process.env[key] = value;
+}
+
+function withHomeEnv(home: string, run: () => void): void {
+  const savedHome = process.env.HOME;
+  const savedProfile = process.env.USERPROFILE;
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  try {
+    run();
+  } finally {
+    restoreEnv('HOME', savedHome);
+    restoreEnv('USERPROFILE', savedProfile);
+  }
+}
+
+type HomeBoundaryFixture = {
+  readonly base: string;
+  readonly home: string;
+  readonly work: string;
+};
+
+/** A `.peaks` root at `base` with a temp home and a work dir nested inside it. */
+function homeBoundaryFixture(name: string): HomeBoundaryFixture {
+  const base = makeRoot();
+  mkdirSync(join(base, '.peaks', '_runtime'), { recursive: true });
+  writeFileSync(join(base, '.peaks', 'config.json'), '{}\n', 'utf8');
+  setSession(base, name);
+  const home = join(base, 'home');
+  const work = join(home, 'work');
+  mkdirSync(work, { recursive: true });
+  return { base, home, work };
 }
 
 function invalidError(text: string, projectRoot: string): ExecInputError {
@@ -318,6 +369,44 @@ describe('(render) outside-root cwd error envelope', () => {
     expect(envelope.ok).toBe(false);
     expect(envelope.code).toBe('EXEC_MANIFEST_INVALID');
     expect(envelope.nextActions.join('\n')).toContain(`--project ${ancestor}`);
+  });
+});
+
+describe('(behavior) home boundary stops the ancestor walk', () => {
+  it('when the home env uses the native spelling and the walk the temp spelling, should stop at home', () => {
+    // given: a `.peaks` root above a temp home, with the home env in its native (long) spelling
+    // when: findNearestPeaksRoot and resolveExecProjectRoot start below the temp-spelled home
+    // then: the walk stops at home and no root above it is hinted or collected
+    const { home, work } = homeBoundaryFixture('native-home');
+    withHomeEnv(realpathSync.native(home), () => {
+      expect(findNearestPeaksRoot(work)).toBeNull();
+      expect(resolveExecProjectRoot(work)).toBe(work);
+    });
+  });
+
+  it('when the home env arrives through a symlinked spelling, should stop at home', () => {
+    // given: a `.peaks` root above a real home dir plus a symlink alias for that home
+    // when: the walk starts below the real home while the home env names the symlink
+    // then: the walk still stops at home and never collects the root above it
+    const { base, home, work } = homeBoundaryFixture('symlink-home');
+    const linkedHome = join(base, 'linked-home');
+    symlinkSync(home, linkedHome, process.platform === 'win32' ? 'junction' : 'dir');
+    withHomeEnv(linkedHome, () => {
+      expect(findNearestPeaksRoot(work)).toBeNull();
+      expect(resolveExecProjectRoot(work)).toBe(work);
+    });
+  });
+
+  it('when the home env differs only by letter case, should still stop at home', () => {
+    // given: a `.peaks` root above a temp home spelled in upper case on a case-insensitive platform
+    // when: the walk starts below the lower-case spelling of that home
+    // then: the home boundary stops the walk before any root above it
+    const { home, work } = homeBoundaryFixture('case-home');
+    const caseSensitive = process.platform !== 'win32' && process.platform !== 'darwin';
+    withHomeEnv(caseSensitive ? home : home.toUpperCase(), () => {
+      expect(findNearestPeaksRoot(work)).toBeNull();
+      expect(resolveExecProjectRoot(work)).toBe(work);
+    });
   });
 });
 
