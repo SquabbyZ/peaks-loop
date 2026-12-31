@@ -3,7 +3,7 @@
 // and the observability event.
 import { fail } from 'peaks-loop-shared/result';
 import { printResult, type ProgramIO } from '../cli-helpers.js';
-import { getAdapter } from '../../services/ide/ide-registry.js';
+import type { getAdapter } from '../../services/ide/ide-registry.js';
 import {
   SubAgentNotSupportedError,
   type SubAgentToolCall

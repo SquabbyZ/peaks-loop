@@ -50,7 +50,8 @@
 import {
   readJobShapeDecision,
   JobShapeDecisionError,
-  JOB_SHAPE_NOT_DECIDED
+  JOB_SHAPE_NOT_DECIDED,
+  type JobShapeDecision
 } from './job-shape-decision.js';
 import { describeNextSlice } from '../job/job-progress-store.js';
 import {
@@ -82,7 +83,7 @@ export type Step08PromptSource = 'flag' | 'last-prompt-file' | 'stdin-empty';
 export type Step08Verdict =
   | {
       readonly kind: 'allow-job';
-      readonly decision: import('./job-shape-decision.js').JobShapeDecision;
+      readonly decision: JobShapeDecision;
       readonly progress: Step08Progress | null;
     }
   | { readonly kind: 'allow-single' }

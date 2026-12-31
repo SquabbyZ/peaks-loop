@@ -42,6 +42,8 @@ import type {
   DoctorContext,
   DoctorOptions,
   DoctorReport,
+  DoctorSkillEntry,
+  DoctorSkillLoadFailure,
   DoctorSkillPresence,
   DoctorSkillsResult
 } from './types.js';
@@ -125,8 +127,8 @@ async function defaultLoadSkills(
   if (!(await pathExists(target))) {
     return { skills: [], failures: [] };
   }
-  const skills: import('./types.js').DoctorSkillEntry[] = [];
-  const failures: import('./types.js').DoctorSkillLoadFailure[] = [];
+  const skills: DoctorSkillEntry[] = [];
+  const failures: DoctorSkillLoadFailure[] = [];
   const directories = await listDirectories(target);
 
   for (const directory of directories) {

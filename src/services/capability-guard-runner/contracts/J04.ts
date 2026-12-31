@@ -1,5 +1,4 @@
-import { auditGoal, IncompleteAuditError } from '../../audit/audit-goal-service.js';
-import type { LlmRunner } from '../../audit/audit-goal-service.js';
+import { auditGoal, IncompleteAuditError, type LlmRunner } from '../../audit/audit-goal-service.js';
 import type { GuardContext, GuardRunResult } from '../types.js';
 import {
   combineProbes,

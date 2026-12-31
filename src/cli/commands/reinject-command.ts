@@ -36,8 +36,7 @@
  */
 
 import type { Command } from 'commander';
-import type { ProgramIO } from '../cli-helpers.js';
-import { printResult } from '../cli-helpers.js';
+import { printResult, type ProgramIO } from '../cli-helpers.js';
 import { fail, ok } from 'peaks-loop-shared/result';
 import {
   resolveCanonicalProjectRootStrict,

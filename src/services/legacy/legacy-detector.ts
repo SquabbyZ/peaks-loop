@@ -16,7 +16,7 @@
  * Pure function. No I/O. The CLI is `peaks legacy detect`.
  */
 
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, type Dirent } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export type LegacyKind =
@@ -103,7 +103,7 @@ function walkFiles(root: string, maxDepth: number = 8): string[] {
   const out: string[] = [];
   function walk(dir: string, depth: number): void {
     if (depth > maxDepth) return;
-    let entries: import('node:fs').Dirent[];
+    let entries: Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {

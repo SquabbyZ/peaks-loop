@@ -64,7 +64,7 @@ export function computeRootSuffix(
   palette: SidSuffixPalette
 ): string {
   if (!rootLabelText) return '';
-  let suffix = `${palette.trailSeparator}${rootLabelText}`;
+  const suffix = `${palette.trailSeparator}${rootLabelText}`;
   if (model.state === 'invalid-presence') return suffix;
   // Defensive: older callers may build a model without `sessionId`
   // (the field is optional in some test fixtures predating the

@@ -32,8 +32,14 @@ import {
 } from 'node:fs';
 import { basename, join } from 'node:path';
 
-import type { MemoryIndex, MemoryIndexEntry, ProjectMemoryKind } from '../types.js';
-import { HOT_MEMORY_KINDS, MEMORY_KIND_TIER, PROJECT_MEMORY_KINDS } from '../types.js';
+import {
+  HOT_MEMORY_KINDS,
+  MEMORY_KIND_TIER,
+  PROJECT_MEMORY_KINDS,
+  type MemoryIndex,
+  type MemoryIndexEntry,
+  type ProjectMemoryKind
+} from '../types.js';
 import { parseStoredMemoryFile } from '../parsers/frontmatter.js';
 import { summarizeMemoryBody } from '../parsers/markdown-pure.js';
 import { repoRelativeKey } from '../../../../shared/path-utils.js';

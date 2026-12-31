@@ -12,6 +12,9 @@
  */
 import type { SubAgentBatchResult } from '../../services/dispatch/sub-agent-dispatcher.js';
 import type { HeartbeatStatus } from '../../services/dispatch/dispatch-record-writer.js';
+import type * as sliceDagNamespace from '../../services/dispatch/slice-dag.js';
+import type * as dagOrchestratorNamespace from '../../services/code/dag-orchestrator.js';
+import type * as contractStoreNamespace from '../../services/dispatch/contract-store.js';
 // module. Before this wiring `src/services/rd/reviewer-dispatch-policy.ts`
 // had zero importers in src/ + packages/ + scripts/ and the 2 slots it
 // governs (`security-reviewer`, `perf-baseline-reviewer`) were neither
@@ -179,9 +182,9 @@ export type AwaitOptions = {
  * Lazy-loaded module types — only resolved inside `runDispatchFromDag`
  * to keep the warm-path dispatch CLI cold-start fast (slice 9).
  */
-export type SliceDagModule = typeof import('../../services/dispatch/slice-dag.js');
-export type DagOrchestratorModule = typeof import('../../services/code/dag-orchestrator.js');
-export type ContractStoreModule = typeof import('../../services/dispatch/contract-store.js');
+export type SliceDagModule = typeof sliceDagNamespace;
+export type DagOrchestratorModule = typeof dagOrchestratorNamespace;
+export type ContractStoreModule = typeof contractStoreNamespace;
 
 /**
  * Validate a role string. Returns `null` when valid, otherwise the

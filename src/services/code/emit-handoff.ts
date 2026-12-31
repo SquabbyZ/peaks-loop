@@ -35,7 +35,8 @@ import { tryGetSessionDir } from '../session/getSessionDir.js';
 import {
   readJobShapeDecision,
   JobShapeDecisionError,
-  JOB_SHAPE_NOT_DECIDED
+  JOB_SHAPE_NOT_DECIDED,
+  type JobShapeDecision
 } from './job-shape-decision.js';
 
 export const JOB_NOT_INITIALIZED = 'JOB_NOT_INITIALIZED' as const;
@@ -229,7 +230,7 @@ function decideCompletedJob(input: EvaluateEmitHandoffInput, jobId: string): Emi
 }
 
 export function evaluateEmitHandoff(input: EvaluateEmitHandoffInput): EmitHandoffVerdict {
-  let decision: import('./job-shape-decision.js').JobShapeDecision | null = null;
+  let decision: JobShapeDecision | null = null;
   try {
     const record = readJobShapeDecision(input.projectRoot, input.sessionId);
     decision = record.decision;

@@ -25,8 +25,12 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 
 import { normalizePath } from '../../../../shared/path-utils.js';
-import type { MemoryIndex, MemoryIndexEntry, ProjectMemoryKind } from '../types.js';
-import { MEMORY_KIND_TIER } from '../types.js';
+import {
+  MEMORY_KIND_TIER,
+  type MemoryIndex,
+  type MemoryIndexEntry,
+  type ProjectMemoryKind
+} from '../types.js';
 import { assertSafeProjectMemoryDir, normalizeRoot } from '../store/paths.js';
 import { buildMemoryIndex, generateMemoryIndexFile, readExistingIndex } from './ranking.js';
 import { listMarkdownFiles, readProjectMemories } from './search.js';

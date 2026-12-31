@@ -141,7 +141,7 @@ function runJobInit(opts: JobInitOpts, io: ProgramIO): void {
   // (this caller's binding, else the project-global session.json) > FAIL.
   // Per spec §3.3, Job state lives at .peaks/_runtime/<sessionId>/job/<jobId>/state.json —
   // a random UUID would scatter state across dirs and break resume/auto-compact.
-  let sessionId: string | null = resolveInitSessionId(opts, project);
+  const sessionId: string | null = resolveInitSessionId(opts, project);
   if (!sessionId) {
     failInitNoActiveSession(io, opts, project);
     return;

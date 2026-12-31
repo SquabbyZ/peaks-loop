@@ -1,4 +1,4 @@
-import { JobStateStore, type JobInitInput } from './job-state-store.js';
+import type { JobStateStore, JobInitInput } from './job-state-store.js';
 import { type JobState, type JobStatusSummary, type SliceState } from './job-types.js';
 
 export interface CheckpointDoneInput {

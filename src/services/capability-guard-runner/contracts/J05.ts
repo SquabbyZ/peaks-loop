@@ -7,9 +7,9 @@ import {
   outputBudgetForEvidence,
   prepareFinalReview,
   resolveOutputBudget,
-  undeliverableDimensions
+  undeliverableDimensions,
+  type LlmRunner
 } from '../../final-review/final-review-service.js';
-import type { LlmRunner } from '../../final-review/final-review-service.js';
 import type { DimensionKind } from '../../final-review/final-review-types.js';
 import { getSessionDir } from '../../session/getSessionDir.js';
 import type { GuardContext, GuardRunResult } from '../types.js';

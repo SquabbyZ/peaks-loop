@@ -9,6 +9,7 @@
  * data shape; no AST parsing). karpathy §2: minimum code, no abstractions.
  */
 
+import type { Dirent } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { lineOf, parseIncludeDirs, uniqueByName } from './api-surface-helpers.js';
@@ -53,7 +54,7 @@ async function walkProject(projectRoot: string, includeDirs: string[]): Promise<
 }
 
 async function walkDir(dir: string, projectRoot: string, out: string[]): Promise<void> {
-  let entries: import('node:fs').Dirent[];
+  let entries: Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
   } catch {

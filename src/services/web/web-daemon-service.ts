@@ -24,7 +24,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { getErrorMessage } from 'peaks-loop-shared/result';
 
-import { BrowserSessionManager, type CloseAllResult } from './browser-session-manager.js';
+import type { BrowserSessionManager, CloseAllResult } from './browser-session-manager.js';
 import { writeDaemonInfo } from './daemon-registry.js';
 import { failureResponse, succeeded } from './web-daemon-envelope.js';
 import {

@@ -30,8 +30,7 @@
  * (see `.peaks/memory/2026-08-04-cross-platform-path-utility-rule.md`), so the
  * sibling-prefix case (`/proj2` vs `/proj`) is rejected by construction.
  */
-import { resolve } from 'node:path';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 
 import { isInsidePath } from '../../shared/path-utils.js';

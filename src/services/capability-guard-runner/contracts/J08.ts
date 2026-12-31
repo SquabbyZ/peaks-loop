@@ -2,9 +2,9 @@ import { openSqlite } from '../../sqlite/sqlite-driver.js';
 import {
   CrystallizationIntegrityError,
   CrystallizationService,
-  CrystallizationTaskStateSchema
+  CrystallizationTaskStateSchema,
+  type CrystallizationOptions
 } from '../../crystallization/crystallization-service.js';
-import type { CrystallizationOptions } from '../../crystallization/crystallization-service.js';
 import type { GuardContext, GuardRunResult } from '../types.js';
 import {
   combineProbes,

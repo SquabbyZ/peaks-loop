@@ -23,15 +23,16 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-import type {
-  MemoryIndex,
-  MemoryIndexEntry,
-  ProjectMemoryKind,
-  ProjectMemoryReadResult,
-  ProjectMemoryShowResult,
-  StoredProjectMemory
+import {
+  MEMORY_KIND_TIER,
+  PROJECT_MEMORY_KINDS,
+  type MemoryIndex,
+  type MemoryIndexEntry,
+  type ProjectMemoryKind,
+  type ProjectMemoryReadResult,
+  type ProjectMemoryShowResult,
+  type StoredProjectMemory
 } from '../types.js';
-import { MEMORY_KIND_TIER, PROJECT_MEMORY_KINDS } from '../types.js';
 import { parseStoredMemoryFile } from '../parsers/frontmatter.js';
 import { assertSafeProjectMemoryDir, normalizeRoot } from '../store/paths.js';
 

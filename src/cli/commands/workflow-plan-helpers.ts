@@ -14,10 +14,9 @@ import { findProjectRoot } from '../../services/config/config-safety.js';
 import { buildContext } from '../../services/context/context-builder.js';
 // Plan 1 / Task 10 — production fetcher (replaces mockFetcher).
 import { createDocCacheFetcher } from '../../services/context/doc-cache-fetcher.js';
+import type { DocFetcher } from '../../services/context/doc-retriever.js';
 
-export function buildDocFetcher(
-  sid: string
-): import('../../services/context/doc-retriever.js').DocFetcher {
+export function buildDocFetcher(sid: string): DocFetcher {
   return createDocCacheFetcher({
     cacheDir: `.peaks/_runtime/${sid}/doc-cache`
     // remoteFetcher wired in a future slice.

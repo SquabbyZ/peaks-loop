@@ -10,7 +10,7 @@
  * dispatched-sub-agent runtime). `detect()` here returns a hardcoded
  * `false`; every other method throws `ADAPTER_NOT_IMPLEMENTED`.
  */
-import { Adapter, ADAPTER_NOT_IMPLEMENTED } from './adapter.js';
+import { type Adapter, ADAPTER_NOT_IMPLEMENTED } from './adapter.js';
 export class CodexAdapter implements Pick<Adapter, 'name'> {
   readonly name = 'codex' as const;
   constructor(private readonly _o: { home: string }) {}

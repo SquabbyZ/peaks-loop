@@ -98,8 +98,7 @@ async function extractMemoryViaDelegate(
   options: LoopDistillOptions
 ): Promise<Record<string, unknown>> {
   const apply = options.apply === true;
-  const { execFileSync } =
-    (await import('node:child_process')) as typeof import('node:child_process');
+  const { execFileSync } = await import('node:child_process');
   const args = ['memory', 'extract', '--project', options.project];
   if (apply) args.push('--apply');
   const stdout = execFileSync('node', ['bin/peaks.js', ...args], {
