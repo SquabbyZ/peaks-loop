@@ -51,8 +51,8 @@ const countOccurrences = (haystack: string, needle: string): number =>
 const DRAFT_WITHOUT_BLOCK = ['## Task', '', 'Run the checks and report back.', ''].join('\n');
 
 const BLOCK_ONE_WORD_WRONG = CONCURRENCY_DISPATCH_BLOCK.replace(
-  'instead of issuing one Bash tool call per command',
-  'instead of issuing serial Bash calls'
+  'instead of a Bash tool call',
+  'instead of serial Bash calls'
 );
 
 function dagWith(node: SliceNode): SliceDag {
@@ -63,14 +63,21 @@ describe('Scenario: behavior — the canonical block states the rule and the mea
   it('when the block is read, should carry the heading, the exec manifest rule and the measured numbers', () => {
     // given: the machine-injected concurrency block
     // when:  its text is inspected
-    // then:  the two rules and the measurement that justifies the break-even are present
+    // then:  the rules and the measurement that justifies routing every command through exec are present
     expect(CONCURRENCY_DISPATCH_BLOCK.startsWith('## Concurrency — sub-agent rule\n')).toBe(true);
+    expect(CONCURRENCY_DISPATCH_BLOCK).toContain(
+      'Run every command through ONE `peaks exec` manifest'
+    );
     expect(CONCURRENCY_DISPATCH_BLOCK).toContain('`peaks exec --manifest <file> --json`');
     expect(CONCURRENCY_DISPATCH_BLOCK).toContain('`&`/`wait`/`xargs -P`');
-    expect(CONCURRENCY_DISPATCH_BLOCK).toContain('harness Bash');
+    expect(CONCURRENCY_DISPATCH_BLOCK).toContain(
+      'Harness Bash only for interactive/streaming commands'
+    );
     expect(CONCURRENCY_DISPATCH_BLOCK).toContain('~89 s wall');
     expect(CONCURRENCY_DISPATCH_BLOCK).toContain('2–5 s');
-    expect(CONCURRENCY_DISPATCH_BLOCK).toContain('break-even is 2 independent commands');
+    expect(CONCURRENCY_DISPATCH_BLOCK).toContain('warm call ~0.16 s');
+    expect(CONCURRENCY_DISPATCH_BLOCK).toContain('stdoutPath/stderrPath');
+    expect(CONCURRENCY_DISPATCH_BLOCK).not.toContain('break-even is 2');
   });
 });
 

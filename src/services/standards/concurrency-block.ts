@@ -30,8 +30,8 @@ export const CONCURRENCY_BLOCK_END = '<!-- peaks:concurrency:end -->';
 const BLOCK_BODY = [
   '## Peaks-Loop concurrency',
   '',
-  '- Two or more independent commands → one `peaks exec --manifest <file> --json` (parallel by default; per-task logs, timeouts, process-tree cleanup); never issue one Bash tool call per independent command and do not hand-aggregate independent commands into one Bash with `&`/`wait`/`xargs -P`.',
-  '- A single command, a dependency chain, interactive/streaming output, or shell syntax → harness Bash.'
+  '- Every command goes through one `peaks exec --manifest <file> --json` manifest — a single command or several in parallel (per-task logs, timeouts, process-tree cleanup; warm call ~0.16 s through the session daemon); never issue one Bash tool call per command and do not hand-aggregate with `&`/`wait`/`xargs -P`.',
+  '- Harness Bash only for interactive/streaming commands, shell state shared across calls, or shell syntax you cannot express as argv.'
 ].join('\n');
 
 /** The canonical marker-bounded block the primer upserts. */

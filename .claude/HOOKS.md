@@ -307,11 +307,13 @@ a skill never loads it.
   goes there. When neither file exists, the primer skips and creates nothing.
 - **Marker-bounded and idempotent.** The block is wrapped in
   `<!-- peaks:concurrency:start -->` … `<!-- peaks:concurrency:end -->` and
-  holds a short `## Peaks-Loop concurrency` section with two bullets: two or
-  more independent commands go through one `peaks exec --manifest <file> --json`
-  (not a Bash call per command, not `&`/`wait`/`xargs -P` aggregation); a single
-  command, dependency chain, interactive/streaming output or shell syntax stays
-  on harness Bash. Absent block → appended at the end with blank-line spacing;
+  holds a short `## Peaks-Loop concurrency` section with two bullets: every
+  command goes through one `peaks exec --manifest <file> --json` manifest — a
+  single command or several in parallel (not a Bash call per command, not
+  `&`/`wait`/`xargs -P` aggregation; warm call ~0.16 s through the session
+  daemon); harness Bash only for interactive/streaming commands, shell state
+  shared across calls, or shell syntax that cannot be expressed as argv. Absent
+  block → appended at the end with blank-line spacing;
   identical block → no write; stale block → only the marker region is replaced.
   Every byte outside the markers is preserved. A lone, reversed or duplicated
   marker is left untouched and reported as an error, never half-written.

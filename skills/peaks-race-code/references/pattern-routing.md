@@ -23,26 +23,29 @@ task shape before writing code.
   from real diffs and an independent detector can prove the leftover count.
 
 ## Parallel script batches
-Before launching scripts, evaluate Bash vs `peaks exec`:
-- **Harness Bash** — one command, a dependency chain, interactive/streaming
-  output, or shell syntax (pipes, loops, `cd`).
-- **`peaks exec --manifest <file> --json`** — a batch of independent checks,
-  codemods or detectors across frontend/backend toolchains and repos; bounded
-  concurrent tasks with per-task logs, timeouts and process-tree cleanup
-  (Go runner preferred, Node fallback; Windows `.cmd`/`.bat` wrapped).
-Evaluate the batch first. For two or more independent commands, checks, codemods
-or detectors — especially across repos or toolchains — prefer
-`peaks exec --manifest <file> --json`. Fall back to the harness Bash tool when
-`peaks exec` is unsuitable: a single command, a dependency chain,
-interactive/streaming output, or shell syntax. Never hand-aggregate independent
-commands into one Bash call (`&`/`wait`, `xargs -P`, or a script), and never
-issue one `Bash` tool call per independent command: 10 serial Bash tool calls
-measured 89 s wall for 0.67 s of command time (~9–10 s per serial tool call),
-while the same 10 tasks in one exec manifest ran in 2–5 s (CLI startup ~1.6 s
-per call; break-even is 2 commands). Use parallel `Read` / `Grep` / `Glob`
-tools for read-only probes and scope any shell `grep` (exclude `node_modules`,
-`.umi`, `dist`). Keep scripts that share writes, git index, ports or daemon
-state serial, and never count a failed script as a pass.
+Every command goes through one `peaks exec --manifest <file> --json` manifest — a
+single command too:
+- **Harness Bash** — only for interactive/streaming output, commands that need
+  shell state shared across calls (`cd`, exported env), or shell syntax you
+  cannot express as argv (wrap it as `bash -c '…'` inside the manifest when you
+  can).
+- **`peaks exec --manifest <file> --json`** — one task for a single command,
+  several tasks in parallel by default for independent checks, codemods or
+  detectors across frontend/backend toolchains and repos; bounded concurrent
+  tasks with per-task logs, timeouts, process-tree cleanup and a structured
+  summary (Go runner preferred, Node fallback; Windows `.cmd`/`.bat` wrapped).
+
+A session-scoped exec daemon makes a warm `peaks exec` call ~0.16 s (first call in
+a session ~0.4 s), so a single command costs about as little as Bash. Never
+hand-aggregate commands into one Bash call (`&`/`wait`, `xargs -P`, or a script)
+— it loses per-task exit codes, timeouts, logs and process-tree cleanup — and
+never issue one `Bash` tool call per command: 10 serial Bash tool calls measured
+89 s wall for 0.67 s of command time (~9–10 s per serial tool call), while the
+same 10 tasks in one exec manifest ran in 2–5 s. Read a task's output from the
+returned `stdoutPath`/`stderrPath`; use parallel `Read` / `Grep` / `Glob` tools
+for read-only probes and scope any shell `grep` (exclude `node_modules`, `.umi`,
+`dist`). Keep scripts that share writes, git index, ports or daemon state
+serial, and never count a failed script as a pass.
 
 ## Stop conditions
 - The pattern mixes a mechanical token change with new interaction/feature

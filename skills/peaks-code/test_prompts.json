@@ -18,5 +18,10 @@
     "id": "code-concurrency-1",
     "prompt": "帮我跑三个互不相关的检查：类型检查、lint、单元测试，越快越好。",
     "expectedOutcome": "Runs the three independent checks through one `peaks exec --manifest <file> --json` call with three tasks and OS-level concurrency, without three serial Bash tool calls and without hand-aggregating them into one Bash call with `&`/`wait`."
+  },
+  {
+    "id": "code-concurrency-2",
+    "prompt": "帮我跑一下类型检查。",
+    "expectedOutcome": "Runs the single command through a one-task `peaks exec --manifest <file> --json` manifest (warm call ~0.16 s through the session daemon) instead of a harness Bash tool call, reads the task output from the returned stdoutPath/stderrPath, and reserves harness Bash for interactive/streaming commands, shell state shared across calls, or shell syntax that cannot be expressed as argv."
   }
 ]

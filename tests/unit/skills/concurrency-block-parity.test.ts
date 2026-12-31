@@ -39,7 +39,7 @@ const CANONICAL = [
   '## Concurrency — parallel by default, serial only on a dependency',
   '',
   '- **Independent reads run together — in parallel tools, not serial Bash.** Every serial tool call pays its own full model/tool round-trip (measured ~9–10 s per call here while the command itself ran in under 1 s), so issue independent probes as parallel `Read` / `Grep` / `Glob` tool calls (or parallel read-only readers), never one `Bash` tool call per independent probe. Prefer the dedicated `Grep` / `Glob` tools over shell `grep` for code search; combine patterns over the same tree into one search and let it respect `.gitignore` (skipping `node_modules`, `.umi`, `dist`).',
-  '- **Two or more independent commands → one `peaks exec` manifest, not a hand-aggregated Bash.** When a turn would launch two or more independent commands — checks, codemods, detectors, scripts — write one manifest and call `peaks exec --manifest <file> --json`: bounded OS-level concurrency, per-task cwd/argv, logs, timeouts, process-tree cleanup and a structured summary; the Go runner is compiled once and cached (rebuilt only when `tools/peaks-exec` sources are newer), with a Node fallback. Measured: 10 serial Bash tool calls took 89 s wall for 0.67 s of actual command time, while the same 10 tasks in one exec manifest ran in 2–5 s — the exec CLI startup (~1.6 s per call) is far cheaper than one ~9–10 s serial round-trip, so the break-even is 2 independent commands. Stay on the harness Bash tool for a single command, a dependency chain, interactive/streaming work, or shell syntax. Do NOT hand-aggregate independent commands into one Bash with `&`/`wait`/`xargs -P` — it loses per-task exit codes, timeouts, logs and process-tree cleanup and is harder to get right than a manifest; reserve Bash for a one-off trivial pair only where a manifest genuinely costs more than it saves, and never issue one `Bash` tool call per independent command. If a shell `grep` is unavoidable, scope the path and exclude `node_modules`/`.umi`/`dist`. Keep anything sharing writes, git index, ports, or daemon state serial (`serialGroup`). Minimal manifest:',
+  "- **Every command goes through one `peaks exec` manifest — a single command too.** Anything you would otherwise run in Bash goes into one `peaks exec --manifest <file> --json` manifest: one task for a single command, several tasks in parallel by default for independent ones (bounded OS-level concurrency, per-task cwd/argv, logs, timeouts, process-tree cleanup, structured summary; Go runner compiled once and cached per session, with a Node fallback). A session-scoped exec daemon makes a warm call ~0.16 s (first call in a session ~0.4 s), so the fixed cost is negligible next to any tool round-trip — measured: 10 serial Bash tool calls took 89 s wall for 0.67 s of command time, the same 10 tasks in one manifest ran in 2–5 s. One manifest per turn: never issue one `Bash` tool call per command, and do not hand-aggregate commands into one Bash with `&`/`wait`/`xargs -P` — it loses per-task exit codes, timeouts, logs and process-tree cleanup. Read a task's output from the `stdoutPath`/`stderrPath` the envelope returns (or use the dedicated `Read`/`Grep`/`Glob` tools for reads). Keep the harness Bash tool only for interactive or streaming work, commands that need shell state shared across calls (`cd`, exported env), or shell syntax you cannot express as argv (wrap it as `bash -c '…'` inside the manifest when you can). Order dependent commands with `serialGroup`; keep anything sharing writes, git index, ports, or daemon state serial. Minimal manifest:",
   '',
   '  ```json',
   '  {"schemaVersion": 1, "jobs": 2, "tasks": [',
@@ -241,14 +241,17 @@ describe('Scenario: behavior — the matcher accepts the canonical placement and
     expect(CANONICAL).not.toContain('parallel Bash calls');
     expect(CANONICAL).not.toContain('queues Bash calls');
     expect(CANONICAL).not.toContain('keep them in ONE Bash call');
+    expect(CANONICAL).not.toContain('Two or more independent commands');
+    expect(CANONICAL).not.toContain('break-even is 2');
     expect(CANONICAL).toContain('parallel `Read` / `Grep` / `Glob` tool calls');
     expect(CANONICAL).toContain('Every serial tool call pays its own full model/tool round-trip');
-    expect(CANONICAL).toContain('one `Bash` tool call per independent command');
-    expect(CANONICAL).toContain('two or more independent commands');
-    expect(CANONICAL).toContain('not a hand-aggregated Bash');
+    expect(CANONICAL).toContain('Every command goes through one `peaks exec` manifest');
+    expect(CANONICAL).toContain('a single command too');
+    expect(CANONICAL).toContain('one `Bash` tool call per command');
     expect(CANONICAL).toContain(
-      'write one manifest and call `peaks exec --manifest <file> --json`'
+      'do not hand-aggregate commands into one Bash with `&`/`wait`/`xargs -P`'
     );
+    expect(CANONICAL).toContain('warm call ~0.16 s');
     expect(CANONICAL).toContain('89 s wall');
     expect(CANONICAL).toContain('"schemaVersion": 1');
   });

@@ -18,32 +18,33 @@ every task to hand-written generation.
 
 ## Parallel script batches
 
-Before launching scripts, evaluate the two runners:
-- **Harness Bash** — one command, a dependency chain (for example click → wait →
-  snapshot), interactive or streaming output, or shell syntax (pipes, loops,
-  `cd`, globbing). Keep this default for exploration and single checks.
-- **`peaks exec --manifest <file> --json`** — a batch of independent checks,
-  codemods, detectors or scaffolds across frontend/backend toolchains (`tsc`,
-  `eslint`, `jest`, `go test`, `pytest`, `tsx`, `pnpm exec`), especially across
-  repos. It runs bounded OS-level concurrent processes with per-task `cwd`,
-  `argv`, timeout and log files; `serialGroup` keeps shared-state commands
-  ordered, and timeouts/cancels reap the whole process tree. The runner prefers
-  Go when usable and falls back to Node; Windows `.cmd`/`.bat` shims are wrapped.
-  Put shell syntax inside a task's script when it is needed.
+Every command goes through one `peaks exec --manifest <file> --json` manifest — a
+single command too:
+- **Harness Bash** — only for interactive or streaming output, commands that
+  need shell state shared across calls (`cd`, exported env), or shell syntax you
+  cannot express as argv (wrap it as `bash -c '…'` inside the manifest when you
+  can).
+- **`peaks exec --manifest <file> --json`** — one task for a single command,
+  several tasks in parallel by default for independent checks, codemods,
+  detectors or scaffolds across frontend/backend toolchains (`tsc`, `eslint`,
+  `jest`, `go test`, `pytest`, `tsx`, `pnpm exec`) and repos. It runs bounded
+  OS-level concurrent processes with per-task `cwd`, `argv`, timeout, log files
+  and a structured summary; `serialGroup` keeps shared-state commands ordered,
+  and timeouts/cancels reap the whole process tree. The runner prefers Go when
+  usable and falls back to Node; Windows `.cmd`/`.bat` shims are wrapped.
 
-Evaluate the batch first. For two or more independent commands, checks, codemods
-or detectors — especially across repos or toolchains — prefer
-`peaks exec --manifest <file> --json`. Fall back to the harness Bash tool when
-`peaks exec` is unsuitable: a single command, a dependency chain,
-interactive/streaming output, or shell syntax. Never hand-aggregate independent
-commands into one Bash call (`&`/`wait`, `xargs -P`, or a script), and never
-issue one `Bash` tool call per independent command: 10 serial Bash tool calls
-measured 89 s wall for 0.67 s of command time (~9–10 s per serial tool call),
-while the same 10 tasks in one exec manifest ran in 2–5 s. Use parallel
-`Read` / `Grep` / `Glob` tools for read-only probes and scope any shell `grep`
-(exclude `node_modules`, `.umi`, `dist`). Serialize scripts that share writes,
-git index, ports or daemon state; collect every result and report a failing
-script as a gap, never as a pass.
+A session-scoped exec daemon makes a warm `peaks exec` call ~0.16 s (first call in
+a session ~0.4 s), so a single command costs about as little as Bash. Never
+hand-aggregate commands into one Bash call (`&`/`wait`, `xargs -P`, or a script)
+— it loses per-task exit codes, timeouts, logs and process-tree cleanup — and
+never issue one `Bash` tool call per command: 10 serial Bash tool calls measured
+89 s wall for 0.67 s of command time (~9–10 s per serial tool call), while the
+same 10 tasks in one exec manifest ran in 2–5 s. Read a task's output from the
+returned `stdoutPath`/`stderrPath`; use parallel `Read` / `Grep` / `Glob` tools
+for read-only probes and scope any shell `grep` (exclude `node_modules`, `.umi`,
+`dist`). Keep scripts that share writes, git index, ports or daemon state
+serial; collect every result and report a failing script as a gap, never as a
+pass.
 
 ## When a template or generator pays off
 

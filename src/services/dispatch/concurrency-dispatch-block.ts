@@ -26,9 +26,9 @@
  */
 export const CONCURRENCY_DISPATCH_BLOCK = `## Concurrency — sub-agent rule
 
-- Two or more independent commands (checks, codemods, detectors, scripts) → write ONE \`peaks exec\` manifest and call \`peaks exec --manifest <file> --json\` instead of issuing one Bash tool call per command; do not hand-aggregate independent commands into one Bash with \`&\`/\`wait\`/\`xargs -P\`.
-- A single command, a dependency chain, interactive/streaming output, or shell syntax → harness Bash.
-- Measured: 10 serial Bash tool calls took ~89 s wall for <1 s of command time (~9–10 s per serial call); the same 10 tasks in one exec manifest ran in 2–5 s (exec CLI startup ~1.6 s per call); break-even is 2 independent commands.
+- Run every command through ONE \`peaks exec\` manifest — a single command or several: write the manifest and call \`peaks exec --manifest <file> --json\` instead of a Bash tool call; independent tasks run in parallel (bounded OS concurrency, per-task logs, timeouts, process-tree cleanup); never one Bash tool call per command and no \`&\`/\`wait\`/\`xargs -P\` hand-aggregation. Read a task's output from the returned stdoutPath/stderrPath.
+- Harness Bash only for interactive/streaming commands, shell state shared across calls, or shell syntax you cannot express as argv; order dependent commands with \`serialGroup\` inside the manifest.
+- Measured: 10 serial Bash tool calls took ~89 s wall for <1 s of command time (~9–10 s per serial call); one manifest ran the same 10 tasks in 2–5 s; the session-scoped exec daemon makes a warm call ~0.16 s (first call per session ~0.4 s), so a single command costs about as little as Bash.
 `;
 
 /**

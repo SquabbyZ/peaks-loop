@@ -18,7 +18,7 @@
 | capabilities.registered | 386 |
 | capabilities.referenced | 251 |
 | capabilities.unreferenced | 135 |
-| concurrencySkills | 30 |
+| concurrencySkills | 0 |
 | loopHygieneSkills | 39 |
 | browserEvidenceDocs | 3 |
 
