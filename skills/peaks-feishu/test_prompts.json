@@ -8,5 +8,10 @@
     "id": "feishu-2",
     "prompt": "https://acme.feishu.cn/wiki/WikcnAbc789 是我们组的迭代任务清单，帮我理一下这周要做什么。",
     "expectedOutcome": "Reads the pasted wiki page as markdown through the same Feishu read capability, summarizes its structured rows without inventing any and stays read-only, and if it cannot read the page reports the concrete reason plus the next action (install hint or authorization link to approve) rather than guessing at the content."
+  },
+  {
+    "id": "feishu-3",
+    "prompt": "https://acme.feishu.cn/record/CylUrS5Ybe00htcMx5ecXGz0nJh 这个录制链接帮我看看文字记录，读的时候提示 missing_scope minutes:minutes.basic:read。",
+    "expectedOutcome": "Classifies /record/... as a web-only recording page after one failed lark-cli read at most, stops probing OpenAPI endpoints and moves to one browser context; on missing_scope runs `peaks feishu connect --scope minutes:minutes.basic:read` (after checking `peaks feishu status`), shows the returned authorization URL to the person as a clickable hyperlink rather than generating a QR image, completes with `peaks feishu connect --device-code <code>`, and asks the person to log in at most once in the single browser window named to them."
   }
 ]

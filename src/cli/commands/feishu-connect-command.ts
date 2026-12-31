@@ -30,11 +30,18 @@ export function emitFeishuResult<T>(
 }
 
 export async function runFeishuConnect(
-  options: { deviceCode?: string | undefined; json?: boolean | undefined },
+  options: {
+    deviceCode?: string | undefined;
+    scope?: string | undefined;
+    json?: boolean | undefined;
+  },
   io: ProgramIO,
   deps: FeishuDeps = {}
 ): Promise<void> {
-  const result = await connectFeishu({ deviceCode: options.deviceCode }, deps);
+  const result = await connectFeishu(
+    { deviceCode: options.deviceCode, scope: options.scope },
+    deps
+  );
   emitFeishuResult(io, 'feishu connect', result, options.json === true);
 }
 
@@ -46,10 +53,14 @@ export function registerFeishuConnectCommand(parent: Command, io: ProgramIO): vo
         'Start the official lark-cli device-authorization flow and return the link the user must approve.'
       )
       .option(
+        '--scope <scopes>',
+        'comma-separated lark-cli scope tokens to request (e.g. minutes:minutes.basic:read,vc:note:read)'
+      )
+      .option(
         '--device-code <code>',
         'finish a pending authorization with the device code from a previous connect'
       )
-  ).action(async (opts: { deviceCode?: string; json?: boolean }) => {
+  ).action(async (opts: { deviceCode?: string; scope?: string; json?: boolean }) => {
     await runFeishuConnect(opts, io);
   });
 }

@@ -91,6 +91,7 @@ describe('Scenario: (behavior) — the command tree', () => {
     }
     const connect = feishu.commands.find((command) => command.name() === 'connect');
     expect(connect?.options.some((option) => option.long === '--device-code')).toBe(true);
+    expect(connect?.options.some((option) => option.long === '--scope')).toBe(true);
   });
 });
 
@@ -142,6 +143,35 @@ describe('Scenario: (render) — JSON envelopes', () => {
     expect(out.data.state).toBe('pending');
     expect(out.data.url).toBe('https://open.feishu.cn/authorize?code=abc');
     expect(out.data.deviceCode).toBe('dc-1');
+  });
+
+  it('when connect is given --scope, should pass it through and print the scopes', async () => {
+    // given: an authenticated status and a no-wait login for a requested scope
+    // when: the connect runner runs as JSON with a scope
+    // then: the envelope carries the pending link and the requested scopes
+    const { io, captured } = makeCapturedIo();
+    const runner = scripted({
+      'auth status --json': okRun({ stdout: '{"identity":"user"}' }),
+      'auth login --scope minutes:minutes.basic:read --no-wait --json': okRun({
+        stdout: JSON.stringify({
+          verification_url: 'https://open.feishu.cn/authorize?code=abc',
+          device_code: 'dc-1'
+        })
+      })
+    });
+    await runFeishuConnect(
+      { json: true, scope: 'minutes:minutes.basic:read' },
+      io,
+      installed({ runner })
+    );
+    const out = JSON.parse(captured.text()) as {
+      ok: boolean;
+      data: { state: string; url: string; scopes: string[] };
+    };
+    expect(out.ok).toBe(true);
+    expect(out.data.state).toBe('pending');
+    expect(out.data.url).toBe('https://open.feishu.cn/authorize?code=abc');
+    expect(out.data.scopes).toEqual(['minutes:minutes.basic:read']);
   });
 
   it('when a document reads successfully, should print its markdown in the envelope', async () => {

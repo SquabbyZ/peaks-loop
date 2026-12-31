@@ -117,6 +117,107 @@ describe('Scenario: (behavior) — connect returns the authorization link', () =
   });
 });
 
+describe('Scenario: (behavior) — connect requests specific scopes', () => {
+  it('when --scope is given for an authenticated user, should start the device flow without short-circuiting', async () => {
+    // given: an authenticated status and a no-wait login that returns a link for the extra scope
+    // when: connect runs with --scope
+    // then: auth status is not consulted and the pending link requests exactly that scope
+    const scripted = scriptedRunner({
+      'auth status --json': runResult({ stdout: '{"identity":"user"}' }),
+      'auth login --scope minutes:minutes.basic:read --no-wait --json': runResult({
+        stdout: JSON.stringify({
+          verification_url: 'https://open.feishu.cn/authorize?code=abc',
+          device_code: 'dc-2',
+          expires_in: 600
+        })
+      })
+    });
+    const result = await connectFeishu(
+      { scope: 'minutes:minutes.basic:read' },
+      { resolver: installedResolver, runner: scripted.runner }
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.state).toBe('pending');
+      expect(result.data.url).toBe('https://open.feishu.cn/authorize?code=abc');
+      expect(result.data.deviceCode).toBe('dc-2');
+      expect(result.data.scopes).toEqual(['minutes:minutes.basic:read']);
+    }
+    expect(scripted.calls).toEqual([
+      'auth login --scope minutes:minutes.basic:read --no-wait --json'
+    ]);
+  });
+
+  it('when multiple scopes are given, should pass them comma-joined in one --scope argument', async () => {
+    // given: two comma-separated scopes
+    // when: connect runs with --scope
+    // then: one --scope argument carries both tokens in order and the envelope lists them
+    const scripted = scriptedRunner({
+      'auth status --json': runResult({ stdout: '{"identity":"user"}' }),
+      'auth login --scope minutes:minutes.basic:read,vc:note:read --no-wait --json': runResult({
+        stdout: JSON.stringify({ verification_url: 'https://open.feishu.cn/authorize?code=abc' })
+      })
+    });
+    const result = await connectFeishu(
+      { scope: 'minutes:minutes.basic:read,vc:note:read' },
+      { resolver: installedResolver, runner: scripted.runner }
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.scopes).toEqual(['minutes:minutes.basic:read', 'vc:note:read']);
+    }
+    expect(scripted.calls).toEqual([
+      'auth login --scope minutes:minutes.basic:read,vc:note:read --no-wait --json'
+    ]);
+  });
+
+  it('when the scope value is empty or malformed, should reject it without running lark-cli', async () => {
+    // given: empty, whitespace, metacharacter, newline, shell and empty-token values
+    // when: connect runs with each --scope value
+    // then: every case fails with FEISHU_SCOPE_INVALID and the runner is untouched
+    const invalidScopes = [
+      '',
+      '   ',
+      'minutes:minutes.basic:read,',
+      'minutes:minutes.basic:read vc:note:read',
+      'minutes:minutes.basic:read;rm -rf /',
+      'minutes:minutes.basic:read\n--scope x',
+      'nocolon',
+      'minutes:minutes.basic:read,$(whoami)'
+    ];
+    for (const scope of invalidScopes) {
+      const scripted = scriptedRunner({});
+      const result = await connectFeishu(
+        { scope },
+        { resolver: installedResolver, runner: scripted.runner }
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.code).toBe('FEISHU_SCOPE_INVALID');
+      expect(scripted.calls).toEqual([]);
+    }
+  });
+
+  it('when connect returns a link, should instruct a clickable hyperlink without QR wording', async () => {
+    // given: a no-wait login for a requested scope
+    // when: connect runs with --scope
+    // then: the instruction asks for a clickable hyperlink and never mentions a QR image
+    const keys = {
+      'auth login --scope vc:note:read --no-wait --json': runResult({
+        stdout: JSON.stringify({
+          verification_url: 'https://open.feishu.cn/authorize?code=abc',
+          device_code: 'dc-3'
+        })
+      })
+    };
+    const result = await connectFeishu({ scope: 'vc:note:read' }, depsFor(installedResolver, keys));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.instruction).toContain('clickable hyperlink');
+      expect(result.data.instruction).not.toMatch(/qr/i);
+    }
+  });
+});
+
 describe('Scenario: (a11y) — resume reports only a verified connection', () => {
   it('when the resume succeeds and auth status reports a user, should report connected', async () => {
     // given: a successful resume followed by an authenticated status

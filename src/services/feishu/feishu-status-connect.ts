@@ -77,11 +77,45 @@ export type FeishuConnectData = {
   readonly state: 'connected' | 'pending';
   readonly deviceCode?: string | null | undefined;
   readonly expiresIn?: number | null | undefined;
+  readonly scopes?: readonly string[] | undefined;
 };
 
 export type FeishuConnectOptions = {
   readonly deviceCode?: string | undefined;
+  readonly scope?: string | undefined;
 };
+
+// lark-cli scope tokens are colon-separated segments such as
+// `minutes:minutes.basic:read`; whitespace or shell metacharacters are refused
+// before any lark-cli process starts.
+const SCOPE_TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*(?::[A-Za-z0-9][A-Za-z0-9._-]*)+$/;
+
+const SCOPE_HELP =
+  'Pass comma-separated lark-cli scope tokens such as `--scope minutes:minutes.basic:read,vc:note:read`.';
+
+type ParsedScopes =
+  | { readonly ok: true; readonly scopes: readonly string[] | undefined }
+  | { readonly ok: false; readonly reason: string };
+
+function parseScopes(scope: string | undefined): ParsedScopes {
+  if (scope === undefined) return { ok: true, scopes: undefined };
+  const tokens = scope.split(',');
+  const valid =
+    scope.length > 0 &&
+    !/\s/.test(scope) &&
+    tokens.every((token) => SCOPE_TOKEN_PATTERN.test(token));
+  if (!valid) {
+    return {
+      ok: false,
+      reason:
+        'The --scope value must be a comma-separated list of lark-cli scope tokens (for example minutes:minutes.basic:read).'
+    };
+  }
+  return { ok: true, scopes: tokens };
+}
+
+const PENDING_INSTRUCTION =
+  'Show this link to the person as a clickable hyperlink to open in a browser and approve access. Then finish with `peaks feishu connect --device-code <code>` using the device code in this envelope.';
 
 async function alreadyAuthenticated(deps: FeishuDeps, executablePath: string): Promise<boolean> {
   const status = await invoke(deps, executablePath, ['auth', 'status', '--json']);
@@ -150,15 +184,14 @@ async function resumeLogin(
 
 async function startNoWaitLogin(
   deps: FeishuDeps,
-  executablePath: string
+  executablePath: string,
+  scopes: readonly string[] | undefined
 ): Promise<FeishuResult<FeishuConnectData>> {
-  const login = await invoke(deps, executablePath, [
-    'auth',
-    'login',
-    '--recommend',
-    '--no-wait',
-    '--json'
-  ]);
+  const loginArgs =
+    scopes === undefined
+      ? ['auth', 'login', '--recommend', '--no-wait', '--json']
+      : ['auth', 'login', '--scope', scopes.join(','), '--no-wait', '--json'];
+  const login = await invoke(deps, executablePath, loginArgs);
   if (!login.ok) return mapped(login, executablePath);
 
   const output = readConnectNoWaitOutput(login.stdout);
@@ -184,11 +217,11 @@ async function startNoWaitLogin(
   return success(
     {
       url: output.verificationUrl,
-      instruction:
-        'Open the link in a browser and approve access. Then finish with `peaks feishu connect --device-code <code>` using the device code in this envelope.',
+      instruction: PENDING_INSTRUCTION,
       state: 'pending',
       deviceCode: output.deviceCode,
-      expiresIn: output.expiresIn
+      expiresIn: output.expiresIn,
+      ...(scopes === undefined ? {} : { scopes })
     },
     ['peaks-loop does not open the link and does not persist the device code.']
   );
@@ -199,6 +232,11 @@ export async function connectFeishu(
   options: FeishuConnectOptions = {},
   deps: FeishuDeps = {}
 ): Promise<FeishuResult<FeishuConnectData>> {
+  const parsedScopes = parseScopes(options.scope);
+  if (!parsedScopes.ok) {
+    return failure('FEISHU_SCOPE_INVALID', parsedScopes.reason, [SCOPE_HELP]);
+  }
+
   const executable = resolveExecutable(deps);
   if (!executable.ok) return executable;
 
@@ -206,8 +244,10 @@ export async function connectFeishu(
   if (deviceCode !== undefined && deviceCode.length > 0) {
     return resumeLogin(deps, executable.path, deviceCode);
   }
-  if (await alreadyAuthenticated(deps, executable.path)) {
+  // A user token that lacks the requested scope must still run the device
+  // flow, so `--scope` bypasses the already-authenticated short-circuit.
+  if (parsedScopes.scopes === undefined && (await alreadyAuthenticated(deps, executable.path))) {
     return success({ url: null, instruction: 'Already authenticated.', state: 'connected' });
   }
-  return startNoWaitLogin(deps, executable.path);
+  return startNoWaitLogin(deps, executable.path, parsedScopes.scopes);
 }

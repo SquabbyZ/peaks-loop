@@ -212,7 +212,9 @@ function namedFailure(
     return failure(
       'FEISHU_NOT_AUTHENTICATED',
       detail.length > 0 ? detail : 'lark-cli is missing a required permission scope.',
-      ['Run `peaks feishu connect`, have the user approve the link, then retry.'],
+      [
+        'Run `peaks feishu connect --scope <missing scopes>`, have the user approve the link, then retry.'
+      ],
       data
     );
   }
