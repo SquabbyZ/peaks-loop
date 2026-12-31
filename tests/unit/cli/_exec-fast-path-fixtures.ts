@@ -140,7 +140,10 @@ export async function waitUntil(check: () => boolean, timeoutMs = 5000): Promise
 }
 
 export function normalize(text: string): string {
+  // Windows JSON escapes path separators as `\\` and plain stderr paths use `\`;
+  // collapse both to `/` so the session segment normalizes on every OS.
   return text
+    .replace(/\\+/g, '/')
     .replace(/exec-\d{14}-[0-9a-f]{6}/g, 'RUNID')
     .replace(/_runtime\/[^/]+\/exec/g, '_runtime/SESSION/exec')
     .replace(/"errorId": "[^"]+"/g, '"errorId": "E"')

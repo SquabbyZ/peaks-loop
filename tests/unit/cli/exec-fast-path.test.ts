@@ -94,6 +94,34 @@ describe('(render) parity between the daemon path and the in-process command', (
   }, 120000);
 });
 
+describe('(behavior) envelope normalization is path-separator aware', () => {
+  it('when Windows-escaped JSON outputs differ only by session id, should normalize to the same text', () => {
+    // given: two Windows JSON stdout envelopes and two stderr lines differing only by session id
+    // when: each pair passes through normalize
+    // then: both pairs collapse to identical text with the session segment masked
+    const stdout = (session: string): string =>
+      JSON.stringify({
+        ok: true,
+        outDir: `C:\\Users\\RUNNER~1\\Temp\\.peaks\\_runtime\\${session}\\exec\\exec-20261231010101-abcdef`,
+        planPath: `C:\\Users\\RUNNER~1\\Temp\\.peaks\\_runtime\\${session}\\exec\\exec-20261231010101-abcdef\\plan.json`,
+        summaryPath: `C:\\Users\\RUNNER~1\\Temp\\.peaks\\_runtime\\${session}\\exec\\exec-20261231010101-abcdef\\summary.json`,
+        stderrPath: `C:\\Users\\RUNNER~1\\Temp\\.peaks\\_runtime\\${session}\\exec\\exec-20261231010101-abcdef\\stderr.log`,
+        startedAt: '2026-12-31T01:01:01.000Z',
+        finishedAt: '2026-12-31T01:01:02.000Z',
+        durationMs: 1000,
+        errorId: 'err-1'
+      });
+    const stderr = (session: string): string =>
+      `error: ENOENT C:\\Users\\RUNNER~1\\Temp\\.peaks\\_runtime\\${session}\\exec\\exec-20261231010101-abcdef\\plan.json`;
+
+    const fastStdout = normalize(stdout('fast-parity'));
+    expect(fastStdout).toBe(normalize(stdout('direct-parity')));
+    expect(fastStdout).toContain('_runtime/SESSION/exec/RUNID');
+    expect(fastStdout).not.toContain('parity');
+    expect(normalize(stderr('fast-parity'))).toBe(normalize(stderr('direct-parity')));
+  });
+});
+
 describe('(a11y) fallback when the daemon is unavailable', () => {
   it('when the daemon entry is unavailable, should fall back to the in-process command', async () => {
     // given: a daemon entry path that does not exist
