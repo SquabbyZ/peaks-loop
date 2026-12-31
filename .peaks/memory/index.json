@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-29T14:11:44.527Z",
+  "updatedAt": "2026-12-30T23:56:19.457Z",
   "hot": {
     "rule": [
       {
@@ -1032,6 +1032,22 @@
         "updatedAt": "2026-12-28"
       },
       {
+        "name": "promo-copy-must-be-terse",
+        "kind": "feedback",
+        "description": "写提报文案、宣传语、产品介绍时，正文必须精简（几百字级别，每条一行），不要长段落、不要在正文里堆依据和限定条件；事实来源表、答辩口径、待确认项统一放文末附录。用户明确说过\"精简，不要太多文字。做宣传不能有太多\"。 **Why:** 宣...",
+        "sourcePath": ".peaks/memory/promo-copy-must-be-terse.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-30"
+      },
+      {
+        "name": "promo-copy-style-rules",
+        "kind": "feedback",
+        "description": "用户对对外文案（提报 / 宣传语）的文体要求，三条一起生效： 1.",
+        "sourcePath": ".peaks/memory/promo-copy-style-rules.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-30"
+      },
+      {
         "name": "rd-gstack-dry-run",
         "kind": "feedback",
         "description": "<!-- peaks-feedback-promoted: layer=A --> The skills under this project's  directory should deeply integrate and refe...",
@@ -1558,18 +1574,18 @@
         "updatedAt": "2026-12-28"
       },
       {
-        "name": "2026-12-02 first-pass 与纵向棘轮两片落地",
-        "kind": "lesson",
-        "description": "first-pass 与纵向棘轮两片落地 一句话 快环（role first-pass 投影）与慢环（纵向 benchmark + measured-score 棘轮守卫） 已落地。没有 replay：before/after 是两个...",
-        "sourcePath": ".peaks/memory/2026-12-02-first-pass-and-ratchet-landing.md",
-        "sourceArtifact": null,
-        "updatedAt": "2026-12-28"
-      },
-      {
         "name": "2026-12-02 first-pass projection v1 落地",
         "kind": "lesson",
         "description": "first-pass projection v1 落地 一句话  有两个 emitter：前置检查（ + ）与状态推进（，无 ）。把后者当成失败，会把 rd 的 阻塞量放大约 90 倍。v1 只在前置检查事件上算 role first...",
         "sourcePath": ".peaks/memory/2026-12-02-first-pass-projection-v1.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "2026-12-02 first-pass 与纵向棘轮两片落地",
+        "kind": "lesson",
+        "description": "first-pass 与纵向棘轮两片落地 一句话 快环（role first-pass 投影）与慢环（纵向 benchmark + measured-score 棘轮守卫） 已落地。没有 replay：before/after 是两个...",
+        "sourcePath": ".peaks/memory/2026-12-02-first-pass-and-ratchet-landing.md",
         "sourceArtifact": null,
         "updatedAt": "2026-12-28"
       },
@@ -1595,30 +1611,6 @@
         "description": "4.0.20 dogfood 发现的 3 个缺陷 在 session  用 4.0.20 做 dogfood 时，连续暴露 3 个问题。前两个是真实 shipping 缺陷，第三个是编排器人体工学 papercut。 缺陷 1 — d...",
         "sourcePath": ".peaks/memory/2026-08-11-dogfood-4-0-20-cli-wiring-and-vendor-detect-defects.md",
         "sourceArtifact": null,
-        "updatedAt": "2026-12-28"
-      },
-      {
-        "name": "基线的合法重生成与非法抬顶怎么区分",
-        "kind": "lesson",
-        "description": "新增文件后  /  /  会因缺少  行而红，正确做法是  后跑 。但这有抬 ceiling 的风险，所以：让 RD 改代码、由编排器自己做重生成，并在重生成前后逐字段比对 （我这次用 node 读两个 JSON 比较，得到 ，生成器...",
-        "sourcePath": ".peaks/memory/基线的合法重生成与非法抬顶怎么区分.md",
-        "sourceArtifact": ".peaks/_runtime/2026-11-27-session-791264/txt/handoff.md",
-        "updatedAt": "2026-12-28"
-      },
-      {
-        "name": "静态解析的往返是自证-必须有一次真实渲染",
-        "kind": "lesson",
-        "description": "图谱 → 重建 HTML → 用自写静态解析器复算 → 比对，这条往返由构造保证自洽，证明不了重建页真的保持关系。实测反例：预览的  盒子是 0×0，采集把它丢掉，祖先角色链少一层，所有编号都变——静态解析完全看不出来，真实浏览器一跑...",
-        "sourcePath": ".peaks/memory/静态解析的往返是自证-必须有一次真实渲染.md",
-        "sourceArtifact": ".peaks/_runtime/2026-11-27-session-791264/txt/handoff.md",
-        "updatedAt": "2026-12-28"
-      },
-      {
-        "name": "未入库的新文件会让全树不变量假绿",
-        "kind": "lesson",
-        "description": "新增的 src/ 与 tests/ 文件在未被  时，仓库里两条全树不变量看不到它们：（读 tracked tests）与  基线普查（）。于是 scoped 测试全绿、 也 exit 0，一旦暂存就变红。做法：声称\"全树通过\"之前，...",
-        "sourcePath": ".peaks/memory/未入库的新文件会让全树不变量假绿.md",
-        "sourceArtifact": ".peaks/_runtime/2026-11-27-session-791264/txt/handoff.md",
         "updatedAt": "2026-12-28"
       },
       {
@@ -2414,14 +2406,6 @@
         "updatedAt": "2026-12-28"
       },
       {
-        "name": "peaks-的-windows-cmd-代理吃不下多行-prompt",
-        "kind": "lesson",
-        "description": "在 Windows 上会报 ，因为  是 .cmd 代理，多行/超长参数被 cmd.exe 拆坏。改走仓库内源码入口即可：。另外该命令的输出是 JSON + 一行  尾巴， 前要先按  截断。",
-        "sourcePath": ".peaks/memory/peaks-的-windows-cmd-代理吃不下多行-prompt.md",
-        "sourceArtifact": ".peaks/_runtime/2026-11-27-session-791264/txt/handoff.md",
-        "updatedAt": "2026-12-28"
-      },
-      {
         "name": "peaks-code-role-artifact-lifecycle-gotchas",
         "kind": "lesson",
         "description": "peaks-code 角色工件的生命周期陷阱（2026-10-09 实操踩到） 1.",
@@ -2515,6 +2499,14 @@
         "description": "The  typecheck stage on Windows shells reports  (too fast for tsc to have actually run) and  with empty /, while the ...",
         "sourcePath": ".peaks/memory/peaks-slice-check-windows-typecheck-bug.md",
         "sourceArtifact": ".peaks/_runtime/2026-06-06-session-5b1095/txt/handoff-2026-06-07-session-runtime-dir-regression.md",
+        "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "peaks-的-windows-cmd-代理吃不下多行-prompt",
+        "kind": "lesson",
+        "description": "在 Windows 上会报 ，因为  是 .cmd 代理，多行/超长参数被 cmd.exe 拆坏。改走仓库内源码入口即可：。另外该命令的输出是 JSON + 一行  尾巴， 前要先按  截断。",
+        "sourcePath": ".peaks/memory/peaks-的-windows-cmd-代理吃不下多行-prompt.md",
+        "sourceArtifact": ".peaks/_runtime/2026-11-27-session-791264/txt/handoff.md",
         "updatedAt": "2026-12-28"
       },
       {
@@ -3028,6 +3020,30 @@
         "sourcePath": ".peaks/memory/z-code-peaks-loop-9-ide-adapter-vendor-neutrality-adapter.md",
         "sourceArtifact": ".peaks/_runtime/2026-07-08-session-17918f/txt/handoff-003-add-zcode-adapter.md",
         "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "基线的合法重生成与非法抬顶怎么区分",
+        "kind": "lesson",
+        "description": "新增文件后  /  /  会因缺少  行而红，正确做法是  后跑 。但这有抬 ceiling 的风险，所以：让 RD 改代码、由编排器自己做重生成，并在重生成前后逐字段比对 （我这次用 node 读两个 JSON 比较，得到 ，生成器...",
+        "sourcePath": ".peaks/memory/基线的合法重生成与非法抬顶怎么区分.md",
+        "sourceArtifact": ".peaks/_runtime/2026-11-27-session-791264/txt/handoff.md",
+        "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "未入库的新文件会让全树不变量假绿",
+        "kind": "lesson",
+        "description": "新增的 src/ 与 tests/ 文件在未被  时，仓库里两条全树不变量看不到它们：（读 tracked tests）与  基线普查（）。于是 scoped 测试全绿、 也 exit 0，一旦暂存就变红。做法：声称\"全树通过\"之前，...",
+        "sourcePath": ".peaks/memory/未入库的新文件会让全树不变量假绿.md",
+        "sourceArtifact": ".peaks/_runtime/2026-11-27-session-791264/txt/handoff.md",
+        "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "静态解析的往返是自证-必须有一次真实渲染",
+        "kind": "lesson",
+        "description": "图谱 → 重建 HTML → 用自写静态解析器复算 → 比对，这条往返由构造保证自洽，证明不了重建页真的保持关系。实测反例：预览的  盒子是 0×0，采集把它丢掉，祖先角色链少一层，所有编号都变——静态解析完全看不出来，真实浏览器一跑...",
+        "sourcePath": ".peaks/memory/静态解析的往返是自证-必须有一次真实渲染.md",
+        "sourceArtifact": ".peaks/_runtime/2026-11-27-session-791264/txt/handoff.md",
+        "updatedAt": "2026-12-28"
       }
     ],
     "bug": [
@@ -3074,18 +3090,18 @@
         "updatedAt": "2026-12-28"
       },
       {
-        "name": "自进化差距探查基线（2026-12-02）",
-        "kind": "investigation",
-        "description": "自进化差距探查基线 一句话 peaks-loop 的传感器（事件流）与棘轮（）都在，缺的是把评测 输出做成 LLM 可直接执行的控制信号；人只在棘轮上做 keep/revert。 实测（10 个 session 的 metrics/s...",
-        "sourcePath": ".peaks/memory/2026-12-02-self-evolution-gap-baseline.md",
-        "sourceArtifact": null,
-        "updatedAt": "2026-12-28"
-      },
-      {
         "name": "v2-11-0-window-orphan-path-stripping-bug",
         "kind": "investigation",
         "description": "Path-Stripping Orphan — Investigation **Date:** 2026-06-26 **Trigger:** User noticed  directory in project root after...",
         "sourcePath": ".peaks/memory/archived/2026-06-26-orphan-path-stripping-bug-investigation.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "自进化差距探查基线（2026-12-02）",
+        "kind": "investigation",
+        "description": "自进化差距探查基线 一句话 peaks-loop 的传感器（事件流）与棘轮（）都在，缺的是把评测 输出做成 LLM 可直接执行的控制信号；人只在棘轮上做 keep/revert。 实测（10 个 session 的 metrics/s...",
+        "sourcePath": ".peaks/memory/2026-12-02-self-evolution-gap-baseline.md",
         "sourceArtifact": null,
         "updatedAt": "2026-12-28"
       }
@@ -3826,14 +3842,6 @@
         "updatedAt": "2026-12-28"
       },
       {
-        "name": "项目整体功能总览文档落在-peaks-docs-capability-overview-md-v4-1-12-基线",
-        "kind": "project",
-        "description": "**位置**：（项目级、git 跟踪，与  同级）。 **基线数字**（v4.1.12，2026-10-20 实测，后续版本改文档前先复算）： | 项 | 值 | 复算命令 | |---|---|---| | 顶层 CLI 命令 | ...",
-        "sourcePath": ".peaks/memory/项目整体功能总览文档落在-peaks-docs-capability-overview-md-v4-1-12-基线.md",
-        "sourceArtifact": ".peaks/_runtime/2026-10-20-session-f7f45b/txt/handoff.md",
-        "updatedAt": "2026-12-28"
-      },
-      {
         "name": "a-gate-that-verifies-the-label-instead-of-the-thing",
         "kind": "project",
         "description": "** 的 Gate H 检查的是\"记忆带没带  标记\"，而那个标记由它让你跑的那条命令自己写。它读的一切，都来自它让你跑的东西 —— 自我认证。** 实测（2026-09-14） 在临时项目跑真 CLI： 只改变了三样东西 —— 1.",
@@ -4250,6 +4258,14 @@
         "updatedAt": "2026-12-28"
       },
       {
+        "name": "peaks-exec-vs-serial-bash-experiment",
+        "kind": "project",
+        "description": "2026-12-30 在机器空闲（load ~5）时做了小实验（夹具/日志在 ，含 ）： 实验 B（platform-web 10 个子应用各跑一次只读 ）： B1 10 个串行 Bash 工具调用：墙钟 **89.0 s**（命令本...",
+        "sourcePath": ".peaks/memory/peaks-exec-vs-serial-bash-experiment.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-30"
+      },
+      {
         "name": "peaks-loop-1-3-3-will-be-the-first-release-with-the-ide-adapter-layer",
         "kind": "project",
         "description": "peaks-loop 1.3.3 (next minor, post-slice-#1) is the first version where the IDE-adapter layer is in place.",
@@ -4346,6 +4362,14 @@
         "updatedAt": "2026-12-28"
       },
       {
+        "name": "peaks-loop-local-env-and-release-state",
+        "kind": "project",
+        "description": "As of 2026-12-31 (early UTC): peaks-loop  is released.",
+        "sourcePath": ".peaks/memory/peaks-loop-local-env-and-release-state.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-30"
+      },
+      {
         "name": "peaks-loop-local-skillhub",
         "kind": "project",
         "description": "peaks-loop = 本地 SkillHub + 未来线上公共 SkillHub > **Why:** 用户 2026-07-04 经过一连串澄清后给出的最终定义:SQLite 不是\"disposition log\",而是\"用户同...",
@@ -4384,6 +4408,14 @@
         "sourcePath": ".peaks/memory/2026-08-07-mac-esm-defense-audit.md",
         "sourceArtifact": null,
         "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "peaks-loop-pitch-facts-sources",
+        "kind": "project",
+        "description": "2026-11-06 做 4.2.0 提报文案时核对过的事实口径：125 个顶层命令（ 实测）、25 个 SKILL.md（16 入口 + 9 内部角色）、1,363 源文件 / 99 服务域、772 测试文件 ≈7,500 用例（静...",
+        "sourcePath": ".peaks/memory/peaks-loop-pitch-facts-sources.md",
+        "sourceArtifact": null,
+        "updatedAt": "2026-12-30"
       },
       {
         "name": "peaks-loop-prd-template-design",
@@ -4807,6 +4839,14 @@
         "description": "worktree 显式用户授权硬门禁(2026-07-27) 事件 一次 audit-closeout 治理收尾任务中,peaks-code 编排器自行给  派了 worktree 隔离的子代理,并因 baseline 不干净而执行了...",
         "sourcePath": ".peaks/memory/2026-07-27-worktree-user-auth-hard-gate.md",
         "sourceArtifact": "peaks-audit 2026-07-27 + 用户直接指令",
+        "updatedAt": "2026-12-28"
+      },
+      {
+        "name": "项目整体功能总览文档落在-peaks-docs-capability-overview-md-v4-1-12-基线",
+        "kind": "project",
+        "description": "**位置**：（项目级、git 跟踪，与  同级）。 **基线数字**（v4.1.12，2026-10-20 实测，后续版本改文档前先复算）： | 项 | 值 | 复算命令 | |---|---|---| | 顶层 CLI 命令 | ...",
+        "sourcePath": ".peaks/memory/项目整体功能总览文档落在-peaks-docs-capability-overview-md-v4-1-12-基线.md",
+        "sourceArtifact": ".peaks/_runtime/2026-10-20-session-f7f45b/txt/handoff.md",
         "updatedAt": "2026-12-28"
       }
     ],
