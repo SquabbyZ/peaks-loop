@@ -244,16 +244,13 @@ describe('Scenario: integration — the derivation follows the real contract tab
       const gates = rdGatesForType('feature');
       const violations: string[] = [];
       const nextActions: string[] = [];
-      resolveRdEvidencePaths(
-        gates,
-        'session-design-gate',
-        projectRoot,
-        'rid-design-gate',
-        'feature',
+      resolveRdEvidencePaths(gates, 'session-design-gate', projectRoot, {
+        rid: 'rid-design-gate',
+        requestType: 'feature',
         violations,
         nextActions,
-        { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
-      );
+        tracker: { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
+      });
       const gate = gates.find((entry) => entry.name === 'design-conformance');
       expect(gate?.passed).toBe(false);
       expect(gate?.detail).toMatch(/^missing: /);
@@ -277,16 +274,13 @@ describe('Scenario: integration — the derivation follows the real contract tab
     try {
       const gates = rdGatesForType('feature');
       const violations: string[] = [];
-      resolveRdEvidencePaths(
-        gates,
-        'session-design-gate',
-        projectRoot,
-        'rid-design-gate',
-        'feature',
+      resolveRdEvidencePaths(gates, 'session-design-gate', projectRoot, {
+        rid: 'rid-design-gate',
+        requestType: 'feature',
         violations,
-        [],
-        { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
-      );
+        nextActions: [],
+        tracker: { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
+      });
       expect(gates.find((entry) => entry.name === 'code-review')?.passed).toBe(false);
       expect(
         violations.some((entry) => entry.startsWith('RD evidence missing: Code review evidence'))
@@ -307,16 +301,13 @@ describe('Scenario: integration — the derivation follows the real contract tab
       writeFileSync(join(sessionDir, 'design', 'check-rid-design-gate.md'), 'schemaVersion: 1\n');
       const gates = rdGatesForType('feature');
       const violations: string[] = [];
-      resolveRdEvidencePaths(
-        gates,
-        'session-design-gate',
-        projectRoot,
-        'rid-design-gate',
-        'feature',
+      resolveRdEvidencePaths(gates, 'session-design-gate', projectRoot, {
+        rid: 'rid-design-gate',
+        requestType: 'feature',
         violations,
-        [],
-        { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
-      );
+        nextActions: [],
+        tracker: { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
+      });
       const gate = gates.find((entry) => entry.name === 'design-conformance');
       expect(gate?.passed).toBe(false);
       expect(gate?.detail).toContain('missing section(s)');

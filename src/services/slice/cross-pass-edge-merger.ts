@@ -88,7 +88,14 @@ async function processLowerSlice(
   const emittedBefore = edges.length;
 
   for (const file of slice.files) {
-    detectStaticEdges(file, slice.id, upper.passNumber, lower.passNumber, upperFileToSlice, edges);
+    detectStaticEdges({
+      file,
+      lowerSliceId: slice.id,
+      fromPass: upper.passNumber,
+      toPass: lower.passNumber,
+      upperFileToSlice,
+      edges
+    });
   }
 
   const hadStaticEdge = edges.length > emittedBefore;
@@ -96,17 +103,14 @@ async function processLowerSlice(
   // LLM fallback — only when this slice emitted nothing AND we still have budget.
   if (!hadStaticEdge && context.opts.llmRunner && llmCalls.length < context.maxLlm) {
     const llmRunner = context.opts.llmRunner;
-    await runLlmFallback(
-      upper,
-      slice,
-      upper.passNumber,
-      lower.passNumber,
-      context.cacheDir,
-      context.maxLlm,
+    await runLlmFallback(upper, slice, upper.passNumber, {
+      toPass: lower.passNumber,
+      cacheDir: context.cacheDir,
+      maxCallsPerInvocation: context.maxLlm,
       llmRunner,
       edges,
       llmCalls
-    );
+    });
   }
 }
 
@@ -170,26 +174,12 @@ function pushStructuralEdge(
   );
 }
 
-function detectStaticEdges(
-  file: string,
-  lowerSliceId: string,
-  fromPass: PassNumber,
-  toPass: PassNumber,
-  upperFileToSlice: ReadonlyMap<string, string>,
-  edges: CrossPassEdge[]
-): void {
+function detectStaticEdges(args: StaticDetectorArgs): void {
+  const { file } = args;
   if (!existsSync(file)) {
     return;
   }
   const content = readFileSync(file, 'utf8');
-  const args: StaticDetectorArgs = {
-    file,
-    lowerSliceId,
-    fromPass,
-    toPass,
-    upperFileToSlice,
-    edges
-  };
 
   // 1. type-shares — `import type ... from '...'`
   forEachMatch(TYPE_IMPORT_RE, content, (spec, evidence) => {
@@ -221,8 +211,7 @@ function recordLlmCall(
     readonly tokens: { readonly input: number; readonly output: number } | null;
   },
   promptHash: string,
-  prompt: string,
-  confidence: LlmConfidence
+  { prompt, confidence }: { prompt: string; confidence: LlmConfidence }
 ): void {
   llmCalls.push({
     callId: call.callId,
@@ -234,16 +223,20 @@ function recordLlmCall(
   });
 }
 
+interface LlmFallbackInput {
+  readonly toPass: PassNumber;
+  readonly cacheDir: string;
+  readonly maxCallsPerInvocation: number;
+  readonly llmRunner: LlmRunner;
+  readonly edges: CrossPassEdge[];
+  readonly llmCalls: LlmCallTrace[];
+}
+
 async function runLlmFallback(
   upper: PassResult,
   lowerSlice: { readonly id: string },
   fromPass: PassNumber,
-  toPass: PassNumber,
-  cacheDir: string,
-  maxCallsPerInvocation: number,
-  llmRunner: LlmRunner,
-  edges: CrossPassEdge[],
-  llmCalls: LlmCallTrace[]
+  { toPass, cacheDir, maxCallsPerInvocation, llmRunner, edges, llmCalls }: LlmFallbackInput
 ): Promise<void> {
   const upperSliceId = upper.slices[0]?.id ?? '<unknown-upper>';
   const prompt =
@@ -264,7 +257,7 @@ async function runLlmFallback(
     result.callId === 'error';
   const confidence: LlmConfidence = isFailurePath ? 'low' : 'medium';
 
-  recordLlmCall(llmCalls, result, promptHash, prompt, confidence);
+  recordLlmCall(llmCalls, result, promptHash, { prompt, confidence });
 
   if (result.output === null) {
     return;

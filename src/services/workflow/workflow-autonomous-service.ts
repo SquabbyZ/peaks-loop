@@ -62,8 +62,7 @@ function createMvpPackage(
   request: AutonomousWorkflowRequest,
   routePlan: WorkflowRouterPlan,
   rdPlan: RdPlanResult,
-  capabilityPlan: AutonomousCapabilityPlan,
-  ready: boolean
+  { capabilityPlan, ready }: { capabilityPlan: AutonomousCapabilityPlan; ready: boolean }
 ): AutonomousMvpPackage {
   return {
     mode: request.mode,
@@ -195,7 +194,7 @@ export function createAutonomousWorkflowPlan(
   const blockedReasons = computeBlockedReasons(routePlan, rdPlan, available, resumeArtifactsStatus);
   const ready = available && blockedReasons.length === 0;
   const capabilityPlan = createCapabilityPlan(request);
-  const mvpPackage = createMvpPackage(request, routePlan, rdPlan, capabilityPlan, ready);
+  const mvpPackage = createMvpPackage(request, routePlan, rdPlan, { capabilityPlan, ready });
 
   return {
     available: ready,

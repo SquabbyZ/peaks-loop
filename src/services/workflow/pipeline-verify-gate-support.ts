@@ -28,15 +28,19 @@ export {
 
 export { rdGatesForType } from './pipeline-verify-rd-phase.js';
 
+interface EvidencePathsContext {
+  readonly rid: string;
+  readonly requestType: RequestType;
+  readonly violations: string[];
+  readonly nextActions: string[];
+  readonly tracker: CanonicalPathTracker;
+}
+
 export function resolveRdEvidencePaths(
   gates: PipelineGate[],
   rdEvidenceDir: string,
   projectRoot: string,
-  rid: string,
-  requestType: RequestType,
-  violations: string[],
-  nextActions: string[],
-  tracker: CanonicalPathTracker
+  { rid, requestType, violations, nextActions, tracker }: EvidencePathsContext
 ): CanonicalPathTracker {
   const resolvedScope = tryGetSessionDir(projectRoot, rdEvidenceDir);
   const ctx: EvidenceHitContext = {
@@ -65,11 +69,7 @@ export function resolveQaEvidencePaths(
   gates: PipelineGate[],
   projectRoot: string,
   rdEvidenceDir: string,
-  requestType: RequestType,
-  rid: string,
-  violations: string[],
-  nextActions: string[],
-  tracker: CanonicalPathTracker
+  { requestType, rid, violations, nextActions, tracker }: EvidencePathsContext
 ): CanonicalPathTracker {
   const qaEvidenceProbe: Record<string, string> = Object.fromEntries(
     QA_EVIDENCE_GATES.map((gate) => [gate.name, gate.relativePath] as const)

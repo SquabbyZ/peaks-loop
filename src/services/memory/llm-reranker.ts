@@ -153,13 +153,17 @@ function makeResult(
 
 type ChatOutcome = { ok: true; raw: string } | { ok: false; result: RerankResult };
 
+interface ChatCallInput {
+  readonly truncated: readonly MemorySearchResult[];
+  readonly promptTokens: number;
+  readonly chatTimeoutMs: number;
+}
+
 async function callChat(
   chat: RerankChatFn,
   prompt: string,
   topK: number,
-  truncated: readonly MemorySearchResult[],
-  promptTokens: number,
-  chatTimeoutMs: number
+  { truncated, promptTokens, chatTimeoutMs }: ChatCallInput
 ): Promise<ChatOutcome> {
   // Chat call with timeout (AbortController-based).
   const controller = new AbortController();
@@ -237,7 +241,11 @@ export async function rerank(
     );
   }
 
-  const outcome = await callChat(chat, prompt, topK, truncated, promptTokens, chatTimeoutMs);
+  const outcome = await callChat(chat, prompt, topK, {
+    truncated,
+    promptTokens,
+    chatTimeoutMs
+  });
   if (!outcome.ok) return outcome.result;
   const raw = outcome.raw;
 

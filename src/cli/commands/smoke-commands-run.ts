@@ -136,7 +136,7 @@ function applyRunPairs(args: ApplyRunPairsArgs): SmokeState | null {
       process.exitCode = 1;
       return null;
     }
-    cur = recordRun(cur, id.trim(), status, notes);
+    cur = recordRun(cur, id.trim(), status, { note: notes });
   }
   return cur;
 }
@@ -181,7 +181,7 @@ function runSmokeRunAndRepairAction(io: ProgramIO, opts: SmokeRunOptions): void 
       const [id, status] = pair.split(':');
       if (!id || !status) continue;
       if (!isRunStatus(status)) continue;
-      state = recordRun(state, id.trim(), status, opts.notes);
+      state = recordRun(state, id.trim(), status, { note: opts.notes });
     }
     writeSmokeState(projectRoot, state);
   }

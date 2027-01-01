@@ -157,8 +157,7 @@ function handleExistingTarget(
   targetPath: string,
   stem: string,
   sourcePath: string,
-  normalized: string,
-  report: MemoryIngestReport
+  { normalized, report }: { normalized: string; report: MemoryIngestReport }
 ): boolean {
   if (!existsSync(targetPath)) return false;
   let existing: string;
@@ -191,8 +190,7 @@ function ingestOne(
   sourcePath: string,
   memoryDir: string,
   apply: boolean,
-  stableMemoryDir: string | null,
-  report: MemoryIngestReport
+  { stableMemoryDir, report }: { stableMemoryDir: string | null; report: MemoryIngestReport }
 ): void {
   const classified = classifySource(sourcePath);
   if (!classified.ok) {
@@ -207,7 +205,7 @@ function ingestOne(
   const targetPath = join(memoryDir, `${stem}.md`);
   const entry: MemoryIngestImported = { name: stem, kind, sourcePath, targetPath };
 
-  if (handleExistingTarget(targetPath, stem, sourcePath, normalized, report)) return;
+  if (handleExistingTarget(targetPath, stem, sourcePath, { normalized, report })) return;
 
   if (!apply) {
     report.imported.push(entry);
@@ -274,7 +272,7 @@ export function executeMemoryIngest(options: MemoryIngestOptions): MemoryIngestR
   const stableMemoryDir = existsSync(memoryDir) ? stableRealPath(memoryDir) : null;
 
   for (const sourcePath of memoryFiles) {
-    ingestOne(sourcePath, memoryDir, apply, stableMemoryDir, report);
+    ingestOne(sourcePath, memoryDir, apply, { stableMemoryDir, report });
   }
 
   return report;

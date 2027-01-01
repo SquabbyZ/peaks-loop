@@ -78,8 +78,7 @@ function failureOutcome(
   code: string,
   message: string,
   profile: string,
-  statePath: string,
-  warnings: string[]
+  { statePath, warnings }: { statePath: string; warnings: string[] }
 ): WebLoginOutcome {
   return {
     ok: false,
@@ -105,13 +104,10 @@ interface OutcomeInput {
 function buildLoginOutcome(input: OutcomeInput): WebLoginOutcome {
   const { session, stats, profile, statePath, warnings } = input;
   if (session.failure !== null) {
-    return failureOutcome(
-      session.failure.code,
-      session.failure.message,
-      profile,
+    return failureOutcome(session.failure.code, session.failure.message, profile, {
       statePath,
       warnings
-    );
+    });
   }
   if (!session.closed) {
     return notClosedOutcome(profile, statePath, input.timeoutMs, warnings);
@@ -149,8 +145,7 @@ function notClosedOutcome(
     `the headed browser for profile "${profile}" was not closed within ` +
       `${String(Math.round(timeoutMs / 1000))} s, so no storage state was written`,
     profile,
-    statePath,
-    warnings
+    { statePath, warnings }
   );
 }
 
@@ -179,8 +174,7 @@ function noSnapshotOutcome(
     'WEB_LOGIN_NO_SNAPSHOT',
     `the headed browser for profile "${profile}" ${why}, so no storage state was written`,
     profile,
-    statePath,
-    warnings
+    { statePath, warnings }
   );
 }
 
@@ -198,8 +192,7 @@ function emptyCaptureOutcome(
     `the headed browser for profile "${profile}" was closed but the captured session holds ` +
       'neither cookies nor origins, so no storage state was written — that is not a login',
     profile,
-    statePath,
-    warnings
+    { statePath, warnings }
   );
 }
 

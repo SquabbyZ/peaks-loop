@@ -115,14 +115,11 @@ describe('behavior — setSkillPresenceForCaller legacy marker', () => {
     // when: the legacy writer is called with swarm mode and a gate
     // then: the returned envelope carries normalized fields and the file matches
     const root = tempRoot();
-    const presence = setSkillPresenceForCaller(
-      root,
-      'caller-a',
-      SID,
-      'peaks-code',
-      'swarm',
-      'startup'
-    );
+    const presence = setSkillPresenceForCaller(root, 'caller-a', SID, {
+      skill: 'peaks-code',
+      mode: 'swarm',
+      gate: 'startup'
+    });
     expect(presence).toMatchObject({
       skill: 'peaks-code',
       mode: 'full-auto',
@@ -140,8 +137,12 @@ describe('behavior — setSkillPresenceForCaller legacy marker', () => {
     // when: the writer is called twice so the directory-exists branch runs too
     // then: mode, gate and outerSessionId are absent and both calls succeed
     const root = tempRoot();
-    const first = setSkillPresenceForCaller(root, '', SID, 'peaks-code');
-    const second = setSkillPresenceForCaller(root, '', SID, 'peaks-code', '', '');
+    const first = setSkillPresenceForCaller(root, '', SID, { skill: 'peaks-code' });
+    const second = setSkillPresenceForCaller(root, '', SID, {
+      skill: 'peaks-code',
+      mode: '',
+      gate: ''
+    });
     expect(first).not.toHaveProperty('mode');
     expect(first).not.toHaveProperty('gate');
     expect(first).not.toHaveProperty('outerSessionId');

@@ -154,7 +154,7 @@ function buildPlan(projectRoot: string): MigrationPlanEntry[] {
     for (const rel of PER_SESSION_ARTIFACT_TYPES) {
       const from = join(legacyRoot, rel);
       if (!existsSync(from)) continue;
-      pushPlanEntry(plan, sid, rel, from, join(canonicalRoot, rel));
+      pushPlanEntry(plan, sid, rel, { from, to: join(canonicalRoot, rel) });
     }
     // Per-request files (with <rid> template).
     const rids = listRequestIdsForSession(legacyRoot);
@@ -163,7 +163,7 @@ function buildPlan(projectRoot: string): MigrationPlanEntry[] {
         const expanded = rel.replace('<rid>', rid);
         const from = join(legacyRoot, expanded);
         if (!existsSync(from)) continue;
-        pushPlanEntry(plan, sid, expanded, from, join(canonicalRoot, expanded));
+        pushPlanEntry(plan, sid, expanded, { from, to: join(canonicalRoot, expanded) });
       }
     }
   }
@@ -174,8 +174,7 @@ function pushPlanEntry(
   plan: MigrationPlanEntry[],
   sessionId: string,
   relativePath: string,
-  from: string,
-  to: string
+  { from, to }: { from: string; to: string }
 ): void {
   const content = readFileSync(from, 'utf8');
   const hash = sha256(content);

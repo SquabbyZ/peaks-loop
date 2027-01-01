@@ -83,8 +83,11 @@ export function diffApiDocument(input: { projectRoot: string; docPath: string })
 
   const byKey = groupInterfacesByName(interfaces);
   const state = pairOperations(document, byKey, notes);
-  appendPairingNotes(notes, projectRoot, document.operations, interfaces, state);
-  const mentions = collectCandidateMentions(projectRoot, docPath, state.fields, interfaces, notes);
+  appendPairingNotes(notes, projectRoot, document.operations, { interfaces, state });
+  const mentions = collectCandidateMentions(projectRoot, docPath, state.fields, {
+    interfaces,
+    notes
+  });
 
   return {
     document: {
@@ -220,8 +223,7 @@ function appendPairingNotes(
   notes: string[],
   projectRoot: string,
   operations: readonly DocOperation[],
-  interfaces: readonly RecordedInterface[],
-  state: PairingState
+  { interfaces, state }: { interfaces: readonly RecordedInterface[]; state: PairingState }
 ): void {
   appendUnpairedNotes(notes, operations, interfaces, state);
   appendSuppressionNotes(notes, projectRoot, state);
@@ -238,8 +240,7 @@ function collectCandidateMentions(
   projectRoot: string,
   docPath: string,
   fields: readonly FieldEntry[],
-  interfaces: readonly RecordedInterface[],
-  notes: string[]
+  { interfaces, notes }: { interfaces: readonly RecordedInterface[]; notes: string[] }
 ): ReturnType<typeof grepCandidateMentions>['mentions'] {
   const candidateNames = new Set<string>();
   for (const entry of fields) {

@@ -70,6 +70,12 @@ function getActiveSkillFileForCallerPath(
   return join(getSessionDir(projectRoot, peakSessionId), `active-skill-${callerId}.json`);
 }
 
+interface LegacyPresenceInput {
+  readonly skill: string;
+  readonly mode?: string | undefined;
+  readonly gate?: string | undefined;
+}
+
 /**
  * Write the legacy per-caller marker
  * `.peaks/_runtime/<peakSid>/active-skill-<callerId>.json`. This path was
@@ -80,9 +86,7 @@ export function setSkillPresenceForCaller(
   projectRootOverride: string,
   callerId: string,
   peakSessionId: string,
-  skill: string,
-  mode?: string,
-  gate?: string
+  { skill, mode, gate }: LegacyPresenceInput
 ): SkillPresence {
   const validatedMode = normalizeSkillPresenceMode(mode);
   const now = new Date().toISOString();

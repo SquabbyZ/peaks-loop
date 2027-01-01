@@ -360,9 +360,12 @@ describe('(integration) the legacy tier and the readers outside the table', () =
     seedBugfixSlice(projectRoot, RID_A);
 
     const gates = rdGatesForType('bugfix');
-    resolveRdEvidencePaths(gates, SESSION_ID, projectRoot, RID_A, 'bugfix', [], [], {
-      anyEvidenceResolved: false,
-      allResolvedPathsCanonical: true
+    resolveRdEvidencePaths(gates, SESSION_ID, projectRoot, {
+      rid: RID_A,
+      requestType: 'bugfix',
+      violations: [],
+      nextActions: [],
+      tracker: { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
     });
 
     const gate = gates.find((entry) => entry.name === 'bug-analysis');
@@ -382,9 +385,12 @@ describe('(integration) the legacy tier and the readers outside the table', () =
     seedBugfixSlice(projectRoot, RID_B);
 
     const gates = rdGatesForType('bugfix');
-    resolveRdEvidencePaths(gates, SESSION_ID, projectRoot, RID_A, 'bugfix', [], [], {
-      anyEvidenceResolved: false,
-      allResolvedPathsCanonical: true
+    resolveRdEvidencePaths(gates, SESSION_ID, projectRoot, {
+      rid: RID_A,
+      requestType: 'bugfix',
+      violations: [],
+      nextActions: [],
+      tracker: { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
     });
 
     const gate = gates.find((entry) => entry.name === 'bug-analysis');

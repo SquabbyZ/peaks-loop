@@ -89,8 +89,7 @@ describe('(behavior) gate reasons and refusals', () => {
       { changeId: 'c1', goal: 'g', artifactRoot: 'c1/swarm' },
       ['R1'],
       ['do it'],
-      { techApprovalRequired: true, techStatus: 'missing' },
-      25
+      { gateStatus: { techApprovalRequired: true, techStatus: 'missing' }, workerTarget: 25 }
     );
     expect(graph).toEqual({
       changeId: 'c1',
@@ -365,7 +364,10 @@ describe('(render) available graph shape', () => {
     // then: waves, task dependencies, conflict groups and outputs follow the contract
     const input = request();
     const state = buildGateAndReasons(input, 25, 'change-1', 'ship feature');
-    const graph = buildAvailableGraph(input, 'change-1', 'ship feature', 'change-1/swarm', state);
+    const graph = buildAvailableGraph(input, 'change-1', 'ship feature', {
+      artifactRoot: 'change-1/swarm',
+      state
+    });
     expect(graph.available).toBe(true);
     expect(graph.workerTarget).toBe(25);
     expect(graph.blockedReasons).toEqual([]);
@@ -443,7 +445,10 @@ describe('(render) available graph shape', () => {
     // then: 24 implementation tasks fill the 40 target and a cap action is set
     const input = request();
     const state = buildGateAndReasons(input, 41, 'change-1', 'ship feature');
-    const graph = buildAvailableGraph(input, 'change-1', 'ship feature', 'change-1/swarm', state);
+    const graph = buildAvailableGraph(input, 'change-1', 'ship feature', {
+      artifactRoot: 'change-1/swarm',
+      state
+    });
     expect(state.reasons).toEqual(['WORKER_CAP_EXCEEDED']);
     expect(graph.workerTarget).toBe(40);
     expect(graph.tasks).toHaveLength(40);
@@ -460,7 +465,10 @@ describe('(render) available graph shape', () => {
     const state: GateAndReasons = {
       ...buildGateAndReasons(input, 1, 'change-1', 'ship feature')
     };
-    const graph = buildAvailableGraph(input, 'change-1', 'ship feature', 'change-1/swarm', state);
+    const graph = buildAvailableGraph(input, 'change-1', 'ship feature', {
+      artifactRoot: 'change-1/swarm',
+      state
+    });
     expect(graph.waves[2]?.taskIds).toEqual(['rd-impl-001']);
     expect(graph.tasks).toHaveLength(17);
     const group = graph.conflictGroups.find((g) => g.groupId === 'group-implementation-candidates');
@@ -474,8 +482,11 @@ describe('(render) available graph shape', () => {
     // then: the boundary error is thrown
     const input = request({ changeId: '..' });
     const state = buildGateAndReasons(input, 25, '..', 'ship feature');
-    expect(() => buildAvailableGraph(input, '..', 'ship feature', '../swarm', state)).toThrow(
-      /resolves outside artifact root/
-    );
+    expect(() =>
+      buildAvailableGraph(input, '..', 'ship feature', {
+        artifactRoot: '../swarm',
+        state
+      })
+    ).toThrow(/resolves outside artifact root/);
   });
 });

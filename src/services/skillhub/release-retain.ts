@@ -99,8 +99,7 @@ function insertFileRows(
   db: SqliteDatabase,
   id: number,
   blobsDir: string,
-  scratchDir: string,
-  manifest: BeeManifest
+  { scratchDir, manifest }: { scratchDir: string; manifest: BeeManifest }
 ): void {
   const insFile = db.prepare(
     `INSERT INTO bee_file (release_id, owner_kind, owner_name, path, kind, size_bytes, sha256, blob_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -129,14 +128,18 @@ function insertFileRows(
  * Insert one release (plus pointers, segments, manifest and files) inside a
  * single transaction; returns the new release id.
  */
+interface RetainedReleaseInput {
+  readonly manifest: BeeManifest;
+  readonly version: string;
+  readonly parentVersion?: string | undefined;
+  readonly changelog?: string | undefined;
+}
+
 function insertRetainedRelease(
   db: SqliteDatabase,
   blobsDir: string,
   scratchDir: string,
-  manifest: BeeManifest,
-  version: string,
-  parentVersion: string | undefined,
-  changelog: string | undefined
+  { manifest, version, parentVersion, changelog }: RetainedReleaseInput
 ): number {
   const tx = transaction(db, () => {
     // M3 / spec §4.2: `shareable` and `desktop_visible` are written
@@ -161,7 +164,7 @@ function insertRetainedRelease(
     ).run(manifest.name, version, new Date().toISOString());
     insertSegmentRefs(db, id, manifest);
     insertManifestRow(db, id, manifest);
-    insertFileRows(db, id, blobsDir, scratchDir, manifest);
+    insertFileRows(db, id, blobsDir, { scratchDir, manifest });
     return id;
   });
   return tx();
@@ -185,13 +188,10 @@ export function retainRelease({
   changelog?: string;
 }): number {
   const version = explicitVersion ?? '0.1.0';
-  return insertRetainedRelease(
-    db,
-    blobsDir,
-    scratchDir,
+  return insertRetainedRelease(db, blobsDir, scratchDir, {
     manifest,
     version,
     parentVersion,
     changelog
-  );
+  });
 }

@@ -61,8 +61,7 @@ function openTopLevelKey(
   top: Frame,
   trimmed: string,
   lines: string[],
-  i: number,
-  stack: Frame[]
+  { i, stack }: { i: number; stack: Frame[] }
 ): void {
   const key = trimmed.slice(0, -1);
   const peek = (lines[i + 1] ?? '').trim();
@@ -185,9 +184,7 @@ function parseObjectEntry(
   top: Frame & { kind: 'object' },
   trimmed: string,
   lines: string[],
-  i: number,
-  indent: number,
-  stack: Frame[]
+  { i, indent, stack }: { i: number; indent: number; stack: Frame[] }
 ): number {
   const parts = trimmed.split(':');
   const key = parts[0] ?? '';
@@ -226,7 +223,7 @@ interface LineContext {
 function parseBodyLine(trimmed: string, context: LineContext): number {
   const { top, lines, stack, indent, i } = context;
   if (indent === 0) {
-    if (trimmed.endsWith(':')) openTopLevelKey(top, trimmed, lines, i, stack);
+    if (trimmed.endsWith(':')) openTopLevelKey(top, trimmed, lines, { i, stack });
     else if (trimmed.includes(':')) parseTopLevelScalar(top, trimmed);
     return i;
   }
@@ -238,7 +235,7 @@ function parseBodyLine(trimmed: string, context: LineContext): number {
     }
     return i;
   }
-  return trimmed.includes(':') ? parseObjectEntry(top, trimmed, lines, i, indent, stack) : i;
+  return trimmed.includes(':') ? parseObjectEntry(top, trimmed, lines, { i, indent, stack }) : i;
 }
 
 /** Parse a raw yaml string into a workflow spec. Pure (no IO), throws on

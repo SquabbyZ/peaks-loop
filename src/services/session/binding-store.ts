@@ -51,8 +51,7 @@ function withMergedRoles(
   existing: Binding,
   sid: string,
   inst: InstanceRecord,
-  roles: string[],
-  now: string
+  { roles, now }: { roles: string[]; now: string }
 ): Binding {
   const mergedRoles = Array.from(new Set([...inst.roles, ...roles]));
   return {
@@ -70,15 +69,13 @@ function registerIntoExisting(
   existing: Binding,
   projectRoot: string,
   callerId: string,
-  roles: string[],
-  now: string,
-  existingSid?: string
+  { roles, now, existingSid }: { roles: string[]; now: string; existingSid?: string | undefined }
 ): { binding: Binding; sid: string } {
   // Resume path: caller is an already-known instance.
   if (existingSid) {
     const inst = existing.instances[existingSid];
     if (inst) {
-      const next = withMergedRoles(existing, existingSid, inst, roles, now);
+      const next = withMergedRoles(existing, existingSid, inst, { roles, now });
       writeBinding(projectRoot, next);
       return { binding: next, sid: existingSid };
     }
@@ -93,7 +90,7 @@ function registerIntoExisting(
   );
   if (existingEntry?.[0]) {
     const [existingSidForCaller, inst] = existingEntry;
-    const next = withMergedRoles(existing, existingSidForCaller, inst, roles, now);
+    const next = withMergedRoles(existing, existingSidForCaller, inst, { roles, now });
     writeBinding(projectRoot, next);
     return { binding: next, sid: existingSidForCaller };
   }
@@ -132,7 +129,11 @@ export function registerInstance(
   const now = nowIso();
 
   if (existing) {
-    return registerIntoExisting(existing, projectRoot, callerId, roles, now, opts.existingSid);
+    return registerIntoExisting(existing, projectRoot, callerId, {
+      roles,
+      now,
+      existingSid: opts.existingSid
+    });
   }
 
   // First binding in this scope.

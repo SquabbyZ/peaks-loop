@@ -236,7 +236,7 @@ function collectOperations(
     for (const method of HTTP_METHODS) {
       const opRaw = pathItem[method];
       if (!isRecord(opRaw)) continue;
-      operations.push(buildOperation(path, method, opRaw, pathItem, doc));
+      operations.push(buildOperation(path, method, opRaw, { pathItem, doc }));
     }
   }
 
@@ -253,8 +253,7 @@ function buildOperation(
   path: string,
   method: Method,
   opRaw: Record<string, unknown>,
-  pathItem: Record<string, unknown>,
-  doc: Record<string, unknown>
+  { pathItem, doc }: { pathItem: Record<string, unknown>; doc: Record<string, unknown> }
 ): DocOperation {
   const locations = new Map<string, Map<string, string>>();
   const locationIssues = new Map<string, string>();

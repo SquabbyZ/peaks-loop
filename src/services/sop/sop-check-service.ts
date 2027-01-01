@@ -73,8 +73,7 @@ function evaluateGrep(
   projectRoot: string,
   file: string,
   pattern: string,
-  absent: boolean,
-  stripMeta?: boolean
+  { absent, stripMeta }: { absent: boolean; stripMeta?: boolean | undefined }
 ): GateVerdict {
   const resolved = resolveInsideProject(projectRoot, file);
   if (resolved === null) {
@@ -150,8 +149,7 @@ function evaluateCommand(
   projectRoot: string,
   run: string[],
   expectExitZero: boolean,
-  allowCommands: boolean,
-  timeoutMs: number
+  { allowCommands, timeoutMs }: { allowCommands: boolean; timeoutMs: number }
 ): GateVerdict {
   if (!allowCommands) {
     return { result: 'blocked', reason: 'command checks require --allow-commands' };
@@ -210,21 +208,15 @@ function evaluateCheck(
     case 'file-exists':
       return evaluateFileExists(projectRoot, check.path);
     case 'grep':
-      return evaluateGrep(
-        projectRoot,
-        check.file,
-        check.pattern,
-        check.absent === true,
-        check.stripMeta === true
-      );
+      return evaluateGrep(projectRoot, check.file, check.pattern, {
+        absent: check.absent === true,
+        stripMeta: check.stripMeta === true
+      });
     case 'command':
-      return evaluateCommand(
-        projectRoot,
-        check.run,
-        check.expectExitZero !== false,
+      return evaluateCommand(projectRoot, check.run, check.expectExitZero !== false, {
         allowCommands,
         timeoutMs
-      );
+      });
     default:
       return { result: 'blocked', reason: 'unknown check type' };
   }

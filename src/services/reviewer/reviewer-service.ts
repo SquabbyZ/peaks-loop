@@ -238,13 +238,10 @@ async function reviewWithProvider(
   input: ReviewerRunInput,
   config: ReviewerConfig
 ): Promise<ReviewerRunOutput> {
-  const { result, nextState } = selectByMode(
-    config.selection,
-    config.providers,
-    input.rid,
-    input.state ?? initialState(),
-    input.rng
-  );
+  const { result, nextState } = selectByMode(config.selection, config.providers, input.rid, {
+    state: input.state ?? initialState(),
+    rng: input.rng
+  });
   const callResult = await dispatchProvider(result.provider.name, {
     provider: result.provider,
     prompt: buildPrompt(input),

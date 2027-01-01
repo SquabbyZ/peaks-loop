@@ -60,15 +60,16 @@ export async function evaluateCoverageGate(input: {
     input.changeId,
     resolved.projectRoot,
     input.openspecRoot,
-    resolved.summary,
-    resolved.evidence
+    {
+      summary: resolved.summary,
+      evidence: resolved.evidence
+    }
   );
   const capability = await checkCapabilityCoverage(
     input.changeId,
     resolved.projectRoot,
     resolved.summary,
-    input.options,
-    fresh
+    { options: input.options, evidence: fresh }
   );
   return {
     coverage: capability.evidence,
@@ -214,8 +215,7 @@ async function checkSummaryFreshness(
   changeId: string,
   projectRoot: string,
   openspecRoot: string,
-  summary: CoverageSummary,
-  evidence: CoverageEvidence
+  { summary, evidence }: { summary: CoverageSummary; evidence: CoverageEvidence }
 ): Promise<CoverageEvidence> {
   const staleFiles = await findStaleChangeFiles({
     projectRoot,
@@ -247,8 +247,7 @@ async function checkCapabilityCoverage(
   changeId: string,
   projectRoot: string,
   summary: CoverageSummary,
-  options: OpenSpecArchiveOptions,
-  evidence: CoverageEvidence
+  { options, evidence }: { options: OpenSpecArchiveOptions; evidence: CoverageEvidence }
 ): Promise<{ evidence: CoverageEvidence; mismatchBypassed: boolean }> {
   const validation = await validateCapabilityCoverage({
     projectRoot,

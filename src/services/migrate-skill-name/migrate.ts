@@ -143,8 +143,7 @@ function persistMutation(
   file: string,
   original: string,
   mutated: string,
-  apply: boolean,
-  result: MigrateResult
+  { apply, result }: { apply: boolean; result: MigrateResult }
 ): void {
   if (mutated === original) return;
   if (!apply) return;
@@ -189,7 +188,7 @@ export function migrateSkillName(opts: MigrateOpts): MigrateResult {
     if (original === null) continue;
 
     const mutated = rewriteSkillNames(original, opts, result);
-    persistMutation(file, original, mutated, opts.apply, result);
+    persistMutation(file, original, mutated, { apply: opts.apply, result });
   }
 
   return result;

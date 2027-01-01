@@ -45,12 +45,16 @@ export type {
 } from './workflow-router-types.js';
 export { isCodeMode, isWorkflowMode } from './workflow-router-helpers.js';
 
+interface ModeStatusModel {
+  readonly executionModelSource: string;
+  readonly strongestModelId: string;
+}
+
 function createModeStatus(
   economyMode: boolean,
   swarmMode: boolean,
   executionModelId: string,
-  executionModelSource: string,
-  strongestModelId: string
+  { executionModelSource, strongestModelId }: ModeStatusModel
 ): WorkflowModeStatus {
   const economySummary = economyMode
     ? `Economy mode enabled: code worker and test worker strictly use ${executionModelId} from config providers.`
@@ -97,13 +101,10 @@ function resolveRouting(request: WorkflowRouterRequest): Routing {
   const strongestModelId = getStrongestModelId(request.config as { model?: unknown });
   const executionModelId =
     economyMode !== false ? getConfiguredExecutionModelId(effectiveProviders) : strongestModelId;
-  const modeStatus = createModeStatus(
-    economyMode,
-    swarmMode,
-    executionModelId,
-    economyMode ? 'config.providers' : 'planner-reviewer-strongest-model',
+  const modeStatus = createModeStatus(economyMode, swarmMode, executionModelId, {
+    executionModelSource: economyMode ? 'config.providers' : 'planner-reviewer-strongest-model',
     strongestModelId
-  );
+  });
   const codeMode = getCodeMode(request.mode, request.codeMode);
   const decisionProfile = getDecisionProfileSummary(request.mode, codeMode);
   return {

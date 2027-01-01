@@ -179,8 +179,7 @@ function persistSkip(
   projectRoot: string,
   sessionId: string,
   args: SkipArgs,
-  gates: string[],
-  callerKind: CallerKind
+  { gates, callerKind }: { gates: string[]; callerKind: CallerKind }
 ): string {
   const state: WorkflowSkipState = {
     rid: args.rid,
@@ -239,7 +238,10 @@ export async function applySkip(
     idempotent: false,
     skippedGates: gates,
     rid: args.rid,
-    persistedTo: persistSkip(projectRoot, sessionId, args, gates, verdict.callerKind),
+    persistedTo: persistSkip(projectRoot, sessionId, args, {
+      gates,
+      callerKind: verdict.callerKind
+    }),
     sliceType: verdict.sliceType
   };
 }

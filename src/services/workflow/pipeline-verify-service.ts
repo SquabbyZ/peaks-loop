@@ -41,13 +41,17 @@ import {
  * RD invoked without QA. Run AFTER `finalizeSkippedGates`; the check is
  * suppressed when every QA gate is skipped.
  */
+interface RdWithoutQaInput {
+  readonly qaGates: PipelineGate[];
+  readonly violations: string[];
+  readonly nextActions: string[];
+}
+
 function checkRdWithoutQa(
   rdInvoked: boolean,
   qaInvoked: boolean,
   qaPhaseRequired: boolean,
-  qaGates: PipelineGate[],
-  violations: string[],
-  nextActions: string[]
+  { qaGates, violations, nextActions }: RdWithoutQaInput
 ): void {
   if (!(rdInvoked && !qaInvoked) || !qaPhaseRequired) return;
   const allQaSkipped = qaGates.every((g) => g.status === 'skipped');
@@ -162,14 +166,11 @@ function finalizeVerification(input: FinalizeInput): PipelineVerification {
   // signals the bypass downstream, and its missing-evidence violations and
   // nextActions are filtered out because the user chose the skip.
   finalizeSkippedGates(rdGates, qaGates, skippedGateNames, violations);
-  checkRdWithoutQa(
-    rdSide.rd.invoked,
-    qaSide.qa.invoked,
-    qaPhaseRequired,
+  checkRdWithoutQa(rdSide.rd.invoked, qaSide.qa.invoked, qaPhaseRequired, {
     qaGates,
     violations,
     nextActions
-  );
+  });
 
   // `.peaks/memory/*.md` feedback entries must be promoted to an enforcement
   // layer with a real artifact; the scan is non-throwing so a missing or

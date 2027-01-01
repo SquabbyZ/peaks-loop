@@ -80,8 +80,7 @@ export function selectByMode(
   mode: SelectionMode,
   providers: ReadonlyArray<ReviewerProviderConfig>,
   rid: string,
-  state: SelectionState,
-  rng?: () => number
+  { state, rng }: { state: SelectionState; rng?: (() => number) | undefined }
 ): { result: SelectionResult; nextState: SelectionState } {
   if (mode === 'round-robin') return selectRoundRobin(providers, state, rid);
   if (mode === 'hash') return { result: selectHash(providers, rid), nextState: state };

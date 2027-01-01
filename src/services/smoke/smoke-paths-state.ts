@@ -113,8 +113,7 @@ export function recordRun(
   state: SmokeState,
   id: string,
   status: CriticalPathStatus,
-  note?: string,
-  now: Date = new Date()
+  { note, now = new Date() }: { note?: string | undefined; now?: Date | undefined }
 ): SmokeState {
   let found = false;
   const paths = state.paths.map((p) => {

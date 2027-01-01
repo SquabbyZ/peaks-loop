@@ -82,14 +82,11 @@ export async function scanKarpathy(options: KarpathyScanOptions): Promise<Karpat
   } catch {
     // Per karpathy §1, "surface assumptions" — when the review file is missing
     // we report the gap explicitly. Hard gate behaviour is determined by scope.
-    return missingReviewReport(
-      options.projectRoot,
-      reviewRel,
-      scope,
+    return missingReviewReport(options.projectRoot, reviewRel, scope, {
       counts,
       violations,
       sectionCoverage
-    );
+    });
   }
 
   // Section coverage: each of the 4 guidelines should have a heading.
@@ -135,13 +132,17 @@ function createSectionCoverage(): Record<KarpathyViolationKind, boolean> {
   };
 }
 
+interface MissingReviewInput {
+  readonly counts: Record<KarpathyViolationKind, number>;
+  readonly violations: KarpathyViolation[];
+  readonly sectionCoverage: Record<KarpathyViolationKind, boolean>;
+}
+
 function missingReviewReport(
   projectRoot: string,
   reviewRel: string,
   scope: string,
-  counts: Record<KarpathyViolationKind, number>,
-  violations: KarpathyViolation[],
-  sectionCoverage: Record<KarpathyViolationKind, boolean>
+  { counts, violations, sectionCoverage }: MissingReviewInput
 ): KarpathyScanReport {
   if (scope === 'all') {
     return {

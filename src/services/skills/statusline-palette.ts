@@ -145,9 +145,7 @@ function buildUnicodePalette(
   brand: BrandPaint,
   brandGlyph: BrandPaint,
   dimBrand: BrandPaint,
-  blinkBrand: BrandPaint,
-  warning: string,
-  failed: string
+  { blinkBrand, warning, failed }: { blinkBrand: BrandPaint; warning: string; failed: string }
 ): StatusPalette {
   return {
     active: brandGlyph('●'),
@@ -206,7 +204,7 @@ function buildPalette(capability: StatusLineCapability, noColor: boolean): Statu
   if (capability === 'ascii') {
     return buildAsciiPalette(warning, failed);
   }
-  return buildUnicodePalette(brand, brandGlyph, dimBrand, blinkBrand, warning, failed);
+  return buildUnicodePalette(brand, brandGlyph, dimBrand, { blinkBrand, warning, failed });
 }
 
 const BREATHING_GLYPHS_UNICODE = ['●', '◐', '◑', '◒', '◓'] as const;

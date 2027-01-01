@@ -166,11 +166,13 @@ export async function resolveRdSide(input: {
     rdEvidenceDir === '' ? [] : rdGates,
     rdEvidenceDir,
     options.projectRoot,
-    options.rid,
-    requestType,
-    violations,
-    nextActions,
-    { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
+    {
+      rid: options.rid,
+      requestType,
+      violations,
+      nextActions,
+      tracker: { anyEvidenceResolved: false, allResolvedPathsCanonical: true }
+    }
   );
   checkRdHandoff(rd, options.rid, violations, nextActions);
   return { rd, rdEvidenceDir, rdTracker };
@@ -210,11 +212,7 @@ export async function resolveQaSide(input: {
     rdSide.rdEvidenceDir === '' ? [] : qaGates,
     options.projectRoot,
     rdSide.rdEvidenceDir,
-    requestType,
-    options.rid,
-    violations,
-    nextActions,
-    rdSide.rdTracker
+    { requestType, rid: options.rid, violations, nextActions, tracker: rdSide.rdTracker }
   );
   const backcompatExpiry = await checkExpiredBackCompatCommitGate({
     projectRoot: options.projectRoot,

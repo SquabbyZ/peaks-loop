@@ -106,8 +106,7 @@ function writeExtractedMemories(
   memories: readonly ExtractedProjectMemory[],
   primaryMemoryDir: string,
   existingNames: ReadonlySet<string>,
-  writtenFiles: string[],
-  skippedWrites: MemoryWriteSkip[]
+  { writtenFiles, skippedWrites }: { writtenFiles: string[]; skippedWrites: MemoryWriteSkip[] }
 ): void {
   mkdirSync(primaryMemoryDir, { recursive: true });
   for (const memory of memories) {
@@ -142,14 +141,16 @@ function persistExtractedMemories(
   memories: readonly ExtractedProjectMemory[],
   projectRoot: string,
   primaryMemoryDir: string,
-  memoryIndexPath: string,
-  apply: boolean
+  { memoryIndexPath, apply }: { memoryIndexPath: string; apply: boolean }
 ): { writtenFiles: string[]; skippedWrites: MemoryWriteSkip[] } {
   const existingNames = apply ? readStoredMemoryNames(primaryMemoryDir) : new Set<string>();
   const writtenFiles: string[] = [];
   const skippedWrites: MemoryWriteSkip[] = [];
   if (apply) {
-    writeExtractedMemories(memories, primaryMemoryDir, existingNames, writtenFiles, skippedWrites);
+    writeExtractedMemories(memories, primaryMemoryDir, existingNames, {
+      writtenFiles,
+      skippedWrites
+    });
     generateMemoryIndexFile(projectRoot, primaryMemoryDir, memoryIndexPath);
   }
   return { writtenFiles, skippedWrites };
@@ -247,8 +248,7 @@ export function extractSessionMemories(
     allExtracted,
     projectRoot,
     primaryMemoryDir,
-    memoryIndexPath,
-    apply
+    { memoryIndexPath, apply }
   );
 
   return buildSessionResult(base, {

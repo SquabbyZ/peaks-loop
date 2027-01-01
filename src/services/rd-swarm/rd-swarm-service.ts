@@ -44,8 +44,14 @@ export function planRdSwarmGraph(input: RdSwarmPlanRequest): RdTaskGraph {
       },
       [checked.error.code],
       [checked.error.message],
-      { techApprovalRequired: input.requiresTechApproval === true, techStatus: 'unavailable' },
-      Number.isInteger(requested) && requested > 0 ? Math.min(requested, MAX_WORKERS) : 0
+      {
+        gateStatus: {
+          techApprovalRequired: input.requiresTechApproval === true,
+          techStatus: 'unavailable'
+        },
+        workerTarget:
+          Number.isInteger(requested) && requested > 0 ? Math.min(requested, MAX_WORKERS) : 0
+      }
     );
   if (!Number.isInteger(requested) || requested < 1)
     return failure(
@@ -56,8 +62,13 @@ export function planRdSwarmGraph(input: RdSwarmPlanRequest): RdTaskGraph {
       },
       ['INVALID_MAX_WORKERS'],
       ['Use a positive integer for max-workers.'],
-      { techApprovalRequired: input.requiresTechApproval === true, techStatus: 'unavailable' },
-      0
+      {
+        gateStatus: {
+          techApprovalRequired: input.requiresTechApproval === true,
+          techStatus: 'unavailable'
+        },
+        workerTarget: 0
+      }
     );
   const goal = checked.value.goal;
   const changeId = checked.value.changeId;
@@ -65,7 +76,7 @@ export function planRdSwarmGraph(input: RdSwarmPlanRequest): RdTaskGraph {
   const state = buildGateAndReasons(input, requested, changeId, goal);
   const refusal = refusalFor(state, { changeId, goal, artifactRoot });
   if (refusal !== null) return refusal;
-  return buildAvailableGraph(input, changeId, goal, artifactRoot, state);
+  return buildAvailableGraph(input, changeId, goal, { artifactRoot, state });
 }
 
 export type { BoundaryError };

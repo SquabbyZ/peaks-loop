@@ -28,15 +28,25 @@ export type {
 export { TECH_REQUIRED_ARTIFACTS } from './tech-service-constants.js';
 export { createTechPlan } from './tech-service-plan.js';
 
+interface TechStatusFields {
+  readonly missingArtifacts: string[];
+  readonly approvalRecord: string | null;
+  readonly blockedReasons: string[];
+  readonly nextActions: string[];
+}
+
+interface BlockedStatusInput {
+  readonly approvalRecord: string | null;
+  readonly blockedReason: string;
+  readonly nextAction: string;
+}
+
 /** Assemble a `TechStatus`, filling the invariant `requiredArtifacts` list. */
 function makeTechStatus(
   sessionId: string,
   status: TechStatusValue,
   artifactRoot: string,
-  missingArtifacts: string[],
-  approvalRecord: string | null,
-  blockedReasons: string[],
-  nextActions: string[]
+  { missingArtifacts, approvalRecord, blockedReasons, nextActions }: TechStatusFields
 ): TechStatus {
   return {
     sessionId,
@@ -52,15 +62,12 @@ function makeTechStatus(
 
 /** The workspace-unavailable status (identical at both entry points). */
 function unavailableStatus(sessionId: string, artifactRoot: string): TechStatus {
-  return makeTechStatus(
-    sessionId,
-    'unavailable',
-    artifactRoot,
-    [...TECH_REQUIRED_ARTIFACTS],
-    null,
-    ['artifact-workspace-unavailable'],
-    [...WORKSPACE_UNAVAILABLE_NEXT_ACTIONS]
-  );
+  return makeTechStatus(sessionId, 'unavailable', artifactRoot, {
+    missingArtifacts: [...TECH_REQUIRED_ARTIFACTS],
+    approvalRecord: null,
+    blockedReasons: ['artifact-workspace-unavailable'],
+    nextActions: [...WORKSPACE_UNAVAILABLE_NEXT_ACTIONS]
+  });
 }
 
 /** A blocked status with one reason and one next action. */
@@ -68,19 +75,14 @@ function blockedStatus(
   sessionId: string,
   artifactRoot: string,
   missingArtifacts: string[],
-  approvalRecord: string | null,
-  blockedReason: string,
-  nextAction: string
+  { approvalRecord, blockedReason, nextAction }: BlockedStatusInput
 ): TechStatus {
-  return makeTechStatus(
-    sessionId,
-    'blocked',
-    artifactRoot,
+  return makeTechStatus(sessionId, 'blocked', artifactRoot, {
     missingArtifacts,
     approvalRecord,
-    [blockedReason],
-    [nextAction]
-  );
+    blockedReasons: [blockedReason],
+    nextActions: [nextAction]
+  });
 }
 
 /** Status when the artifact set is incomplete; null when it is complete. */
@@ -91,24 +93,27 @@ function missingArtifactsStatus(
   approvalRecord: string
 ): TechStatus | null {
   if (missingArtifacts.length === 1 && missingArtifacts[0] === 'tech-approval-record.md') {
-    return blockedStatus(
-      sessionId,
-      artifactRoot,
-      missingArtifacts,
-      null,
-      'tech-approval-missing',
-      'Create tech-approval-record.md with status: approved after review.'
-    );
+    return blockedStatus(sessionId, artifactRoot, missingArtifacts, {
+      approvalRecord: null,
+      blockedReason: 'tech-approval-missing',
+      nextAction: 'Create tech-approval-record.md with status: approved after review.'
+    });
   }
   if (missingArtifacts.length > 0) {
     return makeTechStatus(
       sessionId,
       missingArtifacts.length === TECH_REQUIRED_ARTIFACTS.length ? 'missing' : 'blocked',
       artifactRoot,
-      missingArtifacts,
-      missingArtifacts.includes('tech-approval-record.md') ? null : approvalRecord,
-      ['tech-artifacts-missing'],
-      ['Run peaks tech plan --dry-run, then persist and review the required tech artifacts.']
+      {
+        missingArtifacts,
+        approvalRecord: missingArtifacts.includes('tech-approval-record.md')
+          ? null
+          : approvalRecord,
+        blockedReasons: ['tech-artifacts-missing'],
+        nextActions: [
+          'Run peaks tech plan --dry-run, then persist and review the required tech artifacts.'
+        ]
+      }
     );
   }
   return null;
@@ -123,26 +128,25 @@ function approvalRecordStatus(
 ): TechStatus {
   const approvalContent = readTechArtifactFile(rootPath, 'tech-approval-record.md');
   if (approvalContent === null) {
-    return blockedStatus(
-      sessionId,
-      artifactRoot,
-      [],
+    return blockedStatus(sessionId, artifactRoot, [], {
       approvalRecord,
-      'tech-approval-unreadable',
-      'Ensure tech-approval-record.md is readable and contains status: approved.'
-    );
+      blockedReason: 'tech-approval-unreadable',
+      nextAction: 'Ensure tech-approval-record.md is readable and contains status: approved.'
+    });
   }
   if (!approvalContent.split(/\r?\n/).some((line) => line.trim() === 'status: approved')) {
-    return blockedStatus(
-      sessionId,
-      artifactRoot,
-      [],
+    return blockedStatus(sessionId, artifactRoot, [], {
       approvalRecord,
-      'tech-approval-not-approved',
-      'Update tech-approval-record.md with status: approved after review.'
-    );
+      blockedReason: 'tech-approval-not-approved',
+      nextAction: 'Update tech-approval-record.md with status: approved after review.'
+    });
   }
-  return makeTechStatus(sessionId, 'approved', artifactRoot, [], approvalRecord, [], []);
+  return makeTechStatus(sessionId, 'approved', artifactRoot, {
+    missingArtifacts: [],
+    approvalRecord,
+    blockedReasons: [],
+    nextActions: []
+  });
 }
 
 /** Resolve the artifact root and dispatch to the status builders. */
@@ -154,14 +158,12 @@ function getTechStatusForRoot(
   const rootPath = architectureRootAbs(artifactWorkspacePath, options.sessionId);
   const approvalRecord = 'rd/architecture/tech-approval-record.md';
   if (isEscapedArchitectureRoot(rootPath, artifactWorkspacePath)) {
-    return blockedStatus(
-      options.sessionId,
-      artifactRoot,
-      [...TECH_REQUIRED_ARTIFACTS],
-      null,
-      'tech-artifacts-missing',
-      'Run peaks tech plan --dry-run, then persist and review the required tech artifacts.'
-    );
+    return blockedStatus(options.sessionId, artifactRoot, [...TECH_REQUIRED_ARTIFACTS], {
+      approvalRecord: null,
+      blockedReason: 'tech-artifacts-missing',
+      nextAction:
+        'Run peaks tech plan --dry-run, then persist and review the required tech artifacts.'
+    });
   }
   const missingArtifacts = TECH_REQUIRED_ARTIFACTS.filter(
     (artifact) => !existsSync(join(rootPath, artifact)) || !isValidArtifactFile(rootPath, artifact)

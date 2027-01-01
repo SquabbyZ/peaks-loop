@@ -40,8 +40,7 @@ export function failure(
   input: Pick<RdTaskGraph, 'changeId' | 'goal' | 'artifactRoot'>,
   reasons: string[],
   actions: string[],
-  gateStatus: GateStatus,
-  workerTarget: number
+  { gateStatus, workerTarget }: { gateStatus: GateStatus; workerTarget: number }
 ): RdTaskGraph {
   return {
     ...input,
@@ -106,8 +105,7 @@ function createTask(
   taskId: string,
   wave: RdWaveName,
   goal: string,
-  dependencies: string[],
-  index: number
+  { dependencies, index }: { dependencies: string[]; index: number }
 ): RdTask {
   const output = `workers/${taskId}/brief.md`;
   return {
@@ -208,16 +206,14 @@ export function refusalFor(
       [
         'Describe the small scope in natural language or increase the worker target to at least 25.'
       ],
-      state.gateStatus,
-      state.target
+      { gateStatus: state.gateStatus, workerTarget: state.target }
     );
   if (state.required && state.techStatus !== 'approved')
     return failure(
       fields,
       state.reasons,
       ['Review and approve the technical plan before running the RD swarm.'],
-      state.gateStatus,
-      state.target
+      { gateStatus: state.gateStatus, workerTarget: state.target }
     );
   return null;
 }
@@ -227,8 +223,7 @@ export function buildAvailableGraph(
   input: RdSwarmPlanRequest,
   changeId: string,
   goal: string,
-  artifactRoot: string,
-  state: GateAndReasons
+  { artifactRoot, state }: { artifactRoot: string; state: GateAndReasons }
 ): RdTaskGraph {
   const { target, reasons, gateStatus } = state;
   const ids = taskIds(target);
@@ -244,7 +239,9 @@ export function buildAvailableGraph(
     reducer: ids['quality gates']
   };
   const tasks = waves.flatMap(({ name, taskIds: waveTaskIds }) =>
-    waveTaskIds.map((id, i) => createTask(id, name, goal, dependencies[name], i))
+    waveTaskIds.map((id, i) =>
+      createTask(id, name, goal, { dependencies: dependencies[name], index: i })
+    )
   );
   const conflictGroups = waves.map(({ name, taskIds: waveTaskIds }) => ({
     groupId: `group-${name.replace(/\s/g, '-')}`,
