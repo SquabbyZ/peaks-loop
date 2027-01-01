@@ -81,7 +81,9 @@ function finaliseRoot(visitor: TarjanVisitor, v: string): void {
   const component: string[] = [];
   let w: string;
   do {
-    w = visitor.stack.pop()!;
+    const popped = visitor.stack.pop();
+    if (popped === undefined) break;
+    w = popped;
     visitor.onStack.delete(w);
     component.push(w);
   } while (w !== v);
@@ -116,7 +118,7 @@ function summariseSccs(sccs: readonly string[][], edges: readonly DependencyEdge
   const trivial: string[] = [];
   const nonTrivial: string[] = [];
   for (const scc of sccs) {
-    if (scc.length === 1) trivial.push(scc[0]!);
+    if (scc.length === 1) trivial.push(scc[0] ?? '');
     else nonTrivial.push(...scc);
   }
 

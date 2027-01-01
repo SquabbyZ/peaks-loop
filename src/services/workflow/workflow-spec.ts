@@ -210,8 +210,8 @@ function parseObjectEntry(
   return i;
 }
 
-function isBlankOrComment(line: string): boolean {
-  const trimmed = line.trim();
+function isBlankOrComment(line: string | undefined): boolean {
+  const trimmed = (line ?? '').trim();
   return trimmed === '' || trimmed.startsWith('#');
 }
 
@@ -254,7 +254,7 @@ export function parseWorkflowYaml(raw: string, expectedId: string): WorkflowSpec
   // Detect blank-header tolerance: skip leading blanks/comments.
   const root: Record<string, unknown> = {};
   let i = 0;
-  while (i < lines.length && isBlankOrComment(lines[i] ?? '')) i++;
+  while (i < lines.length && isBlankOrComment(lines[i])) i++;
   // Strip a leading `---` document marker (YAML frontmatter) if present.
   if (lines[i]?.trim() === '---') i++;
 
@@ -270,7 +270,8 @@ export function parseWorkflowYaml(raw: string, expectedId: string): WorkflowSpec
     const trimmed = line.trim();
 
     popStackToIndent(stack, indent);
-    const top = stack[stack.length - 1]!;
+    const top = stack[stack.length - 1];
+    if (top === undefined) continue;
     i = parseBodyLine(trimmed, { top, lines, stack, indent, i });
   }
 

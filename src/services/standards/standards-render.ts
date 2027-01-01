@@ -142,7 +142,9 @@ function isJsLikeLanguage(language: StandardsLanguage): boolean {
 }
 
 function languageDisplayName(language: StandardsLanguage): string {
-  return language === 'generic' ? 'Generic' : language[0]!.toUpperCase() + language.slice(1);
+  return language === 'generic'
+    ? 'Generic'
+    : language.slice(0, 1).toUpperCase() + language.slice(1);
 }
 
 function typeSafetyRuleFor(language: StandardsLanguage): string {

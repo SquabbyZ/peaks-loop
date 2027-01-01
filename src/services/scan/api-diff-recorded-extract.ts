@@ -36,7 +36,8 @@ export function stripComments(source: string): string {
   let i = 0;
   let inString: string | null = null;
   while (i < source.length) {
-    const ch = source[i]!;
+    const ch = source[i];
+    if (ch === undefined) break;
     const next = source[i + 1];
     if (inString !== null) {
       if (ch === '\\') {
@@ -79,7 +80,8 @@ export function braceBalance(text: string): number {
   let delta = 0;
   let inString: string | null = null;
   for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i]!;
+    const ch = text[i];
+    if (ch === undefined) continue;
     if (inString !== null) {
       if (ch === '\\') {
         i += 1;
@@ -88,7 +90,7 @@ export function braceBalance(text: string): number {
       if (ch === inString) inString = null;
       continue;
     }
-    if (ch === '"' || ch === "'" || ch === '`') {
+    if (QUOTES.has(ch)) {
       inString = ch;
       continue;
     }
@@ -121,7 +123,8 @@ export function typeSkeleton(typeText: string): string {
   let inString: string | null = null;
   let depth = 0;
   for (let i = 0; i < typeText.length; i += 1) {
-    const ch = typeText[i]!;
+    const ch = typeText[i];
+    if (ch === undefined) continue;
     if (inString !== null) {
       if (ch === '\\') {
         i += 1;
@@ -167,7 +170,8 @@ export function absorbedExtraMember(typeText: string): boolean {
 export function hasInlineObject(typeText: string): boolean {
   let inString: string | null = null;
   for (let i = 0; i < typeText.length; i += 1) {
-    const ch = typeText[i]!;
+    const ch = typeText[i];
+    if (ch === undefined) continue;
     if (inString !== null) {
       if (ch === '\\') {
         i += 1;

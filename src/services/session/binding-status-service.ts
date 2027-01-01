@@ -119,8 +119,8 @@ export function formatTable(view: BindingStatusView): string {
   if (rows.length === 0) return '';
   const header = ['sid', 'callerId', 'pid', 'roles', 'lastHeartbeat'];
   const all = [header, ...rows];
-  const widths = header.map((_, i) => Math.max(...all.map((r) => r[i]!.length)));
-  const pad = (cells: string[]) => cells.map((c, i) => c.padEnd(widths[i]!)).join('  ');
+  const widths = header.map((_, i) => Math.max(...all.map((r) => (r[i] ?? '').length)));
+  const pad = (cells: string[]) => cells.map((c, i) => c.padEnd(widths[i] ?? 0)).join('  ');
   const sep = widths.map((w) => '-'.repeat(w)).join('  ');
   return [pad(header), sep, ...rows.map(pad)].join('\n');
 }

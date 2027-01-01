@@ -197,8 +197,9 @@ function collectSourceFileLegacySignals(projectRoot: string, signals: string[]):
 function sampleSourceFiles(root: string, limit: number): string[] {
   const out: string[] = [];
   const queue: string[] = [root];
-  while (queue.length > 0 && out.length < limit) {
-    const dir = queue.shift()!;
+  while (out.length < limit) {
+    const dir = queue.shift();
+    if (dir === undefined) break;
     const entries = readDirOrEmpty(dir);
     for (const entry of entries) {
       if (isIgnoredEntry(entry)) continue;

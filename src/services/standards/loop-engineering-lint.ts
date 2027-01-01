@@ -107,10 +107,14 @@ function parseRedLines(raw: string): RedLineReport[] {
     });
   }
   for (let i = 0; i < headings.length - 1; i++) {
-    headings[i]!.end = headings[i + 1]!.start;
+    const current = headings[i];
+    const next = headings[i + 1];
+    if (current === undefined || next === undefined) continue;
+    current.end = next.start;
   }
-  if (headings.length > 0) {
-    headings[headings.length - 1]!.end = raw.length;
+  const last = headings[headings.length - 1];
+  if (last !== undefined) {
+    last.end = raw.length;
   }
 
   return headings.map((h) => {
@@ -122,13 +126,13 @@ function parseRedLines(raw: string): RedLineReport[] {
       sectionMatches.push({ name: sm[1] as RedLineSection, start: sm.index + sm[0].length });
     }
     for (let i = 0; i < sectionMatches.length; i++) {
-      const start = sectionMatches[i]!.start;
-      const end =
-        i + 1 < sectionMatches.length
-          ? sectionMatches[i + 1]!.start - sectionMatches[i]!.start
-          : body.length - start;
+      const current = sectionMatches[i];
+      if (current === undefined) continue;
+      const start = current.start;
+      const next = sectionMatches[i + 1];
+      const end = next !== undefined ? next.start - current.start : body.length - start;
       const text = body.slice(start, start + end);
-      sections[sectionMatches[i]!.name] = text;
+      sections[current.name] = text;
     }
     return {
       id: h.id as RedLineId,

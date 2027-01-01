@@ -145,9 +145,10 @@ export function parseQaEnvelope(md: string): QaEnvelope | null {
     'pass' | 'return-to-rd' | 'blocked' | null;
   if (verdict === null) return null;
   const reportPathMatch = md.match(/^\s*reportPath\s*:\s*(.+?)\s*$/m);
+  const reportPath = reportPathMatch?.[1];
   return {
     verdict,
-    ...(reportPathMatch !== null ? { reportPath: reportPathMatch[1]!.trim() } : {})
+    ...(reportPath !== undefined ? { reportPath: reportPath.trim() } : {})
   };
 }
 
@@ -193,8 +194,8 @@ export function parseAuditMarkdown<T>(md: string, guard: AuditEnvelopeGuard<T>):
   let verdict: 'pass' | 'warn' | 'block' | null = null;
   let body = md;
   if (frontmatterMatch !== null) {
-    const frontmatterRaw = frontmatterMatch[1]!;
-    body = frontmatterMatch[2]!;
+    const [, frontmatterRaw = '', frontmatterBody = ''] = frontmatterMatch;
+    body = frontmatterBody;
     const fm = frontmatterRaw.match(/^\s*verdict\s*:\s*(pass|warn|block)\s*$/m);
     if (fm !== null) verdict = fm[1] as 'pass' | 'warn' | 'block';
   }
@@ -293,5 +294,5 @@ export function parseFindingBullet(line: string): {
 
 export function matchEnum(md: string, regex: RegExp): string | null {
   const m = md.match(regex);
-  return m === null ? null : m[1]!;
+  return m?.[1] ?? null;
 }

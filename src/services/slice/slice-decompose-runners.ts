@@ -168,8 +168,8 @@ function statusCodegraph(projectRoot: string): {
     }
     return {
       indexed: true,
-      nodes: parseInt(nodesMatch[1]!.replace(/,/g, ''), 10),
-      edges: parseInt(edgesMatch?.[1]!.replace(/,/g, '') ?? '0', 10),
+      nodes: parseInt((nodesMatch[1] ?? '').replace(/,/g, ''), 10),
+      edges: parseInt((edgesMatch?.[1] ?? '0').replace(/,/g, ''), 10),
       dbMB: parseFloat(dbMatch?.[1] ?? '0'),
       freshness: 'indexed'
     };

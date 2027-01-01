@@ -67,16 +67,18 @@ function collectDuplicateExports(contracts: readonly SliceContract[]): Integrati
   const seen = new Map<string, string[]>(); // export → [sliceIds]
   for (const c of contracts) {
     for (const exp of c.exports) {
-      if (!seen.has(exp)) seen.set(exp, []);
-      seen.get(exp)!.push(c.sliceId);
+      const owners = seen.get(exp);
+      if (owners === undefined) seen.set(exp, [c.sliceId]);
+      else owners.push(c.sliceId);
     }
   }
   for (const [exp, owners] of seen) {
     if (owners.length > 1) {
+      const [ownerSliceId = '', consumerSliceId = ''] = owners;
       findings.push({
         severity: 'error',
-        ownerSliceId: owners[0]!,
-        consumerSliceId: owners[1]!,
+        ownerSliceId,
+        consumerSliceId,
         kind: 'duplicate-export',
         message: `export "${exp}" is declared by multiple slices: ${owners.join(', ')}`
       });
@@ -96,20 +98,25 @@ function collectSignatureDrift(contracts: readonly SliceContract[]): Integration
       if (colonIdx < 0) continue;
       const name = sig.slice(0, colonIdx);
       const sigValue = sig.slice(colonIdx + 1);
-      if (!signatureByExport.has(name)) signatureByExport.set(name, new Map());
-      const m = signatureByExport.get(name)!;
-      if (!m.has(sigValue)) m.set(sigValue, []);
-      m.get(sigValue)!.push(c.sliceId);
+      let m = signatureByExport.get(name);
+      if (m === undefined) {
+        m = new Map();
+        signatureByExport.set(name, m);
+      }
+      const sigSlices = m.get(sigValue);
+      if (sigSlices === undefined) m.set(sigValue, [c.sliceId]);
+      else sigSlices.push(c.sliceId);
     }
   }
   for (const [exp, sigMap] of signatureByExport) {
     if (sigMap.size > 1) {
       const allSlices = new Set<string>();
       for (const sl of sigMap.values()) for (const s of sl) allSlices.add(s);
+      const [firstSlice = ''] = Array.from(allSlices);
       findings.push({
         severity: 'warning',
-        ownerSliceId: Array.from(allSlices)[0]!,
-        consumerSliceId: Array.from(allSlices)[0]!,
+        ownerSliceId: firstSlice,
+        consumerSliceId: firstSlice,
         kind: 'signature-drift',
         message: `export "${exp}" has ${sigMap.size} different signatures across slices: ${Array.from(allSlices).join(', ')}`
       });

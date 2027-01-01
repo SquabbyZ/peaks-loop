@@ -88,11 +88,11 @@ function registerIntoExisting(
   // append roles and refresh heartbeat instead of creating a new
   // single Claude caller keeps one sid across multiple peaks-*
   // skill activations.
-  const existingSidForCaller = Object.entries(existing.instances).find(
+  const existingEntry = Object.entries(existing.instances).find(
     ([, inst]) => inst.callerId === callerId
-  )?.[0];
-  if (existingSidForCaller) {
-    const inst = existing.instances[existingSidForCaller]!;
+  );
+  if (existingEntry?.[0]) {
+    const [existingSidForCaller, inst] = existingEntry;
     const next = withMergedRoles(existing, existingSidForCaller, inst, roles, now);
     writeBinding(projectRoot, next);
     return { binding: next, sid: existingSidForCaller };

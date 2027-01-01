@@ -121,8 +121,9 @@ export async function merge(
   mkdirSync(cacheDir, { recursive: true });
 
   for (let i = 0; i < passes.length - 1; i++) {
-    const upper = passes[i]!;
-    const lower = passes[i + 1]!;
+    const upper = passes[i];
+    const lower = passes[i + 1];
+    if (upper === undefined || lower === undefined) continue;
     const upperFileToSlice = indexUpperFiles(upper);
     const context: MergeContext = { opts, cacheDir, maxLlm, upperFileToSlice, edges, llmCalls };
     for (const slice of lower.slices) {

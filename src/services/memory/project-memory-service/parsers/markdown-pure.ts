@@ -80,11 +80,10 @@ export function summarizeMemoryBody(body: string): string {
   const sentences = cleaned
     .split(/(?<=[.!?])\s+/)
     .filter((s) => s.length > MIN_BODY_SENTENCE_LENGTH && !/^\[.+\]$/.test(s));
-  if (sentences.length === 0) {
+  const first = sentences[0];
+  if (first === undefined) {
     return cleaned.slice(0, MAX_DESCRIPTION_LENGTH) || 'Project memory';
   }
-
-  const first = sentences[0]!;
   if (first.length <= MAX_DESCRIPTION_LENGTH) {
     return first;
   }

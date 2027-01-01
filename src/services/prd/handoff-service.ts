@@ -216,8 +216,7 @@ function parseHandoffContent(content: string): Handoff {
   if (!match) {
     throw new Error('handoff: frontmatter block missing or malformed');
   }
-  const yamlBlock = match[1]!;
-  const body = match[2] ?? '';
+  const [, yamlBlock = '', body = ''] = match;
   let parsed: unknown;
   try {
     parsed = parseYaml(yamlBlock);

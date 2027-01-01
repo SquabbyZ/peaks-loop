@@ -68,11 +68,11 @@ export function parseRecordedInterfaces(source: string, file: string): RecordedI
     const line = lines[i] ?? '';
     const match = DECLARATION.exec(line);
     if (!match) {
-      const keyword = DECLARATION_KEYWORD.exec(line);
-      if (keyword) {
+      const keywordName = DECLARATION_KEYWORD.exec(line)?.[1];
+      if (keywordName !== undefined) {
         // A declaration we cannot read must still be RECORDED as incomplete:
         // ignoring it silently produces no suppression, no note and no line.
-        found.push(unreadableDeclaration(keyword[1]!, file));
+        found.push(unreadableDeclaration(keywordName, file));
       }
       i += 1;
       continue;
@@ -80,7 +80,7 @@ export function parseRecordedInterfaces(source: string, file: string): RecordedI
 
     const block = readDeclarationBlock(lines, i, match);
     found.push({
-      name: match[1]!,
+      name: match[1] ?? '',
       file,
       members: block.members,
       incompleteReason: fileReason ?? (block.reasons.length > 0 ? block.reasons.join('; ') : null)
@@ -144,18 +144,19 @@ function readMemberLine(bodyLine: string, members: Map<string, string>, reasons:
     );
     return;
   }
-  if (absorbedExtraMember(member[3]!)) {
+  const raw = member[3] ?? '';
+  const memberName = member[1] ?? '';
+  if (absorbedExtraMember(raw)) {
     reasons.push(
       `it has a body line carrying more than one member (\`${truncate(trimmed)}\`), which the line-based extractor cannot split`
     );
     return;
   }
   const optional = member[2] === '?';
-  const raw = member[3]!;
   if (hasInlineObject(raw)) {
     reasons.push('it has a nested inline object member, whose inner fields are not visible');
-    members.set(member[1]!, optional ? 'object | undefined' : 'object');
+    members.set(memberName, optional ? 'object | undefined' : 'object');
   } else {
-    members.set(member[1]!, optional ? `${raw} | undefined` : raw);
+    members.set(memberName, optional ? `${raw} | undefined` : raw);
   }
 }

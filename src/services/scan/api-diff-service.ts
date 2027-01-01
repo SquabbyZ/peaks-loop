@@ -168,7 +168,8 @@ function pairRole({ where, operation, role, list, state, notes }: PairRoleContex
     );
     return;
   }
-  const iface = list[0]!;
+  const iface = list[0];
+  if (iface === undefined) return;
   if (iface.incompleteReason !== null) {
     state.suppressedInterfaces.set(iface, iface.incompleteReason);
     return;

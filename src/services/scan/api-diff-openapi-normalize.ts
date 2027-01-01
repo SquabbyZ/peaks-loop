@@ -21,7 +21,8 @@ function splitTopLevel(text: string, separator: string): string[] {
   let inString: string | null = null;
   let depth = 0;
   for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i]!;
+    const ch = text[i];
+    if (ch === undefined) continue;
     if (inString !== null) {
       if (ch === '\\') {
         current += ch + (text[i + 1] ?? '');

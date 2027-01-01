@@ -252,11 +252,12 @@ function checkCliVerbBypass(text: string, findings: string[]): void {
   const lineRegex = /^\s*[-*]?\s*(?:Run|Use|Type|Execute)\s+`peaks\s+([a-z][a-z0-9-]*)[^`]*`/gim;
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
+    const line = lines[i];
+    if (line === undefined) continue;
     let m: RegExpExecArray | null;
     lineRegex.lastIndex = 0;
     while ((m = lineRegex.exec(line)) !== null) {
-      const verb = m[1]!;
+      const verb = m[1] ?? '';
       if (!ALLOWED_CLI_VERBS.has(verb)) {
         const excerpt = line.trim().slice(0, EXCERPT_MAX_CHARS);
         findings.push(
@@ -270,7 +271,8 @@ function checkCliVerbBypass(text: string, findings: string[]): void {
 function checkJsonHandAuthoring(text: string, findings: string[]): void {
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
+    const line = lines[i];
+    if (line === undefined) continue;
     const lowered = line.toLowerCase();
 
     const matchedPhrase = JSON_HAND_AUTHORING_PHRASES.find((p) => lowered.includes(p));

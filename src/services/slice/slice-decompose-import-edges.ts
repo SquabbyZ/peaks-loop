@@ -185,7 +185,8 @@ function hasFileLevelEdge(
 function resolveRelativeImport(projectRoot: string, sourceFile: string, evidence: string): string {
   const match = /from\s+['"]([^'"]+)['"]/.exec(evidence);
   if (!match) return sourceFile;
-  const importPath = match[1]!;
+  const importPath = match[1];
+  if (importPath === undefined) return sourceFile;
   if (!importPath.startsWith('.')) return sourceFile;
   const sourceDir = dirname(sourceFile);
   const tsPath = importPath.replace(/\.js$/, '.ts').replace(/\.jsx$/, '.tsx');

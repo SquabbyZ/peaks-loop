@@ -110,11 +110,8 @@ export function buildMemoryIndex(projectRoot: string): MemoryIndex {
       updatedAt: readMemoryFileMtime(memory.filePath)
     };
 
-    if (HOT_KINDS.has(memory.kind)) {
-      hot[memory.kind]!.push(entry);
-    } else {
-      warm[memory.kind]!.push(entry);
-    }
+    const bucket = (HOT_KINDS.has(memory.kind) ? hot : warm)[memory.kind];
+    if (bucket !== undefined) bucket.push(entry);
   }
 
   for (const kind of [...Object.keys(hot), ...Object.keys(warm)]) {

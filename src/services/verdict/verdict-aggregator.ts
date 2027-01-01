@@ -159,7 +159,8 @@ function pushFix(state: DedupState, proposed: VerdictReason, loc: FixLocation): 
     });
     return;
   }
-  const existing = state.reasons[existingIdx]!;
+  const existing = state.reasons[existingIdx];
+  if (existing === undefined) return;
   const mergedSources = mergeSources(existing.sources, proposed.source);
   state.reasons[existingIdx] = { ...existing, sources: mergedSources };
 }

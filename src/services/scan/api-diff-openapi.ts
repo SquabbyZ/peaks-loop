@@ -67,7 +67,8 @@ function compositionTypeText(
     (key) => Array.isArray(node[key]) && (node[key] as unknown[]).length > 0
   );
   if (!hasComposition) return null;
-  const key = COMPOSITION_KEYS.find((candidate) => Array.isArray(node[candidate]))!;
+  const key = COMPOSITION_KEYS.find((candidate) => Array.isArray(node[candidate]));
+  if (key === undefined) return null;
   const variants = node[key] as unknown[];
   const glue = key === 'allOf' ? ' & ' : ' | ';
   return variants.map((variant) => schemaToTypeString(variant, doc, depth + 1)).join(glue);

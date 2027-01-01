@@ -51,9 +51,10 @@ function collectImportMap(content: string, context: AstGateContext): Map<string,
   const imports = [...content.matchAll(IMPORT_RE)];
   const importMap = new Map<string, string>(); // localName -> depName
   for (const imp of imports) {
-    const depName = imp[2]!;
+    const [, rawNames, depName] = imp;
+    if (depName === undefined || rawNames === undefined) continue;
     if (context.deps[depName] === undefined) continue; // not an external dep
-    const names = imp[1]!.split(',').map((n) => n.trim().split(/\s+as\s+/)[0]!);
+    const names = rawNames.split(',').map((n) => n.trim().split(/\s+as\s+/)[0] ?? '');
     for (const n of names) {
       if (n) importMap.set(n, depName);
     }
@@ -73,7 +74,8 @@ function collectCallSites(
   // Find call expressions that match imported names.
   const calls = [...content.matchAll(CALL_RE)];
   for (const c of calls) {
-    const name = c[1]!;
+    const name = c[1];
+    if (name === undefined) continue;
     const dep = importMap.get(name);
     if (!dep) continue;
     const idx = c.index ?? 0;
