@@ -44,6 +44,17 @@ violations that share a line.)
 `peaks lint baseline` now emits **repo-relative** keys, so a future regeneration no longer re-roots the
 file at whichever machine ran it.
 
+### Emptied 2027-01-01, when the gated ESLint backlog reached zero
+
+The gated ESLint findings fell 786 → 0 across 11 commits (ceiling `eslintFindings` 786 → 0).
+A re-scan of the 50 files the 187 remaining waivers named found **0 tuple matches**: the
+`line: 0` parse errors and old-config findings they held are gone, and the 35 findings still
+present on those files are all in out-of-scope tests/scripts/config files. `violations` is now
+`[]`, and `generatedAt` / `toolVersion` above describe this emptying. `peaks lint baseline` was
+deliberately NOT used to regenerate: its full-repo scope (`.`) would write the ~2,000
+out-of-scope findings back as unreviewed waivers (the same reason the 2026-09-25 re-root did
+not regenerate).
+
 ## `gate-baseline.json` — the ratchet
 
 A **different artifact** with a different reader. It holds repo-wide ceilings
@@ -187,5 +198,6 @@ platform, not an oversight.
 - **`peaks lint baseline` is not idempotent** — its read side ignores `--baseline-file`, so measuring
   against a scratch path does not subtract what the real file covers. This is a known open item, not a
   property to rely on.
-- **31 of the entries are `line: 0` parsing errors.** A parse error has no line, so it can never be
-  diff-scoped, and it will behave differently from the other entries under `diffOnly: true`.
+- **Before the 2027-01-01 emptying, 31 of the entries were `line: 0` parsing errors.** A parse error
+  has no line, so it could never be diff-scoped, and it behaved differently from the other entries
+  under `diffOnly: true`.
