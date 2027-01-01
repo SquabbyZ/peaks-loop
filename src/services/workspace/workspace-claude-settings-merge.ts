@@ -14,7 +14,8 @@ import { mergeTemplateOwnedHooks } from './claude-settings-template.js';
 export function readTextIfPresent(filePath: string): string | undefined {
   try {
     return readFileSync(filePath, 'utf8');
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable settings file: report as absent.
     return undefined;
   }
 }
@@ -29,7 +30,8 @@ export function readSettingsObject(serialized: string): Record<string, unknown> 
     const parsed: unknown = JSON.parse(serialized);
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
     return parsed as Record<string, unknown>;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Malformed settings JSON: report as absent.
     return undefined;
   }
 }

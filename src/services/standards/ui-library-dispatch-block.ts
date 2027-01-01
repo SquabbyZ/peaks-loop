@@ -47,7 +47,8 @@ export function renderUiLibraryPriorityDispatchBlock(ctx: ProjectContext): strin
 export function computeUiLibraryDispatchBlock(projectRoot: string): string | null {
   try {
     return renderUiLibraryPriorityDispatchBlock(detectProjectContext(projectRoot));
-  } catch {
+  } catch (error: unknown) {
+    void error; // Detection failure: dispatch without the block.
     return null;
   }
 }

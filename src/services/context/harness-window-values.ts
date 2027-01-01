@@ -89,7 +89,8 @@ export function readSettingsObject(settingsPath: string): SettingsFileShape | nu
     const parsed: unknown = JSON.parse(readFileSync(settingsPath, 'utf8'));
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
     return parsed;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable settings file: report as absent.
     return null;
   }
 }

@@ -282,7 +282,8 @@ function readInstallLock(target: string): InstallLockBody | null {
       return null;
     }
     return { pid, startedAt };
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable or malformed install lock: treat as absent.
     return null;
   }
 }

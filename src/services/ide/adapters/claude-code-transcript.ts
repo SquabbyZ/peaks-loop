@@ -40,7 +40,8 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 function parseJsonLine(line: string): unknown {
   try {
     return JSON.parse(line);
-  } catch {
+  } catch (error: unknown) {
+    void error; // Blank or corrupt transcript line: skip it.
     return null;
   }
 }

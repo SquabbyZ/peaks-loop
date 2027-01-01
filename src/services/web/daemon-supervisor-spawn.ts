@@ -218,7 +218,8 @@ function daemonEnv(projectRoot: string, sessionId: string): NodeJS.ProcessEnv {
 function playwrightBinDir(): string | null {
   try {
     return join(dirname(dirname(resolvePlaywrightModule())), '.bin');
-  } catch {
+  } catch (error: unknown) {
+    void error; // Playwright not resolvable: no bin dir to add.
     return null;
   }
 }

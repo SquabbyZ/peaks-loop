@@ -132,9 +132,10 @@ function tryResolveFrom(moduleRoot: string): string | null {
   let resolved: string;
   try {
     resolved = createRequire(join(moduleRoot, 'index.js')).resolve('playwright');
-  } catch {
+  } catch (error: unknown) {
     // Nothing called `playwright` under this root — the normal case for most
     // of them.
+    void error;
     return null;
   }
   return verifyPinnedPackage(resolved, anchor);
@@ -165,7 +166,8 @@ function verifyPinnedPackage(resolved: string, anchor: string): string | null {
     if (!statSync(real).isFile()) {
       return null;
     }
-  } catch {
+  } catch (error: unknown) {
+    void error; // Stat failed on the resolved path: reject it.
     return null;
   }
   const packageDir = dirname(real);
@@ -206,7 +208,8 @@ function safeReaddir(dir: string): string[] {
 function realpathOrNull(path: string): string | null {
   try {
     return realpathSync(path);
-  } catch {
+  } catch (error: unknown) {
+    void error; // Path does not exist: no real path to resolve.
     return null;
   }
 }
@@ -218,7 +221,8 @@ function packageJsonVersion(packageDir: string): string | null {
       version?: unknown;
     };
     return typeof parsed.version === 'string' ? parsed.version : null;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Missing or malformed package.json: version unknown.
     return null;
   }
 }
@@ -251,7 +255,8 @@ export async function loadPlaywright(): Promise<PlaywrightModule> {
 export async function playwrightVersion(): Promise<string | null> {
   try {
     return packageJsonVersion(dirname(resolvePlaywrightModule()));
-  } catch {
+  } catch (error: unknown) {
+    void error; // Playwright not resolvable: report version unknown.
     return null;
   }
 }

@@ -204,7 +204,8 @@ export function fillEventSettledMeasurement(input: {
       sessionId: input.sessionId,
       record
     });
-  } catch {
+  } catch (error: unknown) {
+    void error; // Lifecycle write failure: settle reports nothing recorded.
     return null;
   }
   return { runId: prior.runId, triggerRatio: prior.triggerRatio, afterRatio: input.measuredRatio };

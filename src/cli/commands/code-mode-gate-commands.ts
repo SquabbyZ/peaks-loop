@@ -38,7 +38,8 @@ function readActiveSidForModeGate(projectRoot: string): string | null {
     const presence = getSkillPresence(projectRoot);
     if (presence === null || presence === undefined) return null;
     return presence.sessionId ?? null;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Presence read failure: no active sid for this call.
     return null;
   }
 }

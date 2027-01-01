@@ -138,16 +138,6 @@ const CENSUS: readonly Entry[] = [
     reason: 'same observer contract, on the harness-event settle path'
   },
   {
-    file: 'src/services/code/auto-compact-lifecycle-event-settle.ts',
-    rule: 'catch-return-null',
-    frame: 'fillEventSettledMeasurement',
-    reason:
-      'the ONLY remaining catch-return-null on the surface. null means "no number was filled", ' +
-      'the caller appends nothing, and the next probe re-reads and retries — idempotent rather ' +
-      'than silent. Kept deliberately (QA ruled on it, and the null is what its caller tests ' +
-      'for), and named here so it is a decision rather than an omission.'
-  },
-  {
     file: 'src/services/compact-statusline/compact-lifecycle-store.ts',
     rule: 'empty-catch',
     frame: 'writeCompactLifecycle',
@@ -227,13 +217,13 @@ describe('Scenario: behavior — the swallow census on the session-path surface'
     }
   });
 
-  it('when scanned, should keep exactly ONE catch-return-null, in the file the census names', async () => {
+  it('when scanned, should keep ZERO catch-return-null on the surface — a new one fails here', async () => {
     const measured = await measuredCensus();
     const nulls = measured.filter((v) => v.rule === 'catch-return-null').map((v) => v.file);
     expect(
       nulls,
       `measured catch-return-null files (paste-ready): ${JSON.stringify(nulls)}`
-    ).toEqual(['src/services/code/auto-compact-lifecycle-event-settle.ts']);
+    ).toEqual([]);
   });
 
   it('when scanned, should find NO swallow at all in the frames that resolve a session id', async () => {

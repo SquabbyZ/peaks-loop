@@ -131,7 +131,8 @@ function readCache(cachePath: string): ContextHintCacheEntry | null {
       pctOfTotal: finiteNumberOr(parsed.pctOfTotal, 0),
       count: finiteNumberOr(parsed.count, 0)
     };
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable or malformed hint cache: treat as no cache.
     return null;
   }
 }
@@ -142,7 +143,8 @@ function probeRatioSafe(input: ContextAuditHintInput): number | null {
     try {
       const value = input.probeRatio();
       return typeof value === 'number' && Number.isFinite(value) ? value : null;
-    } catch {
+    } catch (error: unknown) {
+      void error; // Ratio probe threw: degrade to no hint.
       return null;
     }
   }
@@ -154,7 +156,8 @@ function probeRatioSafe(input: ContextAuditHintInput): number | null {
       env: input.env ?? process.env
     });
     return Number.isFinite(probe.ratio) ? probe.ratio : null;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Ratio probe unavailable: degrade to no hint.
     return null;
   }
 }
@@ -226,7 +229,8 @@ export function buildContextAuditHint(input: ContextAuditHintInput): string | nu
     const { entry, top } = buildCacheEntry(result, ratio, nowMs);
     writeCacheSafe(cachePath, entry);
     return top !== null ? formatContextHintLine(entry) : null;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Audit scan failed: degrade to no hint.
     return null;
   }
 }

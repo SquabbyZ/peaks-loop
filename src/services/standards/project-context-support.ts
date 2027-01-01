@@ -189,7 +189,8 @@ export function readDirOrEmpty(dir: string): string[] {
 export function statOrNull(path: string): ReturnType<typeof statSync> | null {
   try {
     return statSync(path);
-  } catch {
+  } catch (error: unknown) {
+    void error; // Missing or unreadable path: stat reports null.
     return null;
   }
 }

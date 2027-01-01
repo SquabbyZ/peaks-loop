@@ -88,7 +88,8 @@ export function readDispatchProvenance(input: {
     const value = parsed as Record<string, unknown>;
     if (!isMatchingProvenance(value, input)) return null;
     return parsed as DispatchProvenance;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable or malformed provenance: treat as absent.
     return null;
   }
 }

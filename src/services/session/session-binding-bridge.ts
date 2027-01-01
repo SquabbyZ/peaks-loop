@@ -94,7 +94,8 @@ async function createFreshSession(projectRoot: string): Promise<string> {
   const newCallerId = (() => {
     try {
       return resolveCallerProjection({ projectRoot, env: process.env }).callerId;
-    } catch {
+    } catch (error: unknown) {
+      void error; // Caller projection unavailable: fall back to no new caller id.
       return null;
     }
   })();

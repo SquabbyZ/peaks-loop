@@ -64,7 +64,8 @@ export function parseProgressLine(stdout: string, vendor: VendorId): ChildStatus
   let parsed: unknown;
   try {
     parsed = JSON.parse(stdout);
-  } catch {
+  } catch (error: unknown) {
+    void error; // Non-JSON progress line: caller treats null as no progress.
     return null;
   }
   if (!isJsonObject(parsed)) return null;

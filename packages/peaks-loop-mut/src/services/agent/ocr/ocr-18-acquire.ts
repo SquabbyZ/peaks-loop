@@ -236,7 +236,8 @@ function readLock(target: string): AcquireLockBody | null {
       return null;
     }
     return { pid, startedAt };
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable or malformed lock file: treat as unlocked.
     return null;
   }
 }

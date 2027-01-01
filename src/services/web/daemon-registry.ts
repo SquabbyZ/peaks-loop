@@ -101,11 +101,10 @@ export function readDaemonInfo(projectRoot: string, sessionId: string): WebDaemo
     // Canonicalize both sides — a record written from one prefix (say
     // `/var/folders/...`) and read from the canonical one (`/private/var/...`)
     // describes the same project on macOS.
-    if (safeRealpath(info.projectRoot) !== safeRealpath(projectRoot)) {
-      return null;
-    }
+    if (safeRealpath(info.projectRoot) !== safeRealpath(projectRoot)) return null;
     return info;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable or foreign daemon record: treat as absent.
     return null;
   }
 }
@@ -289,11 +288,10 @@ function readSpawnLock(target: string): SpawnLockBody | null {
   try {
     const parsed = JSON.parse(readFileSync(target, 'utf8')) as Record<string, unknown>;
     const { pid, startedAt } = parsed;
-    if (typeof pid !== 'number' || typeof startedAt !== 'string') {
-      return null;
-    }
+    if (typeof pid !== 'number' || typeof startedAt !== 'string') return null;
     return { pid, startedAt };
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable or malformed spawn lock: treat as absent.
     return null;
   }
 }

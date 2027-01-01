@@ -44,7 +44,8 @@ function vitestMajor(projectRoot: string): number | null {
     if (typeof raw !== 'string') return null;
     const major = /(\d+)/.exec(raw);
     return major === null ? null : Number(major[1]);
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable package.json: vitest major unknown.
     return null;
   }
 }

@@ -101,7 +101,8 @@ export function parseDaemonInfo(raw: string): WebDaemonInfo | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
-  } catch {
+  } catch (error: unknown) {
+    void error; // Non-JSON daemon info: treat as absent.
     return null;
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {

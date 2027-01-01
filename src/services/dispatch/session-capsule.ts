@@ -63,7 +63,8 @@ export function readSessionCapsule(opts: {
       bytes: entry.valueSize,
       updatedAt: entry.at
     };
-  } catch {
+  } catch (error: unknown) {
+    void error;
     return null; // fail-soft: a missing capsule never blocks a dispatch
   }
 }

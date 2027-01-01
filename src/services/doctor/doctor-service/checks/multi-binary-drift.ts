@@ -125,7 +125,8 @@ function resolveDriftAdapters(opts?: {
     ((p: string) => {
       try {
         return readFileSync(p);
-      } catch {
+      } catch (error: unknown) {
+        void error; // Unreadable package.json while drifting: treat as absent.
         return null;
       }
     });

@@ -185,6 +185,11 @@ function withLiftedCeiling(by: number): Derivation {
  * The row is chosen as the one carrying the MOST findings, not the first one: dropping a row
  * that sits at zero leaves the sum where it was and this arm would then be asserting slack
  * that its own input did not create.
+ *
+ * After the ESLint backlog reached 0 every published row sits at zero, so there is no row
+ * finding to drop. When the heaviest row carries nothing, lift the ceiling by 1 so the drop
+ * still opens the slack face from the real artifact (the ceiling now names 1 finding no row
+ * accounts for) beside the population divergence the missing row already creates.
  */
 function withDroppedRow(): Derivation {
   const artifact = published();
@@ -192,8 +197,15 @@ function withDroppedRow(): Derivation {
   const heaviest = Object.entries(rows).reduce((best, entry) =>
     (readCount(entry[1], 'eslint') ?? 0) > (readCount(best[1], 'eslint') ?? 0) ? entry : best
   );
+  const heaviestFindings = readCount(heaviest[1], 'eslint') ?? 0;
+  const lift = heaviestFindings > 0 ? 0 : 1;
+  const ceiling = readCount(artifact.ceilings, QUANTITIES[0].ceiling) ?? 0;
   delete rows[heaviest[0]];
-  return { ...artifact, files: rows };
+  return {
+    ...artifact,
+    ceilings: { ...artifact.ceilings, [QUANTITIES[0].ceiling]: ceiling + lift },
+    files: rows
+  };
 }
 
 describe('behavior — the rule over hand-built inputs', () => {

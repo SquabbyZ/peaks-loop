@@ -36,7 +36,8 @@ export function readFreshContextBlock(projectRoot: string, sessionId: string): s
   let content: string;
   try {
     content = readFileSync(path, 'utf-8');
-  } catch {
+  } catch (error: unknown) {
+    void error; // Missing or unreadable fresh-context block: caller gets null.
     return null;
   }
   return extractFreshContextBlock(content);

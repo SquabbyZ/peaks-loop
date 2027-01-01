@@ -44,7 +44,8 @@ export function readEccMaterializeManifest(dirOverride?: string): EccMaterialize
       return parsed;
     }
     return null;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable or malformed manifest: treat as absent.
     return null;
   }
 }
@@ -114,7 +115,8 @@ export function readMaterializedAgent(name: string, dirOverride?: string): strin
   if (!existsSync(file)) return null;
   try {
     return readFileSync(file, 'utf8');
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable agent file: report absent to the caller.
     return null;
   }
 }

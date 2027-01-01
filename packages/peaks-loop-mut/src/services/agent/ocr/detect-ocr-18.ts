@@ -71,8 +71,9 @@ function installedVersion(modulesRoot: string, dir: string): string | null {
       version?: unknown;
     };
     return typeof parsed.version === 'string' ? parsed.version : null;
-  } catch {
+  } catch (error: unknown) {
     // Nothing installed under this root is the normal case for most of them.
+    void error;
     return null;
   }
 }

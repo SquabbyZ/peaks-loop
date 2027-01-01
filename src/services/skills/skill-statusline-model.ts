@@ -129,14 +129,16 @@ export function read24hOverlay(
   let raw: string;
   try {
     raw = readFileSync(path, 'utf8');
-  } catch {
+  } catch (error: unknown) {
     // ENOENT, EACCES, EISDIR — all treated as "no overlay"
+    void error;
     return null;
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
-  } catch {
+  } catch (error: unknown) {
+    void error; // Malformed overlay JSON: treat as no overlay.
     return null;
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;

@@ -96,7 +96,8 @@ function parseCycleLine(raw: string, rid: string): MonotonicCycle | null {
     const v: unknown = JSON.parse(raw);
     if (v === null || typeof v !== 'object') return null;
     obj = v as Record<string, unknown>;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Non-JSON cycle line: ignore it.
     return null;
   }
   if (obj['kind'] !== MONOTONIC_CYCLE_KIND) return null;

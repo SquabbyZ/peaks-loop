@@ -49,7 +49,8 @@ export function parseOpRequest(body: string): { op: WebOp; args: Record<string, 
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
-  } catch {
+  } catch (error: unknown) {
+    void error; // Non-JSON request body: not a valid op request.
     return null;
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {

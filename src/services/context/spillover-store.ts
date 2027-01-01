@@ -119,7 +119,8 @@ export function spill(
 function readRecord(path: string): SpillRecord | null {
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as SpillRecord;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Unreadable or malformed spill record: treat as absent.
     return null;
   }
 }
@@ -142,7 +143,8 @@ export function hydrate(
     };
     writeRecord(path, hydrated);
     return hydrated;
-  } catch {
+  } catch (error: unknown) {
+    void error; // Malformed or unwritable spill: hydrate fails soft.
     return null;
   }
 }
