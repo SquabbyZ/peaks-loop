@@ -76,6 +76,14 @@ export type {
  * quotes group whitespace INTO a word rather than ending it. So a phrase inside
  * a string literal arrives as one long word, while a path arrives short.
  */
+function isQuoteChar(char: string): char is '"' | "'" {
+  return char === '"' || char === "'";
+}
+
+function isEscapedChar(command: string, index: number, quote: '"' | "'" | null): boolean {
+  return command[index] === '\\' && quote !== "'" && index + 1 < command.length;
+}
+
 function commandWords(command: string): string[] {
   const words: string[] = [];
   let current = '';
@@ -83,7 +91,7 @@ function commandWords(command: string): string[] {
   let quote: '"' | "'" | null = null;
   for (let i = 0; i < command.length; i += 1) {
     const char = command[i] as string;
-    if (char === '\\' && quote !== "'" && i + 1 < command.length) {
+    if (isEscapedChar(command, i, quote)) {
       current += command[i + 1];
       started = true;
       i += 1;
@@ -94,7 +102,7 @@ function commandWords(command: string): string[] {
       else current += char;
       continue;
     }
-    if (char === '"' || char === "'") {
+    if (isQuoteChar(char)) {
       quote = char;
       started = true;
       continue;
@@ -143,6 +151,15 @@ function commandRegistersRule(command: string, id: string): boolean {
  * (an `env` note saying "do NOT add a matcher") is not a registration, and
  * neither is a sentence in a command.
  */
+function groupRegistersRule(group: Record<string, unknown>, id: string): boolean {
+  if (typeof group.matcher === 'string' && !isToolMatcher(group.matcher)) return false;
+  const hooks = group.hooks;
+  if (!Array.isArray(hooks)) return false;
+  return hooks.some(
+    (h) => isRecord(h) && typeof h.command === 'string' && commandRegistersRule(h.command, id)
+  );
+}
+
 function hookFailure(parsed: unknown, id: string): string | null {
   if (!isRecord(parsed)) return 'not a JSON object';
   if (!isRecord(parsed.hooks)) return 'has no "hooks" object';
@@ -150,13 +167,7 @@ function hookFailure(parsed: unknown, id: string): string | null {
     if (!Array.isArray(groups)) continue;
     for (const group of groups) {
       if (!isRecord(group)) continue;
-      if (typeof group.matcher === 'string' && !isToolMatcher(group.matcher)) continue;
-      const hooks = group.hooks;
-      if (!Array.isArray(hooks)) continue;
-      const registers = hooks.some(
-        (h) => isRecord(h) && typeof h.command === 'string' && commandRegistersRule(h.command, id)
-      );
-      if (registers) return null;
+      if (groupRegistersRule(group, id)) return null;
     }
   }
   return `no hook registration runs anything named "${id}" (a hook command must invoke a file named after the rule)`;

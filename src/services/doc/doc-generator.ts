@@ -32,14 +32,7 @@ const COMMAND_PATTERN = /program\s*\.\s*command\(\s*['"]([^'"]+)['"]/g;
 const DESC_PATTERN = /\.description\(\s*['"]([^'"]+)['"]\)/g;
 const DESCRIPTION_MAX_CHARS = 200;
 
-/** Generate a SKILL.md skeleton from a directory of CLI command files. */
-export function generateSkillFromCommands(skillName: string, commandsDir: string): SkillDoc {
-  const sections: SkillSection[] = [];
-  let description = `Auto-generated SKILL.md skeleton for ${skillName}.`;
-
-  if (!existsSync(commandsDir)) {
-    return { name: skillName, description, sections: [] };
-  }
+function collectCommandDescriptions(commandsDir: string): Map<string, string[]> {
   const commandMap = new Map<string, string[]>();
   for (const file of readdirSync(commandsDir)) {
     if (!file.endsWith('.ts') && !file.endsWith('.js')) continue;
@@ -59,6 +52,18 @@ export function generateSkillFromCommands(skillName: string, commandsDir: string
       commandMap.get(cmd)!.push(descs[0] ?? '(no description)');
     }
   }
+  return commandMap;
+}
+
+/** Generate a SKILL.md skeleton from a directory of CLI command files. */
+export function generateSkillFromCommands(skillName: string, commandsDir: string): SkillDoc {
+  const sections: SkillSection[] = [];
+  let description = `Auto-generated SKILL.md skeleton for ${skillName}.`;
+
+  if (!existsSync(commandsDir)) {
+    return { name: skillName, description, sections: [] };
+  }
+  const commandMap = collectCommandDescriptions(commandsDir);
   if (commandMap.size === 0) {
     return { name: skillName, description, sections: [] };
   }

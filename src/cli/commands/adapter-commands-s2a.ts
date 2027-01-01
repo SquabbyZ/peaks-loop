@@ -111,6 +111,16 @@ function runAdapterList(io: ProgramIO, options: AdapterListOptions): void {
   }
 }
 
+function buildAdapterRecord(options: AdapterRegisterOptions): AdapterRecord {
+  const id = options.id ?? '';
+  const base: AdapterRecord = {
+    id,
+    displayName: options.name ?? id,
+    binary: options.binary ?? ''
+  };
+  return options.arg !== undefined ? { ...base, args: options.arg } : base;
+}
+
 function runAdapterRegister(io: ProgramIO, options: AdapterRegisterOptions): void {
   try {
     const projectRoot = resolveProjectRoot(options.project);
@@ -118,17 +128,13 @@ function runAdapterRegister(io: ProgramIO, options: AdapterRegisterOptions): voi
     const reg = new AdapterRegistry();
     if (existsSync(file)) reg.load(file);
 
-    const id = options.id ?? '';
-    const record: AdapterRecord =
-      options.arg !== undefined
-        ? { id, displayName: options.name ?? id, binary: options.binary ?? '', args: options.arg }
-        : { id, displayName: options.name ?? id, binary: options.binary ?? '' };
+    const record = buildAdapterRecord(options);
 
     let result: { record: AdapterRecord; created: boolean };
     try {
       result = reg.register(record, { force: options.force === true });
     } catch (validationError) {
-      printAdapterRegisterInvalidRecord(io, options, id, validationError);
+      printAdapterRegisterInvalidRecord(io, options, record.id, validationError);
       return;
     }
 
@@ -136,7 +142,7 @@ function runAdapterRegister(io: ProgramIO, options: AdapterRegisterOptions): voi
 
     const warnings: string[] = [];
     if (!result.created && options.force !== true) {
-      warnings.push(`adapter "${id}" already registered; pass --force to overwrite`);
+      warnings.push(`adapter "${record.id}" already registered; pass --force to overwrite`);
     }
 
     printResult(
@@ -150,7 +156,7 @@ function runAdapterRegister(io: ProgramIO, options: AdapterRegisterOptions): voi
           created: result.created
         },
         warnings,
-        [`Run \`peaks runtime compact --via ${id}\` to invoke it.`]
+        [`Run \`peaks runtime compact --via ${record.id}\` to invoke it.`]
       ),
       options.json
     );

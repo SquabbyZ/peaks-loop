@@ -58,6 +58,20 @@ const DEFAULT_MAX_CYCLES = 3;
 const REPAIR_NOTE_PATTERN =
   /-\s*transition note\s*\(([^)]+)\)\s*:\s*(?:QA(?:\s+return-to-rd)?\s+cycle\s+(\d+))\s*:?\s*(.*?)$/i;
 
+function parseRepairEntries(content: string): RepairCycleEntry[] {
+  const entries: RepairCycleEntry[] = [];
+  for (const rawLine of content.split(/\r?\n/)) {
+    const match = REPAIR_NOTE_PATTERN.exec(rawLine);
+    if (match === null) continue;
+    const [, timestamp, cycleStr, reason] = match;
+    if (timestamp === undefined || cycleStr === undefined) continue;
+    const cycle = Number(cycleStr);
+    if (!Number.isFinite(cycle) || cycle < 1) continue;
+    entries.push({ cycle, timestamp, reason: (reason ?? '').trim() });
+  }
+  return entries;
+}
+
 export async function getRepairCycleStatus(
   options: RepairCycleStatusOptions
 ): Promise<RepairCycleReport | null> {
@@ -74,17 +88,7 @@ export async function getRepairCycleStatus(
     return null;
   }
   const maxCycles = options.maxCycles ?? DEFAULT_MAX_CYCLES;
-  const lines = artifact.content.split(/\r?\n/);
-  const entries: RepairCycleEntry[] = [];
-  for (const rawLine of lines) {
-    const match = REPAIR_NOTE_PATTERN.exec(rawLine);
-    if (match === null) continue;
-    const [, timestamp, cycleStr, reason] = match;
-    if (timestamp === undefined || cycleStr === undefined) continue;
-    const cycle = Number(cycleStr);
-    if (!Number.isFinite(cycle) || cycle < 1) continue;
-    entries.push({ cycle, timestamp, reason: (reason ?? '').trim() });
-  }
+  const entries = parseRepairEntries(artifact.content);
   // Distinct cycle numbers — repair loop may write the same cycle note multiple times.
   const distinct = new Set(entries.map((entry) => entry.cycle));
   const cycleCount = distinct.size;

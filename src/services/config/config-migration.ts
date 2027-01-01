@@ -129,36 +129,47 @@ function forwardPerProjectFields(
   savePreferences(projectRoot, overrides);
 }
 
+function forwardProvidersSidecar(original: Record<string, unknown>): void {
+  if (!isPlainObject(original.providers)) return;
+  const providersPath = providersConfigPath();
+  if (!existsSync(providersPath)) {
+    writeSidecarJson(providersPath, {
+      version: SIDECAR_SCHEMA_VERSION,
+      providers: original.providers
+    });
+  }
+}
+
+function forwardProxySidecar(original: Record<string, unknown>): void {
+  if (!isPlainObject(original.proxy) || typeof original.proxy.httpProxy !== 'string') return;
+  const proxyPath = proxyConfigPath();
+  if (!existsSync(proxyPath)) {
+    writeSidecarJson(proxyPath, {
+      version: SIDECAR_SCHEMA_VERSION,
+      httpProxy: original.proxy.httpProxy
+    });
+  }
+}
+
+function forwardWorkspacesSidecar(original: Record<string, unknown>): void {
+  const hasWorkspaces =
+    Array.isArray(original.workspaces) || typeof original.currentWorkspace === 'string';
+  if (!hasWorkspaces) return;
+  const workspacesPath = workspacesConfigPath();
+  if (!existsSync(workspacesPath)) {
+    writeSidecarJson(workspacesPath, {
+      version: SIDECAR_SCHEMA_VERSION,
+      workspaces: Array.isArray(original.workspaces) ? original.workspaces : [],
+      currentWorkspace:
+        typeof original.currentWorkspace === 'string' ? original.currentWorkspace : null
+    });
+  }
+}
+
 function forwardRuntimeSidecars(original: Record<string, unknown>): void {
-  if (isPlainObject(original.providers)) {
-    const providersPath = providersConfigPath();
-    if (!existsSync(providersPath)) {
-      writeSidecarJson(providersPath, {
-        version: SIDECAR_SCHEMA_VERSION,
-        providers: original.providers
-      });
-    }
-  }
-  if (isPlainObject(original.proxy) && typeof original.proxy.httpProxy === 'string') {
-    const proxyPath = proxyConfigPath();
-    if (!existsSync(proxyPath)) {
-      writeSidecarJson(proxyPath, {
-        version: SIDECAR_SCHEMA_VERSION,
-        httpProxy: original.proxy.httpProxy
-      });
-    }
-  }
-  if (Array.isArray(original.workspaces) || typeof original.currentWorkspace === 'string') {
-    const workspacesPath = workspacesConfigPath();
-    if (!existsSync(workspacesPath)) {
-      writeSidecarJson(workspacesPath, {
-        version: SIDECAR_SCHEMA_VERSION,
-        workspaces: Array.isArray(original.workspaces) ? original.workspaces : [],
-        currentWorkspace:
-          typeof original.currentWorkspace === 'string' ? original.currentWorkspace : null
-      });
-    }
-  }
+  forwardProvidersSidecar(original);
+  forwardProxySidecar(original);
+  forwardWorkspacesSidecar(original);
 }
 
 function writeSlimConfig(configPath: string): void {

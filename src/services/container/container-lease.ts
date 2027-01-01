@@ -138,34 +138,46 @@ export function serializeContainerLease(lease: ContainerLease): string {
   return JSON.stringify(lease, null, 2) + '\n';
 }
 
+function requireStringField(obj: Record<string, unknown>, key: string): string {
+  const value = obj[key];
+  if (typeof value !== 'string') throw new Error(`${key} missing`);
+  return value;
+}
+
+function requireNumberField(obj: Record<string, unknown>, key: string): number {
+  const value = obj[key];
+  if (typeof value !== 'number') throw new Error(`${key} missing`);
+  return value;
+}
+
 export function deserializeContainerLease(raw: string): ContainerLease {
   const parsed: unknown = JSON.parse(raw);
   if (typeof parsed !== 'object' || parsed === null) {
     throw new Error('container lease file must contain a JSON object');
   }
   const obj = parsed as Record<string, unknown>;
-  if (typeof obj.leaseId !== 'string') throw new Error('leaseId missing');
-  if (typeof obj.rid !== 'string') throw new Error('rid missing');
-  if (typeof obj.role !== 'string') throw new Error('role missing');
-  if (typeof obj.path !== 'string') throw new Error('path missing');
-  if (typeof obj.image !== 'string') throw new Error('image missing');
-  if (typeof obj.containerId !== 'string') throw new Error('containerId missing');
-  if (typeof obj.createdAt !== 'number') throw new Error('createdAt missing');
-  if (typeof obj.expiresAt !== 'number') throw new Error('expiresAt missing');
-  if (typeof obj.purpose !== 'string') throw new Error('purpose missing');
-  if (typeof obj.status !== 'string') throw new Error('status missing');
+  const leaseId = requireStringField(obj, 'leaseId');
+  const rid = requireStringField(obj, 'rid');
+  const role = requireStringField(obj, 'role');
+  const path = requireStringField(obj, 'path');
+  const image = requireStringField(obj, 'image');
+  const containerId = requireStringField(obj, 'containerId');
+  const createdAt = requireNumberField(obj, 'createdAt');
+  const expiresAt = requireNumberField(obj, 'expiresAt');
+  const purpose = requireStringField(obj, 'purpose');
+  const status = requireStringField(obj, 'status');
   if (!Array.isArray(obj.consumedBySubAgents)) throw new Error('consumedBySubAgents missing');
   return {
-    leaseId: obj.leaseId,
-    rid: obj.rid,
-    role: obj.role,
-    path: obj.path,
-    image: obj.image,
-    containerId: obj.containerId,
-    createdAt: obj.createdAt,
-    expiresAt: obj.expiresAt,
-    purpose: obj.purpose,
-    status: obj.status as ContainerLeaseStatus,
+    leaseId,
+    rid,
+    role,
+    path,
+    image,
+    containerId,
+    createdAt,
+    expiresAt,
+    purpose,
+    status: status as ContainerLeaseStatus,
     consumedBySubAgents: obj.consumedBySubAgents as ReadonlyArray<string>
   };
 }

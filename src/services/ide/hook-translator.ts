@@ -25,6 +25,14 @@ export interface DetectFromStdinInput {
   readonly parsedStdin: unknown;
 }
 
+function ideFromStdinShape(parsed: unknown): IdeId | null {
+  if (!isObject(parsed)) return null;
+  if ('tool_name' in parsed || 'tool_input' in parsed) return 'claude-code';
+  if ('toolName' in parsed || 'toolInput' in parsed) return 'cursor';
+  if ('eventName' in parsed || 'parameters' in parsed) return 'trae';
+  return null;
+}
+
 /**
  * Detect the originating IDE from env / stdin shape / cwd heuristics.
  * Falls back to 'claude-code' (PRD preserved behavior: backward compat).
@@ -40,17 +48,8 @@ export function detectIdeFromContext(input: DetectFromStdinInput): IdeId {
     }
   }
   // 2. stdin shape
-  if (isObject(input.parsedStdin)) {
-    if ('tool_name' in input.parsedStdin || 'tool_input' in input.parsedStdin) {
-      return 'claude-code';
-    }
-    if ('toolName' in input.parsedStdin || 'toolInput' in input.parsedStdin) {
-      return 'cursor';
-    }
-    if ('eventName' in input.parsedStdin || 'parameters' in input.parsedStdin) {
-      return 'trae';
-    }
-  }
+  const fromStdin = ideFromStdinShape(input.parsedStdin);
+  if (fromStdin !== null) return fromStdin;
   // 3. cwd 启发式。Same registration-aware iteration as step 1.
   for (const adapter of listAdapterIds()) {
     const a = getAdapter(adapter);

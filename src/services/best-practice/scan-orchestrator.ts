@@ -136,6 +136,10 @@ async function runWebSearch(lookup: LookupFn, opts: ScanOptions): Promise<Lookup
   }
 }
 
+function hasUsableResults(outcome: LookupOutcome | null): outcome is LookupOutcome {
+  return outcome !== null && outcome.ok && outcome.results.length > 0;
+}
+
 export async function scanBestPractice(opts: ScanOptions): Promise<ScanResult> {
   const timeoutMs = opts.context7TimeoutMs ?? DEFAULT_CONTEXT7_TIMEOUT_MS;
   const startedAt = Date.now();
@@ -149,7 +153,7 @@ export async function scanBestPractice(opts: ScanOptions): Promise<ScanResult> {
   opts.io.stdout(`[scan-orchestrator] querying context7 for "${opts.intent}" (${opts.language})`);
   const context7Outcome = await runContext7(context7Lookup, opts, timeoutMs);
 
-  if (context7Outcome !== null && context7Outcome.ok && context7Outcome.results.length > 0) {
+  if (hasUsableResults(context7Outcome)) {
     return {
       results: context7Outcome.results,
       fragments: context7Outcome.results,
@@ -164,7 +168,7 @@ export async function scanBestPractice(opts: ScanOptions): Promise<ScanResult> {
   );
   const webOutcome = await runWebSearch(webSearchLookup, opts);
 
-  if (webOutcome !== null && webOutcome.ok && webOutcome.results.length > 0) {
+  if (hasUsableResults(webOutcome)) {
     return {
       results: webOutcome.results,
       fragments: webOutcome.results,

@@ -197,11 +197,7 @@ export function writeConfig(partial: Partial<PeaksConfig>, layer: ConfigLayer = 
   writeUserConfigFile(userPath, JSON.stringify(merged, null, 2));
 }
 
-export function setConfig(options: ConfigSetOptions): void {
-  const layer = options.layer ?? 'user';
-  if (!isConfigLayer(layer)) {
-    throw new Error('Invalid config layer');
-  }
+function validateSetConfigKey(options: ConfigSetOptions, layer: ConfigLayer): void {
   if (isLegacyConfigKey(options.key)) {
     throw new Error(
       `Legacy config key "${options.key}" is no longer stored in ~/.peaks/config.json. ` +
@@ -217,6 +213,9 @@ export function setConfig(options: ConfigSetOptions): void {
   ) {
     throw new Error('Sensitive config keys must be stored in the user config layer');
   }
+}
+
+function validateSetConfigProviderKey(options: ConfigSetOptions): void {
   if (options.key === 'providers') {
     validateModelProviderConfig(toModelProviderConfig(options.value));
   } else if (options.key.startsWith('providers.')) {
@@ -228,16 +227,35 @@ export function setConfig(options: ConfigSetOptions): void {
     }
   }
   validateProxyUrl(getProxyUrlCandidate(options.key, options.value));
+}
+
+function readExistingConfigForSet(
+  targetPath: string,
+  projectTarget: ReturnType<typeof getProjectWriteTarget> | null
+): Partial<PeaksConfig> {
+  if (projectTarget !== null) {
+    return (
+      readJsonFile(targetPath, () =>
+        validateProjectBootstrapConfigPathForWrite(projectTarget.projectRoot, targetPath)
+      ) ?? {}
+    );
+  }
+  return readJsonFile(targetPath, () => validateUserConfigPathForWrite(targetPath)) ?? {};
+}
+
+export function setConfig(options: ConfigSetOptions): void {
+  const layer = options.layer ?? 'user';
+  if (!isConfigLayer(layer)) {
+    throw new Error('Invalid config layer');
+  }
+  validateSetConfigKey(options, layer);
+  validateSetConfigProviderKey(options);
 
   const projectTarget = layer === 'project' ? getProjectWriteTarget() : null;
   const targetPath = projectTarget?.configPath ?? getUserConfigPath();
 
   ensureDir(dirname(targetPath));
-  const existing = projectTarget
-    ? (readJsonFile(targetPath, () =>
-        validateProjectBootstrapConfigPathForWrite(projectTarget.projectRoot, targetPath)
-      ) ?? {})
-    : (readJsonFile(targetPath, () => validateUserConfigPathForWrite(targetPath)) ?? {});
+  const existing = readExistingConfigForSet(targetPath, projectTarget);
   const updated = { ...existing };
   setNestedValue(updated, options.key, options.value);
   const content = JSON.stringify(updated, null, 2);

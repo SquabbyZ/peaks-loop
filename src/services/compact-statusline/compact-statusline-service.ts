@@ -224,32 +224,29 @@ function decideLegacyFallback(input: {
  *
  * The output never contains `?` characters — we never guess a ratio.
  */
+const BAR_BY_KIND: Partial<Record<CompactStatuslineState['kind'], string>> = {
+  none: `compact ${renderLegacyBar(0)}`,
+  preparing: `compact ${renderBar(2)}`,
+  compacting: `compact ${renderBar(STAGE_CELL_COMPACTING)}`,
+  verifying: `compact ${renderBar(STAGE_CELL_VERIFYING)}`
+};
+
 export function renderCompactStatusline(state: CompactStatuslineState): string {
-  switch (state.kind) {
-    case 'none':
-      return `compact ${renderLegacyBar(0)}`;
-    case 'queued':
-      return `compact ${renderLegacyBar(0)}${state.redLine === true ? ' (redLine)' : ''}`;
-    case 'preparing':
-      return `compact ${renderBar(2)}`;
-    case 'compacting':
-      return `compact ${renderBar(STAGE_CELL_COMPACTING)}`;
-    // not fired is NOT progress. Rendering a bar would imply movement
-    // that is not happening, so `armed` deliberately renders no bar at
-    // all — the label states what is true and what would change it.
-    case 'armed':
-      return `compact armed${formatArmedRatio(state)} — fires in-band at ${arRedLinePct()}`;
-    case 'verifying':
-      return `compact ${renderBar(STAGE_CELL_VERIFYING)}`;
-    case 'completed':
-      return formatCompleted(state);
-    case 'failed':
-      return formatFailed(state);
-    case 'stalled':
-      return formatStalled(state);
-    case 'invalid':
-      return formatInvalid(state);
+  const bar = BAR_BY_KIND[state.kind];
+  if (bar !== undefined) return bar;
+  if (state.kind === 'queued') {
+    return `compact ${renderLegacyBar(0)}${state.redLine === true ? ' (redLine)' : ''}`;
   }
+  // not fired is NOT progress. Rendering a bar would imply movement
+  // that is not happening, so `armed` deliberately renders no bar at
+  // all — the label states what is true and what would change it.
+  if (state.kind === 'armed') {
+    return `compact armed${formatArmedRatio(state)} — fires in-band at ${arRedLinePct()}`;
+  }
+  if (state.kind === 'completed') return formatCompleted(state);
+  if (state.kind === 'failed') return formatFailed(state);
+  if (state.kind === 'stalled') return formatStalled(state);
+  return formatInvalid(state);
 }
 
 /** The red-line ratio the armed trigger waits for, as a display percentage. */

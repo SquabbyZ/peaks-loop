@@ -41,6 +41,16 @@ export type ArtifactMetadata = {
  * later line does not erase an earlier usable one, and no usable line leaves the
  * default with source `default`.
  */
+const BULLET_PATTERNS = {
+  created: /^-\s*created:\s*(.+?)\s*$/,
+  type: /^-\s*type:\s*(.+?)\s*$/,
+  session: /^-\s*session:\s*(.+?)\s*$/
+} as const;
+
+function bulletValue(line: string, field: keyof typeof BULLET_PATTERNS): string | undefined {
+  return BULLET_PATTERNS[field].exec(line)?.[1];
+}
+
 export function extractMetadata(markdown: string): ArtifactMetadata {
   const state = readArtifactState(markdown) ?? 'unknown';
   let createdAt: string | undefined;
@@ -49,24 +59,23 @@ export function extractMetadata(markdown: string): ArtifactMetadata {
   let sessionId: string | undefined;
   for (const rawLine of markdown.split(/\r?\n/)) {
     const line = rawLine.trim();
-    const createdMatch = /^-\s*created:\s*(.+?)\s*$/.exec(line);
-    if (createdMatch !== null && createdMatch[1] !== undefined) {
-      createdAt = createdMatch[1];
+    const created = bulletValue(line, 'created');
+    if (created !== undefined) {
+      createdAt = created;
       continue;
     }
-    const typeMatch = /^-\s*type:\s*(.+?)\s*$/.exec(line);
-    if (typeMatch !== null && typeMatch[1] !== undefined) {
-      const candidate = typeMatch[1];
-      if (isRequestType(candidate)) {
-        requestType = candidate;
+    const typeValue = bulletValue(line, 'type');
+    if (typeValue !== undefined) {
+      if (isRequestType(typeValue)) {
+        requestType = typeValue;
         requestTypeSource = 'declared';
       }
       // Placeholder values (e.g. "feature | bug | refactor | clarification") fall back to default.
       continue;
     }
-    const sessionMatch = /^-\s*session:\s*(.+?)\s*$/.exec(line);
-    if (sessionMatch !== null && sessionMatch[1] !== undefined) {
-      sessionId = sessionMatch[1];
+    const session = bulletValue(line, 'session');
+    if (session !== undefined) {
+      sessionId = session;
       continue;
     }
   }

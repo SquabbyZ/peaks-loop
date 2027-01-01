@@ -56,27 +56,25 @@ export type {
 } from './post-compact-detector-types.js';
 export { POST_COMPACT_RESUME_REASONS } from './post-compact-detector-types.js';
 
-function readLatestTodayCheckpoint(
-  runtimeDir: string,
-  now: Date
-):
+type TodayCheckpointLookup =
   | { found: 'none' }
   | { found: 'today'; file: CheckpointFile }
-  | { found: 'multiple'; files: readonly CheckpointFile[] } {
-  const dir = join(runtimeDir, CHECKPOINTS_DIR);
-  if (!existsSync(dir)) {
-    return { found: 'none' };
-  }
+  | { found: 'multiple'; files: readonly CheckpointFile[] };
+
+function collectTodayCheckpoints(dir: string, now: Date): CheckpointFile[] {
   const todayFiles: CheckpointFile[] = [];
   for (const entry of readdirSync(dir)) {
     if (!entry.endsWith(CHECKPOINT_EXT)) continue;
-    const abs = join(dir, entry);
-    const file = safeReadCheckpoint(abs);
+    const file = safeReadCheckpoint(join(dir, entry));
     if (file === null) continue;
     if (isToday(file.mtime, now)) {
       todayFiles.push(file);
     }
   }
+  return todayFiles;
+}
+
+function summarizeTodayCheckpoints(todayFiles: CheckpointFile[]): TodayCheckpointLookup {
   if (todayFiles.length === 0) {
     return { found: 'none' };
   }
@@ -97,6 +95,14 @@ function readLatestTodayCheckpoint(
     return { found: 'none' };
   }
   return { found: 'today', file: only };
+}
+
+function readLatestTodayCheckpoint(runtimeDir: string, now: Date): TodayCheckpointLookup {
+  const dir = join(runtimeDir, CHECKPOINTS_DIR);
+  if (!existsSync(dir)) {
+    return { found: 'none' };
+  }
+  return summarizeTodayCheckpoints(collectTodayCheckpoints(dir, now));
 }
 
 /**

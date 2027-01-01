@@ -217,28 +217,40 @@ export function deserializeLease(raw: string): WorktreeLease {
     throw new Error('lease file must contain a JSON object');
   }
   const obj = parsed as Record<string, unknown>;
-  if (typeof obj.leaseId !== 'string') throw new Error('leaseId missing');
-  if (typeof obj.rid !== 'string') throw new Error('rid missing');
-  if (typeof obj.role !== 'string') throw new Error('role missing');
-  if (typeof obj.path !== 'string') throw new Error('path missing');
-  if (typeof obj.branch !== 'string') throw new Error('branch missing');
-  if (typeof obj.createdAt !== 'number') throw new Error('createdAt missing');
-  if (typeof obj.expiresAt !== 'number') throw new Error('expiresAt missing');
-  if (typeof obj.purpose !== 'string') throw new Error('purpose missing');
-  if (typeof obj.status !== 'string') throw new Error('status missing');
+  const leaseId = requireStringField(obj, 'leaseId');
+  const rid = requireStringField(obj, 'rid');
+  const role = requireStringField(obj, 'role');
+  const path = requireStringField(obj, 'path');
+  const branch = requireStringField(obj, 'branch');
+  const createdAt = requireNumberField(obj, 'createdAt');
+  const expiresAt = requireNumberField(obj, 'expiresAt');
+  const purpose = requireStringField(obj, 'purpose');
+  const status = requireStringField(obj, 'status');
   if (!Array.isArray(obj.consumedBySubAgents)) throw new Error('consumedBySubAgents missing');
   return {
-    leaseId: obj.leaseId,
-    rid: obj.rid,
-    role: obj.role,
-    path: obj.path,
-    branch: obj.branch,
-    createdAt: obj.createdAt,
-    expiresAt: obj.expiresAt,
-    purpose: obj.purpose,
-    status: obj.status as WorktreeLeaseStatus,
+    leaseId,
+    rid,
+    role,
+    path,
+    branch,
+    createdAt,
+    expiresAt,
+    purpose,
+    status: status as WorktreeLeaseStatus,
     consumedBySubAgents: obj.consumedBySubAgents as ReadonlyArray<string>
   };
+}
+
+function requireStringField(obj: Record<string, unknown>, key: string): string {
+  const value = obj[key];
+  if (typeof value !== 'string') throw new Error(`${key} missing`);
+  return value;
+}
+
+function requireNumberField(obj: Record<string, unknown>, key: string): number {
+  const value = obj[key];
+  if (typeof value !== 'number') throw new Error(`${key} missing`);
+  return value;
 }
 
 /** Internal: fold separators to forward slashes, then posix-join. A Windows

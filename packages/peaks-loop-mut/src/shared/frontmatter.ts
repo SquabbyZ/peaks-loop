@@ -84,31 +84,18 @@ function collectParentChildren(
   while (j < lines.length) {
     const childLine = lines[j];
     if (childLine === undefined || childLine.trim().length === 0) break;
-    // 2nd-level parent key (e.g. "  sources:") — recurse one level.
-    const subParentMatch = /^\s{2,}([A-Za-z0-9_-]+):\s*$/.exec(childLine);
-    if (subParentMatch && subParentMatch[1] !== undefined) {
-      const { child, consumed } = readSubParentBlock(lines, j, subParentMatch[1]);
-      children.push(child);
-      grandTotalConsumed += consumed;
-      j += consumed;
+    const subConsumed = collectSubParentChild(lines, j, children);
+    if (subConsumed > 0) {
+      grandTotalConsumed += subConsumed;
+      j += subConsumed;
       continue;
     }
-    // Direct list item under parent (no nested key).
-    const directList = /^\s+-\s+(.+)$/.exec(childLine);
-    if (directList && directList[1] !== undefined) {
-      listItemsAtParent.push(directList[1].trim());
+    if (collectDirectListItem(childLine, listItemsAtParent)) {
       grandTotalConsumed += 1;
       j += 1;
       continue;
     }
-    // 2nd-level scalar key.
-    const scalarMatch = /^\s{2,}([A-Za-z0-9_-]+):\s*(.*)$/.exec(childLine);
-    if (scalarMatch && scalarMatch[1] !== undefined) {
-      children.push({
-        key: scalarMatch[1],
-        listItems: [],
-        grandChildren: [`${parent}.${scalarMatch[1]}: ${scalarMatch[2] ?? ''}`.trimEnd()]
-      });
+    if (collectScalarChild(childLine, parent, children)) {
       grandTotalConsumed += 1;
       j += 1;
       continue;
@@ -116,6 +103,76 @@ function collectParentChildren(
     break;
   }
   return { children, listItemsAtParent, consumed: grandTotalConsumed };
+}
+
+// 2nd-level parent key (e.g. "  sources:") — recurse one level.
+function collectSubParentChild(
+  lines: string[],
+  index: number,
+  children: FrontmatterChild[]
+): number {
+  const childLine = lines[index];
+  if (childLine === undefined) return 0;
+  const subParentMatch = /^\s{2,}([A-Za-z0-9_-]+):\s*$/.exec(childLine);
+  if (!subParentMatch || subParentMatch[1] === undefined) return 0;
+  const { child, consumed } = readSubParentBlock(lines, index, subParentMatch[1]);
+  children.push(child);
+  return consumed;
+}
+
+// Direct list item under parent (no nested key).
+function collectDirectListItem(line: string, listItemsAtParent: string[]): boolean {
+  const directList = /^\s+-\s+(.+)$/.exec(line);
+  if (directList && directList[1] !== undefined) {
+    listItemsAtParent.push(directList[1].trim());
+    return true;
+  }
+  return false;
+}
+
+// 2nd-level scalar key.
+function collectScalarChild(line: string, parent: string, children: FrontmatterChild[]): boolean {
+  const scalarMatch = /^\s{2,}([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
+  if (scalarMatch && scalarMatch[1] !== undefined) {
+    children.push({
+      key: scalarMatch[1],
+      listItems: [],
+      grandChildren: [`${parent}.${scalarMatch[1]}: ${scalarMatch[2] ?? ''}`.trimEnd()]
+    });
+    return true;
+  }
+  return false;
+}
+
+function topLevelParentKey(line: string): string | null {
+  const parentMatch = /^([A-Za-z0-9_-]+):\s*$/.exec(line);
+  if (!parentMatch || parentMatch[1] === undefined) return null;
+  return parentMatch[1];
+}
+
+function flattenChild(flat: string[], parent: string, child: FrontmatterChild): void {
+  if (child.listItems.length > 0) {
+    flat.push(`${parent}.${child.key}: ${child.listItems.join(', ')}`);
+  } else if (child.grandChildren.length > 0) {
+    flat.push(...child.grandChildren);
+  } else {
+    flat.push(`${parent}.${child.key}:`);
+  }
+}
+
+function pushParentLines(
+  flat: string[],
+  parent: string,
+  line: string,
+  collected: { children: FrontmatterChild[]; listItemsAtParent: string[] }
+): void {
+  if (collected.listItemsAtParent.length > 0) {
+    flat.push(`${parent}: ${collected.listItemsAtParent.join(', ')}`);
+  } else if (collected.children.length > 0) {
+    for (const child of collected.children) flattenChild(flat, parent, child);
+  } else {
+    flat.push(line);
+  }
 }
 
 function flattenNestedFrontmatter(frontmatterLines: string[]): string[] {
@@ -132,37 +189,66 @@ function flattenNestedFrontmatter(frontmatterLines: string[]): string[] {
       i += 1;
       continue;
     }
-    const parentMatch = /^([A-Za-z0-9_-]+):\s*$/.exec(line);
-    if (!parentMatch || parentMatch[1] === undefined) {
+    const parent = topLevelParentKey(line);
+    if (parent === null) {
       flat.push(line);
       i += 1;
       continue;
     }
-    const parent = parentMatch[1];
     // Collect children (2nd-level keys OR list items OR a 2nd-level parent key).
-    const { children, listItemsAtParent, consumed } = collectParentChildren(
-      frontmatterLines,
-      i + 1,
-      parent
-    );
-    if (listItemsAtParent.length > 0) {
-      flat.push(`${parent}: ${listItemsAtParent.join(', ')}`);
-    } else if (children.length > 0) {
-      for (const child of children) {
-        if (child.listItems.length > 0) {
-          flat.push(`${parent}.${child.key}: ${child.listItems.join(', ')}`);
-        } else if (child.grandChildren.length > 0) {
-          for (const gc of child.grandChildren) flat.push(gc);
-        } else {
-          flat.push(`${parent}.${child.key}:`);
-        }
-      }
-    } else {
-      flat.push(line);
-    }
-    i += consumed + 1;
+    const collected = collectParentChildren(frontmatterLines, i + 1, parent);
+    pushParentLines(flat, parent, line, collected);
+    i += collected.consumed + 1;
   }
   return flat;
+}
+
+function blockScalarKey(line: string): string | null {
+  const blockMatch = line.match(/^([A-Za-z0-9_-]+):\s*[|>]\s*$/);
+  return blockMatch?.[1] ?? null;
+}
+
+function parseBlockLine(
+  frontmatterLines: readonly string[],
+  startIndex: number
+): { value: string; consumed: number } {
+  const blockLines: string[] = [];
+  let index = startIndex;
+  while (index < frontmatterLines.length) {
+    const blockLine = frontmatterLines[index];
+    if (blockLine && /^\S[^:]*:/.test(blockLine)) break;
+    blockLines.push(blockLine?.replace(/^\s{2}/, '') ?? '');
+    index += 1;
+  }
+  return { value: blockLines.join('\n').trim(), consumed: index - startIndex };
+}
+
+function parseScalarLine(line: string): { key: string; value: string } {
+  const match = line.match(KEY_PATTERN);
+  if (!match?.[1]) {
+    throw new Error(`Invalid frontmatter line: ${line}`);
+  }
+  return { key: match[1], value: (match[2] ?? '').trim().replace(/^['"]|['"]$/g, '') };
+}
+
+function parseMetadataLines(frontmatterLines: readonly string[]): Record<string, string> {
+  const metadata: Record<string, string> = {};
+  for (let index = 0; index < frontmatterLines.length; index += 1) {
+    const line = frontmatterLines[index];
+    if (!line || line.trim().length === 0) {
+      continue;
+    }
+    const blockKey = blockScalarKey(line);
+    if (blockKey !== null) {
+      const block = parseBlockLine(frontmatterLines, index + 1);
+      metadata[blockKey] = block.value;
+      index += block.consumed;
+      continue;
+    }
+    const parsed = parseScalarLine(line);
+    metadata[parsed.key] = parsed.value;
+  }
+  return metadata;
 }
 
 export function parseFrontmatter(markdown: string): SkillFrontmatter {
@@ -177,42 +263,8 @@ export function parseFrontmatter(markdown: string): SkillFrontmatter {
     throw new Error('Missing YAML frontmatter closing marker');
   }
 
-  const rawLines = lines.slice(1, endIndex);
-  const frontmatterLines = flattenNestedFrontmatter(rawLines);
-
-  const metadata: Record<string, string> = {};
-
-  for (let index = 0; index < frontmatterLines.length; index += 1) {
-    const line = frontmatterLines[index];
-    if (!line || line.trim().length === 0) {
-      continue;
-    }
-
-    const blockMatch = line.match(/^([A-Za-z0-9_-]+):\s*[|>]\s*$/);
-    if (blockMatch?.[1]) {
-      const key = blockMatch[1];
-      const blockLines: string[] = [];
-      index += 1;
-      while (index < frontmatterLines.length) {
-        const blockLine = frontmatterLines[index];
-        if (blockLine && /^\S[^:]*:/.test(blockLine)) {
-          index -= 1;
-          break;
-        }
-        blockLines.push(blockLine?.replace(/^\s{2}/, '') ?? '');
-        index += 1;
-      }
-      metadata[key] = blockLines.join('\n').trim();
-      continue;
-    }
-
-    const match = line.match(KEY_PATTERN);
-    if (!match?.[1]) {
-      throw new Error(`Invalid frontmatter line: ${line}`);
-    }
-
-    metadata[match[1]] = (match[2] ?? '').trim().replace(/^['"]|['"]$/g, '');
-  }
+  const frontmatterLines = flattenNestedFrontmatter(lines.slice(1, endIndex));
+  const metadata = parseMetadataLines(frontmatterLines);
 
   if (!metadata.name) {
     throw new Error('Missing required frontmatter field: name');

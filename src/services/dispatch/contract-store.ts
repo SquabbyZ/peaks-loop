@@ -127,11 +127,11 @@ export function hashContract(c: WriteContractInput | SliceContract): string {
  * Persist a slice's public contract. Returns the absolute path on disk.
  * Idempotent: re-writing the same contract overwrites in place.
  */
-export function writeContract(
+function validateContractInput(
   projectRoot: string,
   sessionId: string,
   input: WriteContractInput
-): { path: string; contract: SliceContract } {
+): void {
   if (!projectRoot || !sessionId) {
     throw new ContractStoreError('projectRoot and sessionId are required');
   }
@@ -141,6 +141,14 @@ export function writeContract(
   if (!isArray(input.exports) || !isArray(input.types) || !isArray(input.publicSignatures)) {
     throw new ContractStoreError('exports, types, publicSignatures must be arrays');
   }
+}
+
+export function writeContract(
+  projectRoot: string,
+  sessionId: string,
+  input: WriteContractInput
+): { path: string; contract: SliceContract } {
+  validateContractInput(projectRoot, sessionId, input);
   const completedAt = input.completedAt ?? new Date().toISOString();
   const partial = { ...input, completedAt };
   const contractHash = hashContract(partial);

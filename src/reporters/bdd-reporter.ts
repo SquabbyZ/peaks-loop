@@ -160,6 +160,31 @@ function basename(path: string): string {
  * tests declared at module root produce a `<root>` Scenario so the
  * structure is uniform.
  */
+type WalkableNode = {
+  name?: string;
+  children?: {
+    tests(state?: string): Iterable<BddTestCaseLike>;
+    suites(): Iterable<unknown>;
+  };
+  type?: string;
+  result?: () => unknown;
+};
+
+function walkChildren(
+  obj: WalkableNode,
+  label: string,
+  walk: (node: unknown, label: string) => void
+): void {
+  if (!obj.children) return;
+  try {
+    for (const t of obj.children.tests()) walk(t, label);
+    for (const s of obj.children.suites()) walk(s, label);
+  } catch {
+    // Defensive: vitest internals may throw on teardown. We do not
+    // mask the document — we just stop collecting from this node.
+  }
+}
+
 function collectScenarios(
   entity:
     | BddTestModuleLike
@@ -168,18 +193,7 @@ function collectScenarios(
   out: RenderedScenario[]
 ): void {
   const visited = new WeakSet<object>();
-  const asWalkable = (node: unknown) => {
-    const obj = node as {
-      name?: string;
-      children?: {
-        tests(state?: string): Iterable<BddTestCaseLike>;
-        suites(): Iterable<unknown>;
-      };
-      type?: string;
-      result?: () => unknown;
-    };
-    return obj;
-  };
+  const asWalkable = (node: unknown) => node as WalkableNode;
   const walk = (node: unknown, scenarioLabel: string): void => {
     if (node === null || typeof node !== 'object') return;
     if (visited.has(node)) return;
@@ -192,19 +206,7 @@ function collectScenarios(
     // For a suite/module, descend with the suite's name pushed.
     const suiteName = obj.name ?? '';
     const childSuiteLabel = suiteName || scenarioLabel;
-    if (obj.children) {
-      try {
-        for (const t of obj.children.tests()) {
-          walk(t, childSuiteLabel);
-        }
-        for (const s of obj.children.suites()) {
-          walk(s, childSuiteLabel);
-        }
-      } catch {
-        // Defensive: vitest internals may throw on teardown. We do not
-        // mask the document — we just stop collecting from this node.
-      }
-    }
+    walkChildren(obj, childSuiteLabel, walk);
   };
   walk(entity, '');
 }

@@ -124,35 +124,32 @@ async function executeInitInvocation(
     project: options.project
   });
   const result = await executeCodegraphInvocation(invocation);
-  const didFail = result.exitCode !== null && result.exitCode !== 0;
-  // This path forwarded upstream
-  // verbatim, so the SQLite-backend advice for a dependency this project
-  // removed still reached the reader here.
+  const exitCode = result.exitCode;
+  const didFail = exitCode !== null && exitCode !== 0;
+  // This path forwarded upstream verbatim, so the SQLite-backend advice for a
+  // dependency this project removed still reached the reader here.
   const upstreamStdout = localizeUpstreamCodegraphText(result.stdout);
   const upstreamStderr = localizeUpstreamCodegraphText(result.stderr);
 
-  if (upstreamStdout.length > 0) {
-    io.stdout((didFail ? redactSensitiveErrorMessage(upstreamStdout) : upstreamStdout).trimEnd());
-  }
-  if (upstreamStderr.length > 0) {
-    io.stderr((didFail ? redactSensitiveErrorMessage(upstreamStderr) : upstreamStderr).trimEnd());
-  }
+  emitInitStream(upstreamStdout, didFail, (text) => io.stdout(text));
+  emitInitStream(upstreamStderr, didFail, (text) => io.stderr(text));
 
-  if (didFail) {
-    if (asJson === true) {
-      printCodegraphFailure(
-        io,
-        'codegraph.init',
-        new Error(
-          upstreamStderr || upstreamStdout || `codegraph exited with code ${result.exitCode}`
-        ),
-        true,
-        result.exitCode ?? 1
-      );
-    }
-    return result.exitCode ?? 1;
+  if (!didFail) return null;
+  if (asJson === true) {
+    printCodegraphFailure(
+      io,
+      'codegraph.init',
+      new Error(upstreamStderr || upstreamStdout || `codegraph exited with code ${exitCode}`),
+      true,
+      exitCode ?? 1
+    );
   }
-  return null;
+  return exitCode ?? 1;
+}
+
+function emitInitStream(text: string, didFail: boolean, write: (text: string) => void): void {
+  if (text.length === 0) return;
+  write((didFail ? redactSensitiveErrorMessage(text) : text).trimEnd());
 }
 
 async function finalizeInit(

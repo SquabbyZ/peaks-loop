@@ -155,15 +155,20 @@ export function inferHumanLanguage(value: string): string {
   return 'en';
 }
 
+function toModelPreference(value: unknown): ModelPreference | null {
+  return typeof value === 'string' && ['haiku', 'sonnet', 'opus'].includes(value)
+    ? (value as ModelPreference)
+    : null;
+}
+
 export function toPeaksConfig(value: unknown): Partial<PeaksConfig> {
   if (!isRecord(value)) return {};
   const proxy = toProxyConfig(value.proxy);
+  const model = toModelPreference(value.model);
   return {
     ...(typeof value.version === 'string' ? { version: value.version } : {}),
     ...(typeof value.language === 'string' ? { language: value.language } : {}),
-    ...(typeof value.model === 'string' && ['haiku', 'sonnet', 'opus'].includes(value.model)
-      ? { model: value.model as ModelPreference }
-      : {}),
+    ...(model !== null ? { model } : {}),
     ...(typeof value.economyMode === 'boolean' ? { economyMode: value.economyMode } : {}),
     ...(typeof value.swarmMode === 'boolean' ? { swarmMode: value.swarmMode } : {}),
     ...(isRecord(value.tokens) ? { tokens: toTokenConfig(value.tokens) } : {}),

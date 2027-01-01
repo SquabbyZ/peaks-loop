@@ -160,6 +160,54 @@ function flattenNestedFrontmatter(frontmatterLines: string[]): string[] {
   return flat;
 }
 
+function blockScalarKey(line: string): string | null {
+  const blockMatch = line.match(/^([A-Za-z0-9_-]+):\s*[|>]\s*$/);
+  return blockMatch?.[1] ?? null;
+}
+
+function parseBlockLine(
+  frontmatterLines: readonly string[],
+  startIndex: number
+): { value: string; consumed: number } {
+  const blockLines: string[] = [];
+  let index = startIndex;
+  while (index < frontmatterLines.length) {
+    const blockLine = frontmatterLines[index];
+    if (blockLine && /^\S[^:]*:/.test(blockLine)) break;
+    blockLines.push(blockLine?.replace(/^\s{2}/, '') ?? '');
+    index += 1;
+  }
+  return { value: blockLines.join('\n').trim(), consumed: index - startIndex };
+}
+
+function parseScalarLine(line: string): { key: string; value: string } {
+  const match = line.match(KEY_PATTERN);
+  if (!match?.[1]) {
+    throw new Error(`Invalid frontmatter line: ${line}`);
+  }
+  return { key: match[1], value: (match[2] ?? '').trim().replace(/^['"]|['"]$/g, '') };
+}
+
+function parseMetadataLines(frontmatterLines: readonly string[]): Record<string, string> {
+  const metadata: Record<string, string> = {};
+  for (let index = 0; index < frontmatterLines.length; index += 1) {
+    const line = frontmatterLines[index];
+    if (!line || line.trim().length === 0) {
+      continue;
+    }
+    const blockKey = blockScalarKey(line);
+    if (blockKey !== null) {
+      const block = parseBlockLine(frontmatterLines, index + 1);
+      metadata[blockKey] = block.value;
+      index += block.consumed;
+      continue;
+    }
+    const parsed = parseScalarLine(line);
+    metadata[parsed.key] = parsed.value;
+  }
+  return metadata;
+}
+
 export function parseFrontmatter(markdown: string): SkillFrontmatter {
   const lines = markdown.split(/\r?\n/);
 
@@ -172,42 +220,8 @@ export function parseFrontmatter(markdown: string): SkillFrontmatter {
     throw new Error('Missing YAML frontmatter closing marker');
   }
 
-  const rawLines = lines.slice(1, endIndex);
-  const frontmatterLines = flattenNestedFrontmatter(rawLines);
-
-  const metadata: Record<string, string> = {};
-
-  for (let index = 0; index < frontmatterLines.length; index += 1) {
-    const line = frontmatterLines[index];
-    if (!line || line.trim().length === 0) {
-      continue;
-    }
-
-    const blockMatch = line.match(/^([A-Za-z0-9_-]+):\s*[|>]\s*$/);
-    if (blockMatch?.[1]) {
-      const key = blockMatch[1];
-      const blockLines: string[] = [];
-      index += 1;
-      while (index < frontmatterLines.length) {
-        const blockLine = frontmatterLines[index];
-        if (blockLine && /^\S[^:]*:/.test(blockLine)) {
-          index -= 1;
-          break;
-        }
-        blockLines.push(blockLine?.replace(/^\s{2}/, '') ?? '');
-        index += 1;
-      }
-      metadata[key] = blockLines.join('\n').trim();
-      continue;
-    }
-
-    const match = line.match(KEY_PATTERN);
-    if (!match?.[1]) {
-      throw new Error(`Invalid frontmatter line: ${line}`);
-    }
-
-    metadata[match[1]] = (match[2] ?? '').trim().replace(/^['"]|['"]$/g, '');
-  }
+  const frontmatterLines = flattenNestedFrontmatter(lines.slice(1, endIndex));
+  const metadata = parseMetadataLines(frontmatterLines);
 
   if (!metadata.name) {
     throw new Error('Missing required frontmatter field: name');

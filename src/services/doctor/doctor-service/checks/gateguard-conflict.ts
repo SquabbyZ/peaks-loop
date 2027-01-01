@@ -66,40 +66,52 @@ function entrySkipsPeaks(entry: GateguardHookLocation['entry']): boolean {
   return false;
 }
 
+function asObject(v: unknown): Record<string, unknown> | null {
+  return v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+}
+
+function normalizeHookEntry(rawHook: unknown): { type?: string; command?: string } | null {
+  if (rawHook === null || typeof rawHook !== 'object') return null;
+  const h = rawHook as { type?: unknown; command?: unknown };
+  const hookEntry: { type?: string; command?: string } = {};
+  if (typeof h.type === 'string') hookEntry.type = h.type;
+  if (typeof h.command === 'string') hookEntry.command = h.command;
+  return hookEntry;
+}
+
+function collectHookEntries(entryHooks: unknown[]): Array<{ type?: string; command?: string }> {
+  const hooks: Array<{ type?: string; command?: string }> = [];
+  for (const rawHook of entryHooks) {
+    const hookEntry = normalizeHookEntry(rawHook);
+    if (hookEntry !== null) hooks.push(hookEntry);
+  }
+  return hooks;
+}
+
 function extractGateguardEntries(
   source: 'global' | 'project',
   sourcePath: string,
   settings: unknown
 ): GateguardHookLocation[] {
-  if (settings === null || typeof settings !== 'object') return [];
-  const hooks = (settings as { hooks?: unknown }).hooks;
-  if (hooks === null || typeof hooks !== 'object') return [];
-  const preToolUse = (hooks as { PreToolUse?: unknown }).PreToolUse;
+  const settingsObj = asObject(settings);
+  if (settingsObj === null) return [];
+  const settingsHooks = asObject(settingsObj['hooks']);
+  if (settingsHooks === null) return [];
+  const preToolUse = settingsHooks['PreToolUse'];
   if (!Array.isArray(preToolUse)) return [];
 
   const out: GateguardHookLocation[] = [];
   for (const rawEntry of preToolUse) {
-    if (rawEntry === null || typeof rawEntry !== 'object') continue;
-    const entry = rawEntry as {
-      matcher?: unknown;
-      hooks?: unknown;
-    };
-    if (!Array.isArray(entry.hooks)) continue;
-    const hooks: Array<{ type?: string; command?: string }> = [];
-    for (const rawHook of entry.hooks) {
-      if (rawHook === null || typeof rawHook !== 'object') continue;
-      const h = rawHook as { type?: unknown; command?: unknown };
-      const hookEntry: { type?: string; command?: string } = {};
-      if (typeof h.type === 'string') hookEntry.type = h.type;
-      if (typeof h.command === 'string') hookEntry.command = h.command;
-      hooks.push(hookEntry);
-    }
-    if (!hooks.some((h) => commandMentionsGateguard(h.command))) continue;
+    const entry = asObject(rawEntry);
+    if (entry === null) continue;
+    if (!Array.isArray(entry['hooks'])) continue;
+    const entryHooks = collectHookEntries(entry['hooks']);
+    if (!entryHooks.some((h) => commandMentionsGateguard(h.command))) continue;
     const outEntry: {
       matcher?: string;
       hooks: ReadonlyArray<{ type?: string; command?: string }>;
-    } = { hooks };
-    if (typeof entry.matcher === 'string') outEntry.matcher = entry.matcher;
+    } = { hooks: entryHooks };
+    if (typeof entry['matcher'] === 'string') outEntry.matcher = entry['matcher'];
     out.push({ source, sourcePath, entry: outEntry });
   }
   return out;

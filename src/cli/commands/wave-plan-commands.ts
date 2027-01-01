@@ -185,23 +185,30 @@ function readSlicesFile(path: string): SlicesSource {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function coerceDescriptor(item: unknown): SliceFileDescriptor | null {
+  if (!isRecord(item)) return null;
+  const id = item['id'];
+  const files = item['files'];
+  if (typeof id !== 'string' || id.length === 0) return null;
+  if (files !== undefined && (!Array.isArray(files) || files.some((f) => typeof f !== 'string'))) {
+    return null;
+  }
+  return { id, files: (files as string[] | undefined) ?? [] };
+}
+
 function coerceDescriptors(parsed: unknown): readonly SliceFileDescriptor[] | null {
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  const raw = (parsed as { slices?: unknown }).slices;
+  if (!isRecord(parsed)) return null;
+  const raw = parsed['slices'];
   if (!Array.isArray(raw)) return null;
   const out: SliceFileDescriptor[] = [];
   for (const item of raw) {
-    if (item === null || typeof item !== 'object' || Array.isArray(item)) return null;
-    const id = (item as { id?: unknown }).id;
-    const files = (item as { files?: unknown }).files;
-    if (typeof id !== 'string' || id.length === 0) return null;
-    if (
-      files !== undefined &&
-      (!Array.isArray(files) || files.some((f) => typeof f !== 'string'))
-    ) {
-      return null;
-    }
-    out.push({ id, files: (files as string[] | undefined) ?? [] });
+    const descriptor = coerceDescriptor(item);
+    if (descriptor === null) return null;
+    out.push(descriptor);
   }
   return out;
 }

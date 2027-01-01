@@ -39,6 +39,26 @@ function progressPath(projectRoot: string, sessionId: string, jid: string): stri
   return dir === null ? null : join(dir, 'job', jid, STEP_08_PROGRESS_FILE_NAME);
 }
 
+function parseProgress(parsed: Partial<Step08Progress>): Step08Progress | null {
+  if (
+    typeof parsed.jobId !== 'string' ||
+    typeof parsed.done !== 'number' ||
+    typeof parsed.total !== 'number' ||
+    typeof parsed.currentSlice !== 'string' ||
+    typeof parsed.updatedAt !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    jobId: parsed.jobId,
+    done: parsed.done,
+    total: parsed.total,
+    currentSlice: parsed.currentSlice,
+    lastCommitSha: typeof parsed.lastCommitSha === 'string' ? parsed.lastCommitSha : null,
+    updatedAt: parsed.updatedAt
+  };
+}
+
 export function readProgressIfAny(
   projectRoot: string,
   sessionId: string,
@@ -48,24 +68,7 @@ export function readProgressIfAny(
   if (path === null || !existsSync(path)) return null;
   try {
     const raw = readFileSync(path, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<Step08Progress>;
-    if (
-      typeof parsed.jobId === 'string' &&
-      typeof parsed.done === 'number' &&
-      typeof parsed.total === 'number' &&
-      typeof parsed.currentSlice === 'string' &&
-      typeof parsed.updatedAt === 'string'
-    ) {
-      return {
-        jobId: parsed.jobId,
-        done: parsed.done,
-        total: parsed.total,
-        currentSlice: parsed.currentSlice,
-        lastCommitSha: typeof parsed.lastCommitSha === 'string' ? parsed.lastCommitSha : null,
-        updatedAt: parsed.updatedAt
-      };
-    }
-    return null;
+    return parseProgress(JSON.parse(raw) as Partial<Step08Progress>);
   } catch (err) {
     // P1 site (S6, 2026-09-15) — same correction as `readPromptFromLastPromptFile`
     // below: corrupt progress.json stays loud, and a failure that is not an

@@ -26,6 +26,32 @@ import type { PostCompactReinjectionFacts } from './post-compact-reinjection-mod
  * the answer, because a bare `catch { continue }` makes "no requests yet" and
  * "the directory could not be read" indistinguishable — only `ENOENT` is silent.
  */
+function readRequestFileNames(requestsDir: string, role: string, warnings: string[]): string[] {
+  try {
+    return readdirSync(requestsDir).filter((name) => name.endsWith('.md'));
+  } catch (err) {
+    if (errnoCode(err) !== 'ENOENT') warnings.push(`requests dir unreadable: ${role}/requests`);
+    return [];
+  }
+}
+
+function requestFileMtime(
+  requestsDir: string,
+  role: string,
+  name: string,
+  warnings: string[]
+): number | null {
+  try {
+    return statSync(join(requestsDir, name)).mtimeMs;
+  } catch {
+    // A single unreadable artifact must not hide the rest of the tree, but
+    // it must not disappear either — a rename/delete racing this read is
+    // the likely cause and it is worth knowing the answer is partial.
+    warnings.push(`request artifact unreadable: ${role}/requests/${name}`);
+    return null;
+  }
+}
+
 function findLatestRequestArtifact(
   projectRoot: string,
   sessionId: string
@@ -48,24 +74,11 @@ function findLatestRequestArtifact(
   let best: { rel: string; mtimeMs: number } | null = null;
   for (const role of roles) {
     const requestsDir = join(resolved.dir, role, 'requests');
-    let files: string[];
-    try {
-      files = readdirSync(requestsDir).filter((name) => name.endsWith('.md'));
-    } catch (err) {
-      if (errnoCode(err) !== 'ENOENT') warnings.push(`requests dir unreadable: ${role}/requests`);
-      continue;
-    }
-    for (const name of files) {
-      try {
-        const mtimeMs = statSync(join(requestsDir, name)).mtimeMs;
-        if (best === null || mtimeMs > best.mtimeMs) {
-          best = { rel: `${role}/requests/${name}`, mtimeMs };
-        }
-      } catch {
-        // A single unreadable artifact must not hide the rest of the tree, but
-        // it must not disappear either — a rename/delete racing this read is
-        // the likely cause and it is worth knowing the answer is partial.
-        warnings.push(`request artifact unreadable: ${role}/requests/${name}`);
+    for (const name of readRequestFileNames(requestsDir, role, warnings)) {
+      const mtimeMs = requestFileMtime(requestsDir, role, name, warnings);
+      if (mtimeMs === null) continue;
+      if (best === null || mtimeMs > best.mtimeMs) {
+        best = { rel: `${role}/requests/${name}`, mtimeMs };
       }
     }
   }

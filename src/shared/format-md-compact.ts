@@ -39,10 +39,8 @@ import {
   splitFrontmatter
 } from './format-md-compact-internals.js';
 
-export function formatMdCompact(input: string, options: FormatMdCompactOptions = {}): string {
-  if (input.length === 0) return input;
-
-  const opts: Required<FormatMdCompactOptions> = {
+function defaultFormatOptions(options: FormatMdCompactOptions): Required<FormatMdCompactOptions> {
+  return {
     preserveCodeBlocks: options.preserveCodeBlocks ?? true,
     preserveSetextHeadings: options.preserveSetextHeadings ?? true,
     preserveTables: options.preserveTables ?? true,
@@ -51,6 +49,12 @@ export function formatMdCompact(input: string, options: FormatMdCompactOptions =
     stripDecorativeHorizontalRules: options.stripDecorativeHorizontalRules ?? true,
     stripFrontmatterDescriptionRepeat: options.stripFrontmatterDescriptionRepeat ?? true
   };
+}
+
+export function formatMdCompact(input: string, options: FormatMdCompactOptions = {}): string {
+  if (input.length === 0) return input;
+
+  const opts: Required<FormatMdCompactOptions> = defaultFormatOptions(options);
 
   // 1. Split frontmatter from body (if any). The YAML block lives between
   //    the first line `---` and the second line `---`. We carry it through
@@ -93,6 +97,22 @@ const HR_REMOVED_SENTINEL = '__PEAKS_HR_REMOVED__';
  *   insideTable:   detected by leading-pipe; carried until first non-pipe
  *                  line.
  */
+function advanceTableState(
+  insideTable: boolean,
+  line: string,
+  opts: Required<FormatMdCompactOptions>
+): { insideTable: boolean; tableZone: boolean } {
+  // Entering / continuing a table — first row that looks like a table
+  // starts the table zone; the alignment row (|---|) is included.
+  if (opts.preserveTables && isTableLine(line)) {
+    return { insideTable: true, tableZone: true };
+  }
+  if (insideTable && !isTableLine(line) && line.trim() !== '') {
+    return { insideTable: false, tableZone: false };
+  }
+  return { insideTable, tableZone: insideTable };
+}
+
 function computeProtection(lines: string[], opts: Required<FormatMdCompactOptions>): Protection[] {
   // Compute the `setextUnderlined` markers so the decorative `---` strip can
   // know when a line is a setext H2 underline (semantic) vs a decoration.
@@ -116,23 +136,32 @@ function computeProtection(lines: string[], opts: Required<FormatMdCompactOption
       protection.push('setext');
       continue;
     }
-    if (opts.preserveTables && isTableLine(line)) {
-      // Entering / continuing a table — first row that looks like a table
-      // starts the table zone; the alignment row (|---|) is included.
-      insideTable = true;
-      protection.push('table');
-      continue;
-    }
-    if (insideTable && !isTableLine(line) && line.trim() !== '') {
-      insideTable = false;
-    }
-    if (insideTable) {
-      protection.push('table');
-      continue;
-    }
-    protection.push('plain');
+    const tableState = advanceTableState(insideTable, line, opts);
+    insideTable = tableState.insideTable;
+    protection.push(tableState.tableZone ? 'table' : 'plain');
   }
   return protection;
+}
+
+function stripTrailingFor(
+  zone: Protection,
+  line: string,
+  opts: Required<FormatMdCompactOptions>
+): string {
+  if (zone === 'fence' || !opts.stripTrailingWhitespace) return line;
+  return line.replace(/[ \t]+$/u, '');
+}
+
+function markDecorativeRule(
+  zone: Protection,
+  line: string,
+  opts: Required<FormatMdCompactOptions>
+): string {
+  if (zone === 'fence' || zone === 'setext' || zone === 'table') return line;
+  if (!opts.stripDecorativeHorizontalRules) return line;
+  // Mark for removal: push a sentinel. The blank-line collapse step
+  // will merge surrounding blanks.
+  return isDecorativeHorizontalRule(line) ? HR_REMOVED_SENTINEL : line;
 }
 
 /**
@@ -148,24 +177,8 @@ function transformLines(
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
     const zone = protection[index] ?? 'plain';
-
-    let transformed = line;
-    if (zone !== 'fence' && opts.stripTrailingWhitespace) {
-      transformed = transformed.replace(/[ \t]+$/u, '');
-    }
-    if (
-      zone !== 'fence' &&
-      zone !== 'setext' &&
-      zone !== 'table' &&
-      opts.stripDecorativeHorizontalRules
-    ) {
-      if (isDecorativeHorizontalRule(transformed)) {
-        // Mark for removal: push a sentinel. The blank-line collapse step
-        // will merge surrounding blanks.
-        transformed = HR_REMOVED_SENTINEL;
-      }
-    }
-    out.push(transformed);
+    const trimmed = stripTrailingFor(zone, line, opts);
+    out.push(markDecorativeRule(zone, trimmed, opts));
   }
   return out;
 }
@@ -195,16 +208,7 @@ function normalizeBody(body: string, opts: Required<FormatMdCompactOptions>): st
   return collapsed.join('\n');
 }
 
-function stripDescriptionRepeat(body: string, description: string | null): string {
-  if (description === null || description.length === 0) return body;
-
-  // Find the first ATX heading line. If it equals the frontmatter
-  // description text, drop it. Also drop a description-matching paragraph
-  // that immediately follows the heading (PRD's "frontmatter description
-  // already in body header" case). All other content is preserved.
-  const lines = body.split('\n');
-  if (lines.length === 0) return body;
-
+function findFirstAtxHeadingIndex(lines: string[]): number {
   let firstHeadingIndex = -1;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
@@ -214,15 +218,10 @@ function stripDescriptionRepeat(body: string, description: string | null): strin
     }
     break;
   }
-  if (firstHeadingIndex < 0) return body;
+  return firstHeadingIndex;
+}
 
-  const headingText = (lines[firstHeadingIndex] ?? '').replace(/^#{1,6}\s+/, '').trim();
-  if (headingText !== description) return body;
-
-  // Walk past the heading, then past any blank lines, then past the
-  // matching description paragraph (if present). Anything after the
-  // description paragraph is the body we want to keep.
-  const tail = lines.slice(firstHeadingIndex + 1);
+function skipDescriptionParagraph(tail: string[], description: string): number {
   let cursor = 0;
   // Skip blanks.
   while (cursor < tail.length && (tail[cursor] ?? '') === '') {
@@ -236,10 +235,30 @@ function stripDescriptionRepeat(body: string, description: string | null): strin
   const paragraph = tail.slice(paragraphStart, cursor);
   if (paragraph.join(' ').trim() !== description) {
     // The paragraph doesn't match the description — don't drop it.
-    cursor = paragraphStart;
+    return paragraphStart;
   }
+  return cursor;
+}
 
-  const kept = tail.slice(cursor);
+function stripDescriptionRepeat(body: string, description: string | null): string {
+  if (description === null || description.length === 0) return body;
+
+  // Find the first ATX heading line. If it equals the frontmatter
+  // description text, drop it. Also drop a description-matching paragraph
+  // that immediately follows the heading (PRD's "frontmatter description
+  // already in body header" case). All other content is preserved.
+  const lines = body.split('\n');
+  const firstHeadingIndex = findFirstAtxHeadingIndex(lines);
+  if (firstHeadingIndex < 0) return body;
+
+  const headingText = (lines[firstHeadingIndex] ?? '').replace(/^#{1,6}\s+/, '').trim();
+  if (headingText !== description) return body;
+
+  // Walk past the heading, then past any blank lines, then past the
+  // matching description paragraph (if present). Anything after the
+  // description paragraph is the body we want to keep.
+  const tail = lines.slice(firstHeadingIndex + 1);
+  const kept = tail.slice(skipDescriptionParagraph(tail, description));
   if (kept.length === 0) return '';
   return kept.join('\n');
 }

@@ -16,6 +16,19 @@ export type CatchGateOutcome =
   | { kind: 'reject'; reason: string }
   | { kind: 'awaiting-user-ack' };
 
+const ACCEPT_WORDS = new Set(['接受', 'accept', 'y', 'Y']);
+
+function parseAlternative(
+  altMatch: RegExpExecArray
+): { kind: 'alternative'; choice: RecommendationChoice; reason?: string } | null {
+  const letter = altMatch[1];
+  const reason = altMatch[2];
+  if (letter !== 'A' && letter !== 'B' && letter !== 'C') return null;
+  return reason === undefined
+    ? { kind: 'alternative', choice: letter }
+    : { kind: 'alternative', choice: letter, reason };
+}
+
 export function parseCatchGateReply(
   raw: string,
   recommended: RecommendationChoice
@@ -26,13 +39,8 @@ export function parseCatchGateReply(
   }
   const altMatch = /^接受方案\s*([ABC])(?:\s+(.+))?$/u.exec(trimmed);
   if (altMatch !== null) {
-    const letter = altMatch[1];
-    const reason = altMatch[2];
-    if (letter === 'A' || letter === 'B' || letter === 'C') {
-      return reason === undefined
-        ? { kind: 'alternative', choice: letter }
-        : { kind: 'alternative', choice: letter, reason };
-    }
+    const alternative = parseAlternative(altMatch);
+    if (alternative !== null) return alternative;
   }
   const rejectMatch = /^拒绝(?:\s+(.+))?$/u.exec(trimmed);
   if (rejectMatch !== null) {
@@ -41,7 +49,7 @@ export function parseCatchGateReply(
       ? { kind: 'reject', reason: 'unspecified' }
       : { kind: 'reject', reason };
   }
-  if (trimmed === '接受' || trimmed === 'accept' || trimmed === 'y' || trimmed === 'Y') {
+  if (ACCEPT_WORDS.has(trimmed)) {
     return { kind: 'accept', choice: recommended };
   }
   // Anything else is treated as a rejection-with-reason.

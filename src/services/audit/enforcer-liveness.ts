@@ -42,6 +42,10 @@ function toPosix(value: string): string {
   return value.split('\\').join('/');
 }
 
+function isSkippedDirectoryName(name: string): boolean {
+  return name === 'node_modules' || name === 'dist' || name.startsWith('.');
+}
+
 function* walkSourceFiles(root: string, warnings: string[]): Generator<string> {
   const stack = [root];
   while (stack.length > 0) {
@@ -57,8 +61,7 @@ function* walkSourceFiles(root: string, warnings: string[]): Generator<string> {
     for (const dirent of dirents) {
       const full = join(dir, dirent.name);
       if (dirent.isDirectory()) {
-        if (dirent.name === 'node_modules' || dirent.name === 'dist' || dirent.name.startsWith('.'))
-          continue;
+        if (isSkippedDirectoryName(dirent.name)) continue;
         stack.push(full);
       } else if (dirent.isFile() && SOURCE_FILE.test(dirent.name)) {
         yield full;

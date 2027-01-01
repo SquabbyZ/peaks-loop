@@ -188,6 +188,10 @@ interface PlanOutcomes {
   readonly nextActions: string[];
 }
 
+function pushBlockerWhen(blockedReasons: string[], condition: boolean, code: string): void {
+  if (condition && !blockedReasons.includes(code)) blockedReasons.push(code);
+}
+
 /** Worker-count blockers, tech status, availability and next actions. */
 function deriveOutcomes(
   input: PlanAutonomousRdSwarmInput,
@@ -197,12 +201,8 @@ function deriveOutcomes(
 ): PlanOutcomes {
   const requiresTechApproval = input.requiresTechApproval === true;
   const blockedReasons: string[] = [...graph.blockedReasons];
-  if (requested < MIN_WORKERS && !blockedReasons.includes('SMALL_SCOPE')) {
-    blockedReasons.push('SMALL_SCOPE');
-  }
-  if (requested > MAX_WORKERS && !blockedReasons.includes('WORKER_CAP_EXCEEDED')) {
-    blockedReasons.push('WORKER_CAP_EXCEEDED');
-  }
+  pushBlockerWhen(blockedReasons, requested < MIN_WORKERS, 'SMALL_SCOPE');
+  pushBlockerWhen(blockedReasons, requested > MAX_WORKERS, 'WORKER_CAP_EXCEEDED');
 
   const techStatus = localTechStatus(input.workspaceRoot, changeId);
   const gateStatus = {

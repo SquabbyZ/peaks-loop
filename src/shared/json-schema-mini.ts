@@ -30,22 +30,18 @@ function typeOf(value: unknown): string {
   return typeof value;
 }
 
+const TYPE_PREDICATES: Readonly<Record<string, (value: unknown) => boolean>> = {
+  integer: (value) =>
+    typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value),
+  number: (value) => typeof value === 'number' && Number.isFinite(value),
+  array: (value) => Array.isArray(value),
+  null: (value) => value === null,
+  object: (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+};
+
 function matchesType(value: unknown, expected: string): boolean {
-  if (expected === 'integer') {
-    return typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value);
-  }
-  if (expected === 'number') {
-    return typeof value === 'number' && Number.isFinite(value);
-  }
-  if (expected === 'array') {
-    return Array.isArray(value);
-  }
-  if (expected === 'null') {
-    return value === null;
-  }
-  if (expected === 'object') {
-    return value !== null && typeof value === 'object' && !Array.isArray(value);
-  }
+  const predicate = TYPE_PREDICATES[expected];
+  if (predicate !== undefined) return predicate(value);
   return typeof value === expected;
 }
 

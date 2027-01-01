@@ -87,6 +87,42 @@ export function createArtifactInitPlan(options: {
   };
 }
 
+function guidedNextStep(
+  workspace: ReturnType<typeof getWorkspaceConfigForPath>,
+  artifactRepo: ReturnType<typeof getArtifactRemoteRepo>
+): GuidedArtifactSetup['step'] {
+  if (workspace === null) return 'configure';
+  return artifactRepo ? 'validate' : 'complete';
+}
+
+function buildGuidedArtifactGuidance(
+  workspace: ReturnType<typeof getWorkspaceConfigForPath>,
+  artifactRepo: ReturnType<typeof getArtifactRemoteRepo>,
+  validationResult: GuidedArtifactSetup['validationResult']
+): string[] {
+  return [
+    'Step 1: Detect current workspace and environment',
+    `  - Workspace: ${workspace?.workspaceId ?? 'not configured'}`,
+    `  - Git available: ${validationResult.gitAvailable ? 'yes' : 'no'}`,
+    `  - GH_TOKEN environment variable: ${validationResult.ghTokenAvailable ? 'available' : 'not set'}`,
+    `  - SSH key for code push: ${validationResult.sshKeyAvailable ? 'available' : 'not found'}`,
+    '',
+    'Step 2: Configure artifact repository',
+    '  - Optional for local-only storage',
+    '  - Run: peaks artifacts init --provider github --name <repo> --dry-run',
+    '  - Or add to workspace: peaks config workspace add --id <id> --provider github --repo-owner <owner> --repo-name <name>',
+    '',
+    'Step 3: Validate setup',
+    '  - Run: peaks sc status',
+    '  - Run: peaks artifacts workspace',
+    '',
+    'Step 4: Complete',
+    artifactRepo
+      ? '  - Artifact sync is ready when workspace has remote artifact storage configured'
+      : '  - Local artifact storage is ready'
+  ];
+}
+
 export function createGuidedArtifactSetup(): GuidedArtifactSetup {
   const workspace = getWorkspaceConfigForPath(process.cwd());
   const artifactRepo = workspace ? getArtifactRemoteRepo(workspace) : null;
@@ -110,28 +146,8 @@ export function createGuidedArtifactSetup(): GuidedArtifactSetup {
     localPath,
     remoteUrl,
     validationResult,
-    nextStep: workspace ? (artifactRepo ? 'validate' : 'complete') : 'configure',
-    guidance: [
-      'Step 1: Detect current workspace and environment',
-      `  - Workspace: ${workspace?.workspaceId ?? 'not configured'}`,
-      `  - Git available: ${validationResult.gitAvailable ? 'yes' : 'no'}`,
-      `  - GH_TOKEN environment variable: ${validationResult.ghTokenAvailable ? 'available' : 'not set'}`,
-      `  - SSH key for code push: ${validationResult.sshKeyAvailable ? 'available' : 'not found'}`,
-      '',
-      'Step 2: Configure artifact repository',
-      '  - Optional for local-only storage',
-      '  - Run: peaks artifacts init --provider github --name <repo> --dry-run',
-      '  - Or add to workspace: peaks config workspace add --id <id> --provider github --repo-owner <owner> --repo-name <name>',
-      '',
-      'Step 3: Validate setup',
-      '  - Run: peaks sc status',
-      '  - Run: peaks artifacts workspace',
-      '',
-      'Step 4: Complete',
-      artifactRepo
-        ? '  - Artifact sync is ready when workspace has remote artifact storage configured'
-        : '  - Local artifact storage is ready'
-    ]
+    nextStep: guidedNextStep(workspace, artifactRepo),
+    guidance: buildGuidedArtifactGuidance(workspace, artifactRepo, validationResult)
   };
 }
 

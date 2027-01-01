@@ -79,6 +79,48 @@ async function exerciseMapping(root: string): Promise<MappingProbes> {
   return { withBlock, withoutBlock };
 }
 
+function pathEndsWith(value: string, suffix: string): boolean {
+  return value.replace(/\\/g, '/').endsWith(suffix);
+}
+
+function resolvedOrCode(outcome: CoverageResolution): string {
+  return outcome.ok ? outcome.value : outcome.error.code;
+}
+
+function resolvedLabel(outcome: CoverageResolution): string {
+  return outcome.ok ? 'resolved' : outcome.error.code;
+}
+
+function triedPathsInOrder(paths: ReadonlyArray<string>): boolean {
+  return (
+    paths.length === 2 &&
+    pathEndsWith(paths[0]!, '/coverage/coverage-summary.json') &&
+    pathEndsWith(paths[1]!, '/openspec/coverage-summary.json')
+  );
+}
+
+function buildDiscoveryProbes(discovery: DiscoveryProbes): Probe[] {
+  return [
+    probe(
+      discovery.first.ok && pathEndsWith(discovery.first.value, '/coverage/coverage-summary.json'),
+      `with both summaries present the c8 wrapper default wins (${resolvedOrCode(discovery.first)})`
+    ),
+    probe(
+      discovery.second.ok &&
+        pathEndsWith(discovery.second.value, '/openspec/coverage-summary.json'),
+      `with only the openspec summary present the override is used (${resolvedOrCode(discovery.second)})`
+    ),
+    probe(
+      !discovery.neither.ok && discovery.neither.error.code === 'missing',
+      `with neither summary present resolution fails (${resolvedLabel(discovery.neither)})`
+    ),
+    probe(
+      triedPathsInOrder(discovery.triedPaths),
+      `the tried-path list reports the fixed order (${discovery.triedPaths.join(' | ') || 'none'})`
+    )
+  ];
+}
+
 function buildJ15Probes(
   sourceFileCount: number,
   missingCount: number,
@@ -87,26 +129,7 @@ function buildJ15Probes(
 ): Probe {
   return combineProbes([
     probe(missingCount === 0, `baseline sourceFiles present (${sourceFileCount})`),
-    probe(
-      discovery.first.ok &&
-        discovery.first.value.replace(/\\/g, '/').endsWith('/coverage/coverage-summary.json'),
-      `with both summaries present the c8 wrapper default wins (${discovery.first.ok ? discovery.first.value : discovery.first.error.code})`
-    ),
-    probe(
-      discovery.second.ok &&
-        discovery.second.value.replace(/\\/g, '/').endsWith('/openspec/coverage-summary.json'),
-      `with only the openspec summary present the override is used (${discovery.second.ok ? discovery.second.value : discovery.second.error.code})`
-    ),
-    probe(
-      !discovery.neither.ok && discovery.neither.error.code === 'missing',
-      `with neither summary present resolution fails (${discovery.neither.ok ? 'resolved' : discovery.neither.error.code})`
-    ),
-    probe(
-      discovery.triedPaths.length === 2 &&
-        discovery.triedPaths[0]!.replace(/\\/g, '/').endsWith('/coverage/coverage-summary.json') &&
-        discovery.triedPaths[1]!.replace(/\\/g, '/').endsWith('/openspec/coverage-summary.json'),
-      `the tried-path list reports the fixed order (${discovery.triedPaths.join(' | ') || 'none'})`
-    ),
+    ...buildDiscoveryProbes(discovery),
     probe(
       mapping.withBlock.present && mapping.withBlock.rows.length === 1,
       `a ## Capability Mapping block parses to one row (present=${String(mapping.withBlock.present)} rows=${String(mapping.withBlock.rows.length)})`

@@ -90,23 +90,20 @@ export function readStatusAxes(projectRoot: string): CodegraphStatusAxes {
     }
 
     if (sharedInputs !== null) {
-      if (configPresent) {
-        try {
-          integrity = inspectCodegraphExcludeIntegrity(projectRoot, sharedInputs);
-        } catch (error) {
-          integrityWarning = getErrorMessage(error);
-        }
-      }
+      const inputs = sharedInputs;
+      const exclude = inspectAxis(configPresent, () =>
+        inspectCodegraphExcludeIntegrity(projectRoot, inputs)
+      );
+      integrity = exclude.value;
+      integrityWarning = exclude.warning;
       // The index axis needs an index. A config without `codegraph.db` is a
       // pre-init / dangling state, not a defect: there are no rows to be
       // stale and nothing `include` withheld from a graph that does not exist.
-      if (indexPresent) {
-        try {
-          indexIntegrity = inspectCodegraphIndexIntegrity(projectRoot, sharedInputs);
-        } catch (error) {
-          indexIntegrityWarning = getErrorMessage(error);
-        }
-      }
+      const index = inspectAxis(indexPresent, () =>
+        inspectCodegraphIndexIntegrity(projectRoot, inputs)
+      );
+      indexIntegrity = index.value;
+      indexIntegrityWarning = index.warning;
     }
   }
 
@@ -118,6 +115,18 @@ export function readStatusAxes(projectRoot: string): CodegraphStatusAxes {
     indexVerdict: resolveCodegraphIndexIntegrityVerdict(indexIntegrity, indexIntegrityWarning),
     strict: isCodegraphIndexStrictMode()
   };
+}
+
+function inspectAxis<T>(
+  present: boolean,
+  inspect: () => T
+): { value: T | null; warning: string | null } {
+  if (!present) return { value: null, warning: null };
+  try {
+    return { value: inspect(), warning: null };
+  } catch (error) {
+    return { value: null, warning: getErrorMessage(error) };
+  }
 }
 
 /** The human-readable axis report, printed only by the non-JSON branch. */

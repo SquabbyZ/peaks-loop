@@ -43,30 +43,37 @@ export function registerCompactDryRunCommand(compact: Command, io: ProgramIO): v
   ).action((options: CompactDryRunOptions) => runCompactDryRun(options, io));
 }
 
+function resolveDryRunProjectRoot(project: string | undefined): string {
+  return project !== undefined
+    ? resolveCanonicalProjectRoot(project)
+    : (findProjectRoot(process.cwd()) ?? process.cwd());
+}
+
+function rejectInvalidPhases(options: CompactDryRunOptions, io: ProgramIO): boolean {
+  if ((options.from === undefined) !== (options.to === undefined)) {
+    printCompactDryRunPhasePairIncomplete(options, io);
+    return true;
+  }
+  if (options.from !== undefined && !isPhase(options.from)) {
+    printCompactDryRunInvalidFrom(options.from, io, options.json);
+    return true;
+  }
+  if (options.to !== undefined && !isPhase(options.to)) {
+    printCompactDryRunInvalidTo(options.to, io, options.json);
+    return true;
+  }
+  return false;
+}
+
 function runCompactDryRun(options: CompactDryRunOptions, io: ProgramIO): void {
   try {
-    const projectRoot =
-      options.project !== undefined
-        ? resolveCanonicalProjectRoot(options.project)
-        : (findProjectRoot(process.cwd()) ?? process.cwd());
+    const projectRoot = resolveDryRunProjectRoot(options.project);
     const session = resolveSessionId(projectRoot, options.sessionId);
     if (session.error !== null) {
       printCompactDryRunSessionError(session.error, projectRoot, io, options.json);
       return;
     }
-    if ((options.from === undefined) !== (options.to === undefined)) {
-      printCompactDryRunPhasePairIncomplete(options, io);
-      return;
-    }
-    if (options.from !== undefined && !isPhase(options.from)) {
-      printCompactDryRunInvalidFrom(options.from, io, options.json);
-      return;
-    }
-    if (options.to !== undefined && !isPhase(options.to)) {
-      printCompactDryRunInvalidTo(options.to, io, options.json);
-      return;
-    }
-    const hasPhasePair = options.from !== undefined && options.to !== undefined;
+    if (rejectInvalidPhases(options, io)) return;
     const dryRunInput: {
       projectRoot: string;
       sessionId: string | null;
@@ -76,7 +83,7 @@ function runCompactDryRun(options: CompactDryRunOptions, io: ProgramIO): void {
       projectRoot,
       sessionId: session.sid
     };
-    if (hasPhasePair) {
+    if (options.from !== undefined && options.to !== undefined) {
       dryRunInput.from = options.from as Phase;
       dryRunInput.to = options.to as Phase;
     }

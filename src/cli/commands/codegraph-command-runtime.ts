@@ -104,35 +104,29 @@ export async function runCodegraphCommand(
   try {
     const invocation = createCodegraphInvocation(options);
     const result = await executeCodegraphInvocation(invocation);
+    const exitCode = result.exitCode;
+    const didFail = exitCode !== null && exitCode !== 0;
 
-    if (result.exitCode !== null && result.exitCode !== 0 && asJson === true) {
+    if (didFail && asJson === true) {
       printCodegraphFailure(
         io,
         command,
-        new Error(
-          result.stderr || result.stdout || `codegraph exited with code ${result.exitCode}`
-        ),
+        new Error(result.stderr || result.stdout || `codegraph exited with code ${exitCode}`),
         true,
-        result.exitCode
+        exitCode
       );
       return true;
     }
 
-    const didFail = result.exitCode !== null && result.exitCode !== 0;
     const rewritten = localizeUpstreamCodegraphText(result.stdout);
     const stdout = attributeStdout === undefined ? rewritten : attributeStdout(rewritten);
     const stderr = localizeUpstreamCodegraphText(result.stderr);
 
-    if (stdout.length > 0) {
-      io.stdout((didFail ? redactSensitiveErrorMessage(stdout) : stdout).trimEnd());
-    }
-
-    if (stderr.length > 0) {
-      io.stderr((didFail ? redactSensitiveErrorMessage(stderr) : stderr).trimEnd());
-    }
+    emitLocalizedStream(stdout, didFail, (text) => io.stdout(text));
+    emitLocalizedStream(stderr, didFail, (text) => io.stderr(text));
 
     if (didFail) {
-      process.exitCode = result.exitCode;
+      process.exitCode = exitCode;
     }
 
     return didFail;
@@ -140,4 +134,9 @@ export async function runCodegraphCommand(
     printCodegraphFailure(io, command, error, asJson);
     return true;
   }
+}
+
+function emitLocalizedStream(text: string, didFail: boolean, write: (text: string) => void): void {
+  if (text.length === 0) return;
+  write((didFail ? redactSensitiveErrorMessage(text) : text).trimEnd());
 }

@@ -152,6 +152,13 @@ export function lintNoSelfReference(ref: ReferenceFile): readonly LintHit[] {
   ];
 }
 
+function isOrphanLinkTarget(target: string): boolean {
+  if (!target || target.startsWith('http') || target.startsWith('mailto:')) return false;
+  if (target.endsWith('.md') || target.endsWith('.json') || target.endsWith('.ts')) return false;
+  // Bare word: probably an anchor link; skip.
+  return target.includes('/') || target.includes('.');
+}
+
 export function lintNoOrphanLink(ref: ReferenceFile): readonly LintHit[] {
   // Heuristic: a markdown link to a non-.md URL with no protocol
   // and no recognized image extension is an orphan. We do a soft
@@ -163,10 +170,7 @@ export function lintNoOrphanLink(ref: ReferenceFile): readonly LintHit[] {
   let m: RegExpExecArray | null;
   while ((m = linkPattern.exec(ref.body)) !== null) {
     const target = m[2] ?? '';
-    if (!target || target.startsWith('http') || target.startsWith('mailto:')) continue;
-    if (target.endsWith('.md') || target.endsWith('.json') || target.endsWith('.ts')) continue;
-    // Bare word: probably an anchor link; skip.
-    if (!target.includes('/') && !target.includes('.')) continue;
+    if (!isOrphanLinkTarget(target)) continue;
     const line = ref.body.slice(0, m.index ?? 0).split('\n').length;
     hits.push(
       hit({

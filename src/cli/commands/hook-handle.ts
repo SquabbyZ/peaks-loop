@@ -24,6 +24,14 @@ import { emitDecision, emitHint } from '../../services/hooks/output.js';
 
 type HookHandleOptions = { project: string; json?: boolean };
 
+type HookContext = {
+  io: ProgramIO;
+  options: HookHandleOptions;
+  ide: ReturnType<typeof detectIdeFromContext>;
+  parsed: unknown;
+  projectRoot: string;
+};
+
 /**
  * Read the hook payload. `PEAKS_HOOK_STDIN` is a test seam (same convention as
  * `gate-commands.ts`); production reads stdin. The TTY short-circuit means an
@@ -157,74 +165,78 @@ async function handleHookPayload(io: ProgramIO, options: HookHandleOptions): Pro
     rawPayload: parsed
   });
 
-  if (hook.toolName.length > 0) {
-    const face = handleToolFaceGate(projectRoot, hook.toolName, parsed, process.env);
-    if (face.handled) {
-      emitDeny(io, options, ide, hook.toolName, face.reason, 'tool-face');
-      return;
-    }
-  }
-
+  const ctx: HookContext = { io, options, ide, parsed, projectRoot };
+  if (runToolFaceGate(ctx, hook.toolName)) return;
   // Dispatch by toolName. For slice #1+, we only handle Bash. Task tool sub-agent dispatch goes through `peaks sub-agent dispatch` (slice #009) and does not need a hook entry.
   // Other tools: allow (no-op; future events will be added here).
-  if (hook.toolName === 'Bash' && typeof command === 'string' && command.trim().length > 0) {
-    if (await handleBashHook(io, options, ide, hook.toolName, command, parsed, projectRoot)) return;
-  }
-
+  if (await runBashGate(ctx, hook.toolName, command)) return;
   // L2.2 P1 #1: login-gate. After code-commit-ban + gate-enforce pass,
   // flag destructive patterns (uninstall, force-push, --force, --hard,
   // rm -rf) so the LLM gets a soft warning (still allow). The user
   // gets the warning via the warn channel; the command proceeds.
-  if (hook.toolName === 'Bash' && typeof command === 'string') {
-    emitLoginGateWarning(io, command);
-  }
-
+  emitBashLoginWarning(io, hook.toolName, command);
   // L2.1 P0 #2: no-root-pollution. Deny Write/Edit to files outside the
   // root allowlist. file_path is read from toolInput.file_path (Claude
   // and most IDEs use the same shape). When the field is missing or the
   // path is not at depth 1, the enforcer allows (no-op).
-  if (isFileWriteTool(hook.toolName)) {
-    const pollution = checkRootPollution(parsed, projectRoot);
-    if (pollution.blocked) {
-      emitDeny(io, options, ide, hook.toolName, pollution.reason, 'no-root-pollution');
-      return;
-    }
-  }
+  if (runRootPollutionGate(ctx, hook.toolName)) return;
+  emitAllowDecision(ctx, hook.toolName);
+}
 
+function runToolFaceGate(ctx: HookContext, toolName: string): boolean {
+  if (toolName.length === 0) return false;
+  const face = handleToolFaceGate(ctx.projectRoot, toolName, ctx.parsed, process.env);
+  if (!face.handled) return false;
+  emitDeny(ctx, toolName, face.reason, 'tool-face');
+  return true;
+}
+
+async function runBashGate(
+  ctx: HookContext,
+  toolName: string,
+  command: string | undefined
+): Promise<boolean> {
+  if (toolName !== 'Bash' || typeof command !== 'string' || !command.trim()) return false;
+  return handleBashHook(ctx, toolName, command);
+}
+
+function emitBashLoginWarning(io: ProgramIO, toolName: string, command: string | undefined): void {
+  if (toolName === 'Bash' && typeof command === 'string') emitLoginGateWarning(io, command);
+}
+
+function runRootPollutionGate(ctx: HookContext, toolName: string): boolean {
+  if (!isFileWriteTool(toolName)) return false;
+  const pollution = checkRootPollution(ctx.parsed, ctx.projectRoot);
+  if (!pollution.blocked) return false;
+  emitDeny(ctx, toolName, pollution.reason, 'no-root-pollution');
+  return true;
+}
+
+function emitAllowDecision(ctx: HookContext, toolName: string): void {
+  const { io, options, ide } = ctx;
   const allow = formatDecisionResponse(ide, 'allow');
   emitDecision(io, allow.stdout);
   if (options.json === true) {
-    printResult(io, ok('hook.handle', { ide, tool: hook.toolName, decision: 'allow' }), true);
+    printResult(io, ok('hook.handle', { ide, tool: toolName, decision: 'allow' }), true);
   }
 }
 
-function emitDeny(
-  io: ProgramIO,
-  options: HookHandleOptions,
-  ide: ReturnType<typeof detectIdeFromContext>,
-  toolName: string,
-  reason: string,
-  enforcer?: string
-): void {
-  const formatted = formatDecisionResponse(ide, 'deny', reason);
-  emitDecision(io, formatted.stdout);
-  if (options.json === true) {
+function emitDeny(ctx: HookContext, toolName: string, reason: string, enforcer?: string): void {
+  const formatted = formatDecisionResponse(ctx.ide, 'deny', reason);
+  emitDecision(ctx.io, formatted.stdout);
+  if (ctx.options.json === true) {
     const data =
       enforcer === undefined
-        ? { ide, tool: toolName, decision: 'deny', reason }
-        : { ide, tool: toolName, decision: 'deny', reason, enforcer };
-    emitHint(io, JSON.stringify(ok('hook.handle', data)));
+        ? { ide: ctx.ide, tool: toolName, decision: 'deny', reason }
+        : { ide: ctx.ide, tool: toolName, decision: 'deny', reason, enforcer };
+    emitHint(ctx.io, JSON.stringify(ok('hook.handle', data)));
   }
 }
 
 async function handleBashHook(
-  io: ProgramIO,
-  options: HookHandleOptions,
-  ide: ReturnType<typeof detectIdeFromContext>,
+  ctx: HookContext,
   toolName: string,
-  command: string,
-  parsed: unknown,
-  projectRoot: string
+  command: string
 ): Promise<boolean> {
   // L2.1 P0 #1: code-commit-ban. Deny `git commit` / `git apply` from peaks-* skills
   // BEFORE the SOP gate runs. The active skill is read from the canonical
@@ -238,9 +250,10 @@ async function handleBashHook(
   // would be applied here. The identity comes from the payload, not the
   // environment — whether the hook subprocess inherits the
   // caller-identifying env is unverified, and the payload already has it.
-  const callerId = pluckString(parsed, ['caller_id']) ?? pluckString(parsed, ['session_id']);
+  const callerId =
+    pluckString(ctx.parsed, ['caller_id']) ?? pluckString(ctx.parsed, ['session_id']);
   const identityAvailable = typeof callerId === 'string' && callerId.length > 0;
-  const callerHasLease = identityAvailable && hasLeaseForCaller(projectRoot, callerId);
+  const callerHasLease = identityAvailable && hasLeaseForCaller(ctx.projectRoot, callerId);
   // A scoped resolve answers for THIS caller only when this caller owns a
   // lease. An id with no lease is ambiguous: either a caller with no peaks
   // skill, or an id that is not the lease's key — and the harness does
@@ -250,26 +263,26 @@ async function handleBashHook(
   const activeSkill = !identityAvailable
     ? { skill: null, callerId: null, sessionId: null, mode: null, source: 'none' as const }
     : callerHasLease
-      ? resolveActiveSkillForCaller(projectRoot, { callerId })
-      : resolveActiveSkillForCaller(projectRoot);
+      ? resolveActiveSkillForCaller(ctx.projectRoot, { callerId })
+      : resolveActiveSkillForCaller(ctx.projectRoot);
   // Evaluated even when nothing resolved: the old `if (skill !== null)`
   // guard meant an unresolved driver skipped the ban entirely.
   const codeDecision = evaluateCodeBan({
     skill: activeSkill.skill,
     command,
-    peaksLeasePresent: hasPeaksLeaseInSession(projectRoot),
+    peaksLeasePresent: hasPeaksLeaseInSession(ctx.projectRoot),
     identityResolved: callerHasLease
   });
   if (codeDecision.denied) {
-    emitDeny(io, options, ide, toolName, codeDecision.reason, 'code-ban');
+    emitDeny(ctx, toolName, codeDecision.reason, 'code-ban');
     return true;
   }
 
   // Lazy import to avoid circular: peaks gate enforce logic
   const { enforceBashCommand } = await import('../../services/sop/gate-enforce-service.js');
-  const decision = await enforceBashCommand(projectRoot, command);
+  const decision = await enforceBashCommand(ctx.projectRoot, command);
   if (decision.decision === 'deny') {
-    emitDeny(io, options, ide, toolName, decision.reason);
+    emitDeny(ctx, toolName, decision.reason);
     return true;
   }
   return false;

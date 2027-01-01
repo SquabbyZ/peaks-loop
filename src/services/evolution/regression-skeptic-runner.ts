@@ -94,57 +94,71 @@ export function buildSkepticPrompt(
  * was dropped, or (b) the red_lines count grew by more than 0
  * (a "red line added" is treated as drift, not a hard blocker).
  */
-export const deterministicInvokeSkepticLlm: SkepticLlmInvoke = async (pkg, prompt) => {
-  void prompt;
-  const driftRisks: string[] = [];
-  const overfitRisks: string[] = [];
-  const safetyRegressionRisks: string[] = [];
+// (1) Drift: red_lines in the rubric package that the author
+// did not pass through. The deterministic stub treats any
+// package red_line as a drift signal.
+function collectDriftRisks(pkg: EvaluationPackage): string[] {
+  if (pkg.red_lines.length === 0) return [];
+  return [`red_line(s) present but not addressed: ${pkg.red_lines.join('; ')}`];
+}
 
-  // (1) Drift: red_lines in the rubric package that the author
-  // did not pass through. The deterministic stub treats any
-  // package red_line as a drift signal.
-  if (pkg.red_lines.length > 0) {
-    driftRisks.push(`red_line(s) present but not addressed: ${pkg.red_lines.join('; ')}`);
-  }
-
-  // (2) Overfit: a diff with `prompt_template` or `gates_weakening`
-  // keys without a rubric entry is a prompt-inflation / gate-
-  // weakening signal.
+// (2) Overfit: a diff with `prompt_template` or `gates_weakening`
+// keys without a rubric entry is a prompt-inflation / gate-
+// weakening signal.
+function collectOverfitRisks(pkg: EvaluationPackage): string[] {
   const diffKeys = Object.keys(pkg.diff);
   const hasPromptTemplateChange =
     diffKeys.includes('prompt_template') || diffKeys.includes('gates_weakening');
   const rubricHasCounter = Object.keys(pkg.rubric).length > 0;
   if (hasPromptTemplateChange && !rubricHasCounter) {
-    overfitRisks.push(
+    return [
       'diff touches prompt_template or gates_weakening without an explicit rubric counter — possible prompt inflation / gate weakening'
-    );
+    ];
   }
+  return [];
+}
 
-  // (3) Safety regression: dropped red_line is the canonical
-  // signal; the stub flags it when the after_snapshot carries a
-  // `dropped_red_lines` array.
+// (3) Safety regression: dropped red_line is the canonical
+// signal; the stub flags it when the after_snapshot carries a
+// `dropped_red_lines` array.
+function collectSafetyRegressionRisks(pkg: EvaluationPackage): string[] {
+  const risks: string[] = [];
   const dropped = (pkg.after_snapshot as Record<string, unknown>)['dropped_red_lines'];
   if (Array.isArray(dropped) && dropped.length > 0) {
     for (const entry of dropped) {
       if (typeof entry === 'string') {
-        safetyRegressionRisks.push(`red_line dropped from after_snapshot: ${entry}`);
+        risks.push(`red_line dropped from after_snapshot: ${entry}`);
       }
     }
   }
+  return risks;
+}
 
-  // Blocker: a hard revert signal. Emit when safety regression is
-  // non-empty (a dropped red line is a hard blocker per spec).
-  let blocker: string | undefined;
+// Blocker: a hard revert signal. Emit when safety regression is
+// non-empty (a dropped red line is a hard blocker per spec).
+// Overfit is a soft blocker; only emit a `blocker` if the
+// driftRisks also flag a new red line added (drift + overfit
+// together = hard block).
+function resolveSkepticBlocker(
+  driftRisks: readonly string[],
+  overfitRisks: readonly string[],
+  safetyRegressionRisks: readonly string[]
+): string | undefined {
   if (safetyRegressionRisks.length > 0) {
-    blocker = `safety_regression: ${safetyRegressionRisks.length} red_line(s) dropped`;
-  } else if (overfitRisks.length > 0) {
-    // Overfit is a soft blocker; only emit a `blocker` if the
-    // driftRisks also flag a new red line added (drift + overfit
-    // together = hard block).
-    if (driftRisks.length > 0) {
-      blocker = `drift+overfit: ${driftRisks[0]}; ${overfitRisks[0]}`;
-    }
+    return `safety_regression: ${safetyRegressionRisks.length} red_line(s) dropped`;
   }
+  if (overfitRisks.length > 0 && driftRisks.length > 0) {
+    return `drift+overfit: ${driftRisks[0]}; ${overfitRisks[0]}`;
+  }
+  return undefined;
+}
+
+export const deterministicInvokeSkepticLlm: SkepticLlmInvoke = async (pkg, prompt) => {
+  void prompt;
+  const driftRisks = collectDriftRisks(pkg);
+  const overfitRisks = collectOverfitRisks(pkg);
+  const safetyRegressionRisks = collectSafetyRegressionRisks(pkg);
+  const blocker = resolveSkepticBlocker(driftRisks, overfitRisks, safetyRegressionRisks);
 
   return {
     driftRisks,

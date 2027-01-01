@@ -83,39 +83,48 @@ type SyncGate =
  * `onlyFillEmptySlot` probe may fill an empty slot but never replace a
  * configured one.
  */
+function skippedGate(reason: string, current: ReturnType<typeof readHarnessWindow>): SyncGate {
+  return { action: 'skipped', reason, tokens: current.tokens };
+}
+
+function evaluateEarlySyncGates(
+  input: SyncHarnessWindowInput,
+  current: ReturnType<typeof readHarnessWindow>
+): SyncGate | null {
+  if (current.optedOut) return skippedGate('opted-out', current);
+  if (input.location.projectRoot !== undefined && isUserHome(input.location.projectRoot)) {
+    return skippedGate('unsafe-project-root', current);
+  }
+  if (input.tokens === null) return skippedGate('no-window-resolved', current);
+  const tokens = input.tokens;
+  if (!isHarnessWindowInRange(tokens)) return skippedGate('out-of-harness-range', current);
+  return null;
+}
+
 function evaluateSyncGates(
   input: SyncHarnessWindowInput,
   current: ReturnType<typeof readHarnessWindow>,
   fileRaw: unknown,
   fileTokens: number | null
 ): SyncGate | null {
-  if (current.optedOut) {
-    return { action: 'skipped', reason: 'opted-out', tokens: current.tokens };
-  }
-  if (input.location.projectRoot !== undefined && isUserHome(input.location.projectRoot)) {
-    return { action: 'skipped', reason: 'unsafe-project-root', tokens: current.tokens };
-  }
-  if (input.tokens === null) {
-    return { action: 'skipped', reason: 'no-window-resolved', tokens: current.tokens };
-  }
-  if (!isHarnessWindowInRange(input.tokens)) {
-    return { action: 'skipped', reason: 'out-of-harness-range', tokens: current.tokens };
-  }
+  const early = evaluateEarlySyncGates(input, current);
+  if (early !== null) return early;
   if (isLinkedSettingsFile(input.location.settingsPath)) {
-    return { action: 'skipped', reason: 'symlinked-settings', tokens: current.tokens };
+    return skippedGate('symlinked-settings', current);
   }
   if (!isEditable(input.location.settingsPath)) {
-    return { action: 'skipped', reason: 'unreadable-settings', tokens: current.tokens };
+    return skippedGate('unreadable-settings', current);
   }
+  if (input.tokens === null) return skippedGate('no-window-resolved', current);
   if (fileTokens === input.tokens) {
     return { action: 'unchanged', tokens: input.tokens };
   }
   const peakOwned = fileRaw === undefined || current.peakWritten;
   if (!peakOwned) {
-    return { action: 'skipped', reason: 'not-peaks-owned', tokens: current.tokens };
+    return skippedGate('not-peaks-owned', current);
   }
   if (input.onlyFillEmptySlot === true && fileRaw !== undefined) {
-    return { action: 'skipped', reason: 'file-configures-window', tokens: current.tokens };
+    return skippedGate('file-configures-window', current);
   }
   return null;
 }

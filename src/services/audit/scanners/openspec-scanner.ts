@@ -11,6 +11,28 @@ import type { MarkdownLine, ScanWarning } from '../types.js';
 
 const OPENSPEC_DIR = 'openspec/changes';
 
+function readMarkdownLines(
+  projectRoot: string,
+  full: string,
+  out: { lines: MarkdownLine[]; warnings: ScanWarning[] }
+): void {
+  let content: string;
+  try {
+    content = readFileSync(full, 'utf-8');
+  } catch (error) {
+    out.warnings.push({
+      file: relative(projectRoot, full).split('\\').join('/'),
+      message: `read failed: ${error instanceof Error ? error.message : String(error)}`
+    });
+    return;
+  }
+  const rel = relative(projectRoot, full).split('\\').join('/');
+  const lines = content.split(/\r?\n/);
+  for (let idx = 0; idx < lines.length; idx++) {
+    out.lines.push({ file: rel, line: idx + 1, text: lines[idx] ?? '' });
+  }
+}
+
 function walkOpenSpecDir(
   projectRoot: string,
   dir: string,
@@ -31,21 +53,7 @@ function walkOpenSpecDir(
     if (entry.isDirectory()) {
       walkOpenSpecDir(projectRoot, full, out);
     } else if (entry.isFile() && entry.name.endsWith('.md')) {
-      let content: string;
-      try {
-        content = readFileSync(full, 'utf-8');
-      } catch (error) {
-        out.warnings.push({
-          file: relative(projectRoot, full).split('\\').join('/'),
-          message: `read failed: ${error instanceof Error ? error.message : String(error)}`
-        });
-        continue;
-      }
-      const rel = relative(projectRoot, full).split('\\').join('/');
-      const lines = content.split(/\r?\n/);
-      for (let idx = 0; idx < lines.length; idx++) {
-        out.lines.push({ file: rel, line: idx + 1, text: lines[idx] ?? '' });
-      }
+      readMarkdownLines(projectRoot, full, out);
     }
   }
 }

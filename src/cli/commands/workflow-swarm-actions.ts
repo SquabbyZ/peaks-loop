@@ -26,7 +26,7 @@ import {
   type SwarmPlanOptions
 } from './workflow-plan-helpers.js';
 
-export async function runSwarmPlan(io: ProgramIO, options: SwarmPlanOptions): Promise<void> {
+function rejectUnsupportedSwarmInvocation(io: ProgramIO, options: SwarmPlanOptions): boolean {
   if ((options.skill ?? 'rd') !== 'rd') {
     printResult(
       io,
@@ -36,13 +36,17 @@ export async function runSwarmPlan(io: ProgramIO, options: SwarmPlanOptions): Pr
       options.json
     );
     process.exitCode = 1;
-    return;
+    return true;
   }
-
   if (options.dryRun === false) {
     failUnsupportedNonDryRun(io, 'swarm.plan', options.json);
-    return;
+    return true;
   }
+  return false;
+}
+
+export async function runSwarmPlan(io: ProgramIO, options: SwarmPlanOptions): Promise<void> {
+  if (rejectUnsupportedSwarmInvocation(io, options)) return;
 
   const maxWorkers = parseMaxWorkers(io, 'swarm.plan', options.maxWorkers, options.json);
   if (maxWorkers === null) return;

@@ -47,6 +47,7 @@ export { readAllSessionLeaseEvents, type RateStats };
 
 const RECENT_EVENT_TAIL_COUNT = 5;
 const P99_QUANTILE = 0.99;
+const TERMINAL_LEASE_KINDS = new Set(['release', 'gc', 'autoRelease', 'autoRelease-failed']);
 
 /** Compute per-kind counts + chronological tail from a list of events. */
 function aggregateLeaseEvents(leaseEvents: ReadonlyArray<ObservabilityEvent>): {
@@ -115,8 +116,8 @@ function collectLifetimes(leaseEvents: ReadonlyArray<ObservabilityEvent>): numbe
     const k = kindOf(ev);
     if (k === 'spawn' && !firstSpawn.has(id)) {
       firstSpawn.set(id, t);
-    } else if (k === 'release' || k === 'gc' || k === 'autoRelease' || k === 'autoRelease-failed') {
-      if (!firstTerminal.has(id)) firstTerminal.set(id, t);
+    } else if (TERMINAL_LEASE_KINDS.has(k) && !firstTerminal.has(id)) {
+      firstTerminal.set(id, t);
     }
   }
   const lifetimes: number[] = [];

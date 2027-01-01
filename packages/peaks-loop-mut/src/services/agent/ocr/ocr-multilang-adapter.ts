@@ -216,53 +216,55 @@ export function summarize(
   return { total: findings.length, bySeverity, byLanguage: counts };
 }
 
+function failureResult(state: Ocr18State, rawOutput: string, start: number): Ocr18RunResult {
+  return {
+    state,
+    findings: [],
+    summary: null,
+    durationMs: Date.now() - start,
+    rawOutput
+  };
+}
+
+// A single-language run reports only that language. Delegation mode has no
+// language, and its preview carries no comments, so nothing is filtered.
+function readInvokedFindings(
+  stdout: string,
+  language: string | undefined
+): readonly Ocr18Finding[] | null {
+  if (stdout.trim().length === 0) return [];
+  const parsed = parseComments(stdout);
+  if (!parsed.ok) return null;
+  return language === undefined
+    ? parsed.findings
+    : parsed.findings.filter((finding) => languageForPath(finding.filePath) === language);
+}
+
 export function runOcr18(options: Ocr18RunOptions): Ocr18RunResult {
   const start = Date.now();
   const language = options.language;
   if (options.delegate !== true && (language === undefined || !isSupportedLanguage(language))) {
-    return {
-      state: 'language-unsupported',
-      findings: [],
-      summary: null,
-      durationMs: Date.now() - start,
-      rawOutput: `unsupported language: ${language ?? '<missing>'}`
-    };
+    return failureResult(
+      'language-unsupported',
+      `unsupported language: ${language ?? '<missing>'}`,
+      start
+    );
   }
 
   const invoked = invokeOcr(buildOcr18Args(options), options.cwd, options.timeoutMs);
   if (!invoked.ok) {
-    return {
-      state: invoked.state,
-      findings: [],
-      summary: null,
-      durationMs: Date.now() - start,
-      rawOutput: invoked.rawOutput
-    };
+    return failureResult(invoked.state, invoked.rawOutput, start);
   }
 
-  let findings: readonly Ocr18Finding[] = [];
-  if (invoked.stdout.trim().length > 0) {
-    const parsed = parseComments(invoked.stdout);
-    if (!parsed.ok) {
-      return {
-        state: 'execution-failed',
-        findings: [],
-        summary: null,
-        durationMs: Date.now() - start,
-        rawOutput: invoked.stderr || invoked.stdout
-      };
-    }
-    // A single-language run reports only that language. Delegation mode has no
-    // language, and its preview carries no comments, so nothing is filtered.
-    findings =
-      language === undefined
-        ? parsed.findings
-        : parsed.findings.filter((finding) => languageForPath(finding.filePath) === language);
+  const findings = readInvokedFindings(invoked.stdout, language);
+  if (findings === null) {
+    return failureResult('execution-failed', invoked.stderr || invoked.stdout, start);
   }
 
   const byLanguage = { ...emptyByLanguage() };
-  if (language !== undefined && isSupportedLanguage(language))
+  if (language !== undefined && isSupportedLanguage(language)) {
     byLanguage[language] = findings.length;
+  }
   return {
     state: 'ok',
     findings,

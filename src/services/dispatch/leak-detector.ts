@@ -24,6 +24,29 @@ export interface LeakedRecord {
   readonly ageMs: number;
 }
 
+function isDispatchRecordFileName(entry: string): boolean {
+  return entry.startsWith('dispatch-') && entry.endsWith('.json');
+}
+
+type ReadRecordResult =
+  { readonly ok: true; readonly record: DispatchRecord } | { readonly ok: false };
+
+function readDispatchRecord(fullPath: string): ReadRecordResult {
+  let raw: string;
+  try {
+    raw = readFileSync(fullPath, 'utf8');
+  } catch {
+    return { ok: false }; // skip unreadable files
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false }; // skip malformed files
+  }
+  return isRecordShape(parsed) ? { ok: true, record: parsed } : { ok: false };
+}
+
 export function findLeakedDispatchRecords(
   projectRoot: string,
   sessionId: string,
@@ -38,43 +61,34 @@ export function findLeakedDispatchRecords(
 
   const out: LeakedRecord[] = [];
   for (const entry of readdirSync(dir)) {
-    if (!entry.startsWith('dispatch-') || !entry.endsWith('.json')) continue;
+    if (!isDispatchRecordFileName(entry)) continue;
     const fullPath = join(dir, entry);
-    let raw: string;
-    try {
-      raw = readFileSync(fullPath, 'utf8');
-    } catch {
-      continue; // skip unreadable files
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      continue; // skip malformed files
-    }
-    if (!isRecordShape(parsed)) continue;
-    if (parsed.disposed === true) continue;
-    const createdMs = Date.parse(parsed.createdAt);
+    const read = readDispatchRecord(fullPath);
+    if (!read.ok) continue;
+    const record = read.record;
+    if (record.disposed === true) continue;
+    const createdMs = Date.parse(record.createdAt);
     if (Number.isNaN(createdMs)) continue;
     const ageMs = nowMs - createdMs;
     if (ageMs < thresholdMs) continue;
-    out.push({ path: fullPath, record: parsed, ageMs });
+    out.push({ path: fullPath, record, ageMs });
   }
   return out;
 }
 
-function isRecordShape(v: unknown): v is DispatchRecord {
-  if (typeof v !== 'object' || v === null) return false;
-  const obj = v as Record<string, unknown>;
+function isDispatchRecordBody(obj: Record<string, unknown>): boolean {
+  const stringFields = ['createdAt', 'role', 'requestId', 'sessionId', 'prompt'];
   return (
-    typeof obj.createdAt === 'string' &&
-    typeof obj.role === 'string' &&
-    typeof obj.requestId === 'string' &&
-    typeof obj.sessionId === 'string' &&
-    typeof obj.prompt === 'string' &&
+    stringFields.every((key) => typeof obj[key] === 'string') &&
     isOutcome(obj.outcome) &&
     isDispatchStatus(obj.status) &&
     typeof obj.disposed === 'boolean' &&
     Array.isArray(obj.artifactPaths)
   );
+}
+
+function isRecordShape(v: unknown): v is DispatchRecord {
+  if (typeof v !== 'object' || v === null) return false;
+  const obj = v as Record<string, unknown>;
+  return isDispatchRecordBody(obj);
 }

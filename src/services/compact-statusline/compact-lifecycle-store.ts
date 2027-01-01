@@ -82,13 +82,21 @@ function isFiniteRatio(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function isIsoDateString(value: unknown): boolean {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
+}
+
 function validateRawRecord(raw: Record<string, unknown>): void {
   if (raw['schemaVersion'] !== 1) {
     throw new Error(
       `compact-lifecycle: schemaVersion must be 1 (got ${JSON.stringify(raw['schemaVersion'])})`
     );
   }
-  if (typeof raw['runId'] !== 'string' || raw['runId'].length === 0) {
+  if (!isNonEmptyString(raw['runId'])) {
     throw new Error('compact-lifecycle: runId must be a non-empty string');
   }
   if (!isStage(raw['stage'])) {
@@ -96,7 +104,7 @@ function validateRawRecord(raw: Record<string, unknown>): void {
       `compact-lifecycle: stage must be one of ${ALL_STAGES.join('|')} (got ${JSON.stringify(raw['stage'])})`
     );
   }
-  if (typeof raw['updatedAt'] !== 'string' || Number.isNaN(Date.parse(raw['updatedAt']))) {
+  if (!isIsoDateString(raw['updatedAt'])) {
     throw new Error('compact-lifecycle: updatedAt must be an ISO 8601 string');
   }
   if (!isFiniteRatio(raw['triggerRatio'])) {

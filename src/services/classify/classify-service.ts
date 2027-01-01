@@ -59,6 +59,31 @@ const LARGE_REFACTOR_LINES = 50;
 const TYPO_MAX_FILES = 3;
 const TYPO_MAX_LINES = 5;
 
+function hasKeyword(lower: readonly string[], keywords: readonly string[]): boolean {
+  return lower.some((k) => keywords.includes(k));
+}
+
+function isRefactor(signals: ClassifySignals, lower: readonly string[]): boolean {
+  if (
+    signals.touchesDependencies === false &&
+    signals.isPureRefactor &&
+    signals.linesChanged > LARGE_REFACTOR_LINES
+  ) {
+    return true;
+  }
+  return hasKeyword(lower, REFACTOR_KEYWORDS) && signals.isPureRefactor;
+}
+
+function meetsFeatureThreshold(
+  signals: ClassifySignals,
+  featureThresholdFiles: number,
+  featureThresholdLines: number
+): boolean {
+  return (
+    signals.filesChanged >= featureThresholdFiles || signals.linesChanged >= featureThresholdLines
+  );
+}
+
 function detectLevel(
   signals: ClassifySignals,
   featureThresholdFiles: number,
@@ -67,37 +92,17 @@ function detectLevel(
   // 1. Migration takes priority.
   if (signals.touchesMigrationScripts) return 'migration';
   const lower = signals.keywords.map((k) => k.toLowerCase());
-  if (
-    signals.touchesDependencies &&
-    lower.some((k) => MIGRATION_KEYWORDS.includes(k as (typeof MIGRATION_KEYWORDS)[number]))
-  ) {
+  if (signals.touchesDependencies && hasKeyword(lower, MIGRATION_KEYWORDS)) {
     return 'migration';
   }
   if (signals.touchesDependencies) return 'migration';
-  if (
-    signals.touchesDependencies === false &&
-    signals.isPureRefactor &&
-    signals.linesChanged > LARGE_REFACTOR_LINES
-  ) {
-    return 'refactor';
-  }
-  if (
-    lower.some((k) => REFACTOR_KEYWORDS.includes(k as (typeof REFACTOR_KEYWORDS)[number])) &&
-    signals.isPureRefactor
-  ) {
-    return 'refactor';
-  }
+  if (isRefactor(signals, lower)) return 'refactor';
   // 2. Feature threshold.
-  if (
-    signals.filesChanged >= featureThresholdFiles ||
-    signals.linesChanged >= featureThresholdLines
-  ) {
+  if (meetsFeatureThreshold(signals, featureThresholdFiles, featureThresholdLines)) {
     return 'feature';
   }
   // 3. Bug-fix keywords.
-  if (lower.some((k) => FEATURE_KEYWORDS.includes(k as (typeof FEATURE_KEYWORDS)[number]))) {
-    return 'bug';
-  }
+  if (hasKeyword(lower, FEATURE_KEYWORDS)) return 'bug';
   // 4. Small diff: typo.
   if (signals.filesChanged <= TYPO_MAX_FILES && signals.linesChanged <= TYPO_MAX_LINES) {
     return 'typo';

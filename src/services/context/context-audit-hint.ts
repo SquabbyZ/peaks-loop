@@ -28,7 +28,12 @@ import { join } from 'node:path';
 
 import { atomicWriteJson } from '../ide/shared/atomic-json.js';
 import { readContextPercent } from './auto-compact-reader.js';
-import { auditContext, type ContextAuditInput, type ContextAuditResult } from './context-audit.js';
+import {
+  auditContext,
+  type ContextAuditEntry,
+  type ContextAuditInput,
+  type ContextAuditResult
+} from './context-audit.js';
 
 const CACHE_TTL_MINUTES = 5;
 const MS_PER_MINUTE = 60_000;
@@ -98,24 +103,33 @@ export function formatContextHintLine(entry: ContextHintCacheEntry): string {
   return `Context ${ratioPct}% used — top consumer: ${entry.tool} \`${entry.key}\` (${sharePct}% of tool-result bytes, ${calls}). Run \`peaks code context-audit\` for the full breakdown.`;
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function finiteNumberOr(value: unknown, fallback: number): number {
+  return isFiniteNumber(value) ? value : fallback;
+}
+
+function stringOrNull(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
 function readCache(cachePath: string): ContextHintCacheEntry | null {
   if (!existsSync(cachePath)) return null;
   try {
     const parsed = JSON.parse(readFileSync(cachePath, 'utf8')) as Partial<ContextHintCacheEntry>;
-    if (typeof parsed.cachedAt !== 'number' || !Number.isFinite(parsed.cachedAt)) return null;
+    if (!isFiniteNumber(parsed.cachedAt)) return null;
     if (typeof parsed.available !== 'boolean') return null;
     return {
       cachedAt: parsed.cachedAt,
       available: parsed.available,
-      ratio: typeof parsed.ratio === 'number' && Number.isFinite(parsed.ratio) ? parsed.ratio : 0,
-      tool: typeof parsed.tool === 'string' ? parsed.tool : null,
-      key: typeof parsed.key === 'string' ? parsed.key : null,
-      bytes: typeof parsed.bytes === 'number' && Number.isFinite(parsed.bytes) ? parsed.bytes : 0,
-      pctOfTotal:
-        typeof parsed.pctOfTotal === 'number' && Number.isFinite(parsed.pctOfTotal)
-          ? parsed.pctOfTotal
-          : 0,
-      count: typeof parsed.count === 'number' && Number.isFinite(parsed.count) ? parsed.count : 0
+      ratio: finiteNumberOr(parsed.ratio, 0),
+      tool: stringOrNull(parsed.tool),
+      key: stringOrNull(parsed.key),
+      bytes: finiteNumberOr(parsed.bytes, 0),
+      pctOfTotal: finiteNumberOr(parsed.pctOfTotal, 0),
+      count: finiteNumberOr(parsed.count, 0)
     };
   } catch {
     return null;
@@ -145,6 +159,46 @@ function probeRatioSafe(input: ContextAuditHintInput): number | null {
   }
 }
 
+function hintFromFreshCache(
+  cached: ContextHintCacheEntry | null,
+  nowMs: number
+): { hit: false } | { hit: true; line: string | null } {
+  if (cached === null || nowMs - cached.cachedAt >= CONTEXT_HINT_CACHE_TTL_MS) {
+    return { hit: false };
+  }
+  return {
+    hit: true,
+    line: cached.available && cached.tool !== null ? formatContextHintLine(cached) : null
+  };
+}
+
+function buildCacheEntry(
+  result: ContextAuditResult,
+  ratio: number,
+  nowMs: number
+): { entry: ContextHintCacheEntry; top: ContextAuditEntry | null } {
+  const top = result.available ? (result.entries[0] ?? null) : null;
+  const entry: ContextHintCacheEntry = {
+    cachedAt: nowMs,
+    available: result.available,
+    ratio,
+    tool: top?.tool ?? null,
+    key: top?.key ?? null,
+    bytes: top?.bytes ?? 0,
+    pctOfTotal: top?.pctOfTotal ?? 0,
+    count: top?.count ?? 0
+  };
+  return { entry, top };
+}
+
+function writeCacheSafe(cachePath: string, entry: ContextHintCacheEntry): void {
+  try {
+    atomicWriteJson(cachePath, entry);
+  } catch {
+    // Fail-soft: an unwritable cache must not lose this turn's hint.
+  }
+}
+
 /**
  * Build the ONE optional hint line for the Step 0.8 gate.
  *
@@ -161,31 +215,16 @@ export function buildContextAuditHint(input: ContextAuditHintInput): string | nu
     const cachePath = input.cachePath ?? contextHintCachePath(input.projectRoot, input.sessionId);
     const cached = readCache(cachePath);
     // Fresh entry → the transcript scan is skipped entirely (cost guard).
-    if (cached !== null && nowMs - cached.cachedAt < CONTEXT_HINT_CACHE_TTL_MS) {
-      return cached.available && cached.tool !== null ? formatContextHintLine(cached) : null;
-    }
+    const fresh = hintFromFreshCache(cached, nowMs);
+    if (fresh.hit) return fresh.line;
 
     // Cache miss / stale → at most one scan per TTL window.
     const result = (input.runAudit ?? auditContext)({
       outerSessionId: input.outerSessionId ?? null,
       topN: 1
     });
-    const top = result.available ? (result.entries[0] ?? null) : null;
-    const entry: ContextHintCacheEntry = {
-      cachedAt: nowMs,
-      available: result.available,
-      ratio,
-      tool: top?.tool ?? null,
-      key: top?.key ?? null,
-      bytes: top?.bytes ?? 0,
-      pctOfTotal: top?.pctOfTotal ?? 0,
-      count: top?.count ?? 0
-    };
-    try {
-      atomicWriteJson(cachePath, entry);
-    } catch {
-      // Fail-soft: an unwritable cache must not lose this turn's hint.
-    }
+    const { entry, top } = buildCacheEntry(result, ratio, nowMs);
+    writeCacheSafe(cachePath, entry);
     return top !== null ? formatContextHintLine(entry) : null;
   } catch {
     return null;

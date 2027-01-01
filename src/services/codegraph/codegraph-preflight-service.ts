@@ -146,6 +146,73 @@ async function readStructure(
  * The optional `runner` mirrors `CodegraphProcessRunner` and is the ONLY
  * injected boundary (tests fake the upstream binary).
  */
+async function runInitStep(
+  projectRoot: string,
+  guard: ReturnType<typeof defaultCodegraphInitGuard>,
+  processRunner: CodegraphProcessRunner
+): Promise<CodegraphPreflightResult | null> {
+  // 1. init (best-effort). Upstream creates the `.codegraph/` dir; we
+  //    stamp the peaks-loop marker afterwards so the NEXT dispatch hits
+  //    the noop (skip-when-fresh) branch.
+  try {
+    const initResult = await executeCodegraphInvocation(
+      createCodegraphInvocation({ subcommand: 'init', project: projectRoot }),
+      processRunner
+    );
+    if (initResult.exitCode !== 0) {
+      return {
+        available: false,
+        note: `codegraph init failed (exit ${String(initResult.exitCode)}): ${firstMeaningfulLine(initResult.stderr || initResult.stdout)}`
+      };
+    }
+    try {
+      // Upstream init creates `.codegraph/`; mkdir is a no-op in the real
+      // path and lets the marker write succeed even when the runner is
+      // faked (tests). Best-effort: failure must not undo the init.
+      mkdirSync(guard.codegraphDir, { recursive: true });
+      writeCodegraphMarker(guard.codegraphDir);
+    } catch {
+      // Best-effort: a marker-write failure must not undo the init.
+    }
+    // Upstream init just wrote its 99-rule default `exclude` template,
+    // some of which block tracked source files. Without this, a fresh
+    // clone is initialized HERE, by the first dispatch's preflight —
+    // marker stamped over an incomplete index — and every later
+    // `peaks codegraph init` hits `noop-already-peaks-loop`, so the
+    // CLI's own self-heal becomes unreachable. Same shared helper, so
+    // all three init landing sites behave identically.
+    //
+    // Never throws, and `reindex: false` because the index call below
+    // covers the recovered files anyway.
+    await repairCodegraphExcludeFromProject(projectRoot, processRunner, { reindex: false });
+    return null;
+  } catch (error) {
+    return { available: false, note: `codegraph init unavailable: ${errorMessage(error)}` };
+  }
+}
+
+async function runIndexStep(
+  projectRoot: string,
+  processRunner: CodegraphProcessRunner
+): Promise<CodegraphPreflightResult | null> {
+  // 2. index (best-effort).
+  try {
+    const indexResult = await executeCodegraphInvocation(
+      createCodegraphInvocation({ subcommand: 'index', project: projectRoot, quiet: true }),
+      processRunner
+    );
+    if (indexResult.exitCode !== 0) {
+      return {
+        available: false,
+        note: `codegraph index failed (exit ${String(indexResult.exitCode)}): ${firstMeaningfulLine(indexResult.stderr || indexResult.stdout)}`
+      };
+    }
+    return null;
+  } catch (error) {
+    return { available: false, note: `codegraph index unavailable: ${errorMessage(error)}` };
+  }
+}
+
 export async function buildCodegraphPreflightBlock(
   projectRoot: string,
   runner?: CodegraphProcessRunner
@@ -164,58 +231,10 @@ export async function buildCodegraphPreflightBlock(
   // codegraph.db) → run init + index. An initialized peaks-loop dir
   // (`noop-already-peaks-loop` with codegraph.db) skips straight to read.
   if (guard.status === 'fresh' || !isCodegraphInitialized(projectRoot)) {
-    // 1. init (best-effort). Upstream creates the `.codegraph/` dir; we
-    //    stamp the peaks-loop marker afterwards so the NEXT dispatch hits
-    //    the noop (skip-when-fresh) branch.
-    try {
-      const initResult = await executeCodegraphInvocation(
-        createCodegraphInvocation({ subcommand: 'init', project: projectRoot }),
-        processRunner
-      );
-      if (initResult.exitCode !== 0) {
-        return {
-          available: false,
-          note: `codegraph init failed (exit ${String(initResult.exitCode)}): ${firstMeaningfulLine(initResult.stderr || initResult.stdout)}`
-        };
-      }
-      try {
-        // Upstream init creates `.codegraph/`; mkdir is a no-op in the real
-        // path and lets the marker write succeed even when the runner is
-        // faked (tests). Best-effort: failure must not undo the init.
-        mkdirSync(guard.codegraphDir, { recursive: true });
-        writeCodegraphMarker(guard.codegraphDir);
-      } catch {
-        // Best-effort: a marker-write failure must not undo the init.
-      }
-      // Upstream init just wrote its 99-rule default `exclude` template,
-      // some of which block tracked source files. Without this, a fresh
-      // clone is initialized HERE, by the first dispatch's preflight —
-      // marker stamped over an incomplete index — and every later
-      // `peaks codegraph init` hits `noop-already-peaks-loop`, so the
-      // CLI's own self-heal becomes unreachable. Same shared helper, so
-      // all three init landing sites behave identically.
-      //
-      // Never throws, and `reindex: false` because the index call below
-      // covers the recovered files anyway.
-      await repairCodegraphExcludeFromProject(projectRoot, processRunner, { reindex: false });
-    } catch (error) {
-      return { available: false, note: `codegraph init unavailable: ${errorMessage(error)}` };
-    }
-    // 2. index (best-effort).
-    try {
-      const indexResult = await executeCodegraphInvocation(
-        createCodegraphInvocation({ subcommand: 'index', project: projectRoot, quiet: true }),
-        processRunner
-      );
-      if (indexResult.exitCode !== 0) {
-        return {
-          available: false,
-          note: `codegraph index failed (exit ${String(indexResult.exitCode)}): ${firstMeaningfulLine(indexResult.stderr || indexResult.stdout)}`
-        };
-      }
-    } catch (error) {
-      return { available: false, note: `codegraph index unavailable: ${errorMessage(error)}` };
-    }
+    const initFailure = await runInitStep(projectRoot, guard, processRunner);
+    if (initFailure !== null) return initFailure;
+    const indexFailure = await runIndexStep(projectRoot, processRunner);
+    if (indexFailure !== null) return indexFailure;
   }
   // guard.status === 'noop-already-peaks-loop' with codegraph.db (or we
   // just initialized): the schema exists — do NOT re-index, go straight

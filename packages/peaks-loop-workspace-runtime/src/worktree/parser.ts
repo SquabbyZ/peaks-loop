@@ -38,28 +38,25 @@ export function parseGitWorktreePorcelain(raw: string): ReadonlyArray<GitWorktre
     const value = space === -1 ? '' : line.slice(space + 1);
     if (key === 'worktree') {
       flush();
-      const next: MutableRecord = { path: value, head: null, branch: null, prunable: false };
-      current = next;
-    } else if (current !== null && key === 'HEAD') {
-      current = {
-        path: current.path,
-        head: value,
-        branch: current.branch,
-        prunable: current.prunable
-      };
-    } else if (current !== null && key === 'branch') {
-      current = {
-        path: current.path,
-        head: current.head,
-        branch: value.replace(/^refs\/heads\//, ''),
-        prunable: current.prunable
-      };
-    } else if (current !== null && key === 'prunable') {
-      current = { path: current.path, head: current.head, branch: current.branch, prunable: true };
+      current = { path: value, head: null, branch: null, prunable: false };
+      continue;
     }
+    current = applyPorcelainField(current, key, value);
   }
   flush();
   return records;
+}
+
+function applyPorcelainField(
+  current: MutableRecord | null,
+  key: string,
+  value: string
+): MutableRecord | null {
+  if (current === null) return null;
+  if (key === 'HEAD') return { ...current, head: value };
+  if (key === 'branch') return { ...current, branch: value.replace(/^refs\/heads\//, '') };
+  if (key === 'prunable') return { ...current, prunable: true };
+  return current;
 }
 
 export function isPathInside(parent: string, candidate: string): boolean {

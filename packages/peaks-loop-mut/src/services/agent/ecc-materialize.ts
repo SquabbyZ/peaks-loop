@@ -51,29 +51,10 @@ export function materializeEccAgents({
   if (!existsSync(resolvedTarget)) mkdirSync(resolvedTarget, { recursive: true });
   setPeaksDirPermissions(resolvedTarget);
 
-  const materialized: string[] = [];
-  for (const file of entries) {
-    if (!file.endsWith('.md')) continue;
-    const name = file.replace(/\.md$/i, '');
-    if (!isSafeAgentName(name)) continue;
-    try {
-      const body = readFileSync(join(agentsDir, file), 'utf8');
-      writeFileSync(join(resolvedTarget, `${name}.md`), body);
-      materialized.push(name);
-    } catch {
-      /* fail-soft per agent */
-    }
-  }
-  materialized.sort();
+  const materialized = copyAgentFiles(agentsDir, resolvedTarget, entries);
 
   // Prune stale copies so `readMaterializedAgent` cannot serve an agent this
-  for (const existing of readdirSync(resolvedTarget)) {
-    if (!existing.endsWith('.md')) continue;
-    const name = existing.replace(/\.md$/i, '');
-    if (!materialized.includes(name)) {
-      rmSync(join(resolvedTarget, existing), { force: true });
-    }
-  }
+  pruneStaleAgents(resolvedTarget, materialized);
 
   const manifest: EccMaterializeManifest = {
     version: ECC_MATERIALIZE_VERSION,
@@ -91,4 +72,32 @@ export function materializeEccAgents({
     packageVersion: manifest.packageVersion,
     materialized
   };
+}
+
+function copyAgentFiles(agentsDir: string, targetDir: string, entries: string[]): string[] {
+  const materialized: string[] = [];
+  for (const file of entries) {
+    if (!file.endsWith('.md')) continue;
+    const name = file.replace(/\.md$/i, '');
+    if (!isSafeAgentName(name)) continue;
+    try {
+      const body = readFileSync(join(agentsDir, file), 'utf8');
+      writeFileSync(join(targetDir, `${name}.md`), body);
+      materialized.push(name);
+    } catch {
+      /* fail-soft per agent */
+    }
+  }
+  materialized.sort();
+  return materialized;
+}
+
+function pruneStaleAgents(targetDir: string, materialized: string[]): void {
+  for (const existing of readdirSync(targetDir)) {
+    if (!existing.endsWith('.md')) continue;
+    const name = existing.replace(/\.md$/i, '');
+    if (!materialized.includes(name)) {
+      rmSync(join(targetDir, existing), { force: true });
+    }
+  }
 }

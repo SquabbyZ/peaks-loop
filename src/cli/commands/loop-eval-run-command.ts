@@ -143,6 +143,15 @@ function loopRunEnvelope(
       );
 }
 
+function isInvalidThreshold(threshold: number): boolean {
+  return !Number.isFinite(threshold) || threshold < 0 || threshold > 1;
+}
+
+function parseMaxCycles(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  return Math.max(1, Math.floor(Number(raw) || DEFAULT_MAX_CYCLES));
+}
+
 function runLoopDriver(rid: string, options: LoopRunOptions, io: ProgramIO): void {
   try {
     const {
@@ -155,19 +164,13 @@ function runLoopDriver(rid: string, options: LoopRunOptions, io: ProgramIO): voi
       rid
     });
     const threshold = options.threshold !== undefined ? Number(options.threshold) : undefined;
-    if (
-      threshold !== undefined &&
-      (!Number.isFinite(threshold) || threshold < 0 || threshold > 1)
-    ) {
+    if (threshold !== undefined && isInvalidThreshold(threshold)) {
       const failure = loopRunInvalidThresholdFailure(r2, options.threshold);
       printResult(io, failure, options.json);
       process.exitCode = 1;
       return;
     }
-    const maxCycles =
-      options.maxCycles !== undefined
-        ? Math.max(1, Math.floor(Number(options.maxCycles) || DEFAULT_MAX_CYCLES))
-        : undefined;
+    const maxCycles = parseMaxCycles(options.maxCycles);
     const strategyOverride = options.strategy as SpecTerminationStrategy | undefined;
     const result: RunDriverResult = runLoop({
       projectRoot,

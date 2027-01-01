@@ -89,6 +89,16 @@ function buildReconcileWarnings(
   return warnings;
 }
 
+function changeMarkerNextAction(result: ReconcileResult): string | null {
+  if (result.changeMarker.created !== null) {
+    return `Synced change/<${result.changeMarker.created}>/ live marker.`;
+  }
+  if (result.canonicalSessionId !== null) {
+    return `change/<${result.canonicalSessionId}>/ live marker already in place.`;
+  }
+  return null;
+}
+
 function buildReconcileNextActions(result: ReconcileResult, apply: boolean): string[] {
   const nextActions: string[] = [];
   if (result.migratedFiles.length > 0) {
@@ -106,11 +116,8 @@ function buildReconcileNextActions(result: ReconcileResult, apply: boolean): str
       `Re-run with --apply to delete ${result.wouldDelete.length} candidate dir(s).`
     );
   }
-  if (result.changeMarker.created !== null) {
-    nextActions.push(`Synced change/<${result.changeMarker.created}>/ live marker.`);
-  } else if (result.canonicalSessionId !== null) {
-    nextActions.push(`change/<${result.canonicalSessionId}>/ live marker already in place.`);
-  }
+  const markerAction = changeMarkerNextAction(result);
+  if (markerAction !== null) nextActions.push(markerAction);
   if (result.changeMarker.removed.length > 0) {
     nextActions.push(
       `Removed ${result.changeMarker.removed.length} stale change/<oldSid>/ marker(s).`

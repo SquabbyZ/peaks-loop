@@ -212,6 +212,36 @@ function evalNextActions(rid: string, envelope: EvaluatorVerdictEnvelope): strin
       ];
 }
 
+type CaptureOutcome =
+  { ok: true; capture: EvalCapture | null } | { ok: false; failure: ReturnType<typeof fail> };
+
+function evalProjectRoot(project: string | undefined): string {
+  return project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+}
+
+function captureEvalIfRequested(
+  rid: string,
+  options: LoopEvalOptions,
+  projectRoot: string,
+  envelope: EvaluatorVerdictEnvelope
+): CaptureOutcome {
+  if (options.captureScore !== true) return { ok: true, capture: null };
+  // Sid axis AND rid axis — the join below takes TWO ids, not one.
+  // covers "the whole `--capture-score` write path". The security audit of
+  // the `--session` guard passed and the `rid` slot escaped:
+  // `peaks loop eval '../../../../…/EVILCYC' --capture-score --session
+  // <legal>` created `<projectRoot>/../EVILCYC/cycles/cycle-1.json` under
+  // an `ok: true` envelope. The rid is the CLI positional and has no pinned
+  // format, so the segment check is the control for that axis.
+  const sid = options.session;
+  if (sid === undefined || sid.length === 0) {
+    return { ok: false, failure: evalMissingSessionFailure(rid) };
+  }
+  const pathFailure = evalCapturePathFailure(rid, sid);
+  if (pathFailure !== null) return { ok: false, failure: pathFailure };
+  return { ok: true, capture: captureEvalScore(rid, sid, projectRoot, envelope) };
+}
+
 function runLoopEval(rid: string, options: LoopEvalOptions, io: ProgramIO): void {
   try {
     if (!VALID_EVALUATORS.has(options.evaluator as EvaluatorKind)) {
@@ -220,7 +250,7 @@ function runLoopEval(rid: string, options: LoopEvalOptions, io: ProgramIO): void
       process.exitCode = 1;
       return;
     }
-    const projectRoot = options.project ?? findProjectRoot(process.cwd()) ?? process.cwd();
+    const projectRoot = evalProjectRoot(options.project);
     const envelope: EvaluatorVerdictEnvelope = dispatchEvaluator(
       options.evaluator as EvaluatorKind,
       {
@@ -235,28 +265,12 @@ function runLoopEval(rid: string, options: LoopEvalOptions, io: ProgramIO): void
     // --capture-score path: persist a single-row cycle-N.json to
     // the run-driver's cycles dir. Mirrors the scoring convention
     // of monotonic-guard (pass=1.0, warn=0.5, block=0.0; degraded=0.25).
-    let capture: EvalCapture | null = null;
-    if (options.captureScore === true) {
-      // Sid axis AND rid axis — the join below takes TWO ids, not one.
-      // covers "the whole `--capture-score` write path". The security audit of
-      // the `--session` guard passed and the `rid` slot escaped:
-      // `peaks loop eval '../../../../…/EVILCYC' --capture-score --session
-      // <legal>` created `<projectRoot>/../EVILCYC/cycles/cycle-1.json` under
-      // an `ok: true` envelope. The rid is the CLI positional and has no pinned
-      // format, so the segment check is the control for that axis.
-      const sid = options.session;
-      if (sid === undefined || sid.length === 0) {
-        reportEvalFailure(io, evalMissingSessionFailure(rid), options.json);
-        return;
-      }
-      const pathFailure = evalCapturePathFailure(rid, sid);
-      if (pathFailure !== null) {
-        reportEvalFailure(io, pathFailure, options.json);
-        return;
-      }
-      capture = captureEvalScore(rid, sid, projectRoot, envelope);
+    const captureOutcome = captureEvalIfRequested(rid, options, projectRoot, envelope);
+    if (!captureOutcome.ok) {
+      reportEvalFailure(io, captureOutcome.failure, options.json);
+      return;
     }
-    const data = evalResultData(rid, envelope, capture);
+    const data = evalResultData(rid, envelope, captureOutcome.capture);
     const actions = evalNextActions(rid, envelope);
     printResult(io, ok('loop.eval', data, [], actions), options.json);
     process.exitCode = exitCode;

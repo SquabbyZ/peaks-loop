@@ -254,10 +254,15 @@ export function looksTruncated(text: string): boolean {
       continue;
     }
     if (char === '"') inString = true;
-    else if (char === '{' || char === '[') depth += 1;
-    else if (char === '}' || char === ']') depth -= 1;
+    else depth += depthDelta(char);
   }
   return inString || depth > 0;
+}
+
+function depthDelta(char: string): number {
+  if (char === '{' || char === '[') return 1;
+  if (char === '}' || char === ']') return -1;
+  return 0;
 }
 
 export {

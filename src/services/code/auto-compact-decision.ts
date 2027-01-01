@@ -98,6 +98,21 @@ export function evaluateCompactTrigger(
  *                                so a "block" gated nothing and deadlocked the
  *                                runner).
  */
+function normalizeInFlightBatch(input: {
+  inFlightBatch?: boolean | InFlightBatchProbe | undefined;
+  inflightBatch?: boolean | InFlightBatchProbe | undefined;
+}): InFlightBatchProbe | undefined {
+  const rawProbe = input.inFlightBatch ?? input.inflightBatch;
+  return typeof rawProbe === 'boolean' ? { hasInFlightBatch: rawProbe } : rawProbe;
+}
+
+function isTranscriptEstimateCarveOut(input: {
+  source?: string | undefined;
+  ratio: number;
+}): boolean {
+  return input.source === 'transcript-estimate' && input.ratio >= AUTO_COMPACT_PRE_COMPACT_RATIO;
+}
+
 export function evaluateAutoCompactDecision(input: {
   ratio: number;
   /**
@@ -153,9 +168,7 @@ export function evaluateAutoCompactDecision(input: {
   // Normalize both `inFlightBatch` and `inflightBatch` (boolean | probe)
   // into a single `InFlightBatchProbe` shape. The probe reads
   // `hasInFlightBatch`; the boolean reads truthiness.
-  const rawProbe = input.inFlightBatch ?? input.inflightBatch;
-  const probe: InFlightBatchProbe | undefined =
-    typeof rawProbe === 'boolean' ? { hasInFlightBatch: rawProbe } : rawProbe;
+  const probe = normalizeInFlightBatch(input);
   if (trigger.kind === 'none') {
     return { shouldCompact: false, reason: 'below-threshold', trigger, action: 'ok' };
   }
@@ -189,7 +202,7 @@ export function evaluateAutoCompactDecision(input: {
   // Mac auto-compact silent-failure mode without an audit. No higher-priority
   // source is present (`claude-code-env` would have been P1, `statusline-poll`
   // P2, `user-overridden` P4) — Mac's only signal is `transcript-estimate`.
-  if (input.source === 'transcript-estimate' && input.ratio >= AUTO_COMPACT_PRE_COMPACT_RATIO)
+  if (isTranscriptEstimateCarveOut(input))
     return { shouldCompact: true, reason: 'pre-compact', trigger, action: 'auto-compact-now' };
   // Default: peaks-loop drives pre-compact autonomously.
   return { shouldCompact: true, reason: 'pre-compact', trigger, action: 'auto-compact-now' };

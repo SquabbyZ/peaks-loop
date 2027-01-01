@@ -88,39 +88,74 @@ function validateIdentityFields(raw: Record<string, unknown>): IdentityFields {
   };
 }
 
+function requireIntegerField(raw: Record<string, unknown>, key: string, message: string): number {
+  const value = raw[key];
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    throw new Error(message);
+  }
+  return value;
+}
+
+function requireNullableStringField(
+  raw: Record<string, unknown>,
+  key: string,
+  message: string
+): void {
+  if (raw[key] !== null && typeof raw[key] !== 'string') {
+    throw new Error(message);
+  }
+}
+
+function requireOptionalStringField(
+  raw: Record<string, unknown>,
+  key: string,
+  message: string
+): void {
+  const value = raw[key];
+  if (value !== undefined && value !== null && typeof value !== 'string') {
+    throw new Error(message);
+  }
+}
+
 /** Validate the counter/nullable scalar fields; throws `24H_STATE_INVALID` on drift. */
 function validateNumericFields(raw: Record<string, unknown>): NumericFields {
-  if (typeof raw['monotonicGuards'] !== 'number' || !Number.isInteger(raw['monotonicGuards'])) {
-    throw new Error('24H_STATE_INVALID: monotonicGuards must be a non-negative integer');
-  }
-  if (typeof raw['autoCompactCount'] !== 'number' || !Number.isInteger(raw['autoCompactCount'])) {
-    throw new Error('24H_STATE_INVALID: autoCompactCount must be a non-negative integer');
-  }
-  if (typeof raw['checkpoints'] !== 'number' || !Number.isInteger(raw['checkpoints'])) {
-    throw new Error('24H_STATE_INVALID: checkpoints must be a non-negative integer');
-  }
-  if (raw['lastCheckpointAt'] !== null && typeof raw['lastCheckpointAt'] !== 'string') {
-    throw new Error('24H_STATE_INVALID: lastCheckpointAt must be ISO string or null');
-  }
-  if (raw['exitCondition'] !== null && typeof raw['exitCondition'] !== 'string') {
-    throw new Error('24H_STATE_INVALID: exitCondition must be string or null');
-  }
-  if (raw['driver'] !== undefined && raw['driver'] !== null && typeof raw['driver'] !== 'string') {
-    throw new Error('24H_STATE_INVALID: driver must be string or null');
-  }
-  if (
-    raw['driverSince'] !== undefined &&
-    raw['driverSince'] !== null &&
-    typeof raw['driverSince'] !== 'string'
-  ) {
-    throw new Error('24H_STATE_INVALID: driverSince must be ISO string or null');
-  }
+  const monotonicGuards = requireIntegerField(
+    raw,
+    'monotonicGuards',
+    '24H_STATE_INVALID: monotonicGuards must be a non-negative integer'
+  );
+  const autoCompactCount = requireIntegerField(
+    raw,
+    'autoCompactCount',
+    '24H_STATE_INVALID: autoCompactCount must be a non-negative integer'
+  );
+  const checkpoints = requireIntegerField(
+    raw,
+    'checkpoints',
+    '24H_STATE_INVALID: checkpoints must be a non-negative integer'
+  );
+  requireNullableStringField(
+    raw,
+    'lastCheckpointAt',
+    '24H_STATE_INVALID: lastCheckpointAt must be ISO string or null'
+  );
+  requireNullableStringField(
+    raw,
+    'exitCondition',
+    '24H_STATE_INVALID: exitCondition must be string or null'
+  );
+  requireOptionalStringField(raw, 'driver', '24H_STATE_INVALID: driver must be string or null');
+  requireOptionalStringField(
+    raw,
+    'driverSince',
+    '24H_STATE_INVALID: driverSince must be ISO string or null'
+  );
   return {
-    monotonicGuards: raw['monotonicGuards'],
-    autoCompactCount: raw['autoCompactCount'],
-    checkpoints: raw['checkpoints'],
-    lastCheckpointAt: raw['lastCheckpointAt'],
-    exitCondition: raw['exitCondition']
+    monotonicGuards,
+    autoCompactCount,
+    checkpoints,
+    lastCheckpointAt: raw['lastCheckpointAt'] as string | null,
+    exitCondition: raw['exitCondition'] as string | null
   };
 }
 

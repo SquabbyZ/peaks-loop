@@ -85,35 +85,40 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function positiveOr(value: number | undefined, fallback: number): number {
+  return value !== undefined && value > 0 ? value : fallback;
+}
+
+function positiveIntOr(value: number | undefined, fallback: number): number {
+  return value !== undefined && value > 0 ? Math.trunc(value) : fallback;
+}
+
+function resolveHotItemCap(
+  prefs: NonNullable<ProjectPreferences['memoryPreflight']>,
+  listCap: number
+): number {
+  if (prefs.hotItemCap !== undefined) return asFiniteInt(prefs.hotItemCap, DEFAULTS.hotItemCap);
+  if (prefs.listCap !== undefined) return listCap;
+  return DEFAULTS.hotItemCap;
+}
+
 export function resolveMemoryPreflightConfig(
   prefs: MemoryPreflightPrefsInput
 ): MemoryPreflightConfig {
   const m = prefs.memoryPreflight ?? {};
-  const listCapRaw = asFiniteInt(m.listCap, DEFAULTS.listCap);
-  const listCap = clamp(listCapRaw, LIST_CAP_MIN, LIST_CAP_MAX);
-  const maxTokens = m.maxTokens && m.maxTokens > 0 ? m.maxTokens : DEFAULTS.maxTokens;
+  const listCap = clamp(asFiniteInt(m.listCap, DEFAULTS.listCap), LIST_CAP_MIN, LIST_CAP_MAX);
+  const maxTokens = positiveOr(m.maxTokens, DEFAULTS.maxTokens);
   return {
     enabled: m.enabled === false ? false : DEFAULTS.enabled,
     maxTokens,
     listCap,
-    contentCacheBytes:
-      m.contentCacheBytes && m.contentCacheBytes > 0
-        ? m.contentCacheBytes
-        : DEFAULTS.contentCacheBytes,
+    contentCacheBytes: positiveOr(m.contentCacheBytes, DEFAULTS.contentCacheBytes),
     // `maxBytes` wins when explicitly set; otherwise the legacy token cap
     // is preserved verbatim (maxTokens * 4 bytes).
-    maxBytes: m.maxBytes && m.maxBytes > 0 ? Math.trunc(m.maxBytes) : maxTokens * BYTES_PER_TOKEN,
+    maxBytes: positiveIntOr(m.maxBytes, maxTokens * BYTES_PER_TOKEN),
     // `hotItemCap` falls back to the legacy `listCap` only when the caller
     // explicitly set `listCap`; otherwise the tiered default (10) applies.
-    hotItemCap: clamp(
-      m.hotItemCap !== undefined
-        ? asFiniteInt(m.hotItemCap, DEFAULTS.hotItemCap)
-        : m.listCap !== undefined
-          ? listCap
-          : DEFAULTS.hotItemCap,
-      LIST_CAP_MIN,
-      ITEM_CAP_MAX
-    ),
+    hotItemCap: clamp(resolveHotItemCap(m, listCap), LIST_CAP_MIN, ITEM_CAP_MAX),
     warmItemCap: clamp(asFiniteInt(m.warmItemCap, DEFAULTS.warmItemCap), 0, ITEM_CAP_MAX),
     warmMinTokenHits: clamp(
       asFiniteInt(m.warmMinTokenHits, DEFAULTS.warmMinTokenHits),

@@ -10,6 +10,45 @@ import type { TestFramework } from '../../services/test-cache/test-cache-service
 
 export const FRAMEWORKS: TestFramework[] = ['jest', 'vitest', 'mocha'];
 
+type RunnerArgvOptions = {
+  all?: boolean;
+  changed?: boolean;
+  cache?: boolean;
+  passthrough?: boolean;
+};
+
+function passthroughArgv(framework: TestFramework, patterns: string[]): string[] {
+  if (framework === 'jest') return [...patterns, '--no-cache'];
+  if (framework === 'vitest') return ['run', ...patterns];
+  return [...patterns];
+}
+
+function jestArgv(
+  patterns: string[],
+  options: { all?: boolean; changed?: boolean; cache?: boolean }
+): string[] {
+  const argv: string[] = [...patterns];
+  if (options.all) argv.push('--passWithNoTests');
+  if (options.changed) argv.push('--changedSince=HEAD');
+  // Commander's `.option('--no-cache')` sets `opts.cache` (BASE name) to
+  // `false` when the flag is passed; `opts.cache` is `true` by default.
+  // The default-mode invariant (G7/NG7) is `--cache`; the explicit
+  // override is `--no-cache`. Inverted from the previous wording
+  // because `options = {}` made the read side `!== true` and silently
+  // flipped every default-mode jest/vitest run to `--no-cache`.
+  if (options.cache === false) argv.push('--no-cache');
+  else argv.push('--cache');
+  return argv;
+}
+
+function vitestArgv(patterns: string[], options: { changed?: boolean; cache?: boolean }): string[] {
+  const argv = ['run', ...patterns];
+  if (options.changed) argv.push('--changed');
+  if (options.cache === false) argv.push('--no-cache');
+  else argv.push('--cache');
+  return argv;
+}
+
 /**
  * Build the argv for the underlying test runner. This is the SINGLE
  * source of truth for "peaks test drops --no-cache from the
@@ -19,36 +58,15 @@ export const FRAMEWORKS: TestFramework[] = ['jest', 'vitest', 'mocha'];
 export function buildRunnerArgv(
   framework: TestFramework,
   patterns: string[],
-  options: { all?: boolean; changed?: boolean; cache?: boolean; passthrough?: boolean }
+  options: RunnerArgvOptions
 ): string[] {
   if (options.passthrough) {
     // Caller has explicitly chosen to honor the consumer's argv;
     // we still pass the patterns so the runner filters to them.
-    if (framework === 'jest') return [...patterns, '--no-cache'];
-    if (framework === 'vitest') return ['run', ...patterns];
-    return [...patterns];
+    return passthroughArgv(framework, patterns);
   }
-  if (framework === 'jest') {
-    const argv: string[] = [...patterns];
-    if (options.all) argv.push('--passWithNoTests');
-    if (options.changed) argv.push('--changedSince=HEAD');
-    // Commander's `.option('--no-cache')` sets `opts.cache` (BASE name) to
-    // `false` when the flag is passed; `opts.cache` is `true` by default.
-    // The default-mode invariant (G7/NG7) is `--cache`; the explicit
-    // override is `--no-cache`. Inverted from the previous wording
-    // because `options = {}` made the read side `!== true` and silently
-    // flipped every default-mode jest/vitest run to `--no-cache`.
-    if (options.cache === false) argv.push('--no-cache');
-    else argv.push('--cache');
-    return argv;
-  }
-  if (framework === 'vitest') {
-    const argv = ['run', ...patterns];
-    if (options.changed) argv.push('--changed');
-    if (options.cache === false) argv.push('--no-cache');
-    else argv.push('--cache');
-    return argv;
-  }
+  if (framework === 'jest') return jestArgv(patterns, options);
+  if (framework === 'vitest') return vitestArgv(patterns, options);
   // mocha — no built-in --cache flag; we just pass the patterns.
   return [...patterns];
 }
@@ -177,17 +195,31 @@ function probeLocalShim(
  * routes argv through a shell. The `.cmd` shim is only a fallback because
  * it needs cmd.exe to launch it (see `toSpawnable`).
  */
+type RunnerSeams = {
+  platform: NodeJS.Platform;
+  exists: (path: string) => boolean;
+  read: (path: string) => string;
+  env: NodeJS.ProcessEnv;
+  nodeExec: string;
+};
+
+function resolveRunnerSeams(deps: ResolveRunnerDeps): RunnerSeams {
+  return {
+    platform: deps.platform ?? process.platform,
+    exists: deps.existsSync ?? existsSync,
+    read: deps.readFileSync ?? ((path: string) => readFileSync(path, 'utf8')),
+    env: deps.env ?? process.env,
+    nodeExec: deps.nodeExecPath ?? process.execPath
+  };
+}
+
 export function resolveRunner(
   framework: TestFramework,
   argv: string[],
   projectRoot: string,
   deps: ResolveRunnerDeps = {}
 ): RunnerResolution {
-  const platform = deps.platform ?? process.platform;
-  const exists = deps.existsSync ?? existsSync;
-  const read = deps.readFileSync ?? ((path: string) => readFileSync(path, 'utf8'));
-  const env = deps.env ?? process.env;
-  const nodeExec = deps.nodeExecPath ?? process.execPath;
+  const { platform, exists, read, env, nodeExec } = resolveRunnerSeams(deps);
   const searched: string[] = [];
 
   // 1. Project-local `.bin` shim.

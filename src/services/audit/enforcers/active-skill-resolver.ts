@@ -150,6 +150,15 @@ function resolveEnvOverride(): ActiveSkillResolution | null {
 // single skill per resolution. When the lease dir is empty (e.g.
 // ad-hoc / pre-migration projects) we fall through to the legacy
 // walk below.
+function isEligibleLease(
+  lease: ReturnType<typeof listPresenceLeases>[number],
+  callerId: string | null
+): boolean {
+  if (lease.status !== 'preparing' && lease.status !== 'running') return false;
+  if (typeof lease.skill !== 'string' || lease.skill.length === 0) return false;
+  return callerId === null || lease.callerId === callerId;
+}
+
 function resolveCanonicalLease(
   projectRoot: string,
   sessionId: string,
@@ -167,18 +176,13 @@ function resolveCanonicalLease(
   // than in the shared `listPresenceLeases`, whose output order every consumer
   // sees.
   const orderedLeases = [...canonicalLeases].sort(comparePresenceLeases);
+  // When a callerId is supplied, restrict the walk to that statusline read so
+  // two concurrent sessions bound to the same project session do not see each
+  // other's skill.
+  const callerId =
+    typeof opts?.callerId === 'string' && opts.callerId.length > 0 ? opts.callerId : null;
   for (const lease of orderedLeases) {
-    if (lease.status !== 'preparing' && lease.status !== 'running') continue;
-    if (typeof lease.skill !== 'string' || lease.skill.length === 0) continue;
-    // When a callerId is supplied, restrict the walk to that
-    // statusline read so two concurrent sessions bound to the same
-    // project session do not see each other's skill.
-    if (
-      typeof opts?.callerId === 'string' &&
-      opts.callerId.length > 0 &&
-      lease.callerId !== opts.callerId
-    )
-      continue;
+    if (!isEligibleLease(lease, callerId)) continue;
     const resolved = readLeaseSkill(projectRoot, sessionId, lease);
     if (resolved !== null) return resolved;
   }

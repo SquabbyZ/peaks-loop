@@ -22,6 +22,13 @@ type ParseResult = { ok: true; ms: number } | { ok: false; error: string };
 
 type LongRunOptions = { since?: string; project?: string; sessionId?: string; json?: boolean };
 
+function unitMultiplier(unit: string): number {
+  if (unit === 'd') return MS_PER_DAY;
+  if (unit === 'h') return MS_PER_HOUR;
+  if (unit === 'm') return MS_PER_MINUTE;
+  return MS_PER_SECOND;
+}
+
 function parseSince(raw: string | undefined): ParseResult {
   if (!raw) return { ok: false, error: '--since is required (e.g. 24h, 8h, 30m)' };
   const match = SINCE_PATTERN.exec(raw);
@@ -29,15 +36,7 @@ function parseSince(raw: string | undefined): ParseResult {
   const value = Number(match[1]);
   if (!Number.isFinite(value) || value < 0)
     return { ok: false, error: `--since must be a non-negative integer (got ${raw})` };
-  const unit = (match[2] ?? 'h').toLowerCase();
-  const multiplier =
-    unit === 'd'
-      ? MS_PER_DAY
-      : unit === 'h'
-        ? MS_PER_HOUR
-        : unit === 'm'
-          ? MS_PER_MINUTE
-          : MS_PER_SECOND;
+  const multiplier = unitMultiplier((match[2] ?? 'h').toLowerCase());
   return { ok: true, ms: Math.min(WINDOW_CAP_MS, value * multiplier) };
 }
 
@@ -65,22 +64,15 @@ function readLastCheckpointAgeMs(snapshot: { lastCheckpointAt: string | null }):
 }
 
 type Boundary = { key: 'empty' | 'cap' | 'valid'; message: string };
+const ZERO_SINCE = new Set(['0h', '0m', '0s', '0d']);
 function boundaryLabel(raw: string): Boundary {
-  if (raw === '0h' || raw === '0m' || raw === '0s' || raw === '0d') {
+  if (ZERO_SINCE.has(raw)) {
     return { key: 'empty', message: 'since=0 produces an empty window' };
   }
   const match = SINCE_PATTERN.exec(raw);
   if (!match) return { key: 'valid', message: 'unparseable' };
   const value = Number(match[1]);
-  const unit = (match[2] ?? 'h').toLowerCase();
-  const multiplier =
-    unit === 'd'
-      ? MS_PER_DAY
-      : unit === 'h'
-        ? MS_PER_HOUR
-        : unit === 'm'
-          ? MS_PER_MINUTE
-          : MS_PER_SECOND;
+  const multiplier = unitMultiplier((match[2] ?? 'h').toLowerCase());
   if (value * multiplier > WINDOW_CAP_MS) {
     return { key: 'cap', message: 'since>24h is capped to the 24h window' };
   }

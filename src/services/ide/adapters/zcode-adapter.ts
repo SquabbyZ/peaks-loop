@@ -78,48 +78,73 @@ function readZcodeConfig(path: string): unknown {
  *
  * Returns `undefined` when nothing matches.
  */
+function asProviderMap(config: unknown): Record<string, unknown> | null {
+  const providers = (config as { provider?: unknown } | null | undefined)?.provider;
+  if (!providers || typeof providers !== 'object') return null;
+  return providers as Record<string, unknown>;
+}
+
+function providerModelId(provider: unknown): string | undefined {
+  if (!provider || typeof provider !== 'object') return undefined;
+  return pickFirstModelId(provider);
+}
+
+function envOverrideModelId(
+  providers: Record<string, unknown>,
+  envOverride: string | undefined
+): string | undefined {
+  if (envOverride === undefined || envOverride === '') return undefined;
+  return providerModelId(providers[envOverride]);
+}
+
+function nonBuiltinProviderModelId(providers: Record<string, unknown>): string | undefined {
+  for (const [uuid, entry] of Object.entries(providers)) {
+    if (uuid.startsWith('builtin:')) continue;
+    const modelId = providerModelId(entry);
+    if (modelId) return modelId;
+  }
+  return undefined;
+}
+
+function firstEnabledProviderModelId(providers: Record<string, unknown>): string | undefined {
+  for (const entry of Object.values(providers)) {
+    if (!entry || typeof entry !== 'object') continue;
+    if ((entry as { enabled?: unknown }).enabled !== true) continue;
+    const modelId = pickFirstModelId(entry);
+    if (modelId) return modelId;
+  }
+  return undefined;
+}
+
+function firstProviderModelId(providers: Record<string, unknown>): string | undefined {
+  for (const entry of Object.values(providers)) {
+    const modelId = providerModelId(entry);
+    if (modelId) return modelId;
+  }
+  return undefined;
+}
+
 export function resolveZcodeCurrentModel(
   config: unknown,
   envOverride?: string
 ): string | undefined {
-  const providers = (config as { provider?: unknown } | null | undefined)?.provider;
-  if (!providers || typeof providers !== 'object') return undefined;
+  const providers = asProviderMap(config);
+  if (providers === null) return undefined;
 
   // P1: env var override (vendor-neutral identifier: the provider UUID).
-  if (envOverride !== undefined && envOverride !== '') {
-    const target = (providers as Record<string, unknown>)[envOverride];
-    if (target && typeof target === 'object') {
-      const modelId = pickFirstModelId(target);
-      if (modelId) return modelId;
-    }
-  }
+  const override = envOverrideModelId(providers, envOverride);
+  if (override !== undefined) return override;
 
   // P2: prefer a non-builtin provider (the user-installed one).
-  for (const [uuid, entry] of Object.entries(providers as Record<string, unknown>)) {
-    if (uuid.startsWith('builtin:')) continue;
-    if (!entry || typeof entry !== 'object') continue;
-    const modelId = pickFirstModelId(entry);
-    if (modelId) return modelId;
-  }
+  const nonBuiltin = nonBuiltinProviderModelId(providers);
+  if (nonBuiltin !== undefined) return nonBuiltin;
 
   // P3: first enabled provider (legacy / fresh-install case).
-  for (const entry of Object.values(providers as Record<string, unknown>)) {
-    if (!entry || typeof entry !== 'object') continue;
-    const enabled = (entry as { enabled?: unknown }).enabled;
-    if (enabled === true) {
-      const modelId = pickFirstModelId(entry);
-      if (modelId) return modelId;
-    }
-  }
+  const enabled = firstEnabledProviderModelId(providers);
+  if (enabled !== undefined) return enabled;
 
   // P4: first provider at all.
-  for (const entry of Object.values(providers as Record<string, unknown>)) {
-    if (!entry || typeof entry !== 'object') continue;
-    const modelId = pickFirstModelId(entry);
-    if (modelId) return modelId;
-  }
-
-  return undefined;
+  return firstProviderModelId(providers);
 }
 
 function pickFirstModelId(provider: { models?: unknown }): string | undefined {

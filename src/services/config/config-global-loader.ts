@@ -66,36 +66,44 @@ function hasLegacyGlobalFields(raw: Record<string, unknown>): boolean {
  * files. Idempotent: if the sidecar already has the field, the
  * legacy value is dropped (sidecar is the new source of truth).
  */
+function promoteLegacyProviders(raw: Record<string, unknown>): void {
+  if (!isRecord(raw.providers)) return;
+  const existing = readSidecarJson<Partial<ProvidersSidecarShape>>(providersConfigPath(), {
+    version: SIDECAR_SCHEMA_VERSION,
+    providers: {}
+  });
+  const mergedProviders = {
+    ...(existing.providers ?? {}),
+    ...raw.providers
+  };
+  writeSidecarJson(providersConfigPath(), {
+    version: SIDECAR_SCHEMA_VERSION,
+    providers: mergedProviders
+  });
+}
+
+function promoteLegacyProxy(raw: Record<string, unknown>): void {
+  if (!isRecord(raw.proxy) || typeof raw.proxy.httpProxy !== 'string') return;
+  const httpProxy = raw.proxy.httpProxy;
+  if (!sidecarExists(proxyConfigPath())) {
+    writeSidecarJson(proxyConfigPath(), { version: SIDECAR_SCHEMA_VERSION, httpProxy });
+  }
+}
+
+function promoteLegacyWorkspaces(raw: Record<string, unknown>): void {
+  if (!Array.isArray(raw.workspaces) && typeof raw.currentWorkspace !== 'string') return;
+  if (sidecarExists(workspacesConfigPath())) return;
+  writeSidecarJson(workspacesConfigPath(), {
+    version: SIDECAR_SCHEMA_VERSION,
+    workspaces: Array.isArray(raw.workspaces) ? raw.workspaces : [],
+    currentWorkspace: typeof raw.currentWorkspace === 'string' ? raw.currentWorkspace : null
+  });
+}
+
 function promoteLegacyGlobalFieldsToSidecars(raw: Record<string, unknown>): void {
-  if (isRecord(raw.providers)) {
-    const existing = readSidecarJson<Partial<ProvidersSidecarShape>>(providersConfigPath(), {
-      version: SIDECAR_SCHEMA_VERSION,
-      providers: {}
-    });
-    const mergedProviders = {
-      ...(existing.providers ?? {}),
-      ...raw.providers
-    };
-    writeSidecarJson(providersConfigPath(), {
-      version: SIDECAR_SCHEMA_VERSION,
-      providers: mergedProviders
-    });
-  }
-  if (isRecord(raw.proxy) && typeof raw.proxy.httpProxy === 'string') {
-    const httpProxy = raw.proxy.httpProxy;
-    if (!sidecarExists(proxyConfigPath())) {
-      writeSidecarJson(proxyConfigPath(), { version: SIDECAR_SCHEMA_VERSION, httpProxy });
-    }
-  }
-  if (Array.isArray(raw.workspaces) || typeof raw.currentWorkspace === 'string') {
-    if (!sidecarExists(workspacesConfigPath())) {
-      writeSidecarJson(workspacesConfigPath(), {
-        version: SIDECAR_SCHEMA_VERSION,
-        workspaces: Array.isArray(raw.workspaces) ? raw.workspaces : [],
-        currentWorkspace: typeof raw.currentWorkspace === 'string' ? raw.currentWorkspace : null
-      });
-    }
-  }
+  promoteLegacyProviders(raw);
+  promoteLegacyProxy(raw);
+  promoteLegacyWorkspaces(raw);
 }
 
 type ProvidersSidecarShape = { version: string; providers: Record<string, unknown> };

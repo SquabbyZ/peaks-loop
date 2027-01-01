@@ -68,38 +68,42 @@ function validateEdges(edges: SliceDag['edges'], seen: ReadonlySet<string>): voi
   }
 }
 
+function isOptionalBoolean(value: unknown): boolean {
+  return value === undefined || typeof value === 'boolean';
+}
+
+function isNonEmptyString(value: unknown): boolean {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function isOptionalStringArray(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!Array.isArray(value)) return false;
+  return value.every((f: unknown) => typeof f === 'string' && f.length > 0);
+}
+
 // v2.15.0 follow-up — G12: validate optional new fields ONLY when present
 // (老 DAG 不强制要求新字段,保持向后兼容).
 function validateOptionalNodeFields(nodes: SliceDag['nodes']): void {
   for (const n of nodes) {
-    if (n.foundation !== undefined && typeof n.foundation !== 'boolean') {
+    if (!isOptionalBoolean(n.foundation))
       throw new InvalidSliceDagError(`node ${n.id} foundation must be boolean when present`);
-    }
-    if (n.upstreamSync !== undefined && typeof n.upstreamSync !== 'boolean') {
+    if (!isOptionalBoolean(n.upstreamSync))
       throw new InvalidSliceDagError(`node ${n.id} upstreamSync must be boolean when present`);
-    }
     if (n.complexity !== undefined && !isSliceComplexity(n.complexity)) {
       throw new InvalidSliceDagError(
         `node ${n.id} complexity must be one of ${SLICE_COMPLEXITIES.join('|')} when present`
       );
     }
     // present so pre-existing DAGs stay valid.
-    if (
-      n.files !== undefined &&
-      (!isArray(n.files) || n.files.some((f: unknown) => typeof f !== 'string' || f.length === 0))
-    ) {
+    if (!isOptionalStringArray(n.files))
       throw new InvalidSliceDagError(
         `node ${n.id} files must be an array of non-empty strings when present`
       );
-    }
-    if (
-      n.requestId !== undefined &&
-      (typeof n.requestId !== 'string' || n.requestId.length === 0)
-    ) {
+    if (n.requestId !== undefined && !isNonEmptyString(n.requestId))
       throw new InvalidSliceDagError(
         `node ${n.id} requestId must be a non-empty string when present`
       );
-    }
   }
 }
 
@@ -168,6 +172,18 @@ export function topologicalLevels(dag: SliceDag): readonly (readonly string[])[]
   const levels: string[][] = [];
   let frontier = dag.nodes.map((n) => n.id).filter((id) => (indeg.get(id) ?? 0) === 0);
   const consumed = new Set<string>();
+  const advanceLevel = (ids: string[]): string[] => {
+    const next: string[] = [];
+    for (const id of ids) {
+      consumed.add(id);
+      for (const succ of adj.get(id) ?? []) {
+        const d = (indeg.get(succ) ?? 0) - 1;
+        indeg.set(succ, d);
+        if (d === 0 && !consumed.has(succ)) next.push(succ);
+      }
+    }
+    return next;
+  };
 
   while (frontier.length > 0) {
     // v2.15.0 follow-up — G12: sort frontier by (foundation desc,
@@ -182,18 +198,7 @@ export function topologicalLevels(dag: SliceDag): readonly (readonly string[])[]
       return a < b ? -1 : a > b ? 1 : 0;
     });
     levels.push(sortedFrontier);
-    const next: string[] = [];
-    for (const id of sortedFrontier) {
-      consumed.add(id);
-      for (const succ of adj.get(id) ?? []) {
-        const d = (indeg.get(succ) ?? 0) - 1;
-        indeg.set(succ, d);
-        if (d === 0 && !consumed.has(succ)) {
-          next.push(succ);
-        }
-      }
-    }
-    frontier = next;
+    frontier = advanceLevel(sortedFrontier);
   }
 
   if (consumed.size !== dag.nodes.length) {

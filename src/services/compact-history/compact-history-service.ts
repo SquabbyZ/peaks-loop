@@ -107,6 +107,26 @@ export interface WindowCalibration {
  * `kind`) — those rows produce a pair with a null window rather than an
  * error, because the history file is append-only and never rewritten.
  */
+function applyObservedMeasurement(pairs: WindowCalibrationPair[], afterRatio: number): void {
+  for (let i = pairs.length - 1; i >= 0; i -= 1) {
+    const candidate = pairs[i]!;
+    if (candidate.observedRatio !== null) continue;
+    const observedTokens =
+      candidate.windowTokens === null ? null : afterRatio * candidate.windowTokens;
+    pairs[i] = {
+      ...candidate,
+      observedRatio: afterRatio,
+      observedTokens,
+      driftTokens:
+        observedTokens === null || candidate.requestedTokens === null
+          ? null
+          : observedTokens - candidate.requestedTokens,
+      measured: true
+    };
+    break;
+  }
+}
+
 export function computeWindowCalibration(
   events: ReadonlyArray<CompactHistoryEvent>
 ): WindowCalibration {
@@ -115,22 +135,8 @@ export function computeWindowCalibration(
     const kind = event.kind ?? 'dispatch';
     if (kind === 'observed') {
       // Attach to the most recent dispatch still waiting for a measurement.
-      for (let i = pairs.length - 1; i >= 0; i -= 1) {
-        const candidate = pairs[i]!;
-        if (candidate.observedRatio !== null || typeof event.afterRatio !== 'number') continue;
-        const observedTokens =
-          candidate.windowTokens === null ? null : event.afterRatio * candidate.windowTokens;
-        pairs[i] = {
-          ...candidate,
-          observedRatio: event.afterRatio,
-          observedTokens,
-          driftTokens:
-            observedTokens === null || candidate.requestedTokens === null
-              ? null
-              : observedTokens - candidate.requestedTokens,
-          measured: true
-        };
-        break;
+      if (typeof event.afterRatio === 'number') {
+        applyObservedMeasurement(pairs, event.afterRatio);
       }
       continue;
     }

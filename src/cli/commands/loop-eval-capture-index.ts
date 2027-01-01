@@ -6,6 +6,17 @@ import { join } from 'node:path';
 import { isUnsafePathInput } from '../../shared/path-safety.js';
 import { getSessionDir } from '../../services/session/getSessionDir.js';
 
+function highestCycleIndex(entries: string[]): number {
+  let best: number | null = null;
+  for (const entry of entries) {
+    const m = entry.match(/^cycle-(\d+)\.json$/);
+    if (m === null) continue;
+    const n = parseInt(m[1] ?? '0', 10);
+    if (best === null || n > best) best = n;
+  }
+  return (best ?? 0) + 1;
+}
+
 /** Test seam: pick the next cycle-N.json number for capture-score
  *  writes. The run-driver also writes to the same dir; the next
  *  index = max(prior)+1, or 1. */
@@ -23,18 +34,9 @@ export function nextEvalCaptureIndex(projectRoot: string, sid: string, rid: stri
   }
   const dir = join(getSessionDir(projectRoot, sid), 'loop', rid, 'cycles');
   if (!existsSync(dir)) return 1;
-  let entries: string[];
   try {
-    entries = readdirSync(dir);
+    return highestCycleIndex(readdirSync(dir));
   } catch {
     return 1;
   }
-  let best: number | null = null;
-  for (const entry of entries) {
-    const m = entry.match(/^cycle-(\d+)\.json$/);
-    if (m === null) continue;
-    const n = parseInt(m[1] ?? '0', 10);
-    if (best === null || n > best) best = n;
-  }
-  return (best ?? 0) + 1;
 }

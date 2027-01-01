@@ -35,6 +35,33 @@ function readSkillFile(
   return lines.map((text, idx) => ({ file: rel, line: idx + 1, text }));
 }
 
+function isVisibleDirectory(entry: { isDirectory(): boolean; name: string }): boolean {
+  return entry.isDirectory() && !entry.name.startsWith('.');
+}
+
+function scanBeeSkills(
+  projectRoot: string,
+  skillsRoot: string,
+  warnings: ScanWarning[]
+): MarkdownLine[] {
+  let subEntries;
+  try {
+    subEntries = readdirSync(join(skillsRoot, 'bee'), { withFileTypes: true });
+  } catch (error) {
+    warnings.push({
+      file: 'skills/bee',
+      message: `readdir failed: ${error instanceof Error ? error.message : String(error)}`
+    });
+    return [];
+  }
+  const lines: MarkdownLine[] = [];
+  for (const subEntry of subEntries) {
+    if (!isVisibleDirectory(subEntry)) continue;
+    lines.push(...readSkillFile(projectRoot, join('bee', subEntry.name), 'SKILL.md'));
+  }
+  return lines;
+}
+
 export function scanSkillsTree(input: SkillsTreeScanInput): SkillsTreeScanResult {
   const skillsRoot = join(input.projectRoot, SKILLS_DIR);
   if (!existsSync(skillsRoot)) {
@@ -56,29 +83,14 @@ export function scanSkillsTree(input: SkillsTreeScanInput): SkillsTreeScanResult
   }
 
   for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    if (!isVisibleDirectory(entry)) continue;
     // LLM-internal skills live under `skills/bee/<name>/` per spec 2026-07-05.
     // Recurse one level into `bee/` to cover all 9 demoted role/audit skills.
     if (entry.name === 'bee') {
-      let subEntries;
-      try {
-        subEntries = readdirSync(join(skillsRoot, 'bee'), { withFileTypes: true });
-      } catch (error) {
-        warnings.push({
-          file: 'skills/bee',
-          message: `readdir failed: ${error instanceof Error ? error.message : String(error)}`
-        });
-        continue;
-      }
-      for (const subEntry of subEntries) {
-        if (!subEntry.isDirectory() || subEntry.name.startsWith('.')) continue;
-        const skillMd = readSkillFile(input.projectRoot, join('bee', subEntry.name), 'SKILL.md');
-        lines.push(...skillMd);
-      }
+      lines.push(...scanBeeSkills(input.projectRoot, skillsRoot, warnings));
       continue;
     }
-    const skillMd = readSkillFile(input.projectRoot, entry.name, 'SKILL.md');
-    lines.push(...skillMd);
+    lines.push(...readSkillFile(input.projectRoot, entry.name, 'SKILL.md'));
   }
 
   return { lines, warnings };

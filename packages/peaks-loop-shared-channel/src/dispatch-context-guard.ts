@@ -99,46 +99,10 @@ export function sharedChannelPath(
  * Throws an Error with `.code = 'INVALID_ARTIFACT_PATH'` on rejection.
  */
 export function assertSafeArtifactPath(artifactPathInput: string, projectRoot: string): string {
-  if (!isAbsolute(artifactPathInput)) {
-    throw invalidPathError(artifactPathInput, 'must be absolute');
-  }
-  const rawSegments = artifactPathInput.split(/[\\/]/);
-  if (rawSegments.includes('..')) {
-    throw invalidPathError(artifactPathInput, 'must not contain .. segments');
-  }
-
-  const expected = resolve(projectRoot, '.peaks', SUB_AGENTS_DIR);
-  const rel = relative(expected, artifactPathInput);
-  if (rel.startsWith('..') || isAbsolute(rel)) {
-    throw invalidPathError(artifactPathInput, 'must be under .peaks/_sub_agents/');
-  }
-
-  let realArtifact: string;
-  let realRoot: string;
-  try {
-    const parent = dirname(artifactPathInput);
-    const realParent = realpathSync(parent);
-    realArtifact = resolve(realParent, artifactPathInput.slice(parent.length + 1));
-    realRoot = realpathSync(projectRoot);
-  } catch {
-    const fallback = resolve(projectRoot, '.peaks', SUB_AGENTS_DIR);
-    const rel2 = relative(fallback, artifactPathInput);
-    if (rel2.startsWith('..') || isAbsolute(rel2)) {
-      throw invalidPathError(artifactPathInput, 'must be under .peaks/_sub_agents/');
-    }
-    return artifactPathInput;
-  }
-
-  const realRel = relative(realRoot, realArtifact);
-  if (realRel.startsWith('..') || isAbsolute(realRel)) {
-    throw invalidPathError(artifactPathInput, 'symlink/junction escapes project root');
-  }
-  const realExpected = resolve(realRoot, '.peaks', SUB_AGENTS_DIR);
-  const realRelExpected = relative(realExpected, realArtifact);
-  if (realRelExpected.startsWith('..') || isAbsolute(realRelExpected)) {
-    throw invalidPathError(artifactPathInput, 'must be under .peaks/_sub_agents/');
-  }
-  return realArtifact;
+  return guardSubAgentPath(artifactPathInput, projectRoot, {
+    makeError: invalidPathError,
+    underMessage: 'must be under .peaks/_sub_agents/'
+  });
 }
 
 /**
@@ -149,46 +113,61 @@ export function assertSafeArtifactPath(artifactPathInput: string, projectRoot: s
  * Throws an Error with `.code = 'INVALID_SHARED_CHANNEL_PATH'` on rejection.
  */
 export function assertSafeSharedChannelPath(channelPathInput: string, projectRoot: string): string {
-  if (!isAbsolute(channelPathInput)) {
-    throw invalidPathErrorShared(channelPathInput, 'must be absolute');
-  }
-  const rawSegments = channelPathInput.split(/[\\/]/);
-  if (rawSegments.includes('..')) {
-    throw invalidPathErrorShared(channelPathInput, 'must not contain .. segments');
-  }
+  return guardSubAgentPath(channelPathInput, projectRoot, {
+    makeError: invalidPathErrorShared,
+    underMessage: 'must be under .peaks/_sub_agents/shared/'
+  });
+}
 
+type PathGuardSpec = {
+  readonly makeError: (path: string, reason: string) => Error;
+  readonly underMessage: string;
+};
+
+function assertUnderSubAgentsRoot(
+  pathInput: string,
+  projectRoot: string,
+  spec: PathGuardSpec
+): void {
   const expected = resolve(projectRoot, '.peaks', SUB_AGENTS_DIR);
-  const rel = relative(expected, channelPathInput);
+  const rel = relative(expected, pathInput);
   if (rel.startsWith('..') || isAbsolute(rel)) {
-    throw invalidPathErrorShared(channelPathInput, 'must be under .peaks/_sub_agents/shared/');
+    throw spec.makeError(pathInput, spec.underMessage);
   }
+}
 
-  let realChannel: string;
+function guardSubAgentPath(pathInput: string, projectRoot: string, spec: PathGuardSpec): string {
+  if (!isAbsolute(pathInput)) {
+    throw spec.makeError(pathInput, 'must be absolute');
+  }
+  const rawSegments = pathInput.split(/[\\/]/);
+  if (rawSegments.includes('..')) {
+    throw spec.makeError(pathInput, 'must not contain .. segments');
+  }
+  assertUnderSubAgentsRoot(pathInput, projectRoot, spec);
+
+  let realPath: string;
   let realRoot: string;
   try {
-    const parent = dirname(channelPathInput);
+    const parent = dirname(pathInput);
     const realParent = realpathSync(parent);
-    realChannel = resolve(realParent, channelPathInput.slice(parent.length + 1));
+    realPath = resolve(realParent, pathInput.slice(parent.length + 1));
     realRoot = realpathSync(projectRoot);
   } catch {
-    const fallback = resolve(projectRoot, '.peaks', SUB_AGENTS_DIR);
-    const rel2 = relative(fallback, channelPathInput);
-    if (rel2.startsWith('..') || isAbsolute(rel2)) {
-      throw invalidPathErrorShared(channelPathInput, 'must be under .peaks/_sub_agents/shared/');
-    }
-    return channelPathInput;
+    assertUnderSubAgentsRoot(pathInput, projectRoot, spec);
+    return pathInput;
   }
 
-  const realRel = relative(realRoot, realChannel);
+  const realRel = relative(realRoot, realPath);
   if (realRel.startsWith('..') || isAbsolute(realRel)) {
-    throw invalidPathErrorShared(channelPathInput, 'symlink/junction escapes project root');
+    throw spec.makeError(pathInput, 'symlink/junction escapes project root');
   }
   const realExpected = resolve(realRoot, '.peaks', SUB_AGENTS_DIR);
-  const realRelExpected = relative(realExpected, realChannel);
+  const realRelExpected = relative(realExpected, realPath);
   if (realRelExpected.startsWith('..') || isAbsolute(realRelExpected)) {
-    throw invalidPathErrorShared(channelPathInput, 'must be under .peaks/_sub_agents/shared/');
+    throw spec.makeError(pathInput, spec.underMessage);
   }
-  return realChannel;
+  return realPath;
 }
 
 /**
