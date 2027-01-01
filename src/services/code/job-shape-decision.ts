@@ -53,10 +53,12 @@ export const JOB_SHAPE_NOT_DECIDED = 'JOB_SHAPE_NOT_DECIDED' as const;
 export const JOB_SHAPE_INVALID = 'JOB_SHAPE_INVALID' as const;
 
 const SUGGESTED_JID_RE = /^[a-z0-9][a-z0-9-]{2,40}$/;
+const MAX_RATIONALE_CHARS = 2000;
+const SHA1_PREFIX_HEX_CHARS = 16;
 
 const JobShapeDecisionSchema = z.object({
   isJob: z.boolean(),
-  rationale: z.string().min(1).max(2000),
+  rationale: z.string().min(1).max(MAX_RATIONALE_CHARS),
   suggestedJobId: z
     .string()
     .regex(SUGGESTED_JID_RE, 'suggestedJobId must match /^[a-z0-9][a-z0-9-]{2,40}$/'),
@@ -97,7 +99,7 @@ function decisionPath(projectRoot: string, sessionId: string): string {
 }
 
 function sha1Prefix16(input: string): string {
-  return createHash('sha1').update(input, 'utf8').digest('hex').slice(0, 16);
+  return createHash('sha1').update(input, 'utf8').digest('hex').slice(0, SHA1_PREFIX_HEX_CHARS);
 }
 
 /** Pure validator; throws on bad input. No fs IO. */

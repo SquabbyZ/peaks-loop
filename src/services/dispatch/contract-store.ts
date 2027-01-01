@@ -53,6 +53,8 @@ export class ContractStoreError extends Error {
 }
 
 export const CONTRACT_TTL_DAYS = 30;
+const MS_PER_DAY = 86_400_000;
+const CONTRACT_HASH_DISPLAY_LENGTH = 12;
 
 /**
  * (older than CONTRACT_TTL_DAYS or already GC'd)? Mirrors
@@ -71,7 +73,7 @@ export function isOrphanContract(opts: {
   const s = statSync(path);
   const now = opts.now ?? new Date();
   const ageMs = now.getTime() - s.mtimeMs;
-  const ttlMs = CONTRACT_TTL_DAYS * 24 * 60 * 60 * 1000;
+  const ttlMs = CONTRACT_TTL_DAYS * MS_PER_DAY;
   return ageMs > ttlMs;
 }
 
@@ -210,7 +212,7 @@ export function formatContractInjection(contracts: readonly SliceContract[]): st
   for (const c of contracts) {
     blocks.push(
       '',
-      `### slice ${c.sliceId} (completed ${c.completedAt}, hash=${c.contractHash.slice(0, 12)})`,
+      `### slice ${c.sliceId} (completed ${c.completedAt}, hash=${c.contractHash.slice(0, CONTRACT_HASH_DISPLAY_LENGTH)})`,
       `- exports: ${c.exports.length === 0 ? '(none)' : c.exports.join(', ')}`,
       `- types: ${c.types.length === 0 ? '(none)' : c.types.join(', ')}`,
       '- publicSignatures:',

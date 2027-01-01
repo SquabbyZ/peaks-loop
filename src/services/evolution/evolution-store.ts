@@ -52,6 +52,10 @@ import type {
  * reading it as `undefined` under a `string` type was the defect this replaces.
  */
 const OptimizationDimensionsJsonSchema = z.tuple([z.string()]).rest(z.string());
+const SCORE_ROUNDING_FACTOR = 1_000_000;
+const RANDOM_HEX_RANGE = 0x1_000_000_000_000;
+const HEX_RADIX = 16;
+const EVALUATION_ID_HEX_LENGTH = 12;
 
 /**
  * Re-apply the evolution_evaluation table migration against an
@@ -68,7 +72,7 @@ export function ensureEvolutionEvaluationTable(db: SqliteDatabase): void {
  */
 export function computeScoreDelta(before: number, after: number): number {
   // Round to 6 decimals to avoid floating-point noise.
-  return Math.round((after - before) * 1_000_000) / 1_000_000;
+  return Math.round((after - before) * SCORE_ROUNDING_FACTOR) / SCORE_ROUNDING_FACTOR;
 }
 
 /**
@@ -278,8 +282,8 @@ export function newEvaluationId(): string {
   // 12-char hex, lowercase, no dashes — the regex allows '-' so
   // 12-char hex is fine. We avoid UUID's dashes to keep ids
   // grep-friendly.
-  const hex = Math.floor(Math.random() * 0x1_000_000_000_000)
-    .toString(16)
-    .padStart(12, '0');
+  const hex = Math.floor(Math.random() * RANDOM_HEX_RANGE)
+    .toString(HEX_RADIX)
+    .padStart(EVALUATION_ID_HEX_LENGTH, '0');
   return `eval-${hex}`;
 }

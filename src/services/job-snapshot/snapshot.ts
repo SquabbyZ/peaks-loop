@@ -3,6 +3,8 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ResourceSnapshot } from './types.js';
 
+const BYTES_PER_MEGABYTE = 1_048_576;
+
 /**
  * Collects a coarse-grained snapshot of host + project resources.
  * Numeric ranges are clamped to zod's domain — out-of-range values are clamped, not thrown,
@@ -13,8 +15,8 @@ export function collectResourceSnapshot(jobDir: string): ResourceSnapshot {
   const loadAvg = (os.loadavg()[0] ?? 0) / (cpus.length || 1);
   const cpuPercent = Math.max(0, Math.min(100, loadAvg * 100));
 
-  const totalMemMb = os.totalmem() / 1024 / 1024;
-  const freeMemMb = os.freemem() / 1024 / 1024;
+  const totalMemMb = os.totalmem() / BYTES_PER_MEGABYTE;
+  const freeMemMb = os.freemem() / BYTES_PER_MEGABYTE;
   const usedMemMb = Math.max(0, totalMemMb - freeMemMb);
   const memMb = Math.round(usedMemMb);
 
@@ -75,5 +77,5 @@ function dirSizeMb(dir: string, opts?: { maxEntries?: number }): number {
     // best-effort: missing dir is treated as 0 bytes
     void e;
   }
-  return Math.round(total / 1024 / 1024);
+  return Math.round(total / BYTES_PER_MEGABYTE);
 }

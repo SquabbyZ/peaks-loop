@@ -53,6 +53,8 @@ const PRE_COMPACT_ZONE: { readonly preCompact: number; readonly redLine: number 
   preCompact: AUTO_COMPACT_PRE_COMPACT_RATIO,
   redLine: AUTO_COMPACT_RED_LINE_RATIO
 };
+const DEFAULT_CAPACITY_TOKENS = 200_000;
+const SOFT_WARN_RATIO = 0.5;
 
 function readLatestUsageRow(projectRoot: string, sessionId: string): UsageRow | null {
   // An unresolvable id has no usage row — the same answer as a missing file.
@@ -87,11 +89,13 @@ function computeRatio(row: UsageRow | null): {
   if (row === null) return { ratio: 0, zone: 'none' };
   const tokens = typeof row.tokens === 'number' && Number.isFinite(row.tokens) ? row.tokens : 0;
   const capacity =
-    typeof row.capacityTokens === 'number' && row.capacityTokens > 0 ? row.capacityTokens : 200_000;
+    typeof row.capacityTokens === 'number' && row.capacityTokens > 0
+      ? row.capacityTokens
+      : DEFAULT_CAPACITY_TOKENS;
   const ratio = capacity > 0 ? tokens / capacity : 0;
   if (ratio >= PRE_COMPACT_ZONE.redLine) return { ratio, zone: 'red-line' };
   if (ratio >= PRE_COMPACT_ZONE.preCompact) return { ratio, zone: 'pre-compact' };
-  if (ratio >= 0.5) return { ratio, zone: 'soft-warn' };
+  if (ratio >= SOFT_WARN_RATIO) return { ratio, zone: 'soft-warn' };
   return { ratio, zone: 'none' };
 }
 

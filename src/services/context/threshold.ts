@@ -6,7 +6,7 @@
  * inherited from slice #009); we use prompt size as the gate signal.
  */
 
-export const CONTEXT_CAPACITY_DEFAULT_BYTES = 256 * 1024; // 256K
+export const CONTEXT_CAPACITY_DEFAULT_BYTES = 262_144; // 256K
 export const THRESHOLD_SOFT_WARN_RATIO = 0.5; // 50%
 export const THRESHOLD_NEAR_LIMIT_RATIO = 0.75; // 75% — user red line
 export const THRESHOLD_HARD_REJECT_RATIO = 0.8; // 80%

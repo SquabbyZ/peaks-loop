@@ -78,7 +78,7 @@ export async function runJ04Contract(ctx: GuardContext): Promise<GuardRunResult>
   let fiveRejected = false;
   let rejectName = 'none';
   try {
-    await auditGoal({ need: 'n' }, runnerReturning(envelope(SIX_DIMENSIONS.slice(0, 5))));
+    await auditGoal({ need: 'n' }, runnerReturning(envelope(SIX_DIMENSIONS.slice(0, -1))));
   } catch (e) {
     fiveRejected = true;
     rejectName = (e as Error).name;
@@ -90,7 +90,7 @@ export async function runJ04Contract(ctx: GuardContext): Promise<GuardRunResult>
     probe(missing.length === 0, `baseline sourceFiles present (${row.sourceFiles.length})`),
     probe(completeAccepted, 'six-dimension audit is accepted'),
     probe(
-      completeCount === 6,
+      completeCount === SIX_DIMENSIONS.length,
       `accepted audit carries exactly 6 dimensions (saw ${completeCount})`
     ),
     probe(fiveRejected, 'five-dimension audit is rejected'),

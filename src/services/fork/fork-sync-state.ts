@@ -61,6 +61,8 @@ export const EMPTY_FORK_STATE: ForkState = {
 };
 
 const STATE_FILE = '.peaks/fork-state.json';
+const ISO_DATE_LENGTH = 10;
+const DRIFT_COMMITS_THRESHOLD = 30;
 
 export function getForkStatePath(projectRoot: string): string {
   return resolve(projectRoot, STATE_FILE);
@@ -130,7 +132,7 @@ export function updateSyncRecordStatus(
  * `sync-<ISO-date>-<tag-sanitized>`.
  */
 export function makeSyncId(targetTag: string, now: Date = new Date()): string {
-  const date = now.toISOString().slice(0, 10);
+  const date = now.toISOString().slice(0, ISO_DATE_LENGTH);
   const safeTag = targetTag.replace(/[^A-Za-z0-9._-]/g, '-');
   return `sync-${date}-${safeTag}`;
 }
@@ -182,7 +184,7 @@ export interface ForkStatusReport {
 
 export function buildForkStatusReport(state: ForkState): ForkStatusReport {
   const lastSync = state.history.length > 0 ? state.history[state.history.length - 1]! : null;
-  const drift = state.baseline !== null && state.baseline.commitsAhead > 30;
+  const drift = state.baseline !== null && state.baseline.commitsAhead > DRIFT_COMMITS_THRESHOLD;
   return {
     hasBaseline: state.baseline !== null,
     baseline: state.baseline,

@@ -60,6 +60,8 @@ export type {
 } from './codegraph-preflight-structure.js';
 export { renderCodegraphStructureBlock } from './codegraph-preflight-render.js';
 
+const UPSTREAM_OUTPUT_MAX_CHARS = 200;
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -79,7 +81,7 @@ function firstMeaningfulLine(text: string): string {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find((line) => line.length > 0 && !isBackendRuleLine(line));
-  return first !== undefined ? first.slice(0, 200) : 'no upstream output';
+  return first !== undefined ? first.slice(0, UPSTREAM_OUTPUT_MAX_CHARS) : 'no upstream output';
 }
 
 async function readStructure(

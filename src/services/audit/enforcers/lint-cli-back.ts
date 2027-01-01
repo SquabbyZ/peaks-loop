@@ -16,6 +16,7 @@ const MANDATORY_PATTERN = /\bMANDATORY\b/;
 const BLOCKING_PATTERN = /\bBLOCKING\b/;
 const MUST_NOT_PATTERN = /\bMUST NOT\b/;
 const PEAKS_CLI_PATTERN = /\bpeaks\s+[a-z][a-z0-9-]*/;
+const CONTEXT_RADIUS = 2;
 
 function findOrphans(
   skill: SkillFile,
@@ -29,7 +30,7 @@ function findOrphans(
     if (!pattern.test(line)) continue;
     // Look at ±2 lines for a `peaks *` reference
     const ctx = skill.lines
-      .slice(Math.max(0, i - 2), Math.min(skill.lines.length, i + 3))
+      .slice(Math.max(0, i - CONTEXT_RADIUS), Math.min(skill.lines.length, i + CONTEXT_RADIUS + 1))
       .join('\n');
     if (!PEAKS_CLI_PATTERN.test(ctx)) {
       hits.push({

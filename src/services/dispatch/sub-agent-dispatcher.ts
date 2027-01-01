@@ -54,6 +54,8 @@ export type {
   SubAgentToolCall
 } from './sub-agent-dispatcher-types.js';
 
+const MAX_TRACKED_BATCH_AWAITERS = 32;
+
 /**
  * Claude Code dispatcher. Real, byte-level implementation.
  *
@@ -233,7 +235,7 @@ export function registerClaudeCodeAwaiter(
 ): void {
   claudeCodeBatchAwaiters.set(batchId, awaiter);
   // Soft cap: keep at most 32 batches in memory; drop the oldest.
-  if (claudeCodeBatchAwaiters.size > 32) {
+  if (claudeCodeBatchAwaiters.size > MAX_TRACKED_BATCH_AWAITERS) {
     const oldest = claudeCodeBatchAwaiters.keys().next().value;
     if (oldest !== undefined) claudeCodeBatchAwaiters.delete(oldest);
   }

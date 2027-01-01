@@ -36,6 +36,8 @@ import {
 } from './_shared.js';
 
 const NOW = 1_700_000_000_000;
+const LEASE_TTL_MS = 60_000;
+const RENEW_EXTENSION_MS = 120_000;
 
 const DRAFT: WorktreeLeaseDraft = {
   leaseId: '0123456789abcdef',
@@ -44,7 +46,7 @@ const DRAFT: WorktreeLeaseDraft = {
   path: 'C:/tmp/worktrees/0123456789abcdef',
   branch: 'peaks/guard-J12',
   createdAt: NOW - 1000,
-  expiresAt: NOW + 60_000,
+  expiresAt: NOW + LEASE_TTL_MS,
   purpose: 'J12 guard probe'
 };
 
@@ -65,7 +67,7 @@ function exerciseLeaseLifecycle(): LeaseLifecycle {
   const twiceReleased = markReleased(onceReleased);
   const consumed = recordConsumption(lease, 'batch-1');
   const consumedTwice = recordConsumption(consumed, 'batch-1');
-  const renewed = renewLease(onceReleased, NOW + 120_000);
+  const renewed = renewLease(onceReleased, NOW + RENEW_EXTENSION_MS);
   return { lease, onceReleased, twiceReleased, consumed, consumedTwice, renewed };
 }
 
@@ -132,7 +134,7 @@ function buildLifecycleProbes(
       'a duplicate consumption is not appended twice'
     ),
     probe(
-      renewed.status === 'active' && renewed.expiresAt === NOW + 120_000,
+      renewed.status === 'active' && renewed.expiresAt === NOW + RENEW_EXTENSION_MS,
       'renew extends expiry and returns the lease to active'
     )
   ];

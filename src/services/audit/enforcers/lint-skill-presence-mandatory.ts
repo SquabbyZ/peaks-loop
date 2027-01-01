@@ -28,6 +28,7 @@ const SKILL_PRESENCE_BODY = /immediately run:/i;
 const MANDATORY_MARKER = /\bMANDATORY\b/;
 
 const TARGET_SKILL_PREFIX = 'peaks-';
+const BODY_LOOKAHEAD_LINES = 8;
 
 function findSkillPresenceSection(lines: ReadonlyArray<string>): {
   heading: number | null;
@@ -42,7 +43,7 @@ function findSkillPresenceSection(lines: ReadonlyArray<string>): {
     if (SKILL_PRESENCE_HEADING.test(line)) {
       heading = i + 1;
       // Look ahead up to 8 lines for the body / marker.
-      for (let j = i; j < Math.min(i + 8, lines.length); j++) {
+      for (let j = i; j < Math.min(i + BODY_LOOKAHEAD_LINES, lines.length); j++) {
         const next = lines[j] ?? '';
         if (SKILL_PRESENCE_BODY.test(next)) bodyOk = true;
         if (MANDATORY_MARKER.test(next)) hasMarker = true;

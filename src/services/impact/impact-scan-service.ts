@@ -134,6 +134,10 @@ function fileRisk(path: string): 'high' | 'medium' | 'low' {
   return 'low';
 }
 
+const MAX_LISTED_FILES_PER_FLOW = 3;
+const HIGH_RISK_FLOW_COUNT = 3;
+const HIGH_RISK_CHANGED_FILE_COUNT = 20;
+
 /** For each business flow, check if any changed file matches. */
 function findAffectedFlows(
   flows: ReadonlyMap<string, readonly string[]>,
@@ -145,7 +149,7 @@ function findAffectedFlows(
     if (matches.length > 0) {
       affectedFlows.push({
         name,
-        reason: `changes touch ${matches.length} file(s) in this flow: ${matches.slice(0, 3).join(', ')}`
+        reason: `changes touch ${matches.length} file(s) in this flow: ${matches.slice(0, MAX_LISTED_FILES_PER_FLOW).join(', ')}`
       });
     }
   }
@@ -238,8 +242,8 @@ function computeOverallRisk(
     }
     if (f.risk === 'medium') overallRisk = 'medium';
   }
-  if (affectedFlows.length > 3) overallRisk = 'high';
-  if (changed.length > 20) overallRisk = 'high';
+  if (affectedFlows.length > HIGH_RISK_FLOW_COUNT) overallRisk = 'high';
+  if (changed.length > HIGH_RISK_CHANGED_FILE_COUNT) overallRisk = 'high';
   return overallRisk;
 }
 

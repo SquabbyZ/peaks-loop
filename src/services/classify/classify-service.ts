@@ -55,6 +55,9 @@ const MIGRATION_KEYWORDS = [
   'bump'
 ] as const;
 const REFACTOR_KEYWORDS = ['refactor', 'rename', 'extract', 'inline', 'cleanup'] as const;
+const LARGE_REFACTOR_LINES = 50;
+const TYPO_MAX_FILES = 3;
+const TYPO_MAX_LINES = 5;
 
 function detectLevel(
   signals: ClassifySignals,
@@ -74,7 +77,7 @@ function detectLevel(
   if (
     signals.touchesDependencies === false &&
     signals.isPureRefactor &&
-    signals.linesChanged > 50
+    signals.linesChanged > LARGE_REFACTOR_LINES
   ) {
     return 'refactor';
   }
@@ -96,7 +99,7 @@ function detectLevel(
     return 'bug';
   }
   // 4. Small diff: typo.
-  if (signals.filesChanged <= 3 && signals.linesChanged <= 5) {
+  if (signals.filesChanged <= TYPO_MAX_FILES && signals.linesChanged <= TYPO_MAX_LINES) {
     return 'typo';
   }
   // 5. Default: bug (mid-low).

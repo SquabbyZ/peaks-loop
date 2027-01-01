@@ -68,6 +68,8 @@ const DEFAULTS = Object.freeze({
 const LIST_CAP_MIN = 1;
 const LIST_CAP_MAX = 50;
 const ITEM_CAP_MAX = 100;
+const BYTES_PER_TOKEN = 4;
+const MAX_SELECTION_TIME_BUDGET_MS = 10_000;
 
 function asFiniteInt(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -100,7 +102,7 @@ export function resolveMemoryPreflightConfig(
         : DEFAULTS.contentCacheBytes,
     // `maxBytes` wins when explicitly set; otherwise the legacy token cap
     // is preserved verbatim (maxTokens * 4 bytes).
-    maxBytes: m.maxBytes && m.maxBytes > 0 ? Math.trunc(m.maxBytes) : maxTokens * 4,
+    maxBytes: m.maxBytes && m.maxBytes > 0 ? Math.trunc(m.maxBytes) : maxTokens * BYTES_PER_TOKEN,
     // `hotItemCap` falls back to the legacy `listCap` only when the caller
     // explicitly set `listCap`; otherwise the tiered default (10) applies.
     hotItemCap: clamp(
@@ -121,7 +123,7 @@ export function resolveMemoryPreflightConfig(
     selectionTimeBudgetMs: clamp(
       asFiniteNumber(m.selectionTimeBudgetMs, DEFAULTS.selectionTimeBudgetMs),
       0,
-      10_000
+      MAX_SELECTION_TIME_BUDGET_MS
     ),
     includeBodies: m.includeBodies === true ? true : DEFAULTS.includeBodies
   };

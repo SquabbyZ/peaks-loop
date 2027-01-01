@@ -36,8 +36,13 @@ export interface RunAuditInput {
   };
 }
 
+const PARTIAL_SCORE = 0.5;
+const MAX_DIFF_DETAIL_CHARS = 4000;
+const HEX_RADIX = 16;
+const AUDIT_ID_RANDOM_HEX_CHARS = 6;
+
 function scoreFor(status: GuardRunResult['status']): number {
-  return status === 'pass' ? 1 : status === 'fail' ? 0 : 0.5;
+  return status === 'pass' ? 1 : status === 'fail' ? 0 : PARTIAL_SCORE;
 }
 
 type IndependentCheck = ReturnType<typeof runIndependentCheck>;
@@ -72,7 +77,9 @@ function buildDimensions(
     // runaway diff can't bloat every dimension; the contract itself is the
     // authoritative source.
     const detail =
-      g.status === 'fail' && g.diff ? ` | ${g.diff.reason}: ${g.diff.after}`.slice(0, 4000) : '';
+      g.status === 'fail' && g.diff
+        ? ` | ${g.diff.reason}: ${g.diff.after}`.slice(0, MAX_DIFF_DETAIL_CHARS)
+        : '';
     return {
       journeyId: g.journeyId,
       consistencyScore: scoreFor(g.status),
@@ -88,7 +95,7 @@ function buildDimensions(
   if (dimensions.length === 0) {
     dimensions.push({
       journeyId: input.journeyId,
-      consistencyScore: verdict === 'consistent' ? 1 : verdict === 'drifted' ? 0 : 0.5,
+      consistencyScore: verdict === 'consistent' ? 1 : verdict === 'drifted' ? 0 : PARTIAL_SCORE,
       evidence: [
         {
           kind: 'guard-run',
@@ -158,7 +165,9 @@ export async function runAudit(input: RunAuditInput): Promise<CapabilityAuditRes
     : 'audit-independent-checker:deterministic';
   attachIndependentEvidence(dimensions, check, independentRef);
 
-  const auditId = `audit-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+  const auditId = `audit-${Date.now()}-${Math.random()
+    .toString(HEX_RADIX)
+    .slice(2, 2 + AUDIT_ID_RANDOM_HEX_CHARS)}`;
   const out: CapabilityAuditResult = {
     auditId,
     auditedAt: new Date().toISOString(),

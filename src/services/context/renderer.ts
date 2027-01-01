@@ -15,6 +15,8 @@ import type {
   TokenizerOutput
 } from './types.js';
 
+const BYTES_PER_TOKEN = 4;
+
 export interface RenderInput {
   readonly goal: string;
   readonly audience: Audience;
@@ -53,7 +55,7 @@ export function render(input: RenderInput): RendererOutput {
     skipped: input.docRetriever.skipped
   });
   const sizeBytes = Buffer.byteLength(serialized, 'utf8');
-  const approxTokens = Math.ceil(sizeBytes / 4);
+  const approxTokens = Math.ceil(sizeBytes / BYTES_PER_TOKEN);
 
   const truncated = approxTokens > input.docBudgetTokens;
   const result: RendererOutput = {

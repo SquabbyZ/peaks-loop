@@ -27,6 +27,11 @@ import type { EvolutionProposal, IndependentEvaluatorResult } from './evolution-
  * exercise the contract.
  */
 
+const DEFAULT_AUTHOR_SCORE = 5.0;
+const NOOP_DIFF_PENALTY = 0.5;
+const RED_LINE_PENALTY = 0.1;
+const MAX_EVALUATION_SCORE = 10;
+
 /**
  * The minimal evaluation package the scorer sees. Mirrors the spec
  * §6.2 prose:
@@ -126,14 +131,16 @@ export const deterministicInvokeLlm: LlmInvoke = async (pkg) => {
   // by emitting riskTags + a refuteParagraph.
   const afterScoreRaw = pkg.after_snapshot['after_score'];
   const authorClaim =
-    typeof afterScoreRaw === 'number' && Number.isFinite(afterScoreRaw) ? afterScoreRaw : 5.0;
+    typeof afterScoreRaw === 'number' && Number.isFinite(afterScoreRaw)
+      ? afterScoreRaw
+      : DEFAULT_AUTHOR_SCORE;
 
   // Deterministic adjustment: -0.5 if the diff has 0 changes (no-op
   // change), -0.1 per red_line that the author flagged. This is a
   // placeholder; the real LLM replaces it in M5.
   let score = authorClaim;
-  if (diffKeys.length === 0) score = Math.max(0, score - 0.5);
-  score = Math.max(0, score - 0.1 * pkg.red_lines.length);
+  if (diffKeys.length === 0) score = Math.max(0, score - NOOP_DIFF_PENALTY);
+  score = Math.max(0, score - RED_LINE_PENALTY * pkg.red_lines.length);
 
   const riskTags: string[] = [];
   if (diffKeys.length === 0) riskTags.push('noop_change');
@@ -165,7 +172,7 @@ export async function runIndependentEvaluator(
   const prompt = buildEvaluatorPrompt(pkg);
   const { score, riskTags, refuteParagraph } = await invokeLlm(pkg, prompt);
   return {
-    score: Math.max(0, Math.min(10, score)),
+    score: Math.max(0, Math.min(MAX_EVALUATION_SCORE, score)),
     riskTags,
     refuteParagraph
   };

@@ -17,6 +17,7 @@ const MARKER_PATTERN = /\b(MANDATORY|BLOCKING|MUST NOT|RED LINE)\b/;
 
 const CONTEXT_LINES_BEFORE = 2;
 const CONTEXT_LINES_AFTER = 2;
+const MAX_RULE_NAME_WORDS = 8;
 
 function isMarker(s: string): s is RedLineMarker {
   return s === 'MANDATORY' || s === 'BLOCKING' || s === 'MUST NOT' || s === 'RED LINE';
@@ -59,7 +60,7 @@ export function deriveRuleName(lineText: string): string {
     .replace(/^[*_`#>:]+/, '')
     .replace(/[*_`#>]/g, '')
     .trim();
-  const words = cleaned.split(/\s+/).filter(Boolean).slice(0, 8);
+  const words = cleaned.split(/\s+/).filter(Boolean).slice(0, MAX_RULE_NAME_WORDS);
   return words.length > 0 ? words.join(' ').toLowerCase() : 'unspecified red line';
 }
 

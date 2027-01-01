@@ -1,4 +1,4 @@
-const STALENESS_MS = 24 * 60 * 60 * 1000;
+const STALENESS_MS = 86_400_000; // 24 hours
 
 export function isStale(auditedAtIso: string, nowMs: number): boolean {
   const t = Date.parse(auditedAtIso);

@@ -18,6 +18,11 @@ import { resolve } from 'node:path';
 
 export type ComplexityTier = 'trivial' | 'simple' | 'complex';
 
+const COMPLEX_LINES_THRESHOLD = 200;
+const COMPLEX_EXPORTS_THRESHOLD = 10;
+const SIMPLE_LINES_THRESHOLD = 50;
+const SIMPLE_EXPORTS_THRESHOLD = 3;
+
 export interface FileComplexity {
   readonly file: string;
   readonly lines: number;
@@ -53,8 +58,11 @@ export function estimateFileComplexity(file: string): FileComplexity | null {
     content
   );
   let tier: ComplexityTier = 'trivial';
-  if (lines > 200 || exports > 10 || hasAsync) tier = 'complex';
-  else if (lines > 50 || exports > 3) tier = 'simple';
+  if (lines > COMPLEX_LINES_THRESHOLD || exports > COMPLEX_EXPORTS_THRESHOLD || hasAsync) {
+    tier = 'complex';
+  } else if (lines > SIMPLE_LINES_THRESHOLD || exports > SIMPLE_EXPORTS_THRESHOLD) {
+    tier = 'simple';
+  }
   return { file, lines, exports, hasAsync, tier };
 }
 

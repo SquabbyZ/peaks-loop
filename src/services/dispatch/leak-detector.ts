@@ -16,7 +16,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDispatchStatus, isOutcome, type DispatchRecord } from './dispatch-record-writer.js';
 
-export const DEFAULT_LEAK_THRESHOLD_MS = 60 * 60 * 1000; // 1 hour
+export const DEFAULT_LEAK_THRESHOLD_MS = 3_600_000; // 1 hour
 
 export interface LeakedRecord {
   readonly path: string;

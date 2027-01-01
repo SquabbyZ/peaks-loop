@@ -32,6 +32,7 @@ const TEST_NAME = 'fingerprint probe';
  * major" — raise this when the supported major moves.
  */
 const MAX_VITEST_MAJOR = 5;
+const MTIME_SHIFT_MS = 5_000;
 
 function vitestMajor(projectRoot: string): number | null {
   try {
@@ -82,7 +83,7 @@ function exerciseCacheGates(root: string, file: string): CacheGateProbes {
   writeTestCache(root, {
     ...cached!,
     fileSha256: sha256OfFile(file),
-    fileMtime: cached!.fileMtime - 5_000
+    fileMtime: cached!.fileMtime - MTIME_SHIFT_MS
   });
   const afterTouch = isCacheable(root, file, TEST_NAME);
 

@@ -42,6 +42,8 @@ import { readMemoryIndex } from '../memory/project-memory-service.js';
 
 const SLUG_PREFIX = 'audit-decision';
 const SUBDIR = 'audit-decisions';
+const ISO_DATE_LENGTH = 10;
+const MAX_RID_LENGTH = 64;
 
 export interface AuditDecisionOptions {
   readonly projectRoot: string;
@@ -69,7 +71,7 @@ export interface AuditDecisionRecord {
 }
 
 function defaultDate(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
 }
 
 /** Defense-in-depth (R6 audit): validate YYYY-MM-DD format before the date
@@ -88,7 +90,7 @@ function sanitizeDate(date: string | undefined): string {
 function sanitizeRid(rid: string | undefined): string {
   if (!rid) return '';
   const cleaned = rid.replace(/[^A-Za-z0-9-]/g, '');
-  return cleaned.length > 0 ? cleaned.slice(0, 64) : '';
+  return cleaned.length > 0 ? cleaned.slice(0, MAX_RID_LENGTH) : '';
 }
 
 function buildSlug(date: string, rid: string | undefined): string {

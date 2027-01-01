@@ -15,6 +15,7 @@ import {
 } from './_shared.js';
 
 const VALID_ID = 'guard-demo';
+const ERROR_MESSAGE_MAX_CHARS = 140;
 
 function registryPath(projectRoot: string): string {
   return join(projectRoot, '.peaks', 'sops', 'registry.json');
@@ -86,7 +87,7 @@ async function probeRegistration(root: string): Promise<RegistrationProbes> {
     const reg = await registerSop({ id: VALID_ID, projectRoot: root });
     cleanRegisters = reg.applied === true && existsSync(registryPath(root));
   } catch (e) {
-    registerError = `${(e as Error).name}: ${(e as Error).message.slice(0, 140)}`;
+    registerError = `${(e as Error).name}: ${(e as Error).message.slice(0, ERROR_MESSAGE_MAX_CHARS)}`;
   }
 
   // Negative control: break the manifest so lint must fail, then register.

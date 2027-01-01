@@ -31,6 +31,12 @@ const FOUR_DIMENSIONS: ReadonlyArray<string> = [
   'existing-functionality-intact'
 ];
 const FIFTH_DIMENSION = 'capability-consistency';
+const THREE_DIMENSION_COUNT = 3;
+const FOUR_DIMENSION_COUNT = 4;
+const ERROR_MESSAGE_MAX_CHARS = 160;
+const EXPECTED_EVIDENCE_BYTES_PER_FILE = 10240;
+const EXPECTED_OUTPUT_FLOOR_BYTES = 15288;
+const EXPECTED_OUTPUT_CEILING_BYTES = 32000;
 
 type UndeliverableInput = Parameters<typeof undeliverableDimensions>[0];
 type CollectedEvidence = UndeliverableInput[number];
@@ -127,7 +133,7 @@ async function probePrepareFinalReview(): Promise<{
     try {
       await prepareFinalReview('J05-fixture', {
         ...opts,
-        llmRunner: runnerReturning(reviewJson(FOUR_DIMENSIONS.slice(0, 3)))
+        llmRunner: runnerReturning(reviewJson(FOUR_DIMENSIONS.slice(0, THREE_DIMENSION_COUNT)))
       });
     } catch (e) {
       rejected = (e as Error).name === IncompleteFinalReviewError.name;
@@ -141,9 +147,9 @@ async function probePrepareFinalReview(): Promise<{
         ...opts,
         llmRunner: runnerReturning(reviewJson(FOUR_DIMENSIONS))
       });
-      accepted = out.dimensions.length === 4;
+      accepted = out.dimensions.length === FOUR_DIMENSION_COUNT;
     } catch (e) {
-      acceptError = `${(e as Error).name}: ${(e as Error).message.slice(0, 160)}`;
+      acceptError = `${(e as Error).name}: ${(e as Error).message.slice(0, ERROR_MESSAGE_MAX_CHARS)}`;
     }
 
     return {
@@ -231,11 +237,11 @@ export async function runJ05Contract(ctx: GuardContext): Promise<GuardRunResult>
     probe(prepared.accepted, `a four-dimension review is accepted (${prepared.detail})`),
     ...overCapEvidenceProbes(),
     probe(
-      MAX_EVIDENCE_BYTES_PER_FILE === 10240,
+      MAX_EVIDENCE_BYTES_PER_FILE === EXPECTED_EVIDENCE_BYTES_PER_FILE,
       `per-file evidence cap divides the total by four (${String(MAX_EVIDENCE_BYTES_PER_FILE)})`
     ),
     probe(
-      floor === 15288 && ceiling === 32000,
+      floor === EXPECTED_OUTPUT_FLOOR_BYTES && ceiling === EXPECTED_OUTPUT_CEILING_BYTES,
       `output budget is clamped on both ends (${String(floor)} / ${String(ceiling)})`
     ),
     probe(

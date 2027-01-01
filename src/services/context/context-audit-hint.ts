@@ -30,10 +30,13 @@ import { atomicWriteJson } from '../ide/shared/atomic-json.js';
 import { readContextPercent } from './auto-compact-reader.js';
 import { auditContext, type ContextAuditInput, type ContextAuditResult } from './context-audit.js';
 
+const CACHE_TTL_MINUTES = 5;
+const MS_PER_MINUTE = 60_000;
+
 /** Only surface a hint once the window is this full. */
 export const CONTEXT_HINT_RATIO_THRESHOLD = 0.7;
 /** Minimum cache TTL — a fresh entry must skip the transcript scan. */
-export const CONTEXT_HINT_CACHE_TTL_MS = 5 * 60 * 1000;
+export const CONTEXT_HINT_CACHE_TTL_MS = CACHE_TTL_MINUTES * MS_PER_MINUTE;
 /** Per-session cache file name (under `.peaks/_runtime/<sid>/`). */
 export const CONTEXT_HINT_CACHE_FILE_NAME = 'context-audit-hint.json';
 

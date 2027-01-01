@@ -18,6 +18,7 @@ const FIXTURES: ReadonlyArray<readonly [string, string]> = [
   ['check', 'run red-lines audit'],
   ['run', 'execute a workflow']
 ];
+const ERROR_MESSAGE_MAX_CHARS = 120;
 
 export async function runJ01Contract(ctx: GuardContext): Promise<GuardRunResult> {
   const row = requireBaselineRow(ctx);
@@ -40,7 +41,9 @@ export async function runJ01Contract(ctx: GuardContext): Promise<GuardRunResult>
         routed += 1;
       }
     } catch (e) {
-      failures.push(`${command} ${input}: ${(e as Error).message.slice(0, 120)}`);
+      failures.push(
+        `${command} ${input}: ${(e as Error).message.slice(0, ERROR_MESSAGE_MAX_CHARS)}`
+      );
     }
   }
 

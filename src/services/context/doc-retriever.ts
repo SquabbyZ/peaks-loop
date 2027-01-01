@@ -13,6 +13,11 @@
  */
 import type { DepInfo, DocRetrieverOutput, DocSection, FetchedDoc, SkippedDoc } from './types.js';
 
+const CHARS_PER_TOKEN = 4;
+const HASH_SHIFT = 5;
+const HEX_RADIX = 16;
+const HASH_HEX_LENGTH = 16;
+
 export interface DocFetcher {
   (dep: string, version: string): Promise<FetcherPayload | null>;
 }
@@ -32,7 +37,7 @@ function makeSection(excerpt: string): DocSection {
   // For v1, single-section per dep is sufficient.
   return {
     title: 'API Summary',
-    tokenEstimate: Math.ceil(excerpt.length / 4),
+    tokenEstimate: Math.ceil(excerpt.length / CHARS_PER_TOKEN),
     excerpt
   };
 }
@@ -43,9 +48,9 @@ function hashContent(content: string): string {
   // For v1, we accept that this returns a non-cryptographic digest.
   let h = 0;
   for (let i = 0; i < content.length; i += 1) {
-    h = ((h << 5) - h + content.charCodeAt(i)) | 0;
+    h = ((h << HASH_SHIFT) - h + content.charCodeAt(i)) | 0;
   }
-  return Math.abs(h).toString(16).padStart(16, '0').slice(0, 16);
+  return Math.abs(h).toString(HEX_RADIX).padStart(HASH_HEX_LENGTH, '0').slice(0, HASH_HEX_LENGTH);
 }
 
 export async function retrieveDocs(

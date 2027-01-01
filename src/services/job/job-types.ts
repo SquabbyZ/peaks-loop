@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 import { commitVerificationRefusal, verifyCommitSha } from './job-commit-verification.js';
 
+const MIN_COMMIT_SHA_LENGTH = 7;
+const DEFAULT_ROTATE_EVERY = 3;
+const OVERRIDE_REASON_MIN_LENGTH = 10;
+const FAILURE_REASON_MIN_LENGTH = 3;
+
 // ── Spec §4.2, verbatim from spec ────────────────────────────────────────
 
 export const SliceStateSchema = z
@@ -16,7 +21,7 @@ export const SliceStateSchema = z
     blockedReason: z.string().optional() // required when status=blocked
   })
   .superRefine((v, ctx) => {
-    if (v.status === 'done' && !(v.commitSha && v.commitSha.length >= 7)) {
+    if (v.status === 'done' && !(v.commitSha && v.commitSha.length >= MIN_COMMIT_SHA_LENGTH)) {
       ctx.addIssue({
         code: 'custom',
         path: ['commitSha'],
@@ -47,13 +52,13 @@ export const JobStateSchema = z.object({
   parallelismHint: z.enum(['serial', 'llm-decides']).default('llm-decides'),
   exitPolicy: z.enum(['strict', 'best-effort']).default('strict'),
   mainLoopStrategy: z.enum(['single', 'rotating']).default('rotating'),
-  rotateEvery: z.number().int().gt(0).default(3),
+  rotateEvery: z.number().int().gt(0).default(DEFAULT_ROTATE_EVERY),
   mainSessionCycle: z.number().int().gte(0).default(0),
   mainLoopOverride: z
     .object({
       from: z.literal('rotating'),
       to: z.literal('single'),
-      reason: z.string().min(10),
+      reason: z.string().min(OVERRIDE_REASON_MIN_LENGTH),
       at: z.string().datetime()
     })
     .optional(),
@@ -96,7 +101,7 @@ export const JobInitInputSchema = z.object({
   parallelismHint: z.enum(['serial', 'llm-decides']).default('llm-decides'),
   exitPolicy: z.enum(['strict', 'best-effort']).default('strict'),
   mainLoopStrategy: z.enum(['single', 'rotating']).default('rotating'),
-  rotateEvery: z.number().int().gt(0).default(3),
+  rotateEvery: z.number().int().gt(0).default(DEFAULT_ROTATE_EVERY),
   project: z.string(),
   json: z.boolean().default(true)
 });
@@ -134,7 +139,7 @@ export const JobCheckpointInputSchema = z
       // needing a new reporting site in `job-commands.ts`. The project root
       // `v.project` is already part of this input, and it is the same value the
       // command passes to `--project`/cwd resolution.
-      if (!v.commitSha || v.commitSha.length < 7) {
+      if (!v.commitSha || v.commitSha.length < MIN_COMMIT_SHA_LENGTH) {
         ctx.addIssue({
           code: 'custom',
           path: ['commitSha'],
@@ -151,7 +156,10 @@ export const JobCheckpointInputSchema = z
         }
       }
     }
-    if ((v.state === 'failed' || v.state === 'skipped') && !(v.reason && v.reason.length >= 3)) {
+    if (
+      (v.state === 'failed' || v.state === 'skipped') &&
+      !(v.reason && v.reason.length >= FAILURE_REASON_MIN_LENGTH)
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['reason'],
@@ -164,7 +172,7 @@ export type JobCheckpointInput = z.infer<typeof JobCheckpointInputSchema>;
 export const JobBlockInputSchema = z.object({
   jobId: z.string(),
   sliceId: z.string(),
-  reason: z.string().min(3),
+  reason: z.string().min(FAILURE_REASON_MIN_LENGTH),
   project: z.string(),
   json: z.boolean().default(true)
 });

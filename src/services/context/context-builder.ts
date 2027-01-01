@@ -16,12 +16,14 @@ import { render, type RenderInput } from './renderer.js';
 import { ContextJsonSchema } from './context-schema.js';
 import type { ContextJson } from './types.js';
 
+const DEFAULT_DOC_BUDGET_TOKENS = 8000;
+
 const BuildInputSchema = z.object({
   goal: z.string().min(1),
   project: z.string().min(1),
   audience: z.enum(['peaks-rd', 'peaks-qa', 'peaks-mut', 'all']),
   depsMode: z.enum(['locked', 'latest']),
-  docBudgetTokens: z.number().int().gt(0).default(8000),
+  docBudgetTokens: z.number().int().gt(0).default(DEFAULT_DOC_BUDGET_TOKENS),
   out: z.string().min(1),
   fetcher: z.function()
 });

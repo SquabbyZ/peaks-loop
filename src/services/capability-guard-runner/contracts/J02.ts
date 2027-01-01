@@ -21,6 +21,11 @@ const STATES: ReadonlyArray<string> = ['spec-locked', 'implemented', 'qa-handoff
 // tight enough that a genuine hang surfaces in the gate step within the
 // publish workflow's per-step budget.
 const CHILD_TIMEOUT_MS = 60_000;
+const STDOUT_HEAD_CHARS = 600;
+const STDOUT_TAIL_TRIGGER_CHARS = 1200;
+const STDOUT_TAIL_CHARS = 400;
+const STDERR_SNIPPET_CHARS = 400;
+const ERROR_MESSAGE_MAX_CHARS = 160;
 
 type CliRunResult = { stdout: string; stderr: string };
 type CliRunner = (args: ReadonlyArray<string>) => CliRunResult;
@@ -68,13 +73,14 @@ function createCliRunner(bin: string, tmp: string, sessionId: string): CliRunner
       // Truncate stdout aggressively to keep the audit envelope bounded, but
       // pick the HEAD and TAIL of the buffer so the leading envelope header
       // and the trailing error are both visible.
-      const stdoutHead = stdout.slice(0, 600);
-      const stdoutTail = stdout.length > 1200 ? stdout.slice(-400) : '';
+      const stdoutHead = stdout.slice(0, STDOUT_HEAD_CHARS);
+      const stdoutTail =
+        stdout.length > STDOUT_TAIL_TRIGGER_CHARS ? stdout.slice(-STDOUT_TAIL_CHARS) : '';
       const stdoutPart = stdoutTail
         ? `${stdoutHead}...<truncated ${stdout.length - 1000}B>...${stdoutTail}`
         : stdoutHead;
       const wrapped = new Error(
-        `${err.message} | stderr=${stderr.slice(0, 400)} | stdout=${stdoutPart}`
+        `${err.message} | stderr=${stderr.slice(0, STDERR_SNIPPET_CHARS)} | stdout=${stdoutPart}`
       ) as Error & { stdout: string };
       wrapped.stdout = stdout;
       throw wrapped;
@@ -128,7 +134,7 @@ function probeStateMachine(transition: Transition): StateMachineProbe {
     skipError = 'transition was accepted';
   } catch (e) {
     gateSkipRefused = true;
-    skipError = (e as Error).message.slice(0, 160);
+    skipError = (e as Error).message.slice(0, ERROR_MESSAGE_MAX_CHARS);
   }
 
   let last = '';
@@ -140,7 +146,7 @@ function probeStateMachine(transition: Transition): StateMachineProbe {
       last = env.data.state;
     }
   } catch (e) {
-    last = `error: ${(e as Error).message.slice(0, 160)}`;
+    last = `error: ${(e as Error).message.slice(0, ERROR_MESSAGE_MAX_CHARS)}`;
   }
 
   return { gateSkipRefused, skipError, last };

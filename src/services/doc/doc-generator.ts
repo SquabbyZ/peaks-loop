@@ -30,6 +30,7 @@ export interface SkillDoc {
 
 const COMMAND_PATTERN = /program\s*\.\s*command\(\s*['"]([^'"]+)['"]/g;
 const DESC_PATTERN = /\.description\(\s*['"]([^'"]+)['"]\)/g;
+const DESCRIPTION_MAX_CHARS = 200;
 
 /** Generate a SKILL.md skeleton from a directory of CLI command files. */
 export function generateSkillFromCommands(skillName: string, commandsDir: string): SkillDoc {
@@ -70,7 +71,7 @@ export function generateSkillFromCommands(skillName: string, commandsDir: string
   }
   sections.push({ heading: 'Commands', bullets });
   if (firstDescription !== null) {
-    description = firstDescription.slice(0, 200);
+    description = firstDescription.slice(0, DESCRIPTION_MAX_CHARS);
   }
   return { name: skillName, description, sections };
 }

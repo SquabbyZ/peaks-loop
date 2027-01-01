@@ -15,12 +15,15 @@ import type {
   TokenizerOutput
 } from './types.js';
 
+const MS_PER_DAY = 86_400_000;
+const MAX_AGE_DAYS = 60;
+
 function freshDecayScore(fetchedAt: string, now: Date): number {
   const ageMs = now.getTime() - new Date(fetchedAt).getTime();
-  const ageDays = ageMs / (1000 * 60 * 60 * 24);
+  const ageDays = ageMs / MS_PER_DAY;
   // Linear decay: 1.0 at day 0, 0.5 at day 30, 0.0 at day 60+
-  if (ageDays >= 60) return 0;
-  return Math.max(0, 1 - ageDays / 60);
+  if (ageDays >= MAX_AGE_DAYS) return 0;
+  return Math.max(0, 1 - ageDays / MAX_AGE_DAYS);
 }
 
 export function tokenize(

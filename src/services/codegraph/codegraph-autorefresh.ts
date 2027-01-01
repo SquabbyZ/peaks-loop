@@ -122,6 +122,7 @@ function errorMessage(error: unknown): string {
 // posture that warning already ships with).
 const REFRESH_REMEDY =
   'Run `peaks codegraph index --project <root>` to refresh the codegraph index.';
+const UPSTREAM_OUTPUT_MAX_CHARS = 200;
 
 function firstMeaningfulLine(text: string): string {
   // Upstream writes its SQLite-backend block before anything
@@ -131,7 +132,7 @@ function firstMeaningfulLine(text: string): string {
   const trimmed = dropSqliteBackendAdvice(text).trim();
   if (trimmed.length === 0) return 'no upstream output';
   const first = trimmed.split(/\r?\n/)[0];
-  return first !== undefined ? first.slice(0, 200) : 'no upstream output';
+  return first !== undefined ? first.slice(0, UPSTREAM_OUTPUT_MAX_CHARS) : 'no upstream output';
 }
 
 /**

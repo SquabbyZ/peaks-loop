@@ -15,6 +15,8 @@ import {
   requireBaselineRow
 } from './_shared.js';
 
+const NON_PASSING_GATE_STATE_COUNT = 3;
+
 /** Test doubles: `assertReady` never reaches any of them. */
 function probeService(): CrystallizationService {
   const noop = (): void => undefined;
@@ -125,7 +127,7 @@ export async function runJ08Contract(ctx: GuardContext): Promise<GuardRunResult>
     probe(schema.rejectsNoEvidence, 'evidence_collected=false is refused by the schema'),
     probe(serviceAcceptsReady, 'the service accepts a ready task'),
     probe(
-      refused.length === 3,
+      refused.length === NON_PASSING_GATE_STATE_COUNT,
       `the service refuses every non-passing gate state with CrystallizationIntegrityError (refused: ${refused.join(', ') || 'none'})`
     )
   ]);

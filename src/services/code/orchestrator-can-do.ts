@@ -179,6 +179,7 @@ export function detectRequiresUserDecision(sliceSpec: string): boolean {
 /** Suggestion surfaced when canDoInSession=true and no source code is touched. */
 const NON_SOURCE_CODE_SLICE_SUGGESTION =
   'non-source-code slice; orchestrator may handle in-session (e.g. via Write/Edit tools or directly)';
+const BASE36_RADIX = 36;
 
 /**
  * The concrete delegation verb for a source-code slice, with a fresh
@@ -186,7 +187,7 @@ const NON_SOURCE_CODE_SLICE_SUGGESTION =
  */
 function subAgentDispatchSuggestion(projectRoot: string): string {
   const batchId = randomUUID();
-  const rid = 'rid-' + Date.now().toString(36);
+  const rid = 'rid-' + Date.now().toString(BASE36_RADIX);
   return `peaks sub-agent dispatch rd --prompt "<slice-spec>" --request-id ${rid} --project ${projectRoot} --batch-id ${batchId}`;
 }
 

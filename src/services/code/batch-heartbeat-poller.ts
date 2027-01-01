@@ -36,7 +36,9 @@ import {
 } from './status-line-renderer.js';
 
 export const DEFAULT_POLL_INTERVAL_MS = 10_000;
-export const DEFAULT_STALE_THRESHOLD_MS = 5 * 60 * 1000;
+const STALE_THRESHOLD_MINUTES = 5;
+const MS_PER_MINUTE = 60_000;
+export const DEFAULT_STALE_THRESHOLD_MS = STALE_THRESHOLD_MINUTES * MS_PER_MINUTE;
 
 export type PollRecord = {
   readonly path: string;

@@ -47,8 +47,10 @@ export interface ContextImpact {
   readonly contextWarning: 'normal' | 'high' | 'critical';
 }
 
-const ARTIFACT_MAX_SIZE_BYTES = 1024 * 1024; // 1MB
-const BATCH_TOTAL_HIGH_BYTES = 4 * 1024 * 1024; // 4MB
+const ARTIFACT_MAX_SIZE_BYTES = 1_048_576; // 1MB
+const BATCH_TOTAL_HIGH_BYTES = 4_194_304; // 4MB
+const ARTIFACT_SUMMARY_MAX_CHARS = 200;
+const ZERO_SHA256_HEX_LENGTH = 64;
 
 /**
  * Compute the sha256 hex digest of a file. Throws if the file does not
@@ -93,7 +95,7 @@ export function buildArtifactMeta(opts: {
     size = stat.size;
     if (size === 0) {
       // 0-byte artifact: cannot compute meaningful sha256; mark as failed.
-      sha256 = '0'.repeat(64);
+      sha256 = '0'.repeat(ZERO_SHA256_HEX_LENGTH);
       status = 'failed';
     } else {
       sha256 = computeSha256(opts.path);
@@ -101,7 +103,7 @@ export function buildArtifactMeta(opts: {
   }
 
   const summary = opts.summary;
-  if (summary !== null && summary.length > 200) {
+  if (summary !== null && summary.length > ARTIFACT_SUMMARY_MAX_CHARS) {
     throw new Error(`ArtifactMeta summary must be ≤ 200 chars (got ${summary.length})`);
   }
 
@@ -148,5 +150,5 @@ export function buildContextImpact(opts: {
 export const ARTIFACT_LIMITS = {
   ARTIFACT_MAX_SIZE_BYTES,
   BATCH_TOTAL_HIGH_BYTES,
-  ARTIFACT_SUMMARY_MAX_CHARS: 200
+  ARTIFACT_SUMMARY_MAX_CHARS
 } as const;

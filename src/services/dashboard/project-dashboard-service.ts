@@ -12,7 +12,8 @@ import { requiredSkillNames } from 'peaks-loop-shared/paths';
 import type { DoctorCheck } from '../doctor/index.js';
 import { getSkillPresence, type SkillPresence } from '../skills/skill-presence-service.js';
 
-const SKILL_PRESENCE_FRESHNESS_THRESHOLD_MS = 24 * 60 * 60 * 1000;
+const SKILL_PRESENCE_FRESHNESS_THRESHOLD_MS = 86_400_000; // 24 hours
+const DEFAULT_SAMPLE_CAPABILITIES = 8;
 
 export type ProjectDashboardRequests = {
   count: number;
@@ -213,7 +214,7 @@ export async function loadProjectDashboard(
   options: LoadProjectDashboardOptions
 ): Promise<ProjectDashboard> {
   const clock = options.clock ?? defaultClock;
-  const sampleSize = options.sampleCapabilities ?? 8;
+  const sampleSize = options.sampleCapabilities ?? DEFAULT_SAMPLE_CAPABILITIES;
   const okPolicy: DashboardOkPolicy = options.okPolicy ?? 'workspace-only';
 
   const [items, openspecReport, doctorAndRunbook] = await Promise.all([

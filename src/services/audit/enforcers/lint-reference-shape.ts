@@ -47,14 +47,15 @@ const OVERVIEW_HEADING = /^##\s+Overview\b/im;
 /**
  * PRD-002b slice 2 — extract cross-cutting thresholds used by
  * multiple enforcers (file-size cap, magic-number digit floor).
- * Per-rule spec literals (≤800 lines, ≤12 H2 headings, ≤10 magic
- * digits, top-N aggregation cap) are kept inline because they ARE
- * the rule spec; extracting them would change the rule semantics to
- * depend on a constant with no semantic gain. Names here describe
- * the role only.
+ * The ≤800-line and ≤12-H2 caps live in named constants below; the
+ * remaining per-rule spec literals (≤10 magic digits, top-N
+ * aggregation cap) stay inline because they ARE the rule spec. Names
+ * here describe the role only.
  */
 const OVERVIEW_TOP_SEARCH_LINES = 30;
 const OVERVIEW_MIN_LINE_COUNT = 200;
+const MAX_REFERENCE_LINES = 800;
+const MAX_H2_HEADINGS = 12;
 
 // ==================== Theme H — structural shape ====================
 
@@ -183,7 +184,7 @@ export function lintNoOrphanLink(ref: ReferenceFile): readonly LintHit[] {
 // ==================== Theme J — size + structure ====================
 
 export function lintLineCountLe800(ref: ReferenceFile): readonly LintHit[] {
-  if (ref.lines.length <= 800) return [];
+  if (ref.lines.length <= MAX_REFERENCE_LINES) return [];
   return [
     hit({
       catalogId: 'rl-ref-line-count-le-800-001',
@@ -197,7 +198,7 @@ export function lintLineCountLe800(ref: ReferenceFile): readonly LintHit[] {
 
 export function lintH2CountLe12(ref: ReferenceFile): readonly LintHit[] {
   const matches = ref.body.match(H2_HEADING) ?? [];
-  if (matches.length <= 12) return [];
+  if (matches.length <= MAX_H2_HEADINGS) return [];
   return [
     hit({
       catalogId: 'rl-ref-h2-count-le-12-001',

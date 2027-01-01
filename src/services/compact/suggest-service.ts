@@ -49,6 +49,8 @@ import {
 /** Snapshot of the survival table for the dry-run envelope. */
 const SURVIVAL_TABLE_PERSISTS = SURVIVAL_TABLE.persists;
 const SURVIVAL_TABLE_LOST = SURVIVAL_TABLE.lost;
+const ONE_M_WINDOW_TOKENS = 1_000_000;
+const DEFAULT_WINDOW_TOKENS = 200_000;
 
 export function suggestCompact(options: SuggestOptions): SuggestResult {
   const env = options.env ?? process.env;
@@ -59,7 +61,7 @@ export function suggestCompact(options: SuggestOptions): SuggestResult {
   const { tokensUsed, toolCalls, modelKind, source } = readSignals(options, env);
 
   const windowKind = detectWindowKind(env, tokensUsed, modelKind);
-  const windowCapacity = windowKind === '1m' ? 1_000_000 : 200_000;
+  const windowCapacity = windowKind === '1m' ? ONE_M_WINDOW_TOKENS : DEFAULT_WINDOW_TOKENS;
   const effectiveContextThreshold =
     contextThreshold > 0
       ? contextThreshold

@@ -34,6 +34,7 @@ const Fzf = RawFzf as unknown as FzfConstructor;
  * Default limit for fuzzy-match. Aligned with the spec's "--limit default 6".
  */
 const DEFAULT_LIMIT = 6;
+const SCORE_DECIMAL_PLACES = 4;
 
 /**
  * String-overload: when `items` is an array of strings, the searchable text
@@ -92,7 +93,7 @@ export function fuzzyMatchWithKey<T>(
   const denom = topScore > 0 ? topScore : 1;
 
   return raw.slice(0, limit).map((entry: FzfResultItem<T>) => {
-    const score = topScore > 0 ? Number((entry.score / denom).toFixed(4)) : 1;
+    const score = topScore > 0 ? Number((entry.score / denom).toFixed(SCORE_DECIMAL_PLACES)) : 1;
     // positions is a Set<number> in fzf-for-js; convert to a sorted array
     // so the JSON envelope is stable and human-readable.
     const positions = [...entry.positions].sort((a, b) => a - b);

@@ -23,6 +23,8 @@ import { RUNTIME_SYSTEM_SUBDIRS } from '../../../workspace/runtime-layout.js';
 
 import type { DoctorCheck, DoctorCheckPlugin, DoctorContext } from '../types.js';
 
+const MAX_LISTED_INVALID_SIDS = 5;
+
 // The exclude-list moved to `src/services/workspace/runtime-layout.ts`.
 // It is imported above, not re-declared here: the local literal
 // (`new Set(['change'])`) had already drifted — `callers/` is a designed
@@ -58,7 +60,7 @@ function run({ resolvedL3Root, isValidSessionId }: DoctorContext): readonly Doct
         message:
           invalidSids.length === 0
             ? `All ${validSids.length} session(s) under .peaks/_runtime/ are valid (isValidSessionId)`
-            : `${invalidSids.length} orphan session(s) under .peaks/_runtime/ fail isValidSessionId: ${invalidSids.slice(0, 5).join(', ')}${invalidSids.length > 5 ? '...' : ''}. Run \`peaks workspace clean --project <repo>\` to archive.`
+            : `${invalidSids.length} orphan session(s) under .peaks/_runtime/ fail isValidSessionId: ${invalidSids.slice(0, MAX_LISTED_INVALID_SIDS).join(', ')}${invalidSids.length > MAX_LISTED_INVALID_SIDS ? '...' : ''}. Run \`peaks workspace clean --project <repo>\` to archive.`
       }
     ];
   } catch (error) {

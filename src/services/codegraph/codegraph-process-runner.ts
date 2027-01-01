@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { CodegraphExecutionResult, CodegraphInvocation } from './codegraph-service.js';
 
 const CODEGRAPH_PROCESS_TIMEOUT_MS = 600_000;
-const CODEGRAPH_OUTPUT_LIMIT_BYTES = 10 * 1024 * 1024;
+const CODEGRAPH_OUTPUT_LIMIT_BYTES = 10_485_760; // 10 MiB
 
 function createCodegraphEnvironment(sourceEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const preservedKeys = [

@@ -47,6 +47,8 @@ import {
 
 export type { PeaksBinaryRecord } from '../multi-binary-drift-helpers.js';
 
+const MAX_ANCESTOR_DEPTH = 8;
+
 /**
  * Pure helper. Inspects `process.env.PATH` (or the injected
  * `pathEnv`) for `peaks-loop` binaries. Each found binary is walked
@@ -157,7 +159,7 @@ function locatePackageJson(realpathPath: string, originalCandidate: string): str
   const ancestors = new Set<string>();
   for (const start of [realpathPath, originalCandidate]) {
     let current = start;
-    for (let depth = 0; depth < 8; depth++) {
+    for (let depth = 0; depth < MAX_ANCESTOR_DEPTH; depth++) {
       const parent = join(current, '..');
       if (parent === current) break;
       ancestors.add(parent);

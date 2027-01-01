@@ -32,6 +32,7 @@ export const SUMMARY_DATA_MAX_BYTES = SUMMARY_MAX_BYTES - SUMMARY_ENVELOPE_RESER
 export const SUMMARY_NAME_MAX_CHARS = 120;
 /** How many names each command asks for before the byte fitter trims. */
 export const SUMMARY_INITIAL_NAMES = 40;
+const MAX_TRIM_ITERATIONS = 100_000;
 
 /** A bounded `{count, names}` view: `count` is the true total, `names` a prefix. */
 export interface BoundedNames {
@@ -108,7 +109,7 @@ export function fitSummaryToBytes<T extends Record<string, unknown>>(
   }
   // Each iteration removes one element, so the bound is the total element
   // count — a cheap upper limit that can never spin forever.
-  for (let guard = 0; guard < 100_000; guard++) {
+  for (let guard = 0; guard < MAX_TRIM_ITERATIONS; guard++) {
     if (byteLength(out) <= maxBytes) return out;
     const arrays: Array<{ path: string; array: unknown[] }> = [];
     collectArrays(out, '', arrays);

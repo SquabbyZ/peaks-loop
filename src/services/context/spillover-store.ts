@@ -21,6 +21,9 @@ import {
 } from './spillover-types.js';
 
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
+const ISO_DATE_LENGTH = 10;
+const BASE36_RADIX = 36;
+const RANDOM_SUFFIX_LENGTH = 8;
 
 function assertSafeSegment(value: string, name: string): void {
   if (!SAFE_SEGMENT.test(value) || value === '.' || value === '..') {
@@ -73,9 +76,9 @@ export function spillPath(projectRoot: string, sessionId: string, spillId: Spill
 }
 
 export function createSpillId(now: Date = new Date()): SpillId {
-  const date = now.toISOString().slice(0, 10);
-  const timestamp = now.getTime().toString(36);
-  return `spill-${date}-${timestamp}-${randomUUID().slice(0, 8)}`;
+  const date = now.toISOString().slice(0, ISO_DATE_LENGTH);
+  const timestamp = now.getTime().toString(BASE36_RADIX);
+  return `spill-${date}-${timestamp}-${randomUUID().slice(0, RANDOM_SUFFIX_LENGTH)}`;
 }
 
 function writeRecord(path: string, record: SpillRecord): void {

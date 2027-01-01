@@ -49,6 +49,9 @@ const StringListJsonSchema = z.array(z.string());
  */
 
 const SCHEMA_VERSION = 'peaks.crystallization/1' as const;
+const RANDOM_HEX_RANGE = 0x1_000_000_000_000;
+const HEX_RADIX = 16;
+const CRYSTALLIZATION_ID_HEX_LENGTH = 12;
 
 /**
  * Re-apply the crystallization_event table migration against an
@@ -266,9 +269,9 @@ export function updateCrystallizationEventStatus(
  * `^crys-[0-9a-f]{8,}$` pattern in CrystallizationEventSchema.
  */
 export function newCrystallizationId(): string {
-  const hex = Math.floor(Math.random() * 0x1_000_000_000_000)
-    .toString(16)
-    .padStart(12, '0');
+  const hex = Math.floor(Math.random() * RANDOM_HEX_RANGE)
+    .toString(HEX_RADIX)
+    .padStart(CRYSTALLIZATION_ID_HEX_LENGTH, '0');
   return `crys-${hex}`;
 }
 

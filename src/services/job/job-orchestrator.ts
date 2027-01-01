@@ -41,6 +41,7 @@ export interface AddSliceOutcome {
  * number to repeat.
  */
 const SLICE_ID_PAD_WIDTH = 3;
+const MIN_COMMIT_SHA_LENGTH = 7;
 
 /**
  * The next free `slice-NNN` id: one past the highest number already in use, not
@@ -154,7 +155,7 @@ export class JobOrchestrator {
 
   async checkpointDone(input: CheckpointDoneInput): Promise<JobState> {
     return this.mutate(input.jobId, (s) => {
-      if (!input.commitSha || input.commitSha.length < 7) {
+      if (!input.commitSha || input.commitSha.length < MIN_COMMIT_SHA_LENGTH) {
         throw new Error('checkpointDone: commitSha required (≥7 hex)');
       }
       return {

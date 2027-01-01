@@ -28,7 +28,8 @@
 
 import type { DoctorCheck, DoctorCheckPlugin, DoctorContext } from '../types.js';
 
-const SKILL_PRESENCE_FRESHNESS_THRESHOLD_MS = 24 * 60 * 60 * 1000;
+const SKILL_PRESENCE_FRESHNESS_THRESHOLD_MS = 86_400_000; // 24 hours
+const MS_PER_HOUR = 3_600_000;
 
 function run({ options, presence }: DoctorContext): readonly DoctorCheck[] {
   const freshnessThresholdMs =
@@ -76,7 +77,7 @@ function buildFreshnessCheck(presence: Presence, freshnessThresholdMs: number): 
   }
   const ageMs = Date.now() - setAtMs;
   if (ageMs > freshnessThresholdMs) {
-    const ageHours = Math.round(ageMs / (60 * 60 * 1000));
+    const ageHours = Math.round(ageMs / MS_PER_HOUR);
     return {
       id: 'skill-presence:freshness',
       ok: false,

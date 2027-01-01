@@ -40,7 +40,9 @@ export type SwarmSummary = {
   readonly cancelled: number;
 };
 
-const STALE_THRESHOLD_SEC = 5 * 60;
+const SECONDS_PER_MINUTE = 60;
+const STALE_THRESHOLD_MINUTES = 5;
+const STALE_THRESHOLD_SEC = STALE_THRESHOLD_MINUTES * SECONDS_PER_MINUTE;
 
 /** Build a per-sub-agent view of the current state of one record. */
 export function viewSubAgent(

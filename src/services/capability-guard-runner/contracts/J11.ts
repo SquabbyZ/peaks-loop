@@ -16,6 +16,7 @@ import {
 const CHECKS_DIR = ['src', 'services', 'doctor', 'doctor-service', 'checks'];
 const LEGACY_SHIM = ['src', 'services', 'doctor', 'doctor-service.ts'];
 const FROZEN_CLOCK = (): string => '2020-01-01T00:00:00.000Z';
+const MAX_REPORTED_SHIM_LOGIC = 3;
 
 /** Strip block + line comments so only executable lines remain. */
 function executableLines(source: string): ReadonlyArray<string> {
@@ -139,7 +140,7 @@ export async function runJ11Contract(ctx: GuardContext): Promise<GuardRunResult>
       ),
       probe(
         tree.shimIsReexportOnly,
-        `the legacy doctor-service.ts shim holds no logic (${String(tree.shimLineCount)} executable lines, ${String(tree.shimLogic.length)} with logic${tree.shimLogic.length > 0 ? `: ${tree.shimLogic.slice(0, 3).join(' | ')}` : ''})`
+        `the legacy doctor-service.ts shim holds no logic (${String(tree.shimLineCount)} executable lines, ${String(tree.shimLogic.length)} with logic${tree.shimLogic.length > 0 ? `: ${tree.shimLogic.slice(0, MAX_REPORTED_SHIM_LOGIC).join(' | ')}` : ''})`
       ),
       probe(
         proposals.firstChangeId === '2020-01-01-fix-l3-l3-memory-health',

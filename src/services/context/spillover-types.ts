@@ -19,4 +19,4 @@ export interface SpillOptions {
   readonly batchId?: string;
 }
 
-export const SPILL_TTL_MS = 24 * 60 * 60 * 1000;
+export const SPILL_TTL_MS = 86_400_000; // 24 hours

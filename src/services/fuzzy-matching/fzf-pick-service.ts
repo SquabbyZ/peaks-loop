@@ -58,7 +58,8 @@ export interface FzfPickResult<T> {
 
 export const MIN_FZF_VERSION = '0.38';
 const SPAWN_TIMEOUT_MS = 60_000;
-const MAX_BUFFER_BYTES = 32 * 1024 * 1024;
+const MAX_BUFFER_BYTES = 33_554_432; // 32 MiB
+const FZF_CANCELLED_EXIT_CODE = 130;
 
 /**
  * Pick a subset of `items` interactively via fzf. The full flow:
@@ -95,7 +96,7 @@ function runFzf(
     }).toString('utf8');
   } catch (error: unknown) {
     const err = error as { status?: number };
-    if (err.status === 130) return ''; // user pressed Esc
+    if (err.status === FZF_CANCELLED_EXIT_CODE) return ''; // user pressed Esc
     throw error;
   }
 }

@@ -41,11 +41,15 @@ import { selectEntries } from './memory-preflight-selection.js';
 
 export type { MemoryPreflightResult };
 
+const TRUNCATION_SUFFIX_RESERVE_BYTES = 64;
+const MAX_FIRST_LINE_CHARS = 160;
+
 function truncateToCap(text: string, capBytes: number): { text: string; truncated: boolean } {
   if (Buffer.byteLength(text, 'utf8') <= capBytes) {
     return { text, truncated: false };
   }
-  const sliced = text.slice(0, Math.max(0, capBytes - 64)) + '\n…[truncated]';
+  const sliced =
+    text.slice(0, Math.max(0, capBytes - TRUNCATION_SUFFIX_RESERVE_BYTES)) + '\n…[truncated]';
   return { text: sliced, truncated: true };
 }
 
@@ -168,6 +172,7 @@ export class MemoryPreflightService {
  */
 export function deriveMemoryQuery(role: string, taskBody: string | undefined): string {
   const firstLine = (taskBody ?? '').split('\n', 1)[0]?.trim() ?? '';
-  const trimmed = firstLine.length > 160 ? firstLine.slice(0, 160) : firstLine;
+  const trimmed =
+    firstLine.length > MAX_FIRST_LINE_CHARS ? firstLine.slice(0, MAX_FIRST_LINE_CHARS) : firstLine;
   return trimmed === '' ? role : `${role} ${trimmed}`;
 }

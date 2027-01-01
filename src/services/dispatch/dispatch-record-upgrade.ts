@@ -9,6 +9,8 @@ import {
 
 export { isDispatchStatus, isOutcome } from './dispatch-record-upgrade-guards.js';
 
+const LEGACY_NUMERIC_VERSION_3 = 3;
+
 export function upgradeRecord(parsed: unknown): DispatchRecord {
   if (!isObject(parsed)) {
     throw new Error('Dispatch record root must be an object');
@@ -24,7 +26,7 @@ export function upgradeRecord(parsed: unknown): DispatchRecord {
     rawVersion !== '4.0.0' &&
     rawVersion !== '3.2' &&
     rawVersion !== '3.1' &&
-    rawVersion !== 3 &&
+    rawVersion !== LEGACY_NUMERIC_VERSION_3 &&
     rawVersion !== 2 &&
     rawVersion !== 1
   ) {

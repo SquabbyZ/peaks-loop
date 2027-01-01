@@ -3,6 +3,8 @@ import { dirname, join } from 'node:path';
 import { JobStateSchema, type JobState } from './job-types.js';
 import { isUnsafePathInput } from '../../shared/path-safety.js';
 
+const SLICE_ID_PAD_WIDTH = 3;
+
 export interface JobInitInput {
   jobId: string;
   sessionId: string;
@@ -43,7 +45,7 @@ export class JobStateStore {
       rotateEvery: input.rotateEvery,
       mainSessionCycle: 0,
       slices: input.sliceList.map((label, i) => ({
-        sliceId: `slice-${String(i + 1).padStart(3, '0')}`,
+        sliceId: `slice-${String(i + 1).padStart(SLICE_ID_PAD_WIDTH, '0')}`,
         label,
         status: 'pending',
         repairCycles: 0

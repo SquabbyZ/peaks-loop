@@ -28,6 +28,7 @@ import type { LintHit, SkillFile } from './lint-style.js';
 const PLACEMENT_HEADING = /^##\s+.*Document snapshot placement/im;
 const PROHIBITED_PATHS = /Prohibited paths/im;
 const SOURCE_SUBDIR = /\.peaks\/_runtime\/<session-id>\/prd\/source\//;
+const PLACEMENT_LOOKAHEAD_LINES = 30;
 
 function findPrdSourceSnapshotGuidance(lines: ReadonlyArray<string>): {
   placementLine: number | null;
@@ -43,7 +44,7 @@ function findPrdSourceSnapshotGuidance(lines: ReadonlyArray<string>): {
       placementLine = i + 1;
       // Look ahead up to 30 lines for the prohibited-paths
       // line + the source subdir reference.
-      for (let j = i; j < Math.min(i + 30, lines.length); j++) {
+      for (let j = i; j < Math.min(i + PLACEMENT_LOOKAHEAD_LINES, lines.length); j++) {
         const next = lines[j] ?? '';
         if (PROHIBITED_PATHS.test(next)) hasProhibited = true;
         if (SOURCE_SUBDIR.test(next)) hasSubdir = true;

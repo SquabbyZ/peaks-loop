@@ -42,6 +42,8 @@ import {
 import { readNotToPromote } from './feedback-not-to-promote.js';
 import { missingArtifacts } from './promotion-artifact-missing.js';
 
+const FRONTMATTER_OPEN_LENGTH = 4;
+
 // Re-exported so callers keep importing every public name from this service.
 export type { PromotionArtifactCheck, PromotionEvidence } from './promotion-artifact-evidence.js';
 export { missingArtifacts } from './promotion-artifact-missing.js';
@@ -161,7 +163,7 @@ function buildPromotionEnvelope(
 function embedPromotionMarker(feedbackPath: string, layer: PromotionLayer): boolean {
   const raw = readFileSync(feedbackPath, 'utf8');
   const normalized = raw.replace(/\r\n/g, '\n');
-  const endIndex = normalized.indexOf('\n---\n', 4);
+  const endIndex = normalized.indexOf('\n---\n', FRONTMATTER_OPEN_LENGTH);
   if (endIndex < 0) return false;
   const body = normalized.slice(endIndex + '\n---\n'.length);
   // If a marker already exists, replace it. Otherwise insert one at the top of

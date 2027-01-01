@@ -22,6 +22,9 @@ type LeaseSpawnArgs = {
 
 type WorktreeLease = { leaseId: string; path: string; branch: string; expiresAt: number };
 
+const PARSE_ERROR_STDOUT_MAX_CHARS = 400;
+const ENVELOPE_ERROR_STDOUT_MAX_CHARS = 200;
+
 function leaseCommandArgs(subcommand: readonly string[], args: LeaseSpawnArgs): string[] {
   return [
     // The compiled CLI lives in dist/cli/peaks.js. We pass the entry
@@ -56,7 +59,7 @@ function parseLeaseEnvelope(label: string, stdout: string): Record<string, unkno
     parsed = JSON.parse(stdout);
   } catch (err) {
     return new Error(
-      `peaks ${label} spawn produced unparseable JSON: ${(err as Error).message}; stdout: ${stdout.slice(0, 400)}`
+      `peaks ${label} spawn produced unparseable JSON: ${(err as Error).message}; stdout: ${stdout.slice(0, PARSE_ERROR_STDOUT_MAX_CHARS)}`
     );
   }
   if (typeof parsed !== 'object' || parsed === null) {
@@ -67,7 +70,9 @@ function parseLeaseEnvelope(label: string, stdout: string): Record<string, unkno
     data?: { lease?: Record<string, unknown> };
   };
   if (env.ok !== true || !env.data?.lease) {
-    return new Error(`peaks ${label} spawn envelope missing lease; got: ${stdout.slice(0, 200)}`);
+    return new Error(
+      `peaks ${label} spawn envelope missing lease; got: ${stdout.slice(0, ENVELOPE_ERROR_STDOUT_MAX_CHARS)}`
+    );
   }
   return env.data.lease;
 }

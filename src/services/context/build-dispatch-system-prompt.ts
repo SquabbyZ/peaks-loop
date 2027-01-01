@@ -29,6 +29,10 @@ import {
   renderProjectStackBlock
 } from './dispatch-prompt-renderers.js';
 
+const RED_LINE_RATIO = 0.95;
+const PRE_COMPACT_RATIO = 0.85;
+const SOFT_WARN_RATIO = 0.5;
+
 export interface DispatchPromptInput {
   taskTitle: string;
   taskBody: string;
@@ -184,11 +188,11 @@ function renderContextBlock(probe: ContextPercentProbe | null): string {
     const usedPct = (probe.ratio * 100).toFixed(1);
     const freePct = ((1 - probe.ratio) * 100).toFixed(1);
     const action =
-      probe.ratio >= 0.95
+      probe.ratio >= RED_LINE_RATIO
         ? 'RED-LINE — call `peaks code auto-compact` immediately.'
-        : probe.ratio >= 0.85
+        : probe.ratio >= PRE_COMPACT_RATIO
           ? 'pre-compact zone — consider running `peaks code auto-compact` proactively.'
-          : probe.ratio >= 0.5
+          : probe.ratio >= SOFT_WARN_RATIO
             ? 'soft-warn zone — continue working; the next dispatch will re-check.'
             : 'plenty of room — continue without compacting.';
     return `## Context window (authoritative — do NOT estimate yourself)

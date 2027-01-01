@@ -5,6 +5,10 @@ import { readActiveDispatchIndex } from '../dispatch/active-dispatch-index.js';
 import { markCompleted } from '../dispatch/dispatch-record-writer.js';
 import { precheckStopAssertionForCompletion } from '../dispatch/stop-assertion.js';
 
+const DEFAULT_BUDGET_MB = 512;
+const BASE36_RADIX = 36;
+const BATCH_ID_RANDOM_CHARS = 6;
+
 export interface WrapInput {
   jobId: string;
   role: 'prd' | 'rd' | 'qa' | 'ui' | 'txt' | 'sc' | 'agent';
@@ -42,8 +46,10 @@ export class SubAgentJobWrapper {
   ) {}
 
   async wrap(input: WrapInput): Promise<WrapOutput> {
-    const budgetMb = input.budgetMb ?? 512;
-    const candidateBatchId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const budgetMb = input.budgetMb ?? DEFAULT_BUDGET_MB;
+    const candidateBatchId = `batch-${Date.now()}-${Math.random()
+      .toString(BASE36_RADIX)
+      .slice(2, 2 + BATCH_ID_RANDOM_CHARS)}`;
     const result = await this.dispatch(input.role, input.prompt, {
       budgetMb,
       jobScope: true,

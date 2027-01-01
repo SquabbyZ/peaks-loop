@@ -44,6 +44,9 @@ import type { ReadContextPercentInput } from './auto-compact-reader-input.js';
 
 export type { ReadContextPercentInput };
 
+const MAX_PARSED_CONTEXT_PERCENT = 1.5;
+const DEFAULT_CONTEXT_CAPACITY_BYTES = 262_144; // 256 KiB
+
 /**
  * Resolve WHERE the harness auto-compact window lives, for the IDE the
  * current env selects. Returns `null` when either half is undeclared:
@@ -170,7 +173,7 @@ function readEnvPercent(env: NodeJS.ProcessEnv, varName: string): number | null 
   if (typeof raw !== 'string' || raw.length === 0) return null;
   const parsed = Number.parseFloat(raw);
   if (!Number.isFinite(parsed)) return null;
-  if (parsed < 0 || parsed > 1.5) return null;
+  if (parsed < 0 || parsed > MAX_PARSED_CONTEXT_PERCENT) return null;
   return Math.max(0, Math.min(1, parsed));
 }
 
@@ -244,7 +247,7 @@ function probeAdapterContextPercent(
 export function readContextPercent(input: ReadContextPercentInput): ContextPercentProbe {
   const env = input.env ?? process.env;
   const capturedAt = new Date().toISOString();
-  const capacityBytes = 256 * 1024;
+  const capacityBytes = DEFAULT_CONTEXT_CAPACITY_BYTES;
   const detected = detectIdeFromEnv(env);
   // `detectIdeFromEnv` may return `'unknown'` when no IDE-specific marker is
   // on PATH; narrow to a registered adapter id so the typed `getAdapter` call
