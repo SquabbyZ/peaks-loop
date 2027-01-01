@@ -120,13 +120,10 @@ function registerRouted(program: Command, io: ProgramIO, name: string, argument:
     });
 }
 
-function registerFixed(
-  program: Command,
-  io: ProgramIO,
-  name: string,
-  skill: string,
-  description: string
-): void {
+type FixedRouteSpec = { name: string; skill: string; description: string };
+
+function registerFixed(program: Command, io: ProgramIO, route: FixedRouteSpec): void {
+  const { name, skill, description } = route;
   program
     .command(name)
     .description(description)
@@ -180,8 +177,20 @@ export function registerSuperCommands(program: Command, io: ProgramIO): void {
   registerRouted(program, io, 'learn', 'kind');
   registerRouted(program, io, 'check', 'target');
   registerRouted(program, io, 'run', 'workflow');
-  registerFixed(program, io, 'share', 'peaks-sub-agent-share', 'Hand off a sharing operation');
-  registerFixed(program, io, 'version', 'peaks-version', 'Return the current Peaks version');
+  registerFixed(program, io, {
+    name: 'share',
+    skill: 'peaks-sub-agent-share',
+    description: 'Hand off a sharing operation'
+  });
+  registerFixed(program, io, {
+    name: 'version',
+    skill: 'peaks-version',
+    description: 'Return the current Peaks version'
+  });
   registerAsk(program, io);
-  registerFixed(program, io, 'status', 'peaks-status', 'Show current Peaks workflow status');
+  registerFixed(program, io, {
+    name: 'status',
+    skill: 'peaks-status',
+    description: 'Show current Peaks workflow status'
+  });
 }

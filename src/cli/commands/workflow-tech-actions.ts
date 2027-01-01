@@ -109,7 +109,10 @@ function resolveWorkflowPlanInputs(io: ProgramIO, label: string, options: Workfl
   const maxWorkers = parseMaxWorkers(io, label, options.maxWorkers, options.json);
   if (maxWorkers === null) return null;
 
-  const codeMode = parseCodeMode(io, label, options.mode, options.codeMode, options.json);
+  const codeMode = parseCodeMode(io, label, options.mode, {
+    codeMode: options.codeMode,
+    asJson: options.json
+  });
   if (codeMode === null) return null;
 
   // `options.mode` is narrowed to `WorkflowMode` by the `isWorkflowMode` guard

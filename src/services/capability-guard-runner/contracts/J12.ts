@@ -93,13 +93,14 @@ function exerciseLeaseStore(root: string, lease: Lease): LeaseStoreProbes {
   return { missingStore, listed };
 }
 
-function buildLifecycleProbes(
-  sourceFileCount: number,
-  missingCount: number,
-  lifecycle: LeaseLifecycle,
-  store: LeaseStoreProbes,
-  projectRoot: string
-): ReadonlyArray<Probe> {
+function buildLifecycleProbes(input: {
+  sourceFileCount: number;
+  missingCount: number;
+  lifecycle: LeaseLifecycle;
+  store: LeaseStoreProbes;
+  projectRoot: string;
+}): ReadonlyArray<Probe> {
+  const { sourceFileCount, missingCount, lifecycle, store, projectRoot } = input;
   const { lease, onceReleased, twiceReleased, consumed, consumedTwice, renewed } = lifecycle;
   return [
     probe(missingCount === 0, `baseline sourceFiles present (${sourceFileCount})`),
@@ -179,20 +180,25 @@ export async function runJ12Contract(ctx: GuardContext): Promise<GuardRunResult>
   try {
     const store = exerciseLeaseStore(root, lifecycle.lease);
     const result = combineProbes([
-      ...buildLifecycleProbes(row.sourceFiles.length, missing.length, lifecycle, store, root),
+      ...buildLifecycleProbes({
+        sourceFileCount: row.sourceFiles.length,
+        missingCount: missing.length,
+        lifecycle,
+        store,
+        projectRoot: root
+      }),
       ...buildGcProbes(lifecycle)
     ]);
 
     const artifact =
       row.sourceFiles[0] ?? 'packages/peaks-loop-workspace-runtime/src/lease/store.ts';
     if (result.ok) return pass(ctx, artifact);
-    return fail(
-      ctx,
-      artifact,
-      'the lease lifecycle is complete: release is idempotent and gc never touches an in-flight lease',
-      result.detail,
-      'J12 invariant broken: the lease release lifecycle or its gc guard no longer holds'
-    );
+    return fail(ctx, artifact, {
+      before:
+        'the lease lifecycle is complete: release is idempotent and gc never touches an in-flight lease',
+      after: result.detail,
+      reason: 'J12 invariant broken: the lease release lifecycle or its gc guard no longer holds'
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -110,16 +110,17 @@ export async function createRequestArtifact(
   const filename = buildNumberedFilename(number, options.requestId);
   const path = join(requestsDir, filename);
 
-  const content = renderTemplate(
-    options.role,
-    options.requestId,
+  const content = renderTemplate({
+    role: options.role,
+    requestId: options.requestId,
     sessionId,
-    sessionSlug,
+    changeSlug: sessionSlug,
     timestamp,
     // `null`, not the default: an untyped request records no type, so the
     // reader's substitution stays visible as a substitution.
-    { requestType: options.requestType ?? null, projectRoot: options.projectRoot }
-  );
+    requestType: options.requestType ?? null,
+    projectRoot: options.projectRoot
+  });
 
   if (options.apply !== true) {
     return buildCreateResult({ options, sessionId, path, content, applied: false });

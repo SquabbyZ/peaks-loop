@@ -106,8 +106,13 @@ function emitChildren(
   flat: string[],
   parent: string,
   line: string,
-  children: readonly ChildEntry[],
-  listItemsAtParent: readonly string[]
+  {
+    children,
+    listItemsAtParent
+  }: {
+    children: readonly ChildEntry[];
+    listItemsAtParent: readonly string[];
+  }
 ): void {
   if (listItemsAtParent.length > 0) {
     flat.push(`${parent}: ${listItemsAtParent.join(', ')}`);
@@ -154,7 +159,7 @@ function flattenNestedFrontmatter(frontmatterLines: string[]): string[] {
       i + 1,
       parent
     );
-    emitChildren(flat, parent, line, children, listItemsAtParent);
+    emitChildren(flat, parent, line, { children, listItemsAtParent });
     i += consumed + 1;
   }
   return flat;

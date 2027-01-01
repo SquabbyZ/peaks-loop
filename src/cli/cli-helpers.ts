@@ -176,10 +176,9 @@ export function printErrorEnvelope(
   io: ProgramIO,
   command: string,
   code: string,
-  message: string,
-  data: Record<string, unknown>,
-  nextActions: string[]
+  detail: { message: string; data: Record<string, unknown>; nextActions: string[] }
 ): void {
+  const { message, data, nextActions } = detail;
   const envelope = fail(command, code, message, data, nextActions);
   io.stderr(JSON.stringify(envelope, null, 2));
   process.exitCode = 1;
@@ -236,21 +235,19 @@ export function printMissingRequiredOptionEnvelope(
   message: string
 ): void {
   const option = /required option '([^']+)'/.exec(message)?.[1];
-  printErrorEnvelope(
-    io,
-    invokedCommand,
-    'MISSING_REQUIRED_OPTION',
-    option === undefined
-      ? message
-      : `Missing required option '${option}' for \`peaks ${invokedCommand}\`.`,
-    { option: option ?? null },
-    [
+  printErrorEnvelope(io, invokedCommand, 'MISSING_REQUIRED_OPTION', {
+    message:
+      option === undefined
+        ? message
+        : `Missing required option '${option}' for \`peaks ${invokedCommand}\`.`,
+    data: { option: option ?? null },
+    nextActions: [
       option === undefined
         ? `Run \`peaks ${invokedCommand} --help\` to see the options this command requires.`
         : `Supply ${option} — it is required, so the command has no default for it.`,
       `Run \`peaks ${invokedCommand} --help\` for the option's accepted values and its siblings.`
     ]
-  );
+  });
 }
 
 export function isRecommendationWorkflow(value: string): value is RecommendationWorkflow {

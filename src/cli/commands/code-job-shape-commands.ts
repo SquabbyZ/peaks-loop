@@ -66,16 +66,17 @@ export function registerCodeJobShapeCommands(code: Command, io: ProgramIO): void
   registerCodeJobShapeReadCommand(code, io, readActiveSidForJobShape);
 }
 
-function writeAndPrintDecision(
-  io: ProgramIO,
-  opts: DetectJobOpts,
-  projectRoot: string,
-  sessionId: string,
-  suggestedJobId: string,
-  promptText: string,
-  strategy: 'single' | 'rotating',
-  confidence: 'high' | 'medium' | 'low'
-): void {
+type DecisionInput = {
+  projectRoot: string;
+  sessionId: string;
+  suggestedJobId: string;
+  promptText: string;
+  strategy: 'single' | 'rotating';
+  confidence: 'high' | 'medium' | 'low';
+};
+
+function writeAndPrintDecision(io: ProgramIO, opts: DetectJobOpts, input: DecisionInput): void {
+  const { projectRoot, sessionId, suggestedJobId, promptText, strategy, confidence } = input;
   const record = writeJobShapeDecision(
     projectRoot,
     sessionId,
@@ -152,16 +153,14 @@ async function runDetectJob(io: ProgramIO, opts: DetectJobOpts): Promise<void> {
     const sessionId = resolveJobShapeSession(io, opts, projectRoot, readActiveSidForJobShape);
     if (sessionId === null) return;
     const promptText = readPromptText(projectRoot, sessionId, opts.prompt);
-    writeAndPrintDecision(
-      io,
-      opts,
+    writeAndPrintDecision(io, opts, {
       projectRoot,
       sessionId,
       suggestedJobId,
       promptText,
       strategy,
       confidence
-    );
+    });
   } catch (err) {
     handleDetectJobError(io, opts, err);
   }

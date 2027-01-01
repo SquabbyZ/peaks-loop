@@ -68,13 +68,19 @@ function renderTypeLine(requestType: RequestType | null): string {
   return requestType === null ? '' : `- type: ${requestType}\n`;
 }
 
-function renderPrdTemplate(
-  requestId: string,
-  _sessionId: string,
-  sessionId: string,
-  timestamp: string,
-  requestType: RequestType | null
-): string {
+type RoleTemplateInput = {
+  requestId: string;
+  sessionId: string;
+  timestamp: string;
+  requestType: RequestType | null;
+};
+
+function renderPrdTemplate({
+  requestId,
+  sessionId,
+  timestamp,
+  requestType
+}: RoleTemplateInput): string {
   return (
     `# PRD Request ${requestId}
 
@@ -99,13 +105,12 @@ ${renderTypeLine(requestType)}- source: <ticket, message URL, or "verbal" with a
   );
 }
 
-function renderUiTemplate(
-  requestId: string,
-  _sessionId: string,
-  sessionId: string,
-  timestamp: string,
-  requestType: RequestType | null
-): string {
+function renderUiTemplate({
+  requestId,
+  sessionId,
+  timestamp,
+  requestType
+}: RoleTemplateInput): string {
   return (
     `# UI Request ${requestId}
 
@@ -130,13 +135,12 @@ ${renderTypeLine(requestType)}- scope: full new surface | iteration on existing 
   );
 }
 
-function renderRdTemplate(
-  requestId: string,
-  _sessionId: string,
-  sessionId: string,
-  timestamp: string,
-  requestType: RequestType | null
-): string {
+function renderRdTemplate({
+  requestId,
+  sessionId,
+  timestamp,
+  requestType
+}: RoleTemplateInput): string {
   return (
     `# RD Request ${requestId}
 
@@ -172,14 +176,13 @@ ${renderTypeLine(requestType)}
   );
 }
 
-function renderQaTemplate(
-  requestId: string,
-  _sessionId: string,
-  sessionId: string,
-  timestamp: string,
-  requestType: RequestType | null,
-  hasOpenspecChanges: boolean
-): string {
+function renderQaTemplate({
+  requestId,
+  sessionId,
+  timestamp,
+  requestType,
+  hasOpenspecChanges
+}: RoleTemplateInput & { hasOpenspecChanges: boolean }): string {
   return (
     `# QA Request ${requestId}
 
@@ -199,13 +202,12 @@ ${renderTypeLine(requestType)}
   );
 }
 
-function renderScTemplate(
-  requestId: string,
-  _sessionId: string,
-  sessionId: string,
-  timestamp: string,
-  requestType: RequestType | null
-): string {
+function renderScTemplate({
+  requestId,
+  sessionId,
+  timestamp,
+  requestType
+}: RoleTemplateInput): string {
   return (
     `# SC Request ${requestId}
 
@@ -261,33 +263,31 @@ ${renderTypeLine(requestType)}
   );
 }
 
-export function renderTemplate(
-  role: RequestArtifactRole,
-  requestId: string,
-  sessionId: string,
-  changeSlug: string,
-  timestamp: string,
-  context: RenderTemplateContext
-): string {
-  const { requestType } = context;
+export type RenderTemplateInput = RenderTemplateContext & {
+  role: RequestArtifactRole;
+  requestId: string;
+  sessionId: string;
+  changeSlug: string;
+  timestamp: string;
+};
+
+export function renderTemplate(input: RenderTemplateInput): string {
+  const { role, requestId, sessionId, changeSlug, timestamp, requestType, projectRoot } = input;
+  const common = { requestId, sessionId: changeSlug, timestamp, requestType };
   switch (role) {
     case 'prd':
-      return renderPrdTemplate(requestId, sessionId, changeSlug, timestamp, requestType);
+      return renderPrdTemplate(common);
     case 'ui':
-      return renderUiTemplate(requestId, sessionId, changeSlug, timestamp, requestType);
+      return renderUiTemplate(common);
     case 'rd':
-      return renderRdTemplate(requestId, sessionId, changeSlug, timestamp, requestType);
+      return renderRdTemplate(common);
     case 'qa':
-      return renderQaTemplate(
-        requestId,
-        sessionId,
-        changeSlug,
-        timestamp,
-        requestType,
-        existsSync(join(context.projectRoot, 'openspec', 'changes'))
-      );
+      return renderQaTemplate({
+        ...common,
+        hasOpenspecChanges: existsSync(join(projectRoot, 'openspec', 'changes'))
+      });
     case 'sc':
-      return renderScTemplate(requestId, sessionId, changeSlug, timestamp, requestType);
+      return renderScTemplate(common);
     case 'design':
       return renderDesignTemplate(requestId, sessionId, timestamp, requestType);
   }

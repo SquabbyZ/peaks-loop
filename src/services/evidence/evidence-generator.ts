@@ -208,7 +208,7 @@ export async function generateEvidence(
     sessionId,
     requestId: rid
   });
-  const handoff = buildHandoff(rid, sessionId, title, files, lineCounts, gateEvidence);
+  const handoff = buildHandoff(rid, sessionId, { title, files, lineCounts, gateEvidence });
   // This generator has no surface of its own to declare, so it declares the
   // paths it was handed. Given none, the section is empty and the audit
   // artifact is refused by the check — declaring nothing is the case the

@@ -80,9 +80,9 @@ function runFzf(
   fzfBin: string,
   args: string[],
   input: string,
-  projectRoot: string,
-  overrideStdin: string | undefined
+  context: { projectRoot: string; overrideStdin: string | undefined }
 ): string {
+  const { projectRoot, overrideStdin } = context;
   if (overrideStdin !== undefined) return overrideStdin;
   try {
     return execFileSync(fzfBin, args, {
@@ -144,7 +144,10 @@ export async function pickFromList<T>(options: FzfPickOptions<T>): Promise<FzfPi
     args.push('--preview', 'cat');
   }
 
-  const stdout = runFzf(fzfBin, args, fzfInput, options.projectRoot, options.overrideStdin);
+  const stdout = runFzf(fzfBin, args, fzfInput, {
+    projectRoot: options.projectRoot,
+    overrideStdin: options.overrideStdin
+  });
   const picked = parseSelection(stdout, options.parseLine);
 
   const payload = { ...options.meta, pickedAt: new Date().toISOString(), fzfVersion, picked };

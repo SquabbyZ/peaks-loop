@@ -53,13 +53,21 @@ function applyResourceBudgetGuard(f: DispatchFlags, warnings: string[]): number 
   return maxConcurrent;
 }
 
-function buildDetachedEnvelope(
-  f: DispatchFlags,
-  r: DetachedDispatchResult,
-  spawnError: NodeJS.ErrnoException | null,
-  maxConcurrent: number,
-  warnings: string[]
-) {
+type DetachedEnvelopeInput = {
+  f: DispatchFlags;
+  r: DetachedDispatchResult;
+  spawnError: NodeJS.ErrnoException | null;
+  maxConcurrent: number;
+  warnings: string[];
+};
+
+function buildDetachedEnvelope({
+  f,
+  r,
+  spawnError,
+  maxConcurrent,
+  warnings
+}: DetachedEnvelopeInput) {
   return {
     ok: spawnError === null,
     command: 'sub-agent.dispatch.detached',
@@ -160,5 +168,5 @@ export async function dispatch(f: DispatchFlags) {
   // `?? null` covers a DispatchResult-shaped value produced by a test double
   // that omits the field; a real `dispatchDetached` always sets it.
   const spawnError = r.spawnError ?? null;
-  return buildDetachedEnvelope(f, r, spawnError, maxConcurrent, warnings);
+  return buildDetachedEnvelope({ f, r, spawnError, maxConcurrent, warnings });
 }

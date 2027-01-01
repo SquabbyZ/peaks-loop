@@ -152,13 +152,13 @@ export async function runJ10Contract(ctx: GuardContext): Promise<GuardRunResult>
 
     const artifact = row.sourceFiles[0] ?? 'src/services/skills/hooks-settings-service.ts';
     if (result.ok) return pass(ctx, artifact);
-    return fail(
-      ctx,
-      artifact,
-      'planHookInstall() produces a reviewable plan before applyHookInstall() writes, and re-applying is a no-op',
-      result.detail,
-      'J10 invariant broken: hook install is no longer plan-then-apply, or is not idempotent'
-    );
+    return fail(ctx, artifact, {
+      before:
+        'planHookInstall() produces a reviewable plan before applyHookInstall() writes, and re-applying is a no-op',
+      after: result.detail,
+      reason:
+        'J10 invariant broken: hook install is no longer plan-then-apply, or is not idempotent'
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

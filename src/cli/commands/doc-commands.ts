@@ -69,7 +69,7 @@ function runGenerateSkill(
   const skill = generateSkillFromCommands(opts.name, dir);
   const md = renderSkillMarkdown(skill);
   if (opts.output !== undefined) {
-    writeSkillMarkdown(io, opts, projectRoot, skill.sections.length, md);
+    writeSkillMarkdown(io, opts, { projectRoot, sectionCount: skill.sections.length, md });
     return;
   }
   printResult(
@@ -87,10 +87,9 @@ function runGenerateSkill(
 function writeSkillMarkdown(
   io: ProgramIO,
   opts: { output?: string; json?: boolean },
-  projectRoot: string,
-  sectionCount: number,
-  md: string
+  output: { projectRoot: string; sectionCount: number; md: string }
 ): void {
+  const { projectRoot, sectionCount, md } = output;
   try {
     mkdirSync(resolvePath(opts.output as string, '..'), { recursive: true });
     writeFileSync(resolvePath(opts.output as string), md, 'utf8');

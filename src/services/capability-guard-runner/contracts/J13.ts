@@ -83,11 +83,9 @@ export async function runJ13Contract(ctx: GuardContext): Promise<GuardRunResult>
 
   const artifact = row.sourceFiles[0] ?? 'skills/peaks-content/SKILL.md';
   if (result.ok) return pass(ctx, artifact);
-  return fail(
-    ctx,
-    artifact,
-    'peaks-content declares its four stages and imports no peaks-code internals',
-    result.detail,
-    'J13 invariant broken: the content pipeline stages or the peaks-code boundary changed'
-  );
+  return fail(ctx, artifact, {
+    before: 'peaks-content declares its four stages and imports no peaks-code internals',
+    after: result.detail,
+    reason: 'J13 invariant broken: the content pipeline stages or the peaks-code boundary changed'
+  });
 }

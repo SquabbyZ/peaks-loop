@@ -34,15 +34,24 @@ const MAX_SEGMENT_LENGTH = 256;
 const SPACE_CODE_POINT = 0x20;
 const DEL_CODE_POINT = 0x7f;
 
+export interface ArtifactPathParams {
+  projectRoot: string;
+  sid: string;
+  rid: string;
+  role: string;
+  idx: number;
+  ext?: string;
+}
+
 /** Build the canonical artifact path for a given session/rid/role/idx/ext. */
-export function artifactPath(
-  projectRoot: string,
-  sid: string,
-  rid: string,
-  role: string,
-  idx: number,
-  ext: string = 'md'
-): string {
+export function artifactPath({
+  projectRoot,
+  sid,
+  rid,
+  role,
+  idx,
+  ext = 'md'
+}: ArtifactPathParams): string {
   if (typeof role !== 'string' || role.length === 0) {
     throw new Error('artifactPath: role must be non-empty');
   }

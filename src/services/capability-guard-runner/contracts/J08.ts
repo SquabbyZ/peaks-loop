@@ -134,11 +134,9 @@ export async function runJ08Contract(ctx: GuardContext): Promise<GuardRunResult>
 
   const artifact = row.sourceFiles[0] ?? 'src/services/crystallization/crystallization-service.ts';
   if (result.ok) return pass(ctx, artifact);
-  return fail(
-    ctx,
-    artifact,
-    'crystallization refuses any task whose gates are not in a passing state',
-    result.detail,
-    'J08 invariant broken: crystallization no longer enforces the pre-run gate'
-  );
+  return fail(ctx, artifact, {
+    before: 'crystallization refuses any task whose gates are not in a passing state',
+    after: result.detail,
+    reason: 'J08 invariant broken: crystallization no longer enforces the pre-run gate'
+  });
 }

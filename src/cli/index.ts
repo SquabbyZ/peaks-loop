@@ -31,18 +31,19 @@ function handleRemainingCommanderError(
   error: CommanderError
 ): void {
   if (error.code.startsWith('commander.')) {
-    printErrorEnvelope(defaultIo, 'cli', 'UNHANDLED_ERROR', getErrorMessage(error), {}, []);
+    printErrorEnvelope(defaultIo, 'cli', 'UNHANDLED_ERROR', {
+      message: getErrorMessage(error),
+      data: {},
+      nextActions: []
+    });
     process.exitCode = 1;
     return;
   }
-  printErrorEnvelope(
-    defaultIo,
-    resolveInvokedCommandPath(program, argv),
-    error.code,
-    getErrorMessage(error),
-    {},
-    []
-  );
+  printErrorEnvelope(defaultIo, resolveInvokedCommandPath(program, argv), error.code, {
+    message: getErrorMessage(error),
+    data: {},
+    nextActions: []
+  });
   process.exitCode = error.exitCode;
 }
 
@@ -60,14 +61,11 @@ function checkUnknownCommandHelp(program: Command, argv: readonly string[]): voi
   if (registered.has(firstPositional)) return;
   // Defer by 0ms so Commander's own help handler runs first; then override.
   setImmediate(() => {
-    printErrorEnvelope(
-      defaultIo,
-      'cli',
-      'COMMAND_NOT_FOUND',
-      `Unknown command: ${firstPositional}. Run \`peaks --help\` for available commands.`,
-      { argv: firstPositional, combinedWithHelp: true },
-      ['Run `peaks --help` to list available commands.']
-    );
+    printErrorEnvelope(defaultIo, 'cli', 'COMMAND_NOT_FOUND', {
+      message: `Unknown command: ${firstPositional}. Run \`peaks --help\` for available commands.`,
+      data: { argv: firstPositional, combinedWithHelp: true },
+      nextActions: ['Run `peaks --help` to list available commands.']
+    });
     process.exit(1);
   });
 }
@@ -94,16 +92,22 @@ function handleProgramRejection(program: Command, argv: readonly string[], error
       error.code === 'commander.unknownCommand' ||
       error.code === 'commander.unknownOption'
     ) {
-      printErrorEnvelope(defaultIo, 'cli', 'COMMAND_NOT_FOUND', getErrorMessage(error), {}, [
-        'Run `peaks --help` to list available commands.'
-      ]);
+      printErrorEnvelope(defaultIo, 'cli', 'COMMAND_NOT_FOUND', {
+        message: getErrorMessage(error),
+        data: {},
+        nextActions: ['Run `peaks --help` to list available commands.']
+      });
       process.exitCode = 1;
       return;
     }
     handleRemainingCommanderError(program, argv, error);
     return;
   }
-  printErrorEnvelope(defaultIo, 'cli', 'UNHANDLED_ERROR', getErrorMessage(error), {}, []);
+  printErrorEnvelope(defaultIo, 'cli', 'UNHANDLED_ERROR', {
+    message: getErrorMessage(error),
+    data: {},
+    nextActions: []
+  });
   process.exitCode = 1;
 }
 

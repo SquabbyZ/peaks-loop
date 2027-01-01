@@ -175,13 +175,13 @@ describe('Scenario: integration — the refusal envelope names both artifacts', 
     // then: exit code 1 and data.missing carry both P4 paths
     const root = makeProjectRoot();
     const gate = await gateAt(root, WINDOW_CLOSE);
-    const error = new PrerequisitesNotSatisfiedError(
-      'rd',
-      'qa-handoff',
-      SESSION_ID,
-      gate.missing,
-      gate.warnings
-    );
+    const error = new PrerequisitesNotSatisfiedError({
+      role: 'rd',
+      newState: 'qa-handoff',
+      sessionId: SESSION_ID,
+      missing: gate.missing,
+      warnings: gate.warnings
+    });
     const { io, captured } = makeCapturedIo();
     reportTransitionFailure(
       io,

@@ -100,13 +100,14 @@ function exerciseCacheGates(root: string, file: string): CacheGateProbes {
   return { baseline, afterSilentEdit, afterTouch, skipped, unknown };
 }
 
-function buildJ07Probes(
-  sourceFileCount: number,
-  missingCount: number,
-  gates: CacheGateProbes,
-  projectRoot: string,
-  major: number | null
-): Probe {
+function buildJ07Probes(input: {
+  sourceFileCount: number;
+  missingCount: number;
+  gates: CacheGateProbes;
+  projectRoot: string;
+  major: number | null;
+}): Probe {
+  const { sourceFileCount, missingCount, gates, projectRoot, major } = input;
   const { baseline, afterSilentEdit, afterTouch, skipped, unknown } = gates;
   return combineProbes([
     probe(missingCount === 0, `baseline sourceFiles present (${sourceFileCount})`),
@@ -163,23 +164,22 @@ export async function runJ07Contract(ctx: GuardContext): Promise<GuardRunResult>
     );
     const major = vitestMajor(ctx.projectRoot);
 
-    const result = buildJ07Probes(
-      row.sourceFiles.length,
-      missing.length,
-      { baseline, afterSilentEdit, afterTouch, skipped, unknown },
-      ctx.projectRoot,
+    const result = buildJ07Probes({
+      sourceFileCount: row.sourceFiles.length,
+      missingCount: missing.length,
+      gates: { baseline, afterSilentEdit, afterTouch, skipped, unknown },
+      projectRoot: ctx.projectRoot,
       major
-    );
+    });
 
     const artifact = row.sourceFiles[1] ?? 'src/services/test-cache/test-cache-service.ts';
     if (result.ok) return pass(ctx, artifact);
-    return fail(
-      ctx,
-      artifact,
-      'the per-test fingerprint cache only serves a hit for a file whose mtime AND sha256 are unchanged and whose last status passed',
-      result.detail,
-      'J07 invariant broken: the fingerprint cache can return passed for an unverified file'
-    );
+    return fail(ctx, artifact, {
+      before:
+        'the per-test fingerprint cache only serves a hit for a file whose mtime AND sha256 are unchanged and whose last status passed',
+      after: result.detail,
+      reason: 'J07 invariant broken: the fingerprint cache can return passed for an unverified file'
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -91,10 +91,10 @@ async function runCodeRun24h(
   try {
     const current = read24hState(projectRoot, sid);
     if (!autoEngage) {
-      emitRequestedMode(io, changeId, current, sid, options);
+      emitRequestedMode(io, options, { changeId, current, sid });
       return;
     }
-    await activateAutoEngage(io, changeId, current, sid, projectRoot, options);
+    await activateAutoEngage(io, options, { changeId, current, sid, projectRoot });
   } catch (error) {
     handleCodeRunFailure(io, options, sid, error);
   }
@@ -119,13 +119,18 @@ function handleCodeRunFailure(
   process.exitCode = 1;
 }
 
+type RequestedModeState = {
+  changeId: string | undefined;
+  current: ReturnType<typeof read24hState>;
+  sid: string;
+};
+
 function emitRequestedMode(
   io: ProgramIO,
-  changeId: string | undefined,
-  current: ReturnType<typeof read24hState>,
-  sid: string,
-  options: CodeRun24hOptions
+  options: CodeRun24hOptions,
+  state: RequestedModeState
 ): void {
+  const { changeId, current, sid } = state;
   emit(
     io,
     {
@@ -145,12 +150,10 @@ function emitRequestedMode(
 
 async function activateAutoEngage(
   io: ProgramIO,
-  changeId: string | undefined,
-  current: ReturnType<typeof read24hState>,
-  sid: string,
-  projectRoot: string,
-  options: CodeRun24hOptions
+  options: CodeRun24hOptions,
+  state: RequestedModeState & { projectRoot: string }
 ): Promise<void> {
+  const { changeId, current, sid, projectRoot } = state;
   const nextState: State = '24H_ACTIVE';
   // The same ownership guard the session CLI applies: a run already
   // driven by another skill is not moved by this bridge, and a caller
@@ -191,17 +194,23 @@ async function activateAutoEngage(
   // stamp at the envelope level instead of leaving it unread in
   // `data.presenceMode`.
   const advisory = presenceModeAdvisory(presenceMode);
-  emit(io, buildActivePayload(changeId, options, sid, next, presenceMode, advisory), options.json);
+  emit(
+    io,
+    buildActivePayload(options, { changeId, sid, next, presenceMode, advisory }),
+    options.json
+  );
 }
 
-function buildActivePayload(
-  changeId: string | undefined,
-  options: CodeRun24hOptions,
-  sid: string,
-  next: ReturnType<typeof write24hState>,
-  presenceMode: ReturnType<typeof applyAutoEngagePresenceMode>,
-  advisory: ReturnType<typeof presenceModeAdvisory>
-): unknown {
+type ActivePayloadState = {
+  changeId: string | undefined;
+  sid: string;
+  next: ReturnType<typeof write24hState>;
+  presenceMode: ReturnType<typeof applyAutoEngagePresenceMode>;
+  advisory: ReturnType<typeof presenceModeAdvisory>;
+};
+
+function buildActivePayload(options: CodeRun24hOptions, state: ActivePayloadState): unknown {
+  const { changeId, sid, next, presenceMode, advisory } = state;
   return {
     ok: true,
     data: {

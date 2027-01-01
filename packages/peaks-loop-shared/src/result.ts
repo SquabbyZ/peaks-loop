@@ -28,12 +28,9 @@ export function ok<T>(
 }
 
 export function fail<T>(
-  command: string,
-  code: string,
-  message: string,
-  data: T,
-  nextActions: string[] = []
+  ...args: [command: string, code: string, message: string, data: T, nextActions?: string[]]
 ): ResultEnvelope<T> {
+  const [command, code, message, data, nextActions = []] = args;
   // The id is opaque (uuid v4) and never reused; downstream log
   // entries from the same code path can carry the same id for
   // post-hoc correlation.

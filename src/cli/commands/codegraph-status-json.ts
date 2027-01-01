@@ -201,7 +201,7 @@ export async function runCodegraphStatusJson(
       createCodegraphInvocation({ subcommand: 'status', project: options.project })
     );
   } catch (error) {
-    printCodegraphFailure(io, 'codegraph.status', error, true);
+    printCodegraphFailure(io, 'codegraph.status', error, { asJson: true });
     return true;
   }
 

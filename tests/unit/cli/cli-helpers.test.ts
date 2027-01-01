@@ -9,7 +9,7 @@
 //   - printResult(io, result, asJson?)
 //   - printSuperCommandCatalog(io)
 //   - addJsonOption(command)
-//   - printErrorEnvelope(io, command, code, message, data, nextActions)
+//   - printErrorEnvelope(io, command, code, { message, data, nextActions })
 //   - printCliEnvelope(io, r)
 //   - printInvalidConfigLayer(io, command, asJson?)
 //   - isRecommendationWorkflow(value)
@@ -55,6 +55,9 @@ import {
   printSuperCommandCatalog
 } from '~/src/cli/cli-helpers';
 import { fail, ok } from 'peaks-loop-shared/result';
+function detail(message: string, data: Record<string, unknown> = {}, next: string[] = []) {
+  return { message, data, nextActions: next };
+}
 
 describe('Scenario: render — printResult shape', () => {
   withTmpWorkspacePerTest();
@@ -171,7 +174,7 @@ describe('Scenario: render — printErrorEnvelope', () => {
     const exitBefore = process.exitCode;
     process.exitCode = 0;
     const { io, captured } = makeCapturedIo();
-    printErrorEnvelope(io, 'demo', 'CODE', 'msg', { foo: 1 }, ['retry']);
+    printErrorEnvelope(io, 'demo', 'CODE', detail('msg', { foo: 1 }, ['retry']));
     const text = captured.stderrText();
     expect(text).toContain('"ok": false');
     expect(text).toContain('"code": "CODE"');
@@ -189,7 +192,7 @@ describe('Scenario: render — printErrorEnvelope', () => {
     const exitBefore = process.exitCode;
     process.exitCode = 0;
     const { io, captured } = makeCapturedIo();
-    printErrorEnvelope(io, 'demo', 'CODE', 'token: sk-abcdefghijklmnop', {}, []);
+    printErrorEnvelope(io, 'demo', 'CODE', detail('token: sk-abcdefghijklmnop'));
     const text = captured.stderrText();
     expect(text).not.toContain('sk-abcdefghijklmnop');
     expect(text).toMatch(/\[redacted\]/);
@@ -331,10 +334,12 @@ describe('Scenario: a11y — error envelope hygiene', () => {
     const exitBefore = process.exitCode;
     process.exitCode = 0;
     const { io, captured } = makeCapturedIo();
-    printErrorEnvelope(io, 'demo', 'CODE', 'msg', {}, [
-      'Rerun via the LLM coordinator',
-      'Escalate to the orchestrator'
-    ]);
+    printErrorEnvelope(
+      io,
+      'demo',
+      'CODE',
+      detail('msg', {}, ['Rerun via the LLM coordinator', 'Escalate to the orchestrator'])
+    );
     const text = captured.stderrText();
     // nextActions appear inside the JSON envelope (Human-NL-Choice-Only).
     // Verify the production envelope has the documented shape, not the
@@ -348,7 +353,7 @@ describe('Scenario: a11y — error envelope hygiene', () => {
     // Renamed by diagnosis E5 (2026-09-15). The old name — "preserves the
     // original errorId across multi-line messages" — named a behaviour
     // printErrorEnvelope does not have: its signature is
-    // (io, command, code, message, data, nextActions), it takes no errorId,
+    // (io, command, code, { message, data, nextActions }), it takes no errorId,
     // and it delegates to `fail()`, which mints a fresh UUID per call. The
     // old body asserted only `expect(id).toBeDefined()`, so it passed for
     // any implementation that printed any UUID-shaped string anywhere.
@@ -358,7 +363,7 @@ describe('Scenario: a11y — error envelope hygiene', () => {
       // given: the test setup
       const first = makeCapturedIo();
       // when:  the function under test is invoked
-      printErrorEnvelope(first.io, 'demo', 'CODE', 'line1\nline2', {}, []);
+      printErrorEnvelope(first.io, 'demo', 'CODE', detail('line1\nline2'));
       // then:  the result matches the expectation
       const firstText = first.captured.stderrText();
       // Exactly one id: a multi-line message must not be misread as a
@@ -373,7 +378,7 @@ describe('Scenario: a11y — error envelope hygiene', () => {
       // A second call with byte-identical arguments mints a DIFFERENT id.
       // This is the assertion the old name asserted the opposite of.
       const second = makeCapturedIo();
-      printErrorEnvelope(second.io, 'demo', 'CODE', 'line1\nline2', {}, []);
+      printErrorEnvelope(second.io, 'demo', 'CODE', detail('line1\nline2'));
       const secondId = second.captured.stderrText().match(/"errorId":\s*"([0-9a-f-]{36})"/)?.[1];
       expect(secondId).toBeDefined();
       expect(secondId).not.toBe(id);

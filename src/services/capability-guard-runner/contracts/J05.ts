@@ -252,11 +252,10 @@ export async function runJ05Contract(ctx: GuardContext): Promise<GuardRunResult>
 
   const artifact = row.sourceFiles[0] ?? 'src/services/final-review/final-review-service.ts';
   if (result.ok) return pass(ctx, artifact);
-  return fail(
-    ctx,
-    artifact,
-    'every final review contains exactly four dimensions, and ambiguous ones never auto-pass',
-    result.detail,
-    'J05 invariant broken: the final review no longer enforces exactly four dimensions'
-  );
+  return fail(ctx, artifact, {
+    before:
+      'every final review contains exactly four dimensions, and ambiguous ones never auto-pass',
+    after: result.detail,
+    reason: 'J05 invariant broken: the final review no longer enforces exactly four dimensions'
+  });
 }

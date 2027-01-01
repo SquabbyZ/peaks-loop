@@ -82,14 +82,11 @@ export function emitMutError(io: ProgramIO, err: unknown, diagnosticPath?: strin
     // The original failure stays primary; this only says the file is absent.
     data.diagnosticWriteFailure = written.reason;
   }
-  printErrorEnvelope(
-    io,
-    'mut',
-    mutErrorCode(err),
-    mutErrorMessage(err),
+  printErrorEnvelope(io, 'mut', mutErrorCode(err), {
+    message: mutErrorMessage(err),
     data,
-    written?.ok ? [`Read the Stryker diagnostic log at ${written.path}`] : []
-  );
+    nextActions: written?.ok ? [`Read the Stryker diagnostic log at ${written.path}`] : []
+  });
 }
 
 /** The machine-readable `details` an invoker attached to its error, if any. */

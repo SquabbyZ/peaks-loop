@@ -197,11 +197,9 @@ function applyFindingFilters(
 
 function emptyScopeResult(
   options: EslintRunOptions,
-  checkedFiles: number,
-  ignoredFiles: number,
-  stdout: string,
-  start: number
+  result: { checkedFiles: number; ignoredFiles: number; stdout: string; start: number }
 ): EslintRunResult | null {
+  const { checkedFiles, ignoredFiles, stdout, start } = result;
   if (checkedFiles !== 0 || options.allowEmpty === true) return null;
   // Backlog §2.41: a count of findings must carry the population that
   // produced it, and an empty population is refused rather than reported
@@ -272,7 +270,7 @@ export function runEslint(options: EslintRunOptions): EslintRunResult {
   const redLine =
     redLineMode === 'baseline-aware' ? aggregateRedLine(filtered.baseline) : EMPTY_REDLINE;
 
-  const emptyScope = emptyScopeResult(options, checkedFiles, ignoredFiles, stdout, start);
+  const emptyScope = emptyScopeResult(options, { checkedFiles, ignoredFiles, stdout, start });
   if (emptyScope !== null) return emptyScope;
 
   return buildSuccessResult({

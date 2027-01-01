@@ -35,7 +35,14 @@ describe('G7 dogfood: 3-sub-agent batch metadata view (~600 chars)', () => {
   it('emits 3 ArtifactMeta + the main LLM view fits the 600-char budget', () => {
     // Write 3 small artifacts at the canonical path
     const paths = ['rd', 'qa-business', 'qa-perf'].map((role, i) => {
-      const p = artifactPath(root, SID, RID, role, 1, 'md');
+      const p = artifactPath({
+        projectRoot: root,
+        sid: SID,
+        rid: RID,
+        role,
+        idx: 1,
+        ext: 'md'
+      });
       writeFileSync(p, `# ${role}\n\ncontent ${i}`, 'utf8');
       return p;
     });
@@ -72,7 +79,14 @@ describe('G7 dogfood: 3-sub-agent batch metadata view (~600 chars)', () => {
   it('G7 metadata-only scales: 6-sub-agent batch view < 1.2KB', () => {
     const roles = ['rd', 'qa-business', 'qa-perf', 'ui', 'txt', 'qa-security'];
     const paths = roles.map((role) => {
-      const p = artifactPath(root, SID, RID, role, 1, 'md');
+      const p = artifactPath({
+        projectRoot: root,
+        sid: SID,
+        rid: RID,
+        role,
+        idx: 1,
+        ext: 'md'
+      });
       writeFileSync(p, `# ${role}\n\ncontent`, 'utf8');
       return p;
     });

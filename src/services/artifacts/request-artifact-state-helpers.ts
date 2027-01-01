@@ -47,20 +47,20 @@ export class PrerequisitesNotSatisfiedError extends Error {
    * present (possibly empty array) to keep the response shape stable.
    */
   readonly warnings: PrerequisiteCheckResult['warnings'];
-  constructor(
-    role: RequestArtifactRole,
-    newState: RequestArtifactState,
-    sessionId: string,
-    missing: PrerequisiteCheckResult['missing'],
-    warnings: PrerequisiteCheckResult['warnings'] = []
-  ) {
-    super(unmetPrerequisiteMessage(role, newState, sessionId, missing));
+  constructor(input: {
+    role: RequestArtifactRole;
+    newState: RequestArtifactState;
+    sessionId: string;
+    missing: PrerequisiteCheckResult['missing'];
+    warnings?: PrerequisiteCheckResult['warnings'];
+  }) {
+    super(unmetPrerequisiteMessage(input.role, input.newState, input.sessionId, input.missing));
     this.name = 'PrerequisitesNotSatisfiedError';
-    this.role = role;
-    this.newState = newState;
-    this.sessionId = sessionId;
-    this.missing = missing;
-    this.warnings = warnings;
+    this.role = input.role;
+    this.newState = input.newState;
+    this.sessionId = input.sessionId;
+    this.missing = input.missing;
+    this.warnings = input.warnings ?? [];
   }
 }
 

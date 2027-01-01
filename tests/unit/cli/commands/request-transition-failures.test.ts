@@ -102,12 +102,14 @@ describe('(behavior) reportTransitionFailure dispatches by error class', () => {
     // given: a prerequisites error with one missing entry and warnings with and without expiry
     // when: reportTransitionFailure prints the JSON envelope
     // then: the envelope sanitises the warning text and renders both expiry directions
-    const error = new PrerequisitesNotSatisfiedError(
-      'rd',
-      'implemented',
-      'sid-1',
-      [{ path: 'rd/design-handoff.md', description: 'design handoff must exist', kind: 'absent' }],
-      [
+    const error = new PrerequisitesNotSatisfiedError({
+      role: 'rd',
+      newState: 'implemented',
+      sessionId: 'sid-1',
+      missing: [
+        { path: 'rd/design-handoff.md', description: 'design handoff must exist', kind: 'absent' }
+      ],
+      warnings: [
         {
           path: 'mut/mut-report.json',
           code: 'MUT_REPORT',
@@ -116,7 +118,7 @@ describe('(behavior) reportTransitionFailure dispatches by error class', () => {
         },
         { path: 'qa/report.md', code: 'SOFT', message: 'window open' }
       ]
-    );
+    });
 
     const { envelope, exitCode } = report(error);
 

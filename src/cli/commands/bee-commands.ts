@@ -151,13 +151,16 @@ function exportBeeBundle(
 }
 
 function failBeeExport(
-  io: ProgramIO,
-  asJson: boolean,
-  code: string,
-  message: string,
-  data: Record<string, unknown>,
-  nextActions: string[]
+  ...args: [
+    io: ProgramIO,
+    asJson: boolean,
+    code: string,
+    message: string,
+    data: Record<string, unknown>,
+    nextActions: string[]
+  ]
 ): void {
+  const [io, asJson, code, message, data, nextActions] = args;
   printResult(io, fail('bee.export', code, message, data, nextActions), asJson);
   process.exitCode = 1;
 }
@@ -238,13 +241,16 @@ function importBeeBundle(
 }
 
 function failBeeImport(
-  io: ProgramIO,
-  asJson: boolean,
-  code: string,
-  message: string,
-  data: Record<string, unknown>,
-  nextActions: string[]
+  ...args: [
+    io: ProgramIO,
+    asJson: boolean,
+    code: string,
+    message: string,
+    data: Record<string, unknown>,
+    nextActions: string[]
+  ]
 ): void {
+  const [io, asJson, code, message, data, nextActions] = args;
   printResult(io, fail('bee.import', code, message, data, nextActions), asJson);
   process.exitCode = 1;
 }

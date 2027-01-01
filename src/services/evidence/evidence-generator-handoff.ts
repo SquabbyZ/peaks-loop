@@ -41,11 +41,14 @@ export function parseLineCounts(raw: string): Record<string, string> {
 export function buildHandoff(
   rid: string,
   sid: string,
-  title: string,
-  files: string[],
-  lineCounts: Record<string, string>,
-  gateEvidence: GateEvidence | undefined
+  input: {
+    title: string;
+    files: string[];
+    lineCounts: Record<string, string>;
+    gateEvidence: GateEvidence | undefined;
+  }
 ): { content: string; hash: string } {
+  const { title, files, lineCounts, gateEvidence } = input;
   const body = `# PRD Handoff — ${rid}
 
 ${title}. Mechanical verbatim module split; behavior-preserving.

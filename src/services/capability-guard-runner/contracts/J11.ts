@@ -156,13 +156,13 @@ export async function runJ11Contract(ctx: GuardContext): Promise<GuardRunResult>
 
     const artifact = row.sourceFiles[0] ?? 'src/services/doctor/doctor-service/index.ts';
     if (result.ok) return pass(ctx, artifact);
-    return fail(
-      ctx,
-      artifact,
-      'doctor checks are a code-driven fixed-registry tree and openspec changes come from real findings',
-      result.detail,
-      'J11 invariant broken: the doctor check registry or the finding-to-change conversion no longer holds'
-    );
+    return fail(ctx, artifact, {
+      before:
+        'doctor checks are a code-driven fixed-registry tree and openspec changes come from real findings',
+      after: result.detail,
+      reason:
+        'J11 invariant broken: the doctor check registry or the finding-to-change conversion no longer holds'
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

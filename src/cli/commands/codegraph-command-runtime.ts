@@ -43,9 +43,9 @@ export function printCodegraphFailure(
   io: ProgramIO,
   command: string,
   error: unknown,
-  asJson?: boolean,
-  exitCode = 1
+  options: { asJson?: boolean | undefined; exitCode?: number | undefined } = {}
 ): void {
+  const { asJson, exitCode = 1 } = options;
   printResult(
     io,
     fail(
@@ -98,9 +98,12 @@ export async function runCodegraphCommand(
   io: ProgramIO,
   command: string,
   options: CodegraphInvocationOptions,
-  asJson?: boolean,
-  attributeStdout?: (text: string) => string
+  behavior: {
+    asJson?: boolean | undefined;
+    attributeStdout?: ((text: string) => string) | undefined;
+  } = {}
 ): Promise<boolean> {
+  const { asJson, attributeStdout } = behavior;
   try {
     const invocation = createCodegraphInvocation(options);
     const result = await executeCodegraphInvocation(invocation);
@@ -112,8 +115,7 @@ export async function runCodegraphCommand(
         io,
         command,
         new Error(result.stderr || result.stdout || `codegraph exited with code ${exitCode}`),
-        true,
-        exitCode
+        { asJson: true, exitCode }
       );
       return true;
     }
@@ -131,7 +133,7 @@ export async function runCodegraphCommand(
 
     return didFail;
   } catch (error) {
-    printCodegraphFailure(io, command, error, asJson);
+    printCodegraphFailure(io, command, error, { asJson });
     return true;
   }
 }

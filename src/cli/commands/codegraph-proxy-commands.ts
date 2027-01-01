@@ -104,7 +104,7 @@ async function runCodegraphAffectedCommand(
       files,
       ...(options.json === true ? { json: true } : {})
     },
-    asJson
+    { asJson }
   );
 
   if (!options.writeEnvelope) {
@@ -143,7 +143,7 @@ export function registerCodegraphIndexCommands(codegraph: Command, io: ProgramIO
         ...(options.force === true ? { force: true } : {}),
         ...(options.quiet === true ? { quiet: true } : {})
       },
-      options.peaksJson
+      { asJson: options.peaksJson }
     );
   });
 
@@ -165,7 +165,7 @@ export function registerCodegraphIndexCommands(codegraph: Command, io: ProgramIO
         ...(options.json === true ? { json: true } : {}),
         ...(options.limit !== undefined ? { limit: options.limit } : {})
       },
-      options.peaksJson
+      { asJson: options.peaksJson }
     );
   });
 }
@@ -187,7 +187,7 @@ export function registerCodegraphFileCommands(codegraph: Command, io: ProgramIO)
         ...(options.json === true ? { json: true } : {}),
         ...(options.maxDepth !== undefined ? { maxDepth: options.maxDepth } : {})
       },
-      options.peaksJson
+      { asJson: options.peaksJson }
     );
   });
 
@@ -201,7 +201,7 @@ export function registerCodegraphFileCommands(codegraph: Command, io: ProgramIO)
       io,
       'codegraph.context',
       { subcommand: 'context', project: options.project, task },
-      options.peaksJson
+      { asJson: options.peaksJson }
     );
   });
 }

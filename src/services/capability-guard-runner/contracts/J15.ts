@@ -166,13 +166,13 @@ export async function runJ15Contract(ctx: GuardContext): Promise<GuardRunResult>
 
     const artifact = row.sourceFiles[0] ?? 'src/services/openspec/coverage-evidence-reader.ts';
     if (result.ok) return pass(ctx, artifact);
-    return fail(
-      ctx,
-      artifact,
-      'coverage-summary discovery order is coverage/ then openspec/, and the Capability Mapping block is parsed not guessed',
-      result.detail,
-      'J15 invariant broken: the coverage evidence discovery order or the Capability Mapping parse changed'
-    );
+    return fail(ctx, artifact, {
+      before:
+        'coverage-summary discovery order is coverage/ then openspec/, and the Capability Mapping block is parsed not guessed',
+      after: result.detail,
+      reason:
+        'J15 invariant broken: the coverage evidence discovery order or the Capability Mapping parse changed'
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

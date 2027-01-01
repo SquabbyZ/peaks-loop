@@ -101,7 +101,7 @@ async function runDashboardLongRun(io: ProgramIO, options: LongRunOptions): Prom
   if (sid === null) return;
   const boundary = boundaryLabel(options.since ?? '');
   try {
-    const payload = buildLongRunPayload(projectRoot, sid, parsed, boundary, options);
+    const payload = buildLongRunPayload({ projectRoot, sid, parsed, boundary, options });
     io.stdout(
       (options.json === true ? JSON.stringify(payload) : JSON.stringify(payload.data, null, 2)) +
         '\n'
@@ -122,13 +122,10 @@ async function resolveLongRunSession(
     sid = getSessionIdCanonical(projectRoot);
   }
   if (!sid) {
-    emitLongRunFailure(
-      io,
-      options,
-      'no --session-id and no canonical binding',
-      'NO_ACTIVE_SESSION',
-      false
-    );
+    emitLongRunFailure(io, options, 'no --session-id and no canonical binding', {
+      code: 'NO_ACTIVE_SESSION',
+      trailingNewline: false
+    });
     return null;
   }
   return sid;
@@ -156,13 +153,19 @@ function computeLongRunIndicators(
   };
 }
 
-function buildLongRunPayload(
-  projectRoot: string,
-  sid: string,
-  parsed: Extract<ParseResult, { ok: true }>,
-  boundary: Boundary,
-  options: LongRunOptions
-): { ok: true; data: Record<string, unknown> } {
+type LongRunPayloadInput = {
+  projectRoot: string;
+  sid: string;
+  parsed: Extract<ParseResult, { ok: true }>;
+  boundary: Boundary;
+  options: LongRunOptions;
+};
+
+function buildLongRunPayload(input: LongRunPayloadInput): {
+  ok: true;
+  data: Record<string, unknown>;
+} {
+  const { projectRoot, sid, parsed, boundary, options } = input;
   const snapshot = read24hState(projectRoot, sid);
   const sliceCount = readSlices(projectRoot, sid);
   const checkpointAgeMs = readLastCheckpointAgeMs(snapshot);
@@ -198,9 +201,9 @@ function emitLongRunFailure(
   io: ProgramIO,
   options: LongRunOptions,
   message: string,
-  code = 'LONG_RUN_READ_FAILED',
-  trailingNewline = true
+  failure: { code?: string; trailingNewline?: boolean } = {}
 ): void {
+  const { code = 'LONG_RUN_READ_FAILED', trailingNewline = true } = failure;
   const body =
     options.json === true ? JSON.stringify({ ok: false, code, message }) : `${code}: ${message}\n`;
   io.stdout(trailingNewline ? body + '\n' : body);

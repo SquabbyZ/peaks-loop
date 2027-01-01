@@ -154,9 +154,9 @@ async function sendAnthropicRequest(
   fetchImpl: FetchLike,
   url: string,
   config: AnthropicConfig,
-  body: string,
-  timeoutMs: number
+  payload: { body: string; timeoutMs: number }
 ): Promise<LlmHttpResponse> {
+  const { body, timeoutMs } = payload;
   try {
     return await fetchImpl(url, {
       method: 'POST',
@@ -214,7 +214,7 @@ async function callAnthropic(input: AnthropicCallInput): Promise<LlmCallResult> 
     system: systemPrompt,
     messages: [{ role: 'user', content: userPrompt }]
   });
-  const response = await sendAnthropicRequest(fetchImpl, url, config, body, timeoutMs);
+  const response = await sendAnthropicRequest(fetchImpl, url, config, { body, timeoutMs });
   const payload = await parseAnthropicPayload(response, url);
 
   const blocks = Array.isArray(payload.content) ? payload.content : [];

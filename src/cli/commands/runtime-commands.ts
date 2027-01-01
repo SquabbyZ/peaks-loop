@@ -143,10 +143,18 @@ async function runRuntimeCompact(io: ProgramIO, options: RuntimeCompactOptions):
         printNoVendorSpecified(io, detected, options.json);
         return;
       }
-      await runCompact(projectRoot, detected.vendor, options.force === true, io, options.json);
+      await runCompact(io, options.json, {
+        projectRoot,
+        viaId: detected.vendor,
+        force: options.force === true
+      });
       return;
     }
-    await runCompact(projectRoot, requested, options.force === true, io, options.json);
+    await runCompact(io, options.json, {
+      projectRoot,
+      viaId: requested,
+      force: options.force === true
+    });
   } catch (error) {
     printResult(
       io,
@@ -252,12 +260,11 @@ function printBuiltInCompactResult(
 }
 
 async function runCompact(
-  projectRoot: string,
-  viaId: string,
-  force: boolean,
   io: ProgramIO,
-  asJson: boolean | undefined
+  asJson: boolean | undefined,
+  compact: { projectRoot: string; viaId: string; force: boolean }
 ): Promise<void> {
+  const { projectRoot, viaId, force } = compact;
   // Layer 1: user-registered adapter (via AdapterRegistry).
   const registryFile = AdapterRegistry.defaultFile(projectRoot);
   const registry = new AdapterRegistry();

@@ -46,7 +46,12 @@ describe('Scenario: behavior — the design role is a first-class request role',
     // given: a design request context
     // when: the template is rendered
     // then: every section heading is present
-    const body = renderTemplate('design', 'rid-1', 'sid-1', 'slug', '2026-11-23T00:00:00.000Z', {
+    const body = renderTemplate({
+      role: 'design',
+      requestId: 'rid-1',
+      sessionId: 'sid-1',
+      changeSlug: 'slug',
+      timestamp: '2026-11-23T00:00:00.000Z',
       requestType: 'feature',
       projectRoot: '/tmp/x'
     });
@@ -65,7 +70,12 @@ describe('Scenario: behavior — the design role is a first-class request role',
     // given: a design request with a distinct session id and change slug
     // when: the template is rendered
     // then: the session line carries the session id
-    const body = renderTemplate('design', 'rid-1', 'sid-real', 'slug', '2026-11-23T00:00:00.000Z', {
+    const body = renderTemplate({
+      role: 'design',
+      requestId: 'rid-1',
+      sessionId: 'sid-real',
+      changeSlug: 'slug',
+      timestamp: '2026-11-23T00:00:00.000Z',
       requestType: 'feature',
       projectRoot: '/tmp/x'
     });

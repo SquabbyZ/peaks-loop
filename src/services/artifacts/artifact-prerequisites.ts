@@ -135,8 +135,7 @@ async function collectRequirementViolations(
   requirements: ReadonlyArray<ArtifactPrerequisite>,
   options: CheckPrerequisitesOptions,
   roots: ReturnType<typeof sessionRootsFor>,
-  missing: MissingEntries,
-  warnings: WarningEntries
+  { missing, warnings }: { missing: MissingEntries; warnings: WarningEntries }
 ): Promise<void> {
   for (const prerequisite of requirements) {
     // The conditional rows decide from the project's own state and read their
@@ -271,7 +270,7 @@ export async function checkPrerequisites(
   const roots = sessionRootsFor(options.projectRoot, options.sessionId);
   const missing: MissingEntries = [];
   const warnings: WarningEntries = [];
-  await collectRequirementViolations(requirements, options, roots, missing, warnings);
+  await collectRequirementViolations(requirements, options, roots, { missing, warnings });
 
   if (options.role === 'rd' && options.newState === 'qa-handoff') {
     await collectHandoffDeclaredEvidence(options, missing, warnings);

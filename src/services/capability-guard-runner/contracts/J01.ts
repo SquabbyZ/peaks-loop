@@ -63,11 +63,10 @@ export async function runJ01Contract(ctx: GuardContext): Promise<GuardRunResult>
 
   const artifact = row.sourceFiles[2] ?? 'tests/integration/super-command-routing.test.ts';
   if (result.ok) return pass(ctx, artifact);
-  return fail(
-    ctx,
-    artifact,
-    'every NL fixture routes through the super-command surface and the envelope names the chosen skill',
-    result.detail,
-    'J01 invariant broken: super-command routing deviates from the frozen baseline'
-  );
+  return fail(ctx, artifact, {
+    before:
+      'every NL fixture routes through the super-command surface and the envelope names the chosen skill',
+    after: result.detail,
+    reason: 'J01 invariant broken: super-command routing deviates from the frozen baseline'
+  });
 }

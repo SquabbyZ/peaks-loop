@@ -151,9 +151,9 @@ export function parseCodeMode(
   io: ProgramIO,
   command: string,
   mode: string,
-  codeMode: string | undefined,
-  asJson?: boolean
+  input: { codeMode: string | undefined; asJson?: boolean | undefined }
 ): CodeMode | undefined | null {
+  const { codeMode, asJson } = input;
   if (mode !== 'code' && codeMode) {
     printResult(
       io,

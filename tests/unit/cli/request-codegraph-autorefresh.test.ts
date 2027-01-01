@@ -472,7 +472,13 @@ describe('Scenario: a11y — a soft-passed prerequisite is reported, not fatal',
       }
     ];
     __m.transitionRequestArtifact.mockRejectedValue(
-      new PrerequisitesNotSatisfiedError('rd', 'qa-handoff', SESSION_ID, [], hostile)
+      new PrerequisitesNotSatisfiedError({
+        role: 'rd',
+        newState: 'qa-handoff',
+        sessionId: SESSION_ID,
+        missing: [],
+        warnings: hostile
+      })
     );
     const human = await runTransitionHuman('qa-handoff', ws.path);
     const printed = human.stderrText();

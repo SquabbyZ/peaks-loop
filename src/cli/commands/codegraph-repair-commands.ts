@@ -93,7 +93,7 @@ async function runCodegraphRepairCommand(
     // cased alias. The error path is unchanged.
     projectRoot = resolveProjectRoot(options.project);
   } catch (error) {
-    printCodegraphFailure(io, spec.commandId, error, asJson);
+    printCodegraphFailure(io, spec.commandId, error, { asJson });
     return;
   }
 

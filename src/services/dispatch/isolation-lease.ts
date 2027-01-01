@@ -81,9 +81,12 @@ function runLeaseCommand<T>(
   label: string,
   subcommand: readonly string[],
   args: LeaseSpawnArgs,
-  spawnImplOverride: typeof childProcessSpawn,
-  extract: (lease: Record<string, unknown>) => T
+  behavior: {
+    spawnImplOverride: typeof childProcessSpawn;
+    extract: (lease: Record<string, unknown>) => T;
+  }
 ): Promise<T> {
+  const { spawnImplOverride, extract } = behavior;
   // A same-file alias, not the parameter, is what the spawn guard resolves.
   const spawnImpl = spawnImplOverride ?? childProcessSpawn;
   return new Promise((resolve, reject) => {
@@ -134,12 +137,15 @@ export function spawnWorktreeLease(
   args: LeaseSpawnArgs,
   spawnImplOverride: typeof childProcessSpawn = childProcessSpawn
 ): Promise<WorktreeLease> {
-  return runLeaseCommand('worktree', ['worktree', 'spawn'], args, spawnImplOverride, (lease) => ({
-    leaseId: lease.leaseId as string,
-    path: lease.path as string,
-    branch: lease.branch as string,
-    expiresAt: lease.expiresAt as number
-  }));
+  return runLeaseCommand('worktree', ['worktree', 'spawn'], args, {
+    spawnImplOverride,
+    extract: (lease) => ({
+      leaseId: lease.leaseId as string,
+      path: lease.path as string,
+      branch: lease.branch as string,
+      expiresAt: lease.expiresAt as number
+    })
+  });
 }
 
 /**
@@ -155,7 +161,10 @@ export function spawnContainerLease(
   args: LeaseSpawnArgs,
   spawnImplOverride: typeof childProcessSpawn = childProcessSpawn
 ): Promise<{ leaseId: string }> {
-  return runLeaseCommand('container', ['container', 'spawn'], args, spawnImplOverride, (lease) => ({
-    leaseId: lease.leaseId as string
-  }));
+  return runLeaseCommand('container', ['container', 'spawn'], args, {
+    spawnImplOverride,
+    extract: (lease) => ({
+      leaseId: lease.leaseId as string
+    })
+  });
 }

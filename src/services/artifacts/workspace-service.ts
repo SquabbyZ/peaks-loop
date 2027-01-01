@@ -59,10 +59,13 @@ export function hasValidArtifactWorkspace(
 async function syncArtifactRepo(
   localPath: string,
   remoteUrl: string,
-  gitAuthEnv: NodeJS.ProcessEnv | undefined,
-  commands: string[],
-  output: string[]
+  context: {
+    gitAuthEnv: NodeJS.ProcessEnv | undefined;
+    commands: string[];
+    output: string[];
+  }
 ): Promise<string | null> {
+  const { gitAuthEnv, commands, output } = context;
   const hasLocalDir = await pathExists(localPath);
 
   if (!hasLocalDir) {
@@ -112,7 +115,11 @@ export async function executeArtifactSync(workspaceId?: string): Promise<SyncRes
 
   const commands: string[] = [];
   const output: string[] = [];
-  const error = await syncArtifactRepo(localPath, remoteUrl, gitAuthEnv, commands, output);
+  const error = await syncArtifactRepo(localPath, remoteUrl, {
+    gitAuthEnv,
+    commands,
+    output
+  });
   if (error !== null) {
     return {
       workspaceId: workspace.workspaceId,
@@ -178,13 +185,19 @@ export function getArtifactWorkspaceStatus(workspaceId?: string): ArtifactWorksp
   };
 }
 
-function planSyncCommands(
-  workspaceId: string,
-  localPath: string,
-  remoteUrl: string | null,
-  hasRemoteRepo: boolean,
-  dryRun: boolean
-): string[] {
+function planSyncCommands({
+  workspaceId,
+  localPath,
+  remoteUrl,
+  hasRemoteRepo,
+  dryRun
+}: {
+  workspaceId: string;
+  localPath: string;
+  remoteUrl: string | null;
+  hasRemoteRepo: boolean;
+  dryRun: boolean;
+}): string[] {
   if (!hasRemoteRepo) {
     return [
       `# Local artifact storage for workspace ${workspaceId}`,
@@ -246,13 +259,13 @@ export function planArtifactSync(workspaceId?: string, dryRun = true): ArtifactS
 
   const artifactRepo = getArtifactRemoteRepo(workspace);
   const remoteUrl = getPublicRemoteUrl(artifactRepo);
-  const plannedCommands = planSyncCommands(
-    workspace.workspaceId,
+  const plannedCommands = planSyncCommands({
+    workspaceId: workspace.workspaceId,
     localPath,
     remoteUrl,
-    Boolean(artifactRepo),
+    hasRemoteRepo: Boolean(artifactRepo),
     dryRun
-  );
+  });
 
   return {
     workspaceId: workspace.workspaceId,

@@ -140,9 +140,9 @@ async function reindexAfterRepair(
   projectRoot: string,
   forcedRebuild: boolean,
   base: RepairBase,
-  repairedSummary: string,
-  runner?: CodegraphProcessRunner
+  options: { repairedSummary: string; runner?: CodegraphProcessRunner | undefined }
 ): Promise<CodegraphExcludeRepairReport> {
+  const { repairedSummary, runner } = options;
   try {
     const result = await executeCodegraphInvocation(
       createCodegraphInvocation({
@@ -251,5 +251,8 @@ export async function repairCodegraphExcludeFromProject(
   // The recovered files are on disk but not in the index yet, and (under
   // `'force'`) rows for files that are gone may still be in it. Rebuild now
   // — that is the whole point of repairing.
-  return reindexAfterRepair(projectRoot, forcedRebuild, base, describeRepair(outcome), runner);
+  return reindexAfterRepair(projectRoot, forcedRebuild, base, {
+    repairedSummary: describeRepair(outcome),
+    runner
+  });
 }

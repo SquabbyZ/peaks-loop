@@ -231,8 +231,7 @@ function assemblePlan(
   input: PlanAutonomousRdSwarmInput,
   changeId: string,
   goal: string,
-  graph: RdTaskGraph,
-  outcomes: PlanOutcomes
+  { graph, outcomes }: { graph: RdTaskGraph; outcomes: PlanOutcomes }
 ): AutonomousRdPlan {
   return {
     changeId,
@@ -284,7 +283,7 @@ export function planAutonomousRdSwarm(input: PlanAutonomousRdSwarmInput): Autono
 
   const { graph } = planGraphOrFallback(input, changeId, trimmedGoal, requested);
   const outcomes = deriveOutcomes(input, changeId, graph, requested);
-  const draft = assemblePlan(input, changeId, trimmedGoal, graph, outcomes);
+  const draft = assemblePlan(input, changeId, trimmedGoal, { graph, outcomes });
   draft.resumeInstructions = buildResumeInstructions(draft);
   return draft;
 }

@@ -237,10 +237,9 @@ describe('Scenario: behavior — runWaveWithArtifacts defaults and refusals', ()
     // when: runWaveWithArtifacts runs
     // then: contracts map both slices to their public surfaces
     const wave: Wave = { waveIndex: 1, slices: ['s1', 's2'] };
-    const artifact = await runWaveWithArtifacts(dag, wave, doneRunner, [], {
-      ...DEFAULT_WAVE_OPTIONS,
-      passArtifacts: true,
-      timeoutMs: 500
+    const artifact = await runWaveWithArtifacts(dag, wave, doneRunner, {
+      priorArtifacts: [],
+      opts: { ...DEFAULT_WAVE_OPTIONS, passArtifacts: true, timeoutMs: 500 }
     });
     expect(artifact.completedLeaves).toEqual(['s1', 's2']);
     expect(artifact.contracts).toEqual({ s1: surfaceOf('s1'), s2: surfaceOf('s2') });

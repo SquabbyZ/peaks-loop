@@ -185,11 +185,11 @@ function hookFailure(parsed: unknown, id: string): string | null {
 function collectMembers(
   masked: string,
   comments: readonly CommentSpan[],
-  start: number,
-  end: number,
-  enforcing: boolean,
-  out: VocabularyMember[]
+  range: { start: number; end: number },
+  target: { enforcing: boolean; out: VocabularyMember[] }
 ): void {
+  const { start, end } = range;
+  const { enforcing, out } = target;
   const body = masked.slice(start, end);
   const literalRe = /'([^']*)'/g;
   let match: RegExpExecArray | null;
@@ -227,7 +227,9 @@ function vocabularyMembers(source: string): VocabularyMember[] {
   if (union) {
     const start = union.index + union[0].length;
     const end = masked.indexOf(';', start);
-    if (end > start) collectMembers(masked, comments, start, end, false, raw);
+    if (end > start) {
+      collectMembers(masked, comments, { start, end }, { enforcing: false, out: raw });
+    }
   }
   const array = /HARD_FLOOR_CATEGORIES\s*:/.exec(masked);
   if (array) {
@@ -235,7 +237,12 @@ function vocabularyMembers(source: string): VocabularyMember[] {
     const open = masked.indexOf('[', equals);
     const close = masked.indexOf(']', open + 1);
     if (equals > array.index && open > equals && close > open) {
-      collectMembers(masked, comments, open + 1, close, true, raw);
+      collectMembers(
+        masked,
+        comments,
+        { start: open + 1, end: close },
+        { enforcing: true, out: raw }
+      );
     }
   }
   return mergeByLiteral(raw);

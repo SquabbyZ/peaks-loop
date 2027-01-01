@@ -182,13 +182,13 @@ async function checkTransitionPrerequisites(
   });
 
   if (!prerequisiteResult.ok && options.allowIncomplete !== true) {
-    throw new PrerequisitesNotSatisfiedError(
-      options.role,
-      options.newState,
-      existing.sessionId,
-      prerequisiteResult.missing,
-      prerequisiteResult.warnings
-    );
+    throw new PrerequisitesNotSatisfiedError({
+      role: options.role,
+      newState: options.newState,
+      sessionId: existing.sessionId,
+      missing: prerequisiteResult.missing,
+      warnings: prerequisiteResult.warnings
+    });
   }
   return prerequisiteResult;
 }

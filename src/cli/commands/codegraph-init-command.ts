@@ -53,7 +53,7 @@ async function runCodegraphInitCommand(
 ): Promise<void> {
   const resolved = resolveInitContext(io, options, asJson);
   if (resolved === null) return;
-  const { projectRoot, guardOutcome, foreignRemoved } = resolved;
+  const { guardOutcome } = resolved;
 
   if (guardOutcome.status === 'noop-already-peaks-loop') {
     printInitNoop(io, asJson, guardOutcome);
@@ -72,9 +72,9 @@ async function runCodegraphInitCommand(
       process.exitCode = failedExit;
       return;
     }
-    await finalizeInit(io, projectRoot, guardOutcome, foreignRemoved, asJson);
+    await finalizeInit(io, resolved, asJson);
   } catch (error) {
-    printCodegraphFailure(io, 'codegraph.init', error, asJson);
+    printCodegraphFailure(io, 'codegraph.init', error, { asJson });
   }
 }
 
@@ -91,7 +91,7 @@ function resolveInitContext(
     }
     projectRoot = candidate;
   } catch (error) {
-    printCodegraphFailure(io, 'codegraph.init', error, asJson);
+    printCodegraphFailure(io, 'codegraph.init', error, { asJson });
     return null;
   }
 
@@ -106,7 +106,7 @@ function resolveInitContext(
       foreignRemoved = forced.removed;
       guardOutcome = forced.outcome;
     } catch (error) {
-      printCodegraphFailure(io, 'codegraph.init', error, asJson);
+      printCodegraphFailure(io, 'codegraph.init', error, { asJson });
       process.exitCode = 1;
       return null;
     }
@@ -140,8 +140,7 @@ async function executeInitInvocation(
       io,
       'codegraph.init',
       new Error(upstreamStderr || upstreamStdout || `codegraph exited with code ${exitCode}`),
-      true,
-      exitCode ?? 1
+      { asJson: true, exitCode: exitCode ?? 1 }
     );
   }
   return exitCode ?? 1;
@@ -154,11 +153,10 @@ function emitInitStream(text: string, didFail: boolean, write: (text: string) =>
 
 async function finalizeInit(
   io: ProgramIO,
-  projectRoot: string,
-  guardOutcome: InitGuardOutcome,
-  foreignRemoved: string | null,
+  context: InitContext,
   asJson: boolean | undefined
 ): Promise<void> {
+  const { projectRoot, guardOutcome, foreignRemoved } = context;
   // Upstream succeeded — stamp the marker so the next run hits the
   // noop branch. Best-effort: a marker-write failure must NOT undo
   // the upstream init (peaks-loop still owns the schema logically).

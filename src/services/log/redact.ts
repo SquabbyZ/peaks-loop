@@ -78,13 +78,8 @@ export function redactLine(line: string): string {
   });
   out = out.replace(
     LINE_KEY_VALUE_PATTERN,
-    (
-      _match: string,
-      key: string,
-      q1: string | undefined,
-      q2: string | undefined,
-      bare: string | undefined
-    ) => {
+    (_match: string, key: string, ...groups: ReadonlyArray<string | undefined>) => {
+      const [q1, q2, bare] = groups;
       if (q1 !== undefined) return `${key}=${REDACTED}`;
       if (q2 !== undefined) return `${key}=${REDACTED}`;
       if (bare !== undefined) {

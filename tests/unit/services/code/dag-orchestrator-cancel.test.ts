@@ -223,10 +223,9 @@ describe('behavior — runWaveWithArtifacts cancellation', () => {
     const startedAt = Date.now();
     let caught: unknown;
     try {
-      await runWaveWithArtifacts(dag, wave, runner, [], {
-        ...DEFAULT_WAVE_OPTIONS,
-        passArtifacts: true,
-        timeoutMs: TIMEOUT_MS
+      await runWaveWithArtifacts(dag, wave, runner, {
+        priorArtifacts: [],
+        opts: { ...DEFAULT_WAVE_OPTIONS, passArtifacts: true, timeoutMs: TIMEOUT_MS }
       });
     } catch (error) {
       caught = error;
@@ -280,9 +279,9 @@ describe('behavior — success paths stay unchanged', () => {
       status: 'done',
       publicSurface: surfaceOf(spec.sliceId)
     });
-    const artifact = await runWaveWithArtifacts(dag, wave, runner, [], {
-      ...DEFAULT_WAVE_OPTIONS,
-      passArtifacts: true
+    const artifact = await runWaveWithArtifacts(dag, wave, runner, {
+      priorArtifacts: [],
+      opts: { ...DEFAULT_WAVE_OPTIONS, passArtifacts: true }
     });
     expect(artifact.waveIndex).toBe(2);
     expect(artifact.completedLeaves).toEqual(['s1', 's2']);

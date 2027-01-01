@@ -89,7 +89,11 @@ export async function runCli(args: string[], cwd: string): Promise<CliResult> {
       // production wrapper surfaces that exact code; this mirror must do the
       // same or a test would assert a shape no user can see.
       const message = (err as Error)?.message ?? String(err);
-      printErrorEnvelope(io, resolveInvokedCommandPath(program, args), err.code, message, {}, []);
+      printErrorEnvelope(io, resolveInvokedCommandPath(program, args), err.code, {
+        message,
+        data: {},
+        nextActions: []
+      });
       process.exitCode = err.exitCode;
     } else if (
       code !== 'commander.help' &&

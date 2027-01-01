@@ -195,11 +195,14 @@ function readEnvPercent(env: NodeJS.ProcessEnv, varName: string): number | null 
 function probeAdapterContextPercent(
   input: ReadContextPercentInput,
   env: NodeJS.ProcessEnv,
-  adapter: ReturnType<typeof getAdapter>,
-  ideId: IdeId,
-  capacityBytes: number,
-  capturedAt: string
+  context: {
+    adapter: ReturnType<typeof getAdapter>;
+    ideId: IdeId;
+    capacityBytes: number;
+    capturedAt: string;
+  }
 ): ContextPercentProbe | null {
+  const { adapter, ideId, capacityBytes, capturedAt } = context;
   if (!adapter.compact) return null;
 
   // configured for the harness, read from the adapter's declared settings
@@ -274,14 +277,12 @@ export function readContextPercent(input: ReadContextPercentInput): ContextPerce
     };
   }
 
-  const adapterProbe = probeAdapterContextPercent(
-    input,
-    env,
+  const adapterProbe = probeAdapterContextPercent(input, env, {
     adapter,
     ideId,
     capacityBytes,
     capturedAt
-  );
+  });
   if (adapterProbe !== null) return adapterProbe;
 
   // No signal available — return `ratio: 0` so the orchestrator stays in

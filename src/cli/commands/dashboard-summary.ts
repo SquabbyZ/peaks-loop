@@ -43,9 +43,12 @@ async function runDashboardSummary(io: ProgramIO, options: DashboardSummaryOptio
   const sid = await resolveSummarySession(io, options, projectRoot);
   if (sid === null) return;
   try {
-    emitSummaryMetrics(io, options, projectRoot, sid, since, parsed.ms);
+    emitSummaryMetrics(io, options, { projectRoot, sid, since, sinceMs: parsed.ms });
   } catch (error) {
-    emitSummaryFailure(io, options, 'SUMMARY_READ_FAILED', getErrorMessage(error));
+    emitSummaryFailure(io, options, {
+      code: 'SUMMARY_READ_FAILED',
+      message: getErrorMessage(error)
+    });
   }
 }
 
@@ -60,13 +63,11 @@ async function resolveSummarySession(
     sid = getSessionIdCanonical(projectRoot);
   }
   if (!sid) {
-    emitSummaryFailure(
-      io,
-      options,
-      'NO_ACTIVE_SESSION',
-      'no --session-id and no canonical binding',
-      false
-    );
+    emitSummaryFailure(io, options, {
+      code: 'NO_ACTIVE_SESSION',
+      message: 'no --session-id and no canonical binding',
+      trailingNewline: false
+    });
     return null;
   }
   return sid;
@@ -75,11 +76,9 @@ async function resolveSummarySession(
 function emitSummaryMetrics(
   io: ProgramIO,
   options: DashboardSummaryOptions,
-  projectRoot: string,
-  sid: string,
-  since: Date,
-  sinceMs: number
+  input: { projectRoot: string; sid: string; since: Date; sinceMs: number }
 ): void {
+  const { projectRoot, sid, since, sinceMs } = input;
   const metrics = aggregateDashboardMetrics(projectRoot, sid, since);
   const payload = {
     ok: true,
@@ -108,10 +107,9 @@ function emitSinceError(io: ProgramIO, options: DashboardSummaryOptions, message
 function emitSummaryFailure(
   io: ProgramIO,
   options: DashboardSummaryOptions,
-  code: string,
-  message: string,
-  trailingNewline = true
+  failure: { code: string; message: string; trailingNewline?: boolean }
 ): void {
+  const { code, message, trailingNewline = true } = failure;
   const body =
     options.json === true ? JSON.stringify({ ok: false, code, message }) : `${code}: ${message}\n`;
   io.stdout(trailingNewline ? body + '\n' : body);

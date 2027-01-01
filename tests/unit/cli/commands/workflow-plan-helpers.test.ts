@@ -328,7 +328,9 @@ describe('Scenario: a11y — planning input validation', () => {
     // when: parseCodeMode runs
     // then: CODE_MODE_REQUIRES_CODE_WORKFLOW is printed and null is returned
     const { io, captured } = makeCapturedIo();
-    expect(parseCodeMode(io, 'workflow.route', 'product', 'guided', true)).toBeNull();
+    expect(
+      parseCodeMode(io, 'workflow.route', 'product', { codeMode: 'guided', asJson: true })
+    ).toBeNull();
     expect(parseEnvelope(captured).code).toBe('CODE_MODE_REQUIRES_CODE_WORKFLOW');
     expect(process.exitCode).toBe(1);
   });
@@ -338,8 +340,12 @@ describe('Scenario: a11y — planning input validation', () => {
     // when: parseCodeMode runs on both
     // then: neither prints anything and both return undefined
     const { io, captured } = makeCapturedIo();
-    expect(parseCodeMode(io, 'workflow.route', 'product', undefined, true)).toBeUndefined();
-    expect(parseCodeMode(io, 'workflow.route', 'code', undefined, true)).toBeUndefined();
+    expect(
+      parseCodeMode(io, 'workflow.route', 'product', { codeMode: undefined, asJson: true })
+    ).toBeUndefined();
+    expect(
+      parseCodeMode(io, 'workflow.route', 'code', { codeMode: undefined, asJson: true })
+    ).toBeUndefined();
     expect(captured.text()).toBe('');
   });
 
@@ -348,7 +354,9 @@ describe('Scenario: a11y — planning input validation', () => {
     // when: parseCodeMode runs
     // then: the unsupported code is printed and null is returned
     const { io, captured } = makeCapturedIo();
-    expect(parseCodeMode(io, 'workflow.route', 'code', 'yolo', true)).toBeNull();
+    expect(
+      parseCodeMode(io, 'workflow.route', 'code', { codeMode: 'yolo', asJson: true })
+    ).toBeNull();
     expect(parseEnvelope(captured).code).toBe('UNSUPPORTED_CODE_MODE');
     expect(process.exitCode).toBe(1);
   });
@@ -358,7 +366,9 @@ describe('Scenario: a11y — planning input validation', () => {
     // when: parseCodeMode runs
     // then: guided is returned and no envelope is printed
     const { io, captured } = makeCapturedIo();
-    expect(parseCodeMode(io, 'workflow.route', 'code', 'guided', true)).toBe('guided');
+    expect(parseCodeMode(io, 'workflow.route', 'code', { codeMode: 'guided', asJson: true })).toBe(
+      'guided'
+    );
     expect(captured.text()).toBe('');
     expect(process.exitCode).toBeUndefined();
   });

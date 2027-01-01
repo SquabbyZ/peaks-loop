@@ -138,10 +138,13 @@ type PromoteFeedbackOptions = {
 function buildPromotionEnvelope(
   parsed: FeedbackMemory,
   opts: PromoteFeedbackOptions,
-  stub: { snippet: string },
-  required: ReturnType<typeof promotionArtifactChecks>,
-  now: string
+  input: {
+    stub: { snippet: string };
+    required: ReturnType<typeof promotionArtifactChecks>;
+    now: string;
+  }
 ): FeedbackPromoteEnvelope {
+  const { stub, required, now } = input;
   return {
     name: parsed.name,
     feedbackPath: parsed.path,
@@ -254,7 +257,7 @@ export async function promoteFeedback(
   });
   const now = new Date().toISOString();
   const required = promotionArtifactChecks(parsed.name, opts.layer);
-  const envelope = buildPromotionEnvelope(parsed, opts, stub, required, now);
+  const envelope = buildPromotionEnvelope(parsed, opts, { stub, required, now });
   if (opts.dryRun === true) {
     envelope.effective = missingArtifacts(required, opts.projectRoot).length === 0;
     return envelope;

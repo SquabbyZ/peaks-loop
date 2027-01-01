@@ -76,8 +76,7 @@ function appendChunkOrFail(
   childProcess: ChildProcess,
   chunks: Buffer[],
   currentSize: number,
-  chunk: Buffer,
-  reject: (reason: Error) => void
+  { chunk, reject }: { chunk: Buffer; reject: (reason: Error) => void }
 ): number {
   try {
     const nextSize = assertOutputLimit(currentSize, chunk.length);
@@ -111,11 +110,11 @@ export function defaultCodegraphProcessRunner(
     let stderrSize = 0;
 
     childProcess.stdout.on('data', (chunk: Buffer) => {
-      stdoutSize = appendChunkOrFail(childProcess, stdoutChunks, stdoutSize, chunk, reject);
+      stdoutSize = appendChunkOrFail(childProcess, stdoutChunks, stdoutSize, { chunk, reject });
     });
 
     childProcess.stderr.on('data', (chunk: Buffer) => {
-      stderrSize = appendChunkOrFail(childProcess, stderrChunks, stderrSize, chunk, reject);
+      stderrSize = appendChunkOrFail(childProcess, stderrChunks, stderrSize, { chunk, reject });
     });
 
     childProcess.on('error', (error) => {

@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBaselineFile } from '../../capability-baseline/store.js';
 import type { CapabilityBaselineRow } from '../../capability-baseline/types.js';
-import type { GuardContext, GuardRunResult } from '../types.js';
+import type { GuardContext, GuardDiff, GuardRunResult } from '../types.js';
 
 /**
  * The frozen baseline row this contract is bound to. Throws when the baseline
@@ -57,18 +57,12 @@ export function pass(ctx: GuardContext, artifactPath: string): GuardRunResult {
   };
 }
 
-export function fail(
-  ctx: GuardContext,
-  artifactPath: string,
-  before: string,
-  after: string,
-  reason: string
-): GuardRunResult {
+export function fail(ctx: GuardContext, artifactPath: string, diff: GuardDiff): GuardRunResult {
   return {
     journeyId: ctx.contract.journeyId,
     contract: ctx.contract.kind,
     status: 'fail',
-    diff: { before, after, reason },
+    diff,
     artifactPath
   };
 }

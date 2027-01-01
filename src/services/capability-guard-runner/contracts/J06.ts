@@ -79,13 +79,12 @@ export async function runJ06Contract(ctx: GuardContext): Promise<GuardRunResult>
 
     const artifact = row.sourceFiles[0] ?? 'src/services/skill/resume-detector.ts';
     if (result.ok) return pass(ctx, artifact);
-    return fail(
-      ctx,
-      artifact,
-      'resume identifies the deepest completed gate (rd-planning → qa-validation → complete)',
-      result.detail,
-      'J06 invariant broken: resume no longer tracks the deepest completed gate'
-    );
+    return fail(ctx, artifact, {
+      before:
+        'resume identifies the deepest completed gate (rd-planning → qa-validation → complete)',
+      after: result.detail,
+      reason: 'J06 invariant broken: resume no longer tracks the deepest completed gate'
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

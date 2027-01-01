@@ -103,7 +103,7 @@ export async function dispatchIdeCompact(
     case 'shell-exec':
       return dispatchShellExec(ideId, target, profile);
     case 'ide-native':
-      return await dispatchIdeNativePathway(input, target, adapter, profile, ideId);
+      return await dispatchIdeNativePathway(input, target, { adapter, profile, ideId });
     case 'llm-self-compress':
       return llmSelfCompressResult(ideId);
     case 'noop':
@@ -171,10 +171,9 @@ function dispatchShellExec(
 async function dispatchIdeNativePathway(
   input: DispatchIdeCompactInput,
   target: CompactTarget,
-  adapter: IdeAdapter,
-  profile: IdeCompactProfile,
-  ideId: IdeId
+  context: { adapter: IdeAdapter; profile: IdeCompactProfile; ideId: IdeId }
 ): Promise<CompactDispatchResult> {
+  const { adapter, profile, ideId } = context;
   if (target === 'sub-agent') {
     // DEPRECATED. No host CLI spawn occurs. The envelope is contract
     // for callers that read `pathway` (sub-agent shells historically

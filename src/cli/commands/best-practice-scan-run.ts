@@ -227,15 +227,12 @@ async function renderAndRecordScan(
 
   const outcome = await runCatchGate(io, recommendation);
   const artifactPath = scanArtifactPath(opts.project, inputs.intent);
-  const payload = buildScanPayload(
-    opts,
-    inputs,
-    scan,
+  const payload = buildScanPayload(opts, inputs, scan, {
     recommendation,
     outcome,
     artifactPath,
     forbiddenHits
-  );
+  });
   writeRenderedArtifact(artifactPath, table, payload, inputs.intent);
 
   printResult(
@@ -276,10 +273,12 @@ function buildScanPayload(
   opts: BestPracticeScanOptions,
   inputs: ScanInputs,
   scan: ScanResult,
-  recommendation: RecommendationChoice,
-  outcome: CatchGateOutcome,
-  artifactPath: string,
-  forbiddenHits: readonly string[]
+  rest: {
+    recommendation: RecommendationChoice;
+    outcome: CatchGateOutcome;
+    artifactPath: string;
+    forbiddenHits: readonly string[];
+  }
 ): Record<string, unknown> {
   return {
     project: opts.project,
@@ -287,11 +286,11 @@ function buildScanPayload(
     language: inputs.language,
     scanSource: scan.source,
     fragments: scan.results,
-    recommendation,
-    catchGate: outcome,
-    step25: outcome.kind === 'awaiting-user-ack' ? 'awaiting-user-ack' : 'completed',
-    artifactPath,
+    recommendation: rest.recommendation,
+    catchGate: rest.outcome,
+    step25: rest.outcome.kind === 'awaiting-user-ack' ? 'awaiting-user-ack' : 'completed',
+    artifactPath: rest.artifactPath,
     commitFlag: opts.commit === true,
-    forbiddenHits
+    forbiddenHits: rest.forbiddenHits
   };
 }

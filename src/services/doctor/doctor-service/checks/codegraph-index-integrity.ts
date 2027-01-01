@@ -60,7 +60,12 @@ import {
   isCodegraphIndexStrictMode
 } from '../../../codegraph/codegraph-index-integrity.js';
 
-import type { DoctorCheck, DoctorCheckPlugin, DoctorContext } from '../types.js';
+import type {
+  CodegraphIndexIntegrityProbe,
+  DoctorCheck,
+  DoctorCheckPlugin,
+  DoctorContext
+} from '../types.js';
 
 const CHECK_ID = 'capability:codegraph-index-integrity';
 /** How many offending paths the message names per axis before eliding. */
@@ -96,13 +101,9 @@ function defaultProbe(projectRoot: string) {
   return isCodegraphInitialized(projectRoot) ? inspectCodegraphIndexIntegrity(projectRoot) : null;
 }
 
-function renderGapMessage(
-  includeGap: readonly string[],
-  admittedTrackedCount: number,
-  trackedSourceCount: number,
-  deadRows: readonly string[],
-  indexedFileCount: number
-): string {
+function renderGapMessage(report: CodegraphIndexIntegrityProbe): string {
+  const { includeGap, admittedTrackedCount, trackedSourceCount, deadRows, indexedFileCount } =
+    report;
   const parts: string[] = [];
 
   if (includeGap.length > 0) {
@@ -166,13 +167,7 @@ function run({ options, resolvedL3Root }: DoctorContext): readonly DoctorCheck[]
     ];
   }
 
-  const gapMessage = renderGapMessage(
-    report.includeGap,
-    report.admittedTrackedCount,
-    report.trackedSourceCount,
-    report.deadRows,
-    report.indexedFileCount
-  );
+  const gapMessage = renderGapMessage(report);
 
   return renderGapCheck(gapMessage, strict);
 }

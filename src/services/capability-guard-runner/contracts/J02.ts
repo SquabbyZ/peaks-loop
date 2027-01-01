@@ -197,13 +197,11 @@ export async function runJ02Contract(ctx: GuardContext): Promise<GuardRunResult>
 
     const artifact = row.sourceFiles[3] ?? 'tests/integration/job-e2e.test.ts';
     if (result.ok) return pass(ctx, artifact);
-    return fail(
-      ctx,
-      artifact,
-      'every hard gate is enforced and the RD state machine still reaches handed-off',
-      result.detail,
-      'J02 invariant broken: the RD state machine or its hard-gate enforcement changed'
-    );
+    return fail(ctx, artifact, {
+      before: 'every hard gate is enforced and the RD state machine still reaches handed-off',
+      after: result.detail,
+      reason: 'J02 invariant broken: the RD state machine or its hard-gate enforcement changed'
+    });
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

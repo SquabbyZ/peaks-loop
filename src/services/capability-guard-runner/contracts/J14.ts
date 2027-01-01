@@ -86,11 +86,11 @@ export async function runJ14Contract(ctx: GuardContext): Promise<GuardRunResult>
 
   const artifact = row.sourceFiles[0] ?? 'skills/peaks-issue-fix-orchestrator/SKILL.md';
   if (result.ok) return pass(ctx, artifact);
-  return fail(
-    ctx,
-    artifact,
-    'every fix carries the RL-3 AI-modified declaration and the banned-target list survives',
-    result.detail,
-    'J14 invariant broken: the AI-modified declaration rule or the banned-target list was removed'
-  );
+  return fail(ctx, artifact, {
+    before:
+      'every fix carries the RL-3 AI-modified declaration and the banned-target list survives',
+    after: result.detail,
+    reason:
+      'J14 invariant broken: the AI-modified declaration rule or the banned-target list was removed'
+  });
 }

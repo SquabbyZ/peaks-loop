@@ -128,8 +128,10 @@ export async function runCodegraphStatusCommand(
       io,
       'codegraph.status',
       { subcommand: 'status', project: options.project },
-      false,
-      integrityGap || indexGap ? attributeUpstreamUpToDateLine : undefined
+      {
+        asJson: false,
+        attributeStdout: integrityGap || indexGap ? attributeUpstreamUpToDateLine : undefined
+      }
     );
     emitIntegrityText(io, axes);
     // Upstream failure outranks both gates — and it already set the exit

@@ -188,7 +188,12 @@ describe('Scenario: render — the RD template asks for the declaration', () => 
     //       with it (the pristine template must have no lint ERROR — F22)
     const root = makeRoot();
 
-    const body = renderTemplate('rd', 'rid-a', SESSION_ID, SESSION_ID, '2026-10-24T00:00:00.000Z', {
+    const body = renderTemplate({
+      role: 'rd',
+      requestId: 'rid-a',
+      sessionId: SESSION_ID,
+      changeSlug: SESSION_ID,
+      timestamp: '2026-10-24T00:00:00.000Z',
       requestType: 'docs',
       projectRoot: root
     });
@@ -203,14 +208,15 @@ describe('Scenario: render — the RD template asks for the declaration', () => 
     // then: only the RD declaration is the rule's input
     const root = makeRoot();
 
-    const body = renderTemplate(
-      'prd',
-      'rid-a',
-      SESSION_ID,
-      SESSION_ID,
-      '2026-10-24T00:00:00.000Z',
-      { requestType: 'docs', projectRoot: root }
-    );
+    const body = renderTemplate({
+      role: 'prd',
+      requestId: 'rid-a',
+      sessionId: SESSION_ID,
+      changeSlug: SESSION_ID,
+      timestamp: '2026-10-24T00:00:00.000Z',
+      requestType: 'docs',
+      projectRoot: root
+    });
 
     expect(body).not.toContain('## Changed paths');
   });
@@ -223,7 +229,12 @@ describe('Scenario: a11y — the pristine template passes and an unfilled row is
     // then: no unfilled placeholder ships with the template — the only finding
     //       is the advisory RD_QUALITY_CONTRACT_MISSING warning, and ok stays true
     const root = makeRoot();
-    const body = renderTemplate('rd', 'rid-a', SESSION_ID, SESSION_ID, '2026-10-24T00:00:00.000Z', {
+    const body = renderTemplate({
+      role: 'rd',
+      requestId: 'rid-a',
+      sessionId: SESSION_ID,
+      changeSlug: SESSION_ID,
+      timestamp: '2026-10-24T00:00:00.000Z',
       requestType: 'docs',
       projectRoot: root
     });
@@ -250,7 +261,12 @@ describe('Scenario: a11y — the pristine template passes and an unfilled row is
     // then: the unchanged placeholder rule names it
     const root = makeRoot();
     const body =
-      renderTemplate('rd', 'rid-a', SESSION_ID, SESSION_ID, '2026-10-24T00:00:00.000Z', {
+      renderTemplate({
+        role: 'rd',
+        requestId: 'rid-a',
+        sessionId: SESSION_ID,
+        changeSlug: SESSION_ID,
+        timestamp: '2026-10-24T00:00:00.000Z',
         requestType: 'docs',
         projectRoot: root
       }) + '\nchangedPath: <path>\n';

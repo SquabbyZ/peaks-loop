@@ -316,7 +316,11 @@ describe('Scenario: (render) — printErrorEnvelope writes a JSON failure to std
     // when: the error printer runs
     // then: every field survives into the envelope — and it goes to STDERR, not stdout, because stdout is reserved for the `--json` payload
     const { io, out, err } = makeIo();
-    printErrorEnvelope(io, 'cmd', 'SOME_CODE', 'it failed', { detail: 1 }, ['fix it']);
+    printErrorEnvelope(io, 'cmd', 'SOME_CODE', {
+      message: 'it failed',
+      data: { detail: 1 },
+      nextActions: ['fix it']
+    });
     expect(out).toEqual([]);
     const parsed = JSON.parse(err[0] ?? '') as Record<string, unknown>;
     expect(parsed).toMatchObject({

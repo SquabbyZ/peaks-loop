@@ -91,7 +91,13 @@ describe('Scenario: a11y — a refusal names the release a closed window closed 
       io,
       OPTIONS,
       RID,
-      new PrerequisitesNotSatisfiedError('rd', 'qa-handoff', SESSION_ID, [], [warningWith(EXPIRY)])
+      new PrerequisitesNotSatisfiedError({
+        role: 'rd',
+        newState: 'qa-handoff',
+        sessionId: SESSION_ID,
+        missing: [],
+        warnings: [warningWith(EXPIRY)]
+      })
     );
     expect(captured.stderrText()).toContain('mut/mut-report.json');
     expect(captured.stderrText()).toContain(`past expiry: ${EXPIRY}`);
@@ -107,7 +113,13 @@ describe('Scenario: a11y — a refusal names the release a closed window closed 
       io,
       OPTIONS,
       RID,
-      new PrerequisitesNotSatisfiedError('rd', 'qa-handoff', SESSION_ID, [], [warningWith()])
+      new PrerequisitesNotSatisfiedError({
+        role: 'rd',
+        newState: 'qa-handoff',
+        sessionId: SESSION_ID,
+        missing: [],
+        warnings: [warningWith()]
+      })
     );
     expect(captured.stderrText()).toContain('mut/mut-report.json');
     expect(captured.stderrText()).not.toContain('past expiry:');

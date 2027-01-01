@@ -106,11 +106,10 @@ export async function runJ04Contract(ctx: GuardContext): Promise<GuardRunResult>
 
   const artifact = row.sourceFiles[0] ?? 'src/services/audit/audit-goal-service.ts';
   if (result.ok) return pass(ctx, artifact);
-  return fail(
-    ctx,
-    artifact,
-    'auditGoal() accepts a complete six-dimension payload and rejects any five-dimension payload',
-    result.detail,
-    'J04 invariant broken: the audit does not cover exactly six dimensions'
-  );
+  return fail(ctx, artifact, {
+    before:
+      'auditGoal() accepts a complete six-dimension payload and rejects any five-dimension payload',
+    after: result.detail,
+    reason: 'J04 invariant broken: the audit does not cover exactly six dimensions'
+  });
 }

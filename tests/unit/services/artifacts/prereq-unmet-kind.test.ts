@@ -195,7 +195,12 @@ describe('behavior — kind names how the file failed', () => {
 
 describe('a11y — the refusal message a producer reads', () => {
   function message(missing: UnmetPrerequisite[]): string {
-    return new PrerequisitesNotSatisfiedError('rd', 'qa-handoff', SESSION_ID, missing).message;
+    return new PrerequisitesNotSatisfiedError({
+      role: 'rd',
+      newState: 'qa-handoff',
+      sessionId: SESSION_ID,
+      missing
+    }).message;
   }
 
   it('when only body checks failed, should say present but invalid and never missing artifact', () => {

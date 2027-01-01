@@ -113,11 +113,10 @@ export async function runJ03Contract(ctx: GuardContext): Promise<GuardRunResult>
 
   const artifact = row.sourceFiles[1] ?? 'src/services/final-review/final-review-service.ts';
   if (result.ok) return pass(ctx, artifact);
-  return fail(
-    ctx,
-    artifact,
-    `silent-catch violation counts stay at or below ${JSON.stringify(CEILING)}`,
-    result.detail,
-    'J03 invariant broken: a silent-catch or fake-green pattern was reintroduced under src/**'
-  );
+  return fail(ctx, artifact, {
+    before: `silent-catch violation counts stay at or below ${JSON.stringify(CEILING)}`,
+    after: result.detail,
+    reason:
+      'J03 invariant broken: a silent-catch or fake-green pattern was reintroduced under src/**'
+  });
 }

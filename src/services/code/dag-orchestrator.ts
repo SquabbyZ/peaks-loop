@@ -214,9 +214,9 @@ export async function runWaveWithArtifacts(
   dag: SliceDag,
   wave: Wave,
   runner: WaveRunner,
-  priorArtifacts: readonly WaveArtifact[] = [],
-  opts: WaveOptions = DEFAULT_WAVE_OPTIONS
+  options: { priorArtifacts?: readonly WaveArtifact[]; opts?: WaveOptions } = {}
 ): Promise<WaveArtifact> {
+  const { priorArtifacts = [], opts = DEFAULT_WAVE_OPTIONS } = options;
   validateDag(dag);
   void priorArtifacts;
   if (wave.slices.length === 0) {

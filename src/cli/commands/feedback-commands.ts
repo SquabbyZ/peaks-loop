@@ -111,7 +111,7 @@ async function runFeedbackPromote(
       printInvalidPromoteLayer(io, opts);
       return;
     }
-    await promoteWithLayer(io, projectRoot, memoryPath, opts.layer, opts);
+    await promoteWithLayer(io, opts, { projectRoot, memoryPath, layer: opts.layer });
   } catch (err) {
     printResult(
       io,
@@ -216,11 +216,10 @@ function printInvalidPromoteLayer(io: ProgramIO, opts: FeedbackPromoteOpts): voi
 
 async function promoteWithLayer(
   io: ProgramIO,
-  projectRoot: string,
-  memoryPath: string,
-  layer: PromotionLayer,
-  opts: FeedbackPromoteOpts
+  opts: FeedbackPromoteOpts,
+  input: { projectRoot: string; memoryPath: string; layer: PromotionLayer }
 ): Promise<void> {
+  const { projectRoot, memoryPath, layer } = input;
   const sessionId = getCurrentSessionId(projectRoot) ?? 'unknown-sid';
   const promotedBy = opts.promotedBy ?? 'peaks-rd fork agent';
   const envelope = await promoteFeedback({
@@ -231,16 +230,15 @@ async function promoteWithLayer(
     projectRoot,
     dryRun: false
   });
-  printPromotionResult(io, envelope, sessionId, projectRoot, opts);
+  printPromotionResult(io, opts, { envelope, sessionId, projectRoot });
 }
 
 function printPromotionResult(
   io: ProgramIO,
-  envelope: PromotionEnvelope,
-  sessionId: string,
-  projectRoot: string,
-  opts: FeedbackPromoteOpts
+  opts: FeedbackPromoteOpts,
+  result: { envelope: PromotionEnvelope; sessionId: string; projectRoot: string }
 ): void {
+  const { envelope, sessionId, projectRoot } = result;
   const notes = [
     `Promoted feedback "${envelope.name}" to layer ${envelope.layer} (${envelope.layerDetail}).`,
     `Generated files: ${envelope.generatedFiles.join(', ')}`,

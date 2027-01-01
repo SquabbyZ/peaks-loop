@@ -161,13 +161,12 @@ export async function runJ09Contract(ctx: GuardContext): Promise<GuardRunResult>
 
     const artifact = row.sourceFiles[0] ?? 'src/services/sop/sop-service.ts';
     if (result.ok) return pass(ctx, artifact);
-    return fail(
-      ctx,
-      artifact,
-      'SOP ids are pattern-guarded and lintSop() gates registerSop()',
-      result.detail,
-      'J09 invariant broken: the SOP id guard or the lint-before-register ordering no longer holds'
-    );
+    return fail(ctx, artifact, {
+      before: 'SOP ids are pattern-guarded and lintSop() gates registerSop()',
+      after: result.detail,
+      reason:
+        'J09 invariant broken: the SOP id guard or the lint-before-register ordering no longer holds'
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -98,9 +98,15 @@ async function collectVerdictSources(projectRoot: string, sid: string, rid: stri
     // returned `verdict: warn, violations: []` — the aggregator
     // then produced `reasons: []` and `verdict: 'pass'` even when
     // the audit had flagged HIGH violations.
-    security: readAudit(projectRoot, sid, rid, SECURITY_RELS, parseSecurityEnvelope),
-    perf: readAudit(projectRoot, sid, rid, PERF_RELS, parsePerfEnvelope),
-    karpathy: readAudit(projectRoot, sid, rid, KARPATHY_RELS, (m) => parseKarpathyEnvelope(m)),
+    security: readAudit(projectRoot, sid, rid, {
+      rels: SECURITY_RELS,
+      parse: parseSecurityEnvelope
+    }),
+    perf: readAudit(projectRoot, sid, rid, { rels: PERF_RELS, parse: parsePerfEnvelope }),
+    karpathy: readAudit(projectRoot, sid, rid, {
+      rels: KARPATHY_RELS,
+      parse: (m) => parseKarpathyEnvelope(m)
+    }),
     mut: await readMut(projectRoot, sid),
     qa: readQa(projectRoot, sid, rid)
   };
@@ -244,9 +250,9 @@ function readAudit<T>(
   projectRoot: string,
   sid: string,
   rid: string,
-  rels: ReadonlyArray<string>,
-  parse: AuditParser<T>
+  audit: { rels: ReadonlyArray<string>; parse: AuditParser<T> }
 ): T | null {
+  const { rels, parse } = audit;
   for (const rel of rels) {
     const path = join(getSessionDir(projectRoot, sid), rel.replace('<rid>', rid));
     if (existsSync(path)) return parse(readFileSync(path, 'utf8'));
