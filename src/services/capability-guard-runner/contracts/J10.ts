@@ -62,10 +62,10 @@ function exerciseHookInstall(root: string): HookInstallProbes {
   const first = applyHookInstall('project', root);
   const fileWritten = existsSync(settingsPath);
   const installedCounts = countsNow();
-  const sentinelCount = installedCounts.length > 0 ? installedCounts[0]! : -1;
+  const sentinelCount = installedCounts[0] ?? -1;
 
   const second = applyHookInstall('project', root);
-  const afterSecondApply = countsNow().length > 0 ? countsNow()[0]! : -1;
+  const afterSecondApply = countsNow()[0] ?? -1;
   const planAfterApply = planHookInstall('project', root);
 
   return {

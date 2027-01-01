@@ -183,7 +183,7 @@ export interface ForkStatusReport {
 }
 
 export function buildForkStatusReport(state: ForkState): ForkStatusReport {
-  const lastSync = state.history.length > 0 ? state.history[state.history.length - 1]! : null;
+  const lastSync = state.history[state.history.length - 1] ?? null;
   const drift = state.baseline !== null && state.baseline.commitsAhead > DRIFT_COMMITS_THRESHOLD;
   return {
     hasBaseline: state.baseline !== null,

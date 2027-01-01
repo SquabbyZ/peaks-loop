@@ -59,8 +59,9 @@ export async function runJ13Contract(ctx: GuardContext): Promise<GuardRunResult>
     const text = readFileSync(file, 'utf8');
     for (const line of text.split('\n')) {
       const spec = /(?:from|import|require\()\s*['"]([^'"]+)['"]/.exec(line);
-      if (spec !== null && FORBIDDEN_SPECIFIER.test(spec[1]!)) {
-        offenders.push(`${file.replace(/\\/g, '/')} → ${spec[1]!}`);
+      const specifier = spec?.[1];
+      if (specifier !== undefined && FORBIDDEN_SPECIFIER.test(specifier)) {
+        offenders.push(`${file.replace(/\\/g, '/')} → ${specifier}`);
       }
     }
   }

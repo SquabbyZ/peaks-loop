@@ -92,10 +92,12 @@ function resolvedLabel(outcome: CoverageResolution): string {
 }
 
 function triedPathsInOrder(paths: ReadonlyArray<string>): boolean {
+  if (paths.length !== 2) return false;
+  const [first, second] = paths;
+  if (first === undefined || second === undefined) return false;
   return (
-    paths.length === 2 &&
-    pathEndsWith(paths[0]!, '/coverage/coverage-summary.json') &&
-    pathEndsWith(paths[1]!, '/openspec/coverage-summary.json')
+    pathEndsWith(first, '/coverage/coverage-summary.json') &&
+    pathEndsWith(second, '/openspec/coverage-summary.json')
   );
 }
 

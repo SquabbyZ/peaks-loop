@@ -104,7 +104,9 @@ export function matchGlob(pattern: string, path: string): boolean {
       i++;
     } else {
       // Escape regex special char
-      regexStr += pattern[i]!.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+      const ch = pattern[i];
+      if (ch === undefined) break;
+      regexStr += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
       i++;
     }
   }

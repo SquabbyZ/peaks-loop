@@ -109,8 +109,8 @@ export interface WindowCalibration {
  */
 function applyObservedMeasurement(pairs: WindowCalibrationPair[], afterRatio: number): void {
   for (let i = pairs.length - 1; i >= 0; i -= 1) {
-    const candidate = pairs[i]!;
-    if (candidate.observedRatio !== null) continue;
+    const candidate = pairs[i];
+    if (candidate === undefined || candidate.observedRatio !== null) continue;
     const observedTokens =
       candidate.windowTokens === null ? null : afterRatio * candidate.windowTokens;
     pairs[i] = {
@@ -153,10 +153,11 @@ export function computeWindowCalibration(
       measured: false
     });
   }
+  const lastPair = pairs[pairs.length - 1];
   return {
     pairs,
     unmeasured: pairs.filter((p) => !p.measured).length,
-    lastWindowTokens: pairs.length === 0 ? null : pairs[pairs.length - 1]!.windowTokens
+    lastWindowTokens: lastPair === undefined ? null : lastPair.windowTokens
   };
 }
 
@@ -221,7 +222,8 @@ export interface CompactHistorySummary {
 export function summarizeCompactHistory(
   events: ReadonlyArray<CompactHistoryEvent>
 ): CompactHistorySummary {
-  if (events.length === 0) {
+  const last = events[events.length - 1];
+  if (last === undefined) {
     return {
       totalCompacts: 0,
       lastTs: null,
@@ -231,7 +233,6 @@ export function summarizeCompactHistory(
       failedCount: 0
     };
   }
-  const last = events[events.length - 1]!;
   return {
     totalCompacts: events.length,
     lastTs: last.ts,

@@ -83,7 +83,8 @@ function scanFile(file: string): LegacyFinding[] {
   const lines = content.split('\n');
   const findings: LegacyFinding[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
+    const line = lines[i];
+    if (line === undefined) continue;
     for (const { kind, regex } of PATTERNS) {
       if (regex.test(line)) {
         findings.push({

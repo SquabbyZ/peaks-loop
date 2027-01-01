@@ -56,9 +56,12 @@ export class SubAgentJobWrapper {
       batchId: candidateBatchId
     });
     const batchId = result.batchId;
-    if (!this.dispatchedBatches.has(input.jobId))
-      this.dispatchedBatches.set(input.jobId, new Set());
-    this.dispatchedBatches.get(input.jobId)!.add(batchId);
+    const batches = this.dispatchedBatches.get(input.jobId);
+    if (batches === undefined) {
+      this.dispatchedBatches.set(input.jobId, new Set([batchId]));
+    } else {
+      batches.add(batchId);
+    }
     return { batchId, requiresCleanup: true };
   }
 

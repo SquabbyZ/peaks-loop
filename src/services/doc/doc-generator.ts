@@ -44,12 +44,17 @@ function collectCommandDescriptions(commandsDir: string): Map<string, string[]> 
       continue;
     }
     const commands = [...content.matchAll(COMMAND_PATTERN)]
-      .map((m) => m[1]!)
+      .map((m) => m[1])
+      .filter((c): c is string => c !== undefined)
       .filter((c) => c.length > 0);
-    const descs = [...content.matchAll(DESC_PATTERN)].map((m) => m[1]!);
+    const descs = [...content.matchAll(DESC_PATTERN)]
+      .map((m) => m[1])
+      .filter((d): d is string => d !== undefined);
     for (const cmd of commands) {
-      if (!commandMap.has(cmd)) commandMap.set(cmd, []);
-      commandMap.get(cmd)!.push(descs[0] ?? '(no description)');
+      const existing = commandMap.get(cmd);
+      const desc = descs[0] ?? '(no description)';
+      if (existing === undefined) commandMap.set(cmd, [desc]);
+      else existing.push(desc);
     }
   }
   return commandMap;
@@ -107,11 +112,15 @@ export interface ChangelogEntry {
 export function parseCommitSubject(subject: string, file: string): ChangelogEntry {
   const conventionalMatch = /^(feat|fix|docs|refactor|chore)(?:\([^)]+\))?:\s*(.+)$/i.exec(subject);
   if (conventionalMatch) {
-    return {
-      kind: conventionalMatch[1]!.toLowerCase() as ChangelogEntry['kind'],
-      subject: conventionalMatch[2]!.trim(),
-      file
-    };
+    const kind = conventionalMatch[1];
+    const matchedSubject = conventionalMatch[2];
+    if (kind !== undefined && matchedSubject !== undefined) {
+      return {
+        kind: kind.toLowerCase() as ChangelogEntry['kind'],
+        subject: matchedSubject.trim(),
+        file
+      };
+    }
   }
   return { kind: 'chore', subject, file };
 }

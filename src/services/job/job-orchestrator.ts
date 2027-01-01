@@ -235,13 +235,14 @@ export class JobOrchestrator {
     const pendingIdx = s.slices.findIndex(
       (sl) => sl.status === 'pending' || sl.status === 'in-progress'
     );
+    const pendingSlice = s.slices[pendingIdx];
     return {
       total: s.slices.length,
       done: counts.done,
       failed: counts.failed,
       blocked: counts.blocked,
       skipped: counts.skipped,
-      currentSlice: pendingIdx >= 0 ? s.slices[pendingIdx]!.label : undefined,
+      currentSlice: pendingSlice?.label,
       lastCheckpoint: s.lastCheckpointAt,
       mainLoopStrategy: s.mainLoopStrategy,
       mainSessionCycle: s.mainSessionCycle

@@ -100,14 +100,17 @@ export function parsePickedFile(pickedPath: string): PickedEnvelope {
 }
 
 function buildPlanEntries(rid: string, picked: PickedEnvelope): PlanEntry[] {
-  return picked.picked.map((slice, idx) => ({
-    newRid: `${rid}-${idx + 1}-${slice.rid}`,
-    type: 'feat' as const,
-    dependsOn: idx === 0 ? [] : [picked.picked[idx - 1]!.rid],
-    files: slice.files,
-    label: slice.label,
-    applied: false
-  }));
+  return picked.picked.map((slice, idx) => {
+    const previous = idx === 0 ? undefined : picked.picked[idx - 1];
+    return {
+      newRid: `${rid}-${idx + 1}-${slice.rid}`,
+      type: 'feat' as const,
+      dependsOn: previous === undefined ? [] : [previous.rid],
+      files: slice.files,
+      label: slice.label,
+      applied: false
+    };
+  });
 }
 
 function slicePlanNextActions(picked: PickedEnvelope, options: SlicePlanOptions): string[] {

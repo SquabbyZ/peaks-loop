@@ -78,15 +78,15 @@ export function readAndVerifyHandoff(
   const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   if (match === null) return null;
 
-  const frontmatterRaw = match[1]!;
-  const body = match[2]!;
+  const [, frontmatterRaw = '', body = ''] = match;
 
   const sha256Match = frontmatterRaw.match(/^sha256:\s*([a-f0-9]{64})\s*$/m);
   const schemaVersionMatch = frontmatterRaw.match(/^schemaVersion:\s*(\d+)\s*$/m);
   if (sha256Match === null || schemaVersionMatch === null) return null;
 
-  const sha256Expected = sha256Match[1]!;
-  const schemaVersion = parseInt(schemaVersionMatch[1]!, 10);
+  const [, sha256Expected = ''] = sha256Match;
+  const [, schemaVersionRaw = ''] = schemaVersionMatch;
+  const schemaVersion = parseInt(schemaVersionRaw, 10);
   const sha256Actual = createHash('sha256').update(body, 'utf8').digest('hex');
 
   if (sha256Expected !== sha256Actual) return null;

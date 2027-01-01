@@ -120,7 +120,8 @@ function attachIndependentEvidence(
   check: IndependentCheck | null,
   independentRef: string
 ): void {
-  const first = dimensions[0]!;
+  const first = dimensions[0];
+  if (first === undefined) return;
   dimensions[0] = {
     ...first,
     evidence: [

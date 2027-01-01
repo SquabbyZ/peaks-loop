@@ -239,11 +239,11 @@ export function locateArtifactState(lines: ReadonlyArray<string>): ArtifactState
     const fenceMatch = FENCE_LINE_RE.exec(raw.trim());
     if (fence === null) {
       if (fenceMatch !== null) {
-        fence = fenceMatch[1]![0]!;
+        fence = fenceMatch[1]?.[0] ?? null;
         continue;
       }
     } else {
-      if (fenceMatch !== null && fenceMatch[1]![0] === fence) fence = null;
+      if (fenceMatch !== null && fenceMatch[1]?.[0] === fence) fence = null;
       continue;
     }
     const match = STATE_LINE_RE.exec(raw);

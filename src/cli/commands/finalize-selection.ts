@@ -120,10 +120,11 @@ export function selectFinalizeTarget(
   candidates: readonly FinalizeCandidate[]
 ): FinalizeCandidate | null {
   const queued = candidates.filter((candidate) => candidate.status === 'queued');
-  if (queued.length === 0) return null;
-  return [...queued].sort(
+  const [newest] = [...queued].sort(
     (a, b) => b.createdAt.localeCompare(a.createdAt) || b.recordPath.localeCompare(a.recordPath)
-  )[0]!;
+  );
+  if (newest === undefined) return null;
+  return newest;
 }
 
 /** Why a candidate was not the chosen one — reported, never guessed at. */

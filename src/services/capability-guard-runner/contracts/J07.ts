@@ -71,19 +71,20 @@ function exerciseCacheGates(root: string, file: string): CacheGateProbes {
   });
   const baseline = isCacheable(root, file, TEST_NAME);
   const cached = readTestCache(root, file);
+  if (cached === null) throw new Error('J07 probe: cache entry missing after recordTestResult');
 
   // Gate 1, isolated: the file's bytes change but the recorded mtime is
   // up-to-date, so ONLY the sha check can catch it. If the gate degraded to
   // an mtime-only check this reports a hit for a file nobody verified.
   writeFileSync(file, 'export const a = 2;\n');
-  writeTestCache(root, { ...cached!, fileMtime: mtimeOfFile(file) });
+  writeTestCache(root, { ...cached, fileMtime: mtimeOfFile(file) });
   const afterSilentEdit = isCacheable(root, file, TEST_NAME);
 
   // Gate 2, isolated: the sha is up-to-date but the recorded mtime is stale.
   writeTestCache(root, {
-    ...cached!,
+    ...cached,
     fileSha256: sha256OfFile(file),
-    fileMtime: cached!.fileMtime - MTIME_SHIFT_MS
+    fileMtime: cached.fileMtime - MTIME_SHIFT_MS
   });
   const afterTouch = isCacheable(root, file, TEST_NAME);
 

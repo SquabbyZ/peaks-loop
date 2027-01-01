@@ -28,10 +28,13 @@ const CEILING: Readonly<Record<string, number>> = {
 function parseCounts(stdout: string): Record<string, number> | null {
   const line = /\[silent-warning-detector\] summary: (.+)$/m.exec(stdout);
   if (line === null) return null;
+  const summary = line[1];
+  if (summary === undefined) return null;
   const counts: Record<string, number> = {};
-  for (const pair of line[1]!.split(',')) {
+  for (const pair of summary.split(',')) {
     const m = /^\s*([a-z-]+)=(\d+)\s*$/.exec(pair);
-    if (m !== null) counts[m[1]!] = Number(m[2]);
+    const key = m?.[1];
+    if (key !== undefined) counts[key] = Number(m?.[2]);
   }
   return counts;
 }
@@ -45,9 +48,11 @@ function collectRatchetDrift(counts: Record<string, number> | null): {
   const missingRules: string[] = [];
   if (counts !== null) {
     for (const rule of Object.keys(CEILING)) {
+      const ceiling = CEILING[rule];
+      if (ceiling === undefined) continue;
       if (counts[rule] === undefined) missingRules.push(rule);
-      else if (counts[rule] > CEILING[rule]!)
-        grew.push(`${rule}: ${String(counts[rule])} > ${String(CEILING[rule])}`);
+      else if (counts[rule] > ceiling)
+        grew.push(`${rule}: ${String(counts[rule])} > ${String(ceiling)}`);
     }
   }
   return { grew, missingRules };

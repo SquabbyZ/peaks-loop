@@ -25,12 +25,12 @@ export function registerPrdBlocksCommands(program: Command, io: ProgramIO): void
   // Find existing `prd` top-level command (registered by prd-commands.ts).
   // Do NOT create a new one — that collides with the existing prd role
   // command and breaks `peaks request transition --role prd`.
-  const prd = program.commands.find((c) => c.name() === 'prd');
+  let prd = program.commands.find((c) => c.name() === 'prd');
   if (prd === undefined) {
     // Fallback: create if missing. Should never trigger in normal startup.
-    program.command('prd').description('v2.15.0 follow-up G3: PRD design-quality gates.');
+    prd = program.command('prd').description('v2.15.0 follow-up G3: PRD design-quality gates.');
   }
-  const target = prd ?? program.commands.find((c) => c.name() === 'prd')!;
+  const target = prd;
 
   addJsonOption(
     target

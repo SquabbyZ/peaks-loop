@@ -150,10 +150,12 @@ async function applyCheckpointDone(ctx: CheckpointContext): Promise<CheckpointOu
 async function applyCheckpointState(ctx: CheckpointContext): Promise<CheckpointOutcome> {
   const { orch, data, sliceId } = ctx;
   if (data.state === 'done') return applyCheckpointDone(ctx);
+  const reason = data.reason;
+  if (reason === undefined) return NO_REFRESH;
   if (data.state === 'skipped') {
-    await orch.checkpointSkipped({ jobId: data.jobId, sliceId, reason: data.reason! });
+    await orch.checkpointSkipped({ jobId: data.jobId, sliceId, reason });
   } else {
-    await orch.checkpointFailed({ jobId: data.jobId, sliceId, reason: data.reason! });
+    await orch.checkpointFailed({ jobId: data.jobId, sliceId, reason });
   }
   return NO_REFRESH;
 }

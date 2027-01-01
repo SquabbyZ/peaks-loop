@@ -218,21 +218,12 @@ export async function runE2EVerify(input: E2EVerifyInput): Promise<E2EVerifyResu
   // fallback is intentionally explicit; we never silently swallow a
   // real Chromium failure into a stub count.
   const env = resolvePlaywrightEnv();
-  let usePlaywright = env !== null;
-  let chromiumReason: string | null = null;
-  if (usePlaywright) {
-    const hasChromium = await probeChromiumBinary();
-    if (!hasChromium) {
-      usePlaywright = false;
-      chromiumReason = 'chromium-binary-not-found';
-    }
-  } else {
-    chromiumReason = 'playwright-env-vars-unset';
+  // Deterministic-stub fallback. Same count semantic as the
+  // pre-archive path so existing integration tests stay green.
+  if (env === null) {
+    return { outcome: 'pass', passCount: plan.fixtures.length, failCount: 0, runner: 'stub' };
   }
-
-  if (!usePlaywright) {
-    // Deterministic-stub fallback. Same count semantic as the
-    // pre-archive path so existing integration tests stay green.
+  if (!(await probeChromiumBinary())) {
     return { outcome: 'pass', passCount: plan.fixtures.length, failCount: 0, runner: 'stub' };
   }
 
@@ -240,7 +231,7 @@ export async function runE2EVerify(input: E2EVerifyInput): Promise<E2EVerifyResu
   let passCount = 0;
   let failCount = 0;
   for (const fixture of plan.fixtures) {
-    const result = await runOneFixtureWithPlaywright(fixture, env!);
+    const result = await runOneFixtureWithPlaywright(fixture, env);
     if (result.pass) passCount += 1;
     else failCount += 1;
   }
@@ -248,8 +239,7 @@ export async function runE2EVerify(input: E2EVerifyInput): Promise<E2EVerifyResu
     outcome: failCount === 0 ? 'pass' : 'fail',
     passCount,
     failCount,
-    runner: 'playwright',
-    ...(chromiumReason !== null ? { skippedReason: chromiumReason } : {})
+    runner: 'playwright'
   };
 }
 

@@ -239,7 +239,7 @@ function run({ options }: DoctorContext): readonly DoctorCheck[] {
           ok: true,
           message:
             result.binaries.length === 1
-              ? `single peaks-loop binary on PATH at ${result.binaries[0]!.path} (version ${result.uniqueVersions[0] ?? 'unknown'})`
+              ? `single peaks-loop binary on PATH at ${result.binaries[0]?.path ?? 'unknown'} (version ${result.uniqueVersions[0] ?? 'unknown'})`
               : `${result.binaries.length} peaks-loop binaries on PATH all at version ${result.uniqueVersions[0] ?? 'unknown'}`
         }
       ];
