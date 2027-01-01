@@ -59,6 +59,21 @@ export function writeDispatchProvenance(input: {
   renameSync(tempPath, path);
 }
 
+function isMatchingProvenance(
+  value: Record<string, unknown>,
+  input: { readonly sessionId: string; readonly token: string }
+): boolean {
+  return (
+    value.schemaVersion === 1 &&
+    value.token === input.token &&
+    value.sessionId === input.sessionId &&
+    typeof value.requestId === 'string' &&
+    typeof value.leaseId === 'string' &&
+    value.isolation === 'worktree' &&
+    typeof value.issuedAt === 'string'
+  );
+}
+
 export function readDispatchProvenance(input: {
   readonly projectRoot: string;
   readonly sessionId: string;
@@ -71,17 +86,7 @@ export function readDispatchProvenance(input: {
     const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
     if (parsed === null || typeof parsed !== 'object') return null;
     const value = parsed as Record<string, unknown>;
-    if (
-      value.schemaVersion !== 1 ||
-      value.token !== input.token ||
-      value.sessionId !== input.sessionId ||
-      typeof value.requestId !== 'string' ||
-      typeof value.leaseId !== 'string' ||
-      value.isolation !== 'worktree' ||
-      typeof value.issuedAt !== 'string'
-    ) {
-      return null;
-    }
+    if (!isMatchingProvenance(value, input)) return null;
     return parsed as DispatchProvenance;
   } catch {
     return null;

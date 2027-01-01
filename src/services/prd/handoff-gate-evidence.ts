@@ -175,44 +175,45 @@ export function classifyGateEvidence(value: unknown): GateEvidenceShape {
  * See the header for the permissive contract and
  * `HandoffGateEvidenceResult` for the outcomes.
  */
-export async function readHandoffGateEvidence(
+async function readHandoffText(
   filePath: string
-): Promise<HandoffGateEvidenceResult> {
-  let raw: string;
+): Promise<{ raw: string } | { failure: HandoffGateEvidenceResult }> {
   try {
-    raw = await readFile(filePath, 'utf8');
+    return { raw: await readFile(filePath, 'utf8') };
   } catch (error: unknown) {
     // N1 of `handoff-service.verifyHandoff` is the same lesson one layer up:
     // folding every read failure into `file-missing` sends an operator to
     // look for a file that is right there. Only a genuine absence is
     // `file-missing`.
     const code = (error as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT') return { status: 'file-missing' };
-    return { status: 'read-error', reason: `${code ?? 'unknown'}` };
+    if (code === 'ENOENT') return { failure: { status: 'file-missing' } };
+    return { failure: { status: 'read-error', reason: `${code ?? 'unknown'}` } };
   }
+}
 
+function parseYamlFrontmatter(
+  raw: string
+): { parsed: Record<string, unknown> } | { malformed: HandoffGateEvidenceResult } {
   const match = FRONTMATTER_FENCE.exec(raw);
   if (!match) {
-    return { status: 'frontmatter-malformed', reason: 'no-frontmatter-fence' };
+    return { malformed: { status: 'frontmatter-malformed', reason: 'no-frontmatter-fence' } };
   }
   let parsed: unknown;
   try {
     parsed = parseYaml(match[1] ?? '');
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    return { status: 'frontmatter-malformed', reason: `yaml-parse-error: ${message}` };
+    return {
+      malformed: { status: 'frontmatter-malformed', reason: `yaml-parse-error: ${message}` }
+    };
   }
   if (!isPlainMap(parsed)) {
-    return { status: 'frontmatter-malformed', reason: 'frontmatter-not-a-map' };
+    return { malformed: { status: 'frontmatter-malformed', reason: 'frontmatter-not-a-map' } };
   }
+  return { parsed };
+}
 
-  // `in`, not `!== undefined`: `gateEvidence:` with an empty value parses to
-  // `null`, which IS a (broken) declaration and must not be reported as if
-  // the author had written nothing.
-  if (!('gateEvidence' in parsed)) return { status: 'field-absent' };
-  // The shape rule is shared with `handoff-service.isHandoffFrontmatter` — see
-  // `classifyGateEvidence`. This reader only decides how to REPORT it.
-  const shape = classifyGateEvidence(parsed['gateEvidence']);
+function shapeToResult(shape: GateEvidenceShape): HandoffGateEvidenceResult {
   switch (shape.kind) {
     case 'absent':
       return { status: 'field-absent' };
@@ -223,4 +224,22 @@ export async function readHandoffGateEvidence(
     case 'ok':
       return { status: 'ok', evidence: shape.evidence, unknownKeys: shape.unknownKeys };
   }
+}
+
+export async function readHandoffGateEvidence(
+  filePath: string
+): Promise<HandoffGateEvidenceResult> {
+  const read = await readHandoffText(filePath);
+  if ('failure' in read) return read.failure;
+  const frontmatter = parseYamlFrontmatter(read.raw);
+  if ('malformed' in frontmatter) return frontmatter.malformed;
+  const parsed = frontmatter.parsed;
+
+  // `in`, not `!== undefined`: `gateEvidence:` with an empty value parses to
+  // `null`, which IS a (broken) declaration and must not be reported as if
+  // the author had written nothing.
+  if (!('gateEvidence' in parsed)) return { status: 'field-absent' };
+  // The shape rule is shared with `handoff-service.isHandoffFrontmatter` — see
+  // `classifyGateEvidence`. This reader only decides how to REPORT it.
+  return shapeToResult(classifyGateEvidence(parsed['gateEvidence']));
 }

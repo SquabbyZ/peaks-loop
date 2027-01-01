@@ -60,6 +60,34 @@ export type {
 
 // ----- per-slice rollup (shared by status + slices queries) -----
 
+function emptySliceRollup(sliceRid: string): SliceRollup {
+  return {
+    sliceRid,
+    transitions: 0,
+    firstTs: null,
+    lastTs: null,
+    durationMs: null,
+    finalState: null,
+    fanoutCount: 0,
+    repairCycleCount: 0,
+    success: false
+  };
+}
+
+function recordTsRange(rollup: SliceRollup, ts: string): void {
+  if (rollup.firstTs === null || ts < rollup.firstTs) rollup.firstTs = ts;
+  if (rollup.lastTs === null || ts > rollup.lastTs) rollup.lastTs = ts;
+}
+
+function finalizeSliceRollup(rollup: SliceRollup): void {
+  if (rollup.finalState !== null && TERMINAL_HAPPY_STATES.has(rollup.finalState)) {
+    rollup.success = true;
+  }
+  if (rollup.firstTs !== null && rollup.lastTs !== null) {
+    rollup.durationMs = durationMsBetween(rollup.firstTs, rollup.lastTs);
+  }
+}
+
 function rollupSlices(events: readonly ObservabilityEvent[]): Map<string, SliceRollup> {
   const bySlice = new Map<string, SliceRollup>();
   for (const event of events) {
@@ -67,32 +95,16 @@ function rollupSlices(events: readonly ObservabilityEvent[]): Map<string, SliceR
     const rid = sliceIdentity(event.sliceRid).logical;
     let rollup = bySlice.get(rid);
     if (rollup === undefined) {
-      rollup = {
-        sliceRid: rid,
-        transitions: 0,
-        firstTs: null,
-        lastTs: null,
-        durationMs: null,
-        finalState: null,
-        fanoutCount: 0,
-        repairCycleCount: 0,
-        success: false
-      };
+      rollup = emptySliceRollup(rid);
       bySlice.set(rid, rollup);
     }
     rollup.transitions += 1;
-    if (rollup.firstTs === null || event.ts < rollup.firstTs) rollup.firstTs = event.ts;
-    if (rollup.lastTs === null || event.ts > rollup.lastTs) rollup.lastTs = event.ts;
+    recordTsRange(rollup, event.ts);
     const to = transitionTo(event);
     if (to !== null) rollup.finalState = to;
   }
   for (const rollup of bySlice.values()) {
-    if (rollup.finalState !== null && TERMINAL_HAPPY_STATES.has(rollup.finalState)) {
-      rollup.success = true;
-    }
-    if (rollup.firstTs !== null && rollup.lastTs !== null) {
-      rollup.durationMs = durationMsBetween(rollup.firstTs, rollup.lastTs);
-    }
+    finalizeSliceRollup(rollup);
   }
   return bySlice;
 }
@@ -212,6 +224,45 @@ export function filterByPeriod(
  * `token-usage` total is summed from `detail.totalTokens` (falling back to
  * `inputTokens + outputTokens` when the aggregate field is missing).
  */
+type DashboardCounters = {
+  cycleCount: number;
+  tokenCount: number;
+  dispatchCount: number;
+  compactCount: number;
+  monotonicTriggerCount: number;
+};
+
+function emptyDashboardCounters(): DashboardCounters {
+  return {
+    cycleCount: 0,
+    tokenCount: 0,
+    dispatchCount: 0,
+    compactCount: 0,
+    monotonicTriggerCount: 0
+  };
+}
+
+function tokenTotal(detail: Record<string, unknown>): number {
+  if (typeof detail.totalTokens === 'number') return detail.totalTokens;
+  const input = typeof detail.inputTokens === 'number' ? detail.inputTokens : 0;
+  const output = typeof detail.outputTokens === 'number' ? detail.outputTokens : 0;
+  return input + output;
+}
+
+function accumulateDashboardEvent(counters: DashboardCounters, event: ObservabilityEvent): void {
+  if (event.category === 'cycle') {
+    counters.cycleCount += 1;
+  } else if (event.category === 'token-usage') {
+    counters.tokenCount += tokenTotal(event.detail);
+  } else if (event.category === 'dispatch') {
+    counters.dispatchCount += 1;
+  } else if (event.category === 'post-compact') {
+    counters.compactCount += 1;
+  } else if (event.category === 'monotonic-trigger') {
+    counters.monotonicTriggerCount += 1;
+  }
+}
+
 export function aggregateDashboardMetrics(
   projectRoot: string,
   sessionId: string,
@@ -219,32 +270,13 @@ export function aggregateDashboardMetrics(
 ): DashboardMetrics {
   const events = readObservabilityEvents(projectRoot, sessionId);
   const cutoff = since.getTime();
-  let cycleCount = 0;
-  let tokenCount = 0;
-  let dispatchCount = 0;
-  let compactCount = 0;
-  let monotonicTriggerCount = 0;
+  const counters = emptyDashboardCounters();
   for (const event of events) {
     const ts = Date.parse(event.ts);
     if (Number.isFinite(cutoff) && Number.isFinite(ts) && ts < cutoff) continue;
-    if (event.category === 'cycle') cycleCount += 1;
-    else if (event.category === 'token-usage') {
-      const detail = event.detail as {
-        totalTokens?: unknown;
-        inputTokens?: unknown;
-        outputTokens?: unknown;
-      };
-      const t =
-        typeof detail.totalTokens === 'number'
-          ? detail.totalTokens
-          : (typeof detail.inputTokens === 'number' ? detail.inputTokens : 0) +
-            (typeof detail.outputTokens === 'number' ? detail.outputTokens : 0);
-      tokenCount += t;
-    } else if (event.category === 'dispatch') dispatchCount += 1;
-    else if (event.category === 'post-compact') compactCount += 1;
-    else if (event.category === 'monotonic-trigger') monotonicTriggerCount += 1;
+    accumulateDashboardEvent(counters, event);
   }
-  return { cycleCount, tokenCount, dispatchCount, compactCount, monotonicTriggerCount };
+  return counters;
 }
 
 /**
@@ -256,30 +288,11 @@ export function aggregateDashboardMetricsFromEvents(
   since: Date | null = null
 ): DashboardMetrics {
   const cutoff = since?.getTime() ?? null;
-  let cycleCount = 0;
-  let tokenCount = 0;
-  let dispatchCount = 0;
-  let compactCount = 0;
-  let monotonicTriggerCount = 0;
+  const counters = emptyDashboardCounters();
   for (const event of events) {
     const ts = Date.parse(event.ts);
     if (cutoff !== null && Number.isFinite(ts) && ts < cutoff) continue;
-    if (event.category === 'cycle') cycleCount += 1;
-    else if (event.category === 'token-usage') {
-      const detail = event.detail as {
-        totalTokens?: unknown;
-        inputTokens?: unknown;
-        outputTokens?: unknown;
-      };
-      const t =
-        typeof detail.totalTokens === 'number'
-          ? detail.totalTokens
-          : (typeof detail.inputTokens === 'number' ? detail.inputTokens : 0) +
-            (typeof detail.outputTokens === 'number' ? detail.outputTokens : 0);
-      tokenCount += t;
-    } else if (event.category === 'dispatch') dispatchCount += 1;
-    else if (event.category === 'post-compact') compactCount += 1;
-    else if (event.category === 'monotonic-trigger') monotonicTriggerCount += 1;
+    accumulateDashboardEvent(counters, event);
   }
-  return { cycleCount, tokenCount, dispatchCount, compactCount, monotonicTriggerCount };
+  return counters;
 }

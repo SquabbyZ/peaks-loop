@@ -28,6 +28,14 @@ export interface DetectionResult {
   readonly reason: string;
 }
 
+function resolveHome(opts: RuntimeDetectorOptions): string {
+  return opts.home ?? process.env.HOME ?? process.env.USERPROFILE ?? '';
+}
+
+function hasHomeDir(home: string, dirName: string): boolean {
+  return home.length > 0 && existsSync(join(home, dirName));
+}
+
 /** Heuristic: Claude Code sets CLAUDE_CODE_ENTRYPOINT or has a
  *  .claude/skills directory under HOME (peaks-loop installs there). */
 function detectClaudeCode(opts: RuntimeDetectorOptions): boolean {
@@ -35,9 +43,7 @@ function detectClaudeCode(opts: RuntimeDetectorOptions): boolean {
   if (env.CLAUDE_CODE === '1' || env.CLAUDE_CODE === 'true') return true;
   if (env.CLAUDE_CODE_ENTRYPOINT !== undefined && env.CLAUDE_CODE_ENTRYPOINT.length > 0)
     return true;
-  const home = opts.home ?? process.env.HOME ?? process.env.USERPROFILE ?? '';
-  if (home.length > 0 && existsSync(join(home, '.claude'))) return true;
-  return false;
+  return hasHomeDir(resolveHome(opts), '.claude');
 }
 
 /** Heuristic: Codex sets CODEX_HOME or has a .codex dir under HOME. */

@@ -75,31 +75,46 @@ function isGateAction(value: unknown): value is ReviewerEnvelope['gateAction'] {
  * (mirrors `schemas/reviewer-envelope.schema.json`). Returns the
  * normalized envelope on success, or null when the input is malformed.
  */
-export function validateReviewerEnvelope(value: unknown): ReviewerEnvelope | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const v = value as Record<string, unknown>;
-  if (typeof v['reviewerId'] !== 'string' || v['reviewerId'].length === 0) return null;
-  if (typeof v['modelId'] !== 'string' || v['modelId'].length === 0) return null;
-  if (typeof v['modelFamily'] !== 'string' || v['modelFamily'].length === 0) return null;
-  if (typeof v['passed'] !== 'boolean') return null;
-  if (!Array.isArray(v['violations'])) return null;
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseViolation(raw: unknown): ReviewerViolation | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (!isViolationKind(r['kind'])) return null;
+  if (!isNonEmptyString(r['file'])) return null;
+  if (typeof r['line'] !== 'number' || !Number.isInteger(r['line']) || r['line'] < 0) return null;
+  if (!isNonEmptyString(r['hint'])) return null;
+  return { kind: r['kind'], file: r['file'], line: r['line'], hint: r['hint'] };
+}
+
+function parseViolations(value: unknown): ReviewerViolation[] | null {
+  if (!Array.isArray(value)) return null;
   const violations: ReviewerViolation[] = [];
-  for (const raw of v['violations']) {
-    if (typeof raw !== 'object' || raw === null) return null;
-    const r = raw as Record<string, unknown>;
-    if (!isViolationKind(r['kind'])) return null;
-    if (typeof r['file'] !== 'string' || r['file'].length === 0) return null;
-    if (typeof r['line'] !== 'number' || !Number.isInteger(r['line']) || r['line'] < 0) return null;
-    if (typeof r['hint'] !== 'string' || r['hint'].length === 0) return null;
-    violations.push({
-      kind: r['kind'],
-      file: r['file'],
-      line: r['line'],
-      hint: r['hint']
-    });
+  for (const raw of value) {
+    const violation = parseViolation(raw);
+    if (violation === null) return null;
+    violations.push(violation);
   }
+  return violations;
+}
+
+export function validateReviewerEnvelope(value: unknown): ReviewerEnvelope | null {
+  if (!isRecordObject(value)) return null;
+  const v = value;
+  if (!isNonEmptyString(v['reviewerId'])) return null;
+  if (!isNonEmptyString(v['modelId'])) return null;
+  if (!isNonEmptyString(v['modelFamily'])) return null;
+  if (typeof v['passed'] !== 'boolean') return null;
+  const violations = parseViolations(v['violations']);
+  if (violations === null) return null;
   if (!isGateAction(v['gateAction'])) return null;
-  if (typeof v['reason'] !== 'string' || v['reason'].length === 0) return null;
+  if (!isNonEmptyString(v['reason'])) return null;
   return {
     reviewerId: v['reviewerId'],
     modelId: v['modelId'],

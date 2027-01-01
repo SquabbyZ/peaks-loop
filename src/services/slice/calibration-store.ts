@@ -52,44 +52,50 @@ const OUTPUT_PRECISION_DECIMALS = 10;
  *                        >= 1 -> 'medium' (some signal)
  *                         == 0 -> 'low' (heuristic only)
  */
+function assertFiniteNonNegative(value: number, name: string): void {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new RangeError(`calibrate: ${name} must be a non-negative finite number, got ${value}`);
+  }
+}
+
+function assertNonNegativeInteger(value: number, name: string): void {
+  if (!Number.isInteger(value) || value < 0) {
+    throw new RangeError(`calibrate: ${name} must be a non-negative integer, got ${value}`);
+  }
+}
+
+function confidenceForSampleSize(sampleSize: number): WorkEstimate['confidence'] {
+  if (sampleSize >= HIGH_CONFIDENCE_MIN_SAMPLES) return 'high';
+  if (sampleSize >= MEDIUM_CONFIDENCE_MIN_SAMPLES) return 'medium';
+  return 'low';
+}
+
+function rationaleForSampleSize(sampleSize: number): string {
+  if (sampleSize === 0) {
+    return `v1 heuristic: ${LOC_WEIGHT_PER_LINE} min/LoC + ${TEST_WEIGHT_PER_FILE} min/test + ${COMPLEXITY_WEIGHT_PER_NODE} min/complexity; confidence low because no historical sample`;
+  }
+  if (sampleSize < HIGH_CONFIDENCE_MIN_SAMPLES) {
+    return `v1 heuristic: ${sampleSize} historical sample(s) available; will switch to percentile lookup at sampleSize >= ${HIGH_CONFIDENCE_MIN_SAMPLES}`;
+  }
+  return `v1 heuristic with sampleSize ${sampleSize}; v1.1 will switch to percentile lookup`;
+}
+
 export function calibrate(
   complexitySum: number,
   testCount: number,
   locSum: number,
   sampleSize: number
 ): WorkEstimate {
-  if (!Number.isFinite(complexitySum) || complexitySum < 0) {
-    throw new RangeError(
-      `calibrate: complexitySum must be a non-negative finite number, got ${complexitySum}`
-    );
-  }
-  if (!Number.isInteger(testCount) || testCount < 0) {
-    throw new RangeError(`calibrate: testCount must be a non-negative integer, got ${testCount}`);
-  }
-  if (!Number.isFinite(locSum) || locSum < 0) {
-    throw new RangeError(`calibrate: locSum must be a non-negative finite number, got ${locSum}`);
-  }
-  if (!Number.isInteger(sampleSize) || sampleSize < 0) {
-    throw new RangeError(`calibrate: sampleSize must be a non-negative integer, got ${sampleSize}`);
-  }
+  assertFiniteNonNegative(complexitySum, 'complexitySum');
+  assertNonNegativeInteger(testCount, 'testCount');
+  assertFiniteNonNegative(locSum, 'locSum');
+  assertNonNegativeInteger(sampleSize, 'sampleSize');
 
   const minutesP50 =
     LOC_WEIGHT_PER_LINE * locSum +
     TEST_WEIGHT_PER_FILE * testCount +
     COMPLEXITY_WEIGHT_PER_NODE * complexitySum;
   const minutesP90 = minutesP50 * P90_P50_RATIO;
-  const confidence: WorkEstimate['confidence'] =
-    sampleSize >= HIGH_CONFIDENCE_MIN_SAMPLES
-      ? 'high'
-      : sampleSize >= MEDIUM_CONFIDENCE_MIN_SAMPLES
-        ? 'medium'
-        : 'low';
-  const rationale =
-    sampleSize === 0
-      ? `v1 heuristic: ${LOC_WEIGHT_PER_LINE} min/LoC + ${TEST_WEIGHT_PER_FILE} min/test + ${COMPLEXITY_WEIGHT_PER_NODE} min/complexity; confidence low because no historical sample`
-      : sampleSize < HIGH_CONFIDENCE_MIN_SAMPLES
-        ? `v1 heuristic: ${sampleSize} historical sample(s) available; will switch to percentile lookup at sampleSize >= ${HIGH_CONFIDENCE_MIN_SAMPLES}`
-        : `v1 heuristic with sampleSize ${sampleSize}; v1.1 will switch to percentile lookup`;
 
   return {
     complexitySum,
@@ -97,7 +103,7 @@ export function calibrate(
     locSum,
     minutesP50: Math.round(minutesP50 * OUTPUT_PRECISION_DECIMALS) / OUTPUT_PRECISION_DECIMALS,
     minutesP90: Math.round(minutesP90 * OUTPUT_PRECISION_DECIMALS) / OUTPUT_PRECISION_DECIMALS,
-    confidence,
-    rationale
+    confidence: confidenceForSampleSize(sampleSize),
+    rationale: rationaleForSampleSize(sampleSize)
   };
 }

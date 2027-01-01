@@ -210,6 +210,37 @@ function parseObjectEntry(
   return i;
 }
 
+function isBlankOrComment(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed === '' || trimmed.startsWith('#');
+}
+
+interface LineContext {
+  readonly top: Frame;
+  readonly lines: string[];
+  readonly stack: Frame[];
+  readonly indent: number;
+  readonly i: number;
+}
+
+function parseBodyLine(trimmed: string, context: LineContext): number {
+  const { top, lines, stack, indent, i } = context;
+  if (indent === 0) {
+    if (trimmed.endsWith(':')) openTopLevelKey(top, trimmed, lines, i, stack);
+    else if (trimmed.includes(':')) parseTopLevelScalar(top, trimmed);
+    return i;
+  }
+  if (top.kind === 'array') {
+    if (trimmed.startsWith('- ')) {
+      parseArrayItem(top, trimmed.slice(2), { lines, i, indent, stack });
+    } else if (trimmed.includes(':')) {
+      parseArrayContinuation(top, trimmed);
+    }
+    return i;
+  }
+  return trimmed.includes(':') ? parseObjectEntry(top, trimmed, lines, i, indent, stack) : i;
+}
+
 /** Parse a raw yaml string into a workflow spec. Pure (no IO), throws on
  *  unparseable input. Use `lintWorkflowSpec` after parsing for semantic checks. */
 export function parseWorkflowYaml(raw: string, expectedId: string): WorkflowSpec {
@@ -223,7 +254,7 @@ export function parseWorkflowYaml(raw: string, expectedId: string): WorkflowSpec
   // Detect blank-header tolerance: skip leading blanks/comments.
   const root: Record<string, unknown> = {};
   let i = 0;
-  while (i < lines.length && (lines[i]?.trim() === '' || lines[i]?.trim().startsWith('#'))) i++;
+  while (i < lines.length && isBlankOrComment(lines[i] ?? '')) i++;
   // Strip a leading `---` document marker (YAML frontmatter) if present.
   if (lines[i]?.trim() === '---') i++;
 
@@ -234,33 +265,13 @@ export function parseWorkflowYaml(raw: string, expectedId: string): WorkflowSpec
 
   for (; i < lines.length; i++) {
     const line = lines[i] ?? '';
-    if (line.trim() === '' || line.trim().startsWith('#')) continue;
+    if (isBlankOrComment(line)) continue;
     const indent = leadingSpaces(line);
     const trimmed = line.trim();
 
     popStackToIndent(stack, indent);
     const top = stack[stack.length - 1]!;
-
-    if (indent === 0 && trimmed.endsWith(':')) {
-      openTopLevelKey(top, trimmed, lines, i, stack);
-      continue;
-    }
-    if (indent === 0 && trimmed.includes(':')) {
-      parseTopLevelScalar(top, trimmed);
-      continue;
-    }
-    if (top.kind === 'array' && trimmed.startsWith('- ')) {
-      parseArrayItem(top, trimmed.slice(2), { lines, i, indent, stack });
-      continue;
-    }
-    if (top.kind === 'array' && trimmed.includes(':') && !trimmed.startsWith('- ')) {
-      parseArrayContinuation(top, trimmed);
-      continue;
-    }
-    if (top.kind === 'object' && trimmed.includes(':')) {
-      i = parseObjectEntry(top, trimmed, lines, i, indent, stack);
-      continue;
-    }
+    i = parseBodyLine(trimmed, { top, lines, stack, indent, i });
   }
 
   // Build the typed spec.

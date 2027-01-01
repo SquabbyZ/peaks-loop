@@ -146,14 +146,31 @@ interface ScannedFrontmatterFields {
   kindField?: string | undefined;
 }
 
+function readTypeField(fields: ScannedFrontmatterFields, line: string, nested: boolean): void {
+  const value = line.slice('type:'.length).trim();
+  if (nested) fields.nestedType ??= value;
+  else fields.topType ??= value;
+}
+
+function readFrontmatterLine(
+  fields: ScannedFrontmatterFields,
+  line: string,
+  indented: boolean,
+  inMetadata: boolean
+): void {
+  if (line.startsWith('name:')) fields.name = line.slice('name:'.length).trim();
+  else if (line.startsWith('title:')) {
+    if (!indented) fields.titleField = line.slice('title:'.length).trim();
+  } else if (line.startsWith('description:'))
+    fields.description = line.slice('description:'.length).trim();
+  else if (line.startsWith('type:')) readTypeField(fields, line, indented || inMetadata);
+  else if (line.startsWith('kind:')) fields.kindField ??= line.slice('kind:'.length).trim();
+  else if (line.startsWith('sourceArtifact:'))
+    fields.sourceArtifact = line.slice('sourceArtifact:'.length).trim();
+}
+
 function scanFrontmatterFields(frontmatter: string): ScannedFrontmatterFields {
-  let name: string | undefined;
-  let titleField: string | undefined;
-  let description: string | undefined;
-  let sourceArtifact: string | undefined;
-  let nestedType: string | undefined;
-  let topType: string | undefined;
-  let kindField: string | undefined;
+  const fields: ScannedFrontmatterFields = {};
   let inMetadata = false;
 
   for (const rawLine of frontmatter.split('\n')) {
@@ -162,21 +179,9 @@ function scanFrontmatterFields(frontmatter: string): ScannedFrontmatterFields {
     if (!indented) {
       inMetadata = line === 'metadata:';
     }
-    if (line.startsWith('name:')) name = line.slice('name:'.length).trim();
-    else if (line.startsWith('title:')) {
-      if (!indented) titleField = line.slice('title:'.length).trim();
-    } else if (line.startsWith('description:'))
-      description = line.slice('description:'.length).trim();
-    else if (line.startsWith('type:')) {
-      const value = line.slice('type:'.length).trim();
-      if (indented || inMetadata) nestedType ??= value;
-      else topType ??= value;
-    } else if (line.startsWith('kind:')) kindField ??= line.slice('kind:'.length).trim();
-    else if (line.startsWith('sourceArtifact:'))
-      sourceArtifact = line.slice('sourceArtifact:'.length).trim();
+    readFrontmatterLine(fields, line, indented, inMetadata);
   }
-
-  return { name, titleField, description, sourceArtifact, nestedType, topType, kindField };
+  return fields;
 }
 
 function resolveKindFromFields(fields: ScannedFrontmatterFields): MemoryKindResolution {

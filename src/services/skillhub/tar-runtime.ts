@@ -60,6 +60,25 @@ function resolveTarBin(): string {
  *
  * Throws `TAR_NOT_FOUND` when the binary cannot be located.
  */
+function errorCodeOf(e: unknown): unknown {
+  if (e && typeof e === 'object' && 'code' in e) {
+    return (e as { code?: unknown }).code;
+  }
+  return undefined;
+}
+
+function stderrTextOf(e: unknown): string {
+  const stderr = (e as { stderr?: Buffer | string } | null | undefined)?.stderr;
+  if (stderr instanceof Buffer) return stderr.toString('utf-8');
+  if (typeof stderr === 'string') return stderr;
+  return '';
+}
+
+function baseMessageOf(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  return typeof e === 'string' ? e : String(e);
+}
+
 export function runTar(args: string[]): void {
   const cmd = resolveTarBin();
   try {
@@ -73,25 +92,15 @@ export function runTar(args: string[]): void {
     });
   } catch (e: unknown) {
     // Distinguish "binary not found" from "binary ran but failed".
-    if (e && typeof e === 'object' && 'code' in e) {
-      const code = (e as { code?: unknown }).code;
-      if (code === 'ENOENT') {
-        throw new TAR_NOT_FOUND(
-          `tar binary not found (cmd="${cmd}"). Set PEAKS_TAR_BIN to override, or install tar (Windows: bsdtar is bundled with Windows 10+).`
-        );
-      }
+    if (errorCodeOf(e) === 'ENOENT') {
+      throw new TAR_NOT_FOUND(
+        `tar binary not found (cmd="${cmd}"). Set PEAKS_TAR_BIN to override, or install tar (Windows: bsdtar is bundled with Windows 10+).`
+      );
     }
     // Non-zero exit from tar itself — re-throw with stderr text.
-    const stderr = (e as { stderr?: Buffer | string } | null | undefined)?.stderr;
-    const stderrText =
-      stderr instanceof Buffer
-        ? stderr.toString('utf-8')
-        : typeof stderr === 'string'
-          ? stderr
-          : '';
-    const baseMsg = e instanceof Error ? e.message : typeof e === 'string' ? e : String(e);
+    const stderrText = stderrTextOf(e);
     const wrapped = new Error(
-      `tar exited non-zero (cmd="${cmd}"): ${baseMsg}${
+      `tar exited non-zero (cmd="${cmd}"): ${baseMessageOf(e)}${
         stderrText ? `\ntar stderr:\n${stderrText.trimEnd()}` : ''
       }`
     );

@@ -96,35 +96,41 @@ function isSensitiveServiceFile(path: string): boolean {
   return /\.ts$/.test(path);
 }
 
-function freshScan(projectRoot: string): SliceDiff {
-  const pkg = readPackageJson(projectRoot);
+function isSkippedScanEntry(name: string): boolean {
+  return name === 'node_modules' || name === '.git' || name === 'dist';
+}
+
+function collectTsFiles(root: string): string[] {
   const newFiles: string[] = [];
-  const root = join(projectRoot, 'src');
-  if (existsSync(root)) {
-    const stack = [root];
-    while (stack.length > 0) {
-      const dir = stack.pop();
-      if (dir === undefined) continue;
-      let entries: Dirent[];
-      try {
-        entries = readdirSync(dir, { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const entry of entries) {
-        if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist')
-          continue;
-        const full = join(dir, entry.name);
-        if (entry.isDirectory()) {
-          stack.push(full);
-        } else if (entry.isFile() && entry.name.endsWith('.ts')) {
-          // For the purposes of trigger detection, every TS file is a
-          // candidate; the gate logic decides which class it falls into.
-          newFiles.push(full);
-        }
+  const stack = [root];
+  while (stack.length > 0) {
+    const dir = stack.pop();
+    if (dir === undefined) continue;
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (isSkippedScanEntry(entry.name)) continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(full);
+      } else if (entry.isFile() && entry.name.endsWith('.ts')) {
+        // For the purposes of trigger detection, every TS file is a
+        // candidate; the gate logic decides which class it falls into.
+        newFiles.push(full);
       }
     }
   }
+  return newFiles;
+}
+
+function freshScan(projectRoot: string): SliceDiff {
+  const pkg = readPackageJson(projectRoot);
+  const root = join(projectRoot, 'src');
+  const newFiles = existsSync(root) ? collectTsFiles(root) : [];
   return {
     packageJson: {
       dependencies: { added: Object.keys(pkg?.dependencies ?? {}), removed: [], changed: [] },

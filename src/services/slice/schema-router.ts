@@ -43,25 +43,27 @@ export class UnknownSchemaVersionError extends Error {
  * `Object`'s default stringification. Primitives keep their plain `String()`
  * form; objects/arrays are JSON-encoded so the message names what was found.
  */
+function isStringifiablePrimitive(
+  value: unknown
+): value is number | boolean | bigint | symbol | undefined {
+  return (
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    typeof value === 'bigint' ||
+    typeof value === 'symbol' ||
+    value === undefined
+  );
+}
+
 function describeSchemaVersion(value: unknown): string {
   if (value === null) return 'null';
-  switch (typeof value) {
-    case 'string':
-      return value;
-    case 'number':
-    case 'boolean':
-    case 'bigint':
-    case 'symbol':
-    case 'undefined':
-      return String(value);
-    case 'function':
-      return '[function]';
-    default:
-      try {
-        return JSON.stringify(value) ?? 'null';
-      } catch {
-        return '[unserializable]';
-      }
+  if (typeof value === 'string') return value;
+  if (isStringifiablePrimitive(value)) return String(value);
+  if (typeof value === 'function') return '[function]';
+  try {
+    return JSON.stringify(value) ?? 'null';
+  } catch {
+    return '[unserializable]';
   }
 }
 

@@ -24,6 +24,22 @@ export function preferencesPath(projectRoot: string): string {
   return join(projectRoot, PREFS_REL_PATH);
 }
 
+function validateFanoutBlock(rawObj: Record<string, unknown>, filePath: string): void {
+  if (
+    typeof rawObj.fanout === 'object' &&
+    rawObj.fanout !== null &&
+    !Array.isArray(rawObj.fanout)
+  ) {
+    const fanoutObj = rawObj.fanout as Record<string, unknown>;
+    if ('defaultMode' in fanoutObj && !isFanoutMode(fanoutObj.defaultMode)) {
+      const known = FANOUT_MODES.join(' | ');
+      throw new Error(
+        `PREFERENCES_FANOUT_INVALID: fanout.defaultMode must be one of ${known} (got ${JSON.stringify(fanoutObj.defaultMode)}) in ${filePath}. The 'serial' opt-out was removed in 2.8.4 — remove the fanout block to use the fan-out default.`
+      );
+    }
+  }
+}
+
 export function loadPreferences(projectRoot: string): ProjectPreferences {
   const filePath = preferencesPath(projectRoot);
   if (!existsSync(filePath)) {
@@ -64,19 +80,7 @@ export function loadPreferences(projectRoot: string): ProjectPreferences {
   // handled by `migratePreferences` further down — that path rewrites
   // to `defaultMode: 'fan-out'` before `loadPreferences` re-reads.
   const rawObj = raw as Record<string, unknown>;
-  if (
-    typeof rawObj.fanout === 'object' &&
-    rawObj.fanout !== null &&
-    !Array.isArray(rawObj.fanout)
-  ) {
-    const fanoutObj = rawObj.fanout as Record<string, unknown>;
-    if ('defaultMode' in fanoutObj && !isFanoutMode(fanoutObj.defaultMode)) {
-      const known = FANOUT_MODES.join(' | ');
-      throw new Error(
-        `PREFERENCES_FANOUT_INVALID: fanout.defaultMode must be one of ${known} (got ${JSON.stringify(fanoutObj.defaultMode)}) in ${filePath}. The 'serial' opt-out was removed in 2.8.4 — remove the fanout block to use the fan-out default.`
-      );
-    }
-  }
+  validateFanoutBlock(rawObj, filePath);
   warnInvalidBorderBudgets(rawObj, filePath);
   return mergePreferences(DEFAULT_PREFERENCES, raw);
 }

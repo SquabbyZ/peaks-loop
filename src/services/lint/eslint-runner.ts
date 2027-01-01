@@ -75,6 +75,46 @@ const DIFF_BUFFER_BYTES = DIFF_BUFFER_MB * MB_TO_BYTES;
 const OUTPUT_BUFFER_BYTES = OUTPUT_BUFFER_MB * MB_TO_BYTES;
 const DIFF_HEADER_PREFIX = '+++ ';
 
+function diffFileFromHeader(line: string): string {
+  const path = line.slice(DIFF_HEADER_PREFIX.length).split('\t')[0] ?? '';
+  return path.startsWith('b/') ? path.slice(2) : path;
+}
+
+function hunkStartLine(line: string): number | null {
+  const hunk = /^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@/.exec(line);
+  return hunk === null ? null : Number.parseInt(hunk[1] ?? '0', 10);
+}
+
+function isAddedLine(line: string): boolean {
+  return line.startsWith('+') && !line.startsWith('+++');
+}
+
+function collectDiffRanges(stdout: string, ranges: DiffRange[]): void {
+  let currentFile: string | null = null;
+  let currentLine = 0;
+  for (const raw of stdout.split('\n')) {
+    const line = raw;
+    if (line.startsWith(DIFF_HEADER_PREFIX)) {
+      currentFile = diffFileFromHeader(line);
+      continue;
+    }
+    if (line.startsWith('--- ')) {
+      continue;
+    }
+    const hunkStart = hunkStartLine(line);
+    if (hunkStart !== null) {
+      currentLine = hunkStart;
+      continue;
+    }
+    if (currentFile !== null && isAddedLine(line)) {
+      if (Number.isFinite(currentLine) && currentLine > 0) {
+        ranges.push({ file: currentFile, lines: [currentLine] });
+      }
+      currentLine += 1;
+    }
+  }
+}
+
 function loadDiffRanges(cwd: string): readonly DiffRange[] {
   const ranges: DiffRange[] = [];
   try {
@@ -85,35 +125,24 @@ function loadDiffRanges(cwd: string): readonly DiffRange[] {
       windowsHide: true
     });
     if (result.status !== 0 || typeof result.stdout !== 'string') return [];
-    const stdout = result.stdout;
-    let currentFile: string | null = null;
-    let currentLine = 0;
-    for (const raw of stdout.split('\n')) {
-      const line = raw;
-      if (line.startsWith(DIFF_HEADER_PREFIX)) {
-        const path = line.slice(DIFF_HEADER_PREFIX.length).split('\t')[0] ?? '';
-        currentFile = path.startsWith('b/') ? path.slice(2) : path;
-        continue;
-      }
-      if (line.startsWith('--- ')) {
-        continue;
-      }
-      const hunk = /^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@/.exec(line);
-      if (hunk !== null) {
-        currentLine = Number.parseInt(hunk[1] ?? '0', 10);
-        continue;
-      }
-      if (currentFile !== null && line.startsWith('+') && !line.startsWith('+++')) {
-        if (Number.isFinite(currentLine) && currentLine > 0) {
-          ranges.push({ file: currentFile, lines: [currentLine] });
-        }
-        currentLine += 1;
-      }
-    }
+    collectDiffRanges(result.stdout, ranges);
   } catch {
     return [];
   }
   return ranges;
+}
+
+function stdoutText(result: SpawnSyncReturns<string | NonSharedBuffer>): string {
+  return typeof result.stdout === 'string' ? result.stdout : '';
+}
+
+function spawnFailureReason(error: Error, budgetMs: number): string {
+  // A spawn timeout arrives HERE as ETIMEDOUT; it was spawned and did not
+  // finish, so it must not be reported as "could not be spawned".
+  const timedOut = (error as NodeJS.ErrnoException).code === 'ETIMEDOUT';
+  return timedOut
+    ? `eslint did not finish within the ${budgetMs}ms spawn timeout`
+    : `eslint could not be spawned: ${error.message}`;
 }
 
 function spawnFailureResult(
@@ -122,28 +151,19 @@ function spawnFailureResult(
   start: number
 ): EslintRunResult | null {
   if (result.error !== undefined && result.error !== null) {
-    const message = result.error.message;
-    const state: EslintState = /ENOENT/.test(message) ? 'npx-failed' : 'execution-failed';
-    // A spawn timeout arrives HERE as ETIMEDOUT; it was spawned and did not
-    // finish, so it must not be reported as "could not be spawned".
-    const timedOut = (result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT';
+    const state: EslintState = /ENOENT/.test(result.error.message)
+      ? 'npx-failed'
+      : 'execution-failed';
     const budgetMs = options.timeoutMs ?? ESLINT_DEFAULT_TIMEOUT_MS;
-    return emptyResult(state, start, typeof result.stdout === 'string' ? result.stdout : '', {
-      reason: timedOut
-        ? `eslint did not finish within the ${budgetMs}ms spawn timeout`
-        : `eslint could not be spawned: ${message}`
+    return emptyResult(state, start, stdoutText(result), {
+      reason: spawnFailureReason(result.error, budgetMs)
     });
   }
   if (result.signal !== null && result.signal !== undefined) {
     const budgetMs = options.timeoutMs ?? ESLINT_DEFAULT_TIMEOUT_MS;
-    return emptyResult(
-      'execution-failed',
-      start,
-      typeof result.stdout === 'string' ? result.stdout : '',
-      {
-        reason: `eslint was killed by ${result.signal} after ${Date.now() - start}ms (spawn timeout ${budgetMs}ms)`
-      }
-    );
+    return emptyResult('execution-failed', start, stdoutText(result), {
+      reason: `eslint was killed by ${result.signal} after ${Date.now() - start}ms (spawn timeout ${budgetMs}ms)`
+    });
   }
   return null;
 }

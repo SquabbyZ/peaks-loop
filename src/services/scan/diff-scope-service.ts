@@ -124,6 +124,17 @@ function classifyPatternLine(raw: string): { pattern: string | null } {
   return { pattern: null };
 }
 
+function scopeHeaderMode(raw: string): 'in' | 'out' | null {
+  const trimmed = raw.trim();
+  if (IN_SCOPE_SUBHEADER.test(trimmed)) return 'in';
+  if (OUT_OF_SCOPE_SUBHEADER.test(trimmed)) return 'out';
+  return null;
+}
+
+function isOutOfScopeTarget(mode: 'in' | 'out' | 'unspecified', raw: string): boolean {
+  return mode === 'out' || (mode === 'unspecified' && OUT_OF_SCOPE_INLINE.test(raw));
+}
+
 function parseRedLineScope(rdBody: string): {
   inScope: ScopePattern[];
   outOfScope: ScopePattern[];
@@ -144,20 +155,14 @@ function parseRedLineScope(rdBody: string): {
       continue;
     }
     if (/^##\s/.test(raw)) break; // next H2
-    if (IN_SCOPE_SUBHEADER.test(raw.trim())) {
-      mode = 'in';
-      continue;
-    }
-    if (OUT_OF_SCOPE_SUBHEADER.test(raw.trim())) {
-      mode = 'out';
+    const headerMode = scopeHeaderMode(raw);
+    if (headerMode !== null) {
+      mode = headerMode;
       continue;
     }
     const { pattern } = classifyPatternLine(raw);
     if (pattern === null) continue;
-    const target =
-      mode === 'out' || (mode === 'unspecified' && OUT_OF_SCOPE_INLINE.test(raw))
-        ? outOfScope
-        : inScope;
+    const target = isOutOfScopeTarget(mode, raw) ? outOfScope : inScope;
     target.push({ raw: pattern, regex: globToRegex(pattern), line: i + 1 });
   }
 

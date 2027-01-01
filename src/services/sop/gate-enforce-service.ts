@@ -10,7 +10,7 @@ import {
   MAX_BYPASSES_PER_SESSION
 } from '../mode/bypass-tracker.js';
 import type { BlockedGate } from './sop-advance-service.js';
-import type { SopGate } from './sop-types.js';
+import type { SopGate, SopManifest, SopPhaseGuard } from './sop-types.js';
 
 /**
  * Gate enforcement — Feature A, Slice 4 (the un-bypassable closure).
@@ -163,6 +163,56 @@ function evaluateGuardGates(
   return failing;
 }
 
+function manifestGuardPlan(
+  manifest: SopManifest | null
+): { gates: readonly SopGate[]; guards: readonly SopPhaseGuard[] } | null {
+  if (manifest === null || !Array.isArray(manifest.guards) || manifest.guards.length === 0) {
+    return null;
+  }
+  return { gates: manifest.gates, guards: manifest.guards };
+}
+
+function parseGuardRegex(sopId: string, bash: string, warnings: string[]): RegExp | null {
+  try {
+    return new RegExp(bash);
+  } catch {
+    warnings.push(`gate enforce: SOP "${sopId}" guard has an invalid regex "${bash}"; skipping`);
+    return null;
+  }
+}
+
+async function collectSopGuards(
+  projectRoot: string,
+  sopId: string,
+  command: string,
+  warnings: string[]
+): Promise<MatchedGuard[]> {
+  const matched: MatchedGuard[] = [];
+  let manifest: SopManifest | null;
+  try {
+    manifest = await readSopManifest(sopId, projectRoot);
+  } catch (error) {
+    warnings.push(
+      `gate enforce: SOP "${sopId}" manifest unreadable (${error instanceof Error ? error.message : 'error'}); skipping`
+    );
+    return matched;
+  }
+  const plan = manifestGuardPlan(manifest);
+  if (plan === null) return matched;
+
+  for (const guard of plan.guards) {
+    const regex = parseGuardRegex(sopId, guard.bash, warnings);
+    if (regex === null) continue;
+    if (!regex.test(command)) continue;
+    const failing = evaluateGuardGates(projectRoot, plan.gates, guard.phase);
+    if (failing.length > 0) {
+      matched.push({ sopId, phase: guard.phase, failing });
+    }
+  }
+
+  return matched;
+}
+
 /** Every guard whose regex matches `command` and whose phase gates block. */
 async function collectMatchedGuards(
   projectRoot: string,
@@ -171,41 +221,9 @@ async function collectMatchedGuards(
   warnings: string[]
 ): Promise<MatchedGuard[]> {
   const matched: MatchedGuard[] = [];
-
   for (const sopId of sopIds) {
-    let manifest;
-    try {
-      manifest = await readSopManifest(sopId, projectRoot);
-    } catch (error) {
-      warnings.push(
-        `gate enforce: SOP "${sopId}" manifest unreadable (${error instanceof Error ? error.message : 'error'}); skipping`
-      );
-      continue;
-    }
-    if (manifest === null || !Array.isArray(manifest.guards) || manifest.guards.length === 0) {
-      continue;
-    }
-
-    for (const guard of manifest.guards) {
-      let regex: RegExp;
-      try {
-        regex = new RegExp(guard.bash);
-      } catch {
-        warnings.push(
-          `gate enforce: SOP "${sopId}" guard has an invalid regex "${guard.bash}"; skipping`
-        );
-        continue;
-      }
-      if (!regex.test(command)) {
-        continue;
-      }
-      const failing = evaluateGuardGates(projectRoot, manifest.gates, guard.phase);
-      if (failing.length > 0) {
-        matched.push({ sopId, phase: guard.phase, failing });
-      }
-    }
+    matched.push(...(await collectSopGuards(projectRoot, sopId, command, warnings)));
   }
-
   return matched;
 }
 

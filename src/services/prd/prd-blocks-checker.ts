@@ -186,33 +186,38 @@ function unreadableArtifactReport(projectRoot: string, artifactPath: string): Pr
   };
 }
 
-function buildBlockFinding(h: BlockHeading, body: string, isFork: boolean): PrdBlockFinding {
-  const required =
-    h.requiredByDefault || (h.block === PRD_BLOCK_NUMBERS.upstreamBaseline && isFork);
-  const match = body.match(h.pattern);
-  if (match === null) {
-    return {
-      block: h.block,
-      name: h.name,
-      required,
-      present: false,
-      content: null,
-      issues: required
-        ? [
-            `Missing required block: ${h.name}. Add a heading like "## ${h.name}" with at least ${MIN_CONTENT_LENGTH} chars of content.`
-          ]
-        : []
-    };
-  }
+function missingBlockFinding(h: BlockHeading, required: boolean): PrdBlockFinding {
+  return {
+    block: h.block,
+    name: h.name,
+    required,
+    present: false,
+    content: null,
+    issues: required
+      ? [
+          `Missing required block: ${h.name}. Add a heading like "## ${h.name}" with at least ${MIN_CONTENT_LENGTH} chars of content.`
+        ]
+      : []
+  };
+}
+
+function headingLevelOf(match: RegExpMatchArray): number {
+  return (match[0]?.match(/^#+/) ?? [''])[0]?.length ?? 2;
+}
+
+function blockContent(h: BlockHeading, match: RegExpMatchArray, body: string): string {
   // Extract content: from the matched heading to the next same-or-higher-level heading.
   const headingStart = match.index ?? 0;
   const headingLineEnd = body.indexOf('\n', headingStart);
   const start = headingLineEnd === -1 ? body.length : headingLineEnd + 1;
-  const headingLevel = (match[0]?.match(/^#+/) ?? [''])[0]?.length ?? 2;
+  const headingLevel = headingLevelOf(match);
   const restBody = body.slice(start);
   const nextHeading = new RegExp(`^#{1,${headingLevel}}\\s+`, 'm').exec(restBody);
   const end = nextHeading ? nextHeading.index : restBody.length;
-  const content = restBody.slice(0, end).trim();
+  return restBody.slice(0, end).trim();
+}
+
+function blockIssues(h: BlockHeading, content: string): string[] {
   const issues: string[] = [];
   if (content.length < MIN_CONTENT_LENGTH) {
     issues.push(
@@ -225,13 +230,22 @@ function buildBlockFinding(h: BlockHeading, body: string, isFork: boolean): PrdB
       'Block "业务场景" missing "业务禁区" sub-section (the 12 Gaps positioning memory requires this).'
     );
   }
+  return issues;
+}
+
+function buildBlockFinding(h: BlockHeading, body: string, isFork: boolean): PrdBlockFinding {
+  const required =
+    h.requiredByDefault || (h.block === PRD_BLOCK_NUMBERS.upstreamBaseline && isFork);
+  const match = body.match(h.pattern);
+  if (match === null) return missingBlockFinding(h, required);
+  const content = blockContent(h, match, body);
   return {
     block: h.block,
     name: h.name,
     required,
     present: true,
     content,
-    issues
+    issues: blockIssues(h, content)
   };
 }
 

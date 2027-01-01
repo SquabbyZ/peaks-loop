@@ -124,37 +124,41 @@ async function isReadable(p: string): Promise<boolean> {
  * Throws only on structural malformation (caller cannot branch on a Result).
  * The fix-6B gate handles a missing summary via the discovery layer, not here.
  */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function asFileEntry(key: string, value: unknown): CoverageFileEntry | null {
+  if (!isPlainObject(value)) return null;
+  const lines = asMetric(value['lines']);
+  const statements = asMetric(value['statements']);
+  const functions = asMetric(value['functions']);
+  const branches = asMetric(value['branches']);
+  if (lines === null || statements === null || functions === null || branches === null) return null;
+  const normalizedKey = posix.normalize(normalizePath(key));
+  return {
+    path: normalizePathSep(normalizedKey),
+    relativePath: normalizedKey,
+    statements,
+    branches,
+    functions,
+    lines
+  };
+}
+
 export async function readC8Summary(path: string): Promise<CoverageSummary> {
   const raw = await readFile(path, 'utf8');
   const parsed: unknown = JSON.parse(raw);
 
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  if (!isPlainObject(parsed)) {
     throw new Error(`coverage summary at ${path} is not a JSON object`);
   }
 
-  const obj = parsed as Record<string, unknown>;
   const files = new Map<string, CoverageFileEntry>();
-
-  for (const [key, value] of Object.entries(obj)) {
+  for (const [key, value] of Object.entries(parsed)) {
     if (key === 'total') continue;
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) continue;
-    const entry = value as Record<string, unknown>;
-    const lines = asMetric(entry['lines']);
-    const statements = asMetric(entry['statements']);
-    const functions = asMetric(entry['functions']);
-    const branches = asMetric(entry['branches']);
-    if (lines === null || statements === null || functions === null || branches === null) {
-      continue;
-    }
-    const normalizedKey = posix.normalize(normalizePath(key));
-    files.set(normalizedKey, {
-      path: normalizePathSep(normalizedKey),
-      relativePath: normalizedKey,
-      statements,
-      branches,
-      functions,
-      lines
-    });
+    const entry = asFileEntry(key, value);
+    if (entry !== null) files.set(entry.relativePath, entry);
   }
 
   const stat_ = await stat(path);

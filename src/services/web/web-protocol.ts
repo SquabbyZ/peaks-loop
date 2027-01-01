@@ -71,6 +71,32 @@ export interface WebOpResponse<T = unknown> {
  * — this function has no caller to compare against; `daemon-registry.readDaemonInfo`
  * is where that comparison belongs.
  */
+function readDaemonNumbers(fields: Record<string, unknown>): { pid: number; port: number } | null {
+  const { pid, port } = fields;
+  if (!isPositiveInteger(pid) || !isTcpPort(port)) return null;
+  return { pid, port };
+}
+
+function readDaemonStrings(fields: Record<string, unknown>): {
+  token: string;
+  version: string;
+  projectRoot: string;
+  sessionId: string;
+  startedAt: string;
+} | null {
+  const { token, version, projectRoot, sessionId, startedAt } = fields;
+  if (
+    !isNonEmptyString(token) ||
+    !isNonEmptyString(version) ||
+    !isNonEmptyString(projectRoot) ||
+    !isNonEmptyString(sessionId) ||
+    !isNonEmptyString(startedAt)
+  ) {
+    return null;
+  }
+  return { token, version, projectRoot, sessionId, startedAt };
+}
+
 export function parseDaemonInfo(raw: string): WebDaemonInfo | null {
   let parsed: unknown;
   try {
@@ -81,25 +107,16 @@ export function parseDaemonInfo(raw: string): WebDaemonInfo | null {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     return null;
   }
-  const { protocolVersion, pid, port, token, version, projectRoot, sessionId, startedAt } =
-    parsed as Record<string, unknown>;
+  const fields = parsed as Record<string, unknown>;
+  const protocolVersion = fields['protocolVersion'];
   if (protocolVersion !== PROTOCOL_VERSION) {
     return null;
   }
-  if (!isPositiveInteger(pid) || !isTcpPort(port)) {
-    return null;
-  }
-  if (!isNonEmptyString(token) || !isNonEmptyString(version)) {
-    return null;
-  }
-  if (
-    !isNonEmptyString(projectRoot) ||
-    !isNonEmptyString(sessionId) ||
-    !isNonEmptyString(startedAt)
-  ) {
-    return null;
-  }
-  return { protocolVersion, pid, port, token, version, projectRoot, sessionId, startedAt };
+  const numbers = readDaemonNumbers(fields);
+  if (numbers === null) return null;
+  const strings = readDaemonStrings(fields);
+  if (strings === null) return null;
+  return { protocolVersion, pid: numbers.pid, port: numbers.port, ...strings };
 }
 
 function isNonEmptyString(value: unknown): value is string {

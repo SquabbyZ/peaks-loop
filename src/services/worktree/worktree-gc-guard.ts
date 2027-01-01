@@ -6,6 +6,46 @@ export type SkillJunctionReference = {
   readonly target: string;
 };
 
+type JunctionResolution =
+  | { readonly kind: 'skip' }
+  | { readonly kind: 'link'; readonly target: string }
+  | { readonly kind: 'marker-fallback' };
+
+function resolveJunctionTarget(junctionPath: string): JunctionResolution {
+  try {
+    if (!lstatSync(junctionPath).isSymbolicLink()) return { kind: 'skip' };
+    const link = readlinkSync(junctionPath);
+    return { kind: 'link', target: resolve(dirname(junctionPath), link) };
+  } catch {
+    return { kind: 'marker-fallback' };
+  }
+}
+
+function markerTarget(markerPath: string): string | null {
+  const managedTarget = readFileSync(markerPath, 'utf8').trim();
+  return managedTarget.length > 0 ? managedTarget : null;
+}
+
+function collectJunctionReference(
+  junctionPath: string,
+  markerPath: string,
+  targetRoot: string,
+  refs: SkillJunctionReference[]
+): void {
+  const resolution = resolveJunctionTarget(junctionPath);
+  if (resolution.kind === 'skip') return;
+  if (resolution.kind === 'link') {
+    if (isInside(targetRoot, resolution.target)) {
+      refs.push({ junctionPath, target: resolution.target });
+    }
+    return;
+  }
+  const managedTarget = markerTarget(markerPath);
+  if (managedTarget !== null && isInside(targetRoot, managedTarget)) {
+    refs.push({ junctionPath, target: managedTarget });
+  }
+}
+
 export function findManagedSkillJunctionReferences(input: {
   readonly worktreePath: string;
   readonly skillRoots: ReadonlyArray<string>;
@@ -19,18 +59,7 @@ export function findManagedSkillJunctionReferences(input: {
       const junctionPath = resolve(skillRoot, name);
       const markerPath = `${junctionPath}.peaks-managed`;
       if (!existsSync(markerPath)) continue;
-      try {
-        if (!lstatSync(junctionPath).isSymbolicLink()) continue;
-        const link = readlinkSync(junctionPath);
-        const resolvedTarget = resolve(dirname(junctionPath), link);
-        if (isInside(targetRoot, resolvedTarget))
-          refs.push({ junctionPath, target: resolvedTarget });
-      } catch {
-        const managedTarget = readFileSync(markerPath, 'utf8').trim();
-        if (managedTarget.length > 0 && isInside(targetRoot, managedTarget)) {
-          refs.push({ junctionPath, target: managedTarget });
-        }
-      }
+      collectJunctionReference(junctionPath, markerPath, targetRoot, refs);
     }
   }
   return refs;

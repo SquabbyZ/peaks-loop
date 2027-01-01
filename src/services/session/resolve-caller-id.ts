@@ -115,6 +115,17 @@ function validateCallerId(value: string, source: CallerIdSource): string {
  *                                                          // → 'sid-123'
  *   resolveCallerId()                                   // → throws CallerIdError (EX_USAGE)
  */
+function resolveEnvValue(opts: ResolveCallerIdOptions): string | undefined {
+  return isNonEmpty(opts.envOverride)
+    ? opts.envOverride
+    : (opts.env?.PEAKS_CALLER_ID ?? process.env.PEAKS_CALLER_ID);
+}
+
+function resolveIdeId(opts: ResolveCallerIdOptions): string {
+  const projectRoot = opts.projectRoot ?? process.cwd();
+  return opts.ideId ?? detectInstalledIde(projectRoot) ?? 'claude-code';
+}
+
 export function resolveCallerId(opts: ResolveCallerIdOptions = {}): string {
   // Priority level 1: flag value.
   if (isNonEmpty(opts.flagValue)) {
@@ -122,9 +133,7 @@ export function resolveCallerId(opts: ResolveCallerIdOptions = {}): string {
   }
 
   // Priority level 2: env var (vendor-neutral override).
-  const envValue = isNonEmpty(opts.envOverride)
-    ? opts.envOverride
-    : (opts.env?.PEAKS_CALLER_ID ?? process.env.PEAKS_CALLER_ID);
+  const envValue = resolveEnvValue(opts);
   if (isNonEmpty(envValue)) {
     return validateCallerId(envValue, 'env');
   }
@@ -135,8 +144,7 @@ export function resolveCallerId(opts: ResolveCallerIdOptions = {}): string {
   // unverified). We re-throw on the boundary as CallerIdError(EX_USAGE)
   // so legacy CLI consumers keep their exit-code contract.
   const env = opts.env ?? process.env;
-  const projectRoot = opts.projectRoot ?? process.cwd();
-  const ideId = opts.ideId ?? detectInstalledIde(projectRoot) ?? 'claude-code';
+  const ideId = resolveIdeId(opts);
   const adapter = getAdapter(ideId as Parameters<typeof getAdapter>[0]);
   try {
     return adapter.resolveCallerId(env);

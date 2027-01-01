@@ -58,6 +58,52 @@ export function dispatchRecordsDir(projectRoot: string, sid: string): string {
  * Throws an Error with `.code = 'INVALID_RECORD_PATH'` on rejection so
  * the CLI can map to `{ok: false, code: "INVALID_RECORD_PATH"}`.
  */
+function isOutsideExpected(rel: string): boolean {
+  return rel.startsWith('..') || isAbsolute(rel);
+}
+
+function isRootEscape(realRel: string): boolean {
+  return realRel.startsWith('..' + sep) || realRel === '..' || isAbsolute(realRel);
+}
+
+function resolveFallbackRecord(recordPath: string, projectRoot: string): string {
+  // Realpath can fail if the parent does not exist yet (CLI is about
+  // to create it). Fall back to lexical comparison against the
+  // canonical projectRoot — the write will then create the file,
+  // and any symlink in the parent will be caught on the next read.
+  //
+  // What this branch returns is the record path rebuilt under the CANONICAL
+  // projectRoot, so the caller writes, indexes and hands back a stable
+  // spelling. The alias tolerance that GETS here belongs to the canonical
+  // comparison above; this branch does NOT inherit it. `fallback` is built
+  // from the caller's `projectRoot`, and `recordPath` is compared here as the
+  // caller spelled it, so an aliased root beside a canonical record and a
+  // not-yet-created parent is still REFUSED by the comparison below — the
+  // same alias defect this change repairs, surviving in this one branch. It
+  // is fail-closed: it refuses a legitimate record; it never admits an escape.
+  const fallback = resolve(projectRoot, '.peaks', SUB_AGENTS_DIR);
+  const rel2 = relative(fallback, recordPath);
+  if (isOutsideExpected(rel2)) {
+    throw invalidPathError(recordPath, 'must be under .peaks/_sub_agents/');
+  }
+  try {
+    const realRoot = realpathSync(projectRoot);
+    const canonicalRecord = resolve(
+      realRoot,
+      '.peaks',
+      SUB_AGENTS_DIR,
+      recordPath.slice(fallback.length + 1)
+    );
+    const realRel = relative(realRoot, canonicalRecord);
+    if (isRootEscape(realRel)) {
+      throw invalidPathError(recordPath, 'escapes project root via symlink');
+    }
+    return canonicalRecord;
+  } catch {
+    return recordPath;
+  }
+}
+
 export function assertSafeDispatchRecordPath(recordPath: string, projectRoot: string): string {
   if (!isAbsolute(recordPath)) {
     throw invalidPathError(recordPath, 'must be absolute');
@@ -87,7 +133,7 @@ export function assertSafeDispatchRecordPath(recordPath: string, projectRoot: st
   // names (see `projectRootCompareKey`'s doc-comment) and is not a drop-in.
   const expected = resolve(canonicalSpelling(projectRoot), '.peaks', SUB_AGENTS_DIR);
   const rel = relative(expected, canonicalSpelling(recordPath));
-  if (rel.startsWith('..') || isAbsolute(rel)) {
+  if (isOutsideExpected(rel)) {
     throw invalidPathError(recordPath, 'must be under .peaks/_sub_agents/');
   }
 
@@ -103,45 +149,11 @@ export function assertSafeDispatchRecordPath(recordPath: string, projectRoot: st
     realRecord = resolve(realParent, recordPath.slice(parent.length + 1));
     realRoot = realpathSync(projectRoot);
   } catch {
-    // Realpath can fail if the parent does not exist yet (CLI is about
-    // to create it). Fall back to lexical comparison against the
-    // canonical projectRoot — the write will then create the file,
-    // and any symlink in the parent will be caught on the next read.
-    //
-    // What this branch returns is the record path rebuilt under the CANONICAL
-    // projectRoot, so the caller writes, indexes and hands back a stable
-    // spelling. The alias tolerance that GETS here belongs to the canonical
-    // comparison above; this branch does NOT inherit it. `fallback` is built
-    // from the caller's `projectRoot`, and `recordPath` is compared here as the
-    // caller spelled it, so an aliased root beside a canonical record and a
-    // not-yet-created parent is still REFUSED by the comparison below — the
-    // same alias defect this change repairs, surviving in this one branch. It
-    // is fail-closed: it refuses a legitimate record; it never admits an escape.
-    const fallback = resolve(projectRoot, '.peaks', SUB_AGENTS_DIR);
-    const rel2 = relative(fallback, recordPath);
-    if (rel2.startsWith('..') || isAbsolute(rel2)) {
-      throw invalidPathError(recordPath, 'must be under .peaks/_sub_agents/');
-    }
-    try {
-      realRoot = realpathSync(projectRoot);
-      const canonicalRecord = resolve(
-        realRoot,
-        '.peaks',
-        SUB_AGENTS_DIR,
-        recordPath.slice(fallback.length + 1)
-      );
-      const realRel = relative(realRoot, canonicalRecord);
-      if (realRel.startsWith('..' + sep) || realRel === '..' || isAbsolute(realRel)) {
-        throw invalidPathError(recordPath, 'escapes project root via symlink');
-      }
-      return canonicalRecord;
-    } catch {
-      return recordPath;
-    }
+    return resolveFallbackRecord(recordPath, projectRoot);
   }
 
   const realRel = relative(realRoot, realRecord);
-  if (realRel.startsWith('..' + sep) || realRel === '..' || isAbsolute(realRel)) {
+  if (isRootEscape(realRel)) {
     throw invalidPathError(recordPath, 'escapes project root via symlink');
   }
   return realRecord;

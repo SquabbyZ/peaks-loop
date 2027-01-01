@@ -251,12 +251,8 @@ export function clearStalePresenceOnRotation(opts: {
   // If the recorded outer id matches the new (current) outer id, this presence is
   // NOT stale — the user just reconnected from the same outer session after
   // rotation. Leave it alone.
-  if (recorded === current && recorded !== undefined) {
-    return {
-      cleared: false,
-      reason: 'not-stale',
-      ...(recorded !== undefined ? { recordedOuter: recorded } : {})
-    };
+  if (recorded === current) {
+    return { cleared: false, reason: 'not-stale', recordedOuter: recorded };
   }
   // If we have a recorded outer id AND it does NOT match the rotated-out session
   // id, the user explicitly set this presence from a DIFFERENT outer session that

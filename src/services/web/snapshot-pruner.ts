@@ -248,38 +248,31 @@ function renderNode(node: AriaNode, depth: number): string {
  * protects a node from pruning must also be visible in the output, or the
  * caller cannot tell which of eight identically-named tabs is the selected one.
  */
+function pushBoolFlag(flags: string[], name: string, value: boolean | undefined): void {
+  if (value === true) flags.push(name);
+}
+
+function pushTriStateFlag(
+  flags: string[],
+  name: string,
+  value: boolean | 'mixed' | undefined
+): void {
+  if (value === true) flags.push(name);
+  else if (value === 'mixed') flags.push(`${name}=mixed`);
+}
+
 function stateFlags(node: AriaNode): string[] {
   const flags: string[] = [];
-  if (node.checked === true) {
-    flags.push('checked');
-  } else if (node.checked === 'mixed') {
-    flags.push('checked=mixed');
-  }
-  if (node.disabled === true) {
-    flags.push('disabled');
-  }
-  if (node.expanded === true) {
-    flags.push('expanded');
-  }
-  if (node.active === true) {
-    flags.push('active');
-  }
-  if (node.invalid === true) {
-    flags.push('invalid');
-  } else if (node.invalid === 'mixed') {
-    flags.push('invalid=mixed');
-  }
+  pushTriStateFlag(flags, 'checked', node.checked);
+  pushBoolFlag(flags, 'disabled', node.disabled);
+  pushBoolFlag(flags, 'expanded', node.expanded);
+  pushBoolFlag(flags, 'active', node.active);
+  pushTriStateFlag(flags, 'invalid', node.invalid);
   if (typeof node.level === 'number') {
     flags.push(`level=${node.level}`);
   }
-  if (node.pressed === true) {
-    flags.push('pressed');
-  } else if (node.pressed === 'mixed') {
-    flags.push('pressed=mixed');
-  }
-  if (node.selected === true) {
-    flags.push('selected');
-  }
+  pushTriStateFlag(flags, 'pressed', node.pressed);
+  pushBoolFlag(flags, 'selected', node.selected);
   return flags;
 }
 

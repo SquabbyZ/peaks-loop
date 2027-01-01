@@ -117,20 +117,23 @@ const TEST_DIR_RE = /(^|[\\/])(?:test|tests|__tests__|__mocks__|spec)[\\/]/;
 /** The filename convention — the file itself declares it is a test. */
 const TEST_FILENAME_RE = /\.(test|spec)\.[a-z]+$/i;
 
+function isConfigFilePath(filePath: string, name: string): boolean {
+  return (
+    filePath.startsWith('.github/') ||
+    filePath.includes('/workflows/') ||
+    name === 'release.yml' ||
+    name.endsWith('.yml') ||
+    name.endsWith('.yaml')
+  );
+}
+
 function classifyFile(filePath: string): FileCategory {
   const name = basename(filePath);
   const ext = extname(filePath).toLowerCase();
   if (LOCKFILE_NAMES.has(name)) return 'lockfile';
   if (CONFIG_NAMES.has(name)) return 'config';
   if (CONFIG_EXTENSIONS.has(ext)) return 'config';
-  if (
-    filePath.startsWith('.github/') ||
-    filePath.includes('/workflows/') ||
-    name === 'release.yml' ||
-    name.endsWith('.yml') ||
-    name.endsWith('.yaml')
-  )
-    return 'config';
+  if (isConfigFilePath(filePath, name)) return 'config';
   if (DOCS_EXTENSIONS.has(ext)) return 'docs';
   if (TEST_DIR_RE.test(filePath) || TEST_FILENAME_RE.test(name)) return 'test';
   if (SOURCE_EXTENSIONS.has(ext)) return 'source';
@@ -184,6 +187,25 @@ function buildBreakdown(files: string[]): FileBreakdown[] {
   }));
 }
 
+type PresentKinds = {
+  source: boolean;
+  config: boolean;
+  docs: boolean;
+  lockfile: boolean;
+  test: boolean;
+};
+
+function suggestFromPresentKinds(present: PresentKinds): RequestType[] | null {
+  if (present.source) return ['feature', 'bugfix', 'refactor'];
+  if (present.docs && !present.config) return ['docs'];
+  if (present.config && !present.docs) return ['config'];
+  if (!present.docs && !present.config) {
+    if (present.lockfile) return ['chore'];
+    if (present.test) return ['bugfix', 'refactor'];
+  }
+  return null;
+}
+
 function suggestTypes(breakdown: FileBreakdown[]): RequestType[] {
   const counts: Record<FileCategory, number> = {
     source: 0,
@@ -194,19 +216,14 @@ function suggestTypes(breakdown: FileBreakdown[]): RequestType[] {
     unknown: 0
   };
   for (const entry of breakdown) counts[entry.category] = entry.count;
-  const hasSource = counts.source > 0;
-  const hasConfig = counts.config > 0;
-  const hasDocs = counts.docs > 0;
-  const hasLockfile = counts.lockfile > 0;
-  const hasTest = counts.test > 0;
-
-  if (!hasSource && !hasConfig && hasDocs) return ['docs'];
-  if (!hasSource && !hasDocs && hasConfig) return ['config'];
-  if (!hasSource && !hasDocs && !hasConfig && hasLockfile) return ['chore'];
-  if (!hasSource && !hasDocs && !hasConfig && !hasLockfile && hasTest)
-    return ['bugfix', 'refactor'];
-  if (hasSource) return ['feature', 'bugfix', 'refactor'];
-  return ['feature', 'bugfix', 'refactor', 'config', 'docs', 'chore'];
+  const suggestion = suggestFromPresentKinds({
+    source: counts.source > 0,
+    config: counts.config > 0,
+    docs: counts.docs > 0,
+    lockfile: counts.lockfile > 0,
+    test: counts.test > 0
+  });
+  return suggestion ?? ['feature', 'bugfix', 'refactor', 'config', 'docs', 'chore'];
 }
 
 function isConsistent(declared: RequestType, suggested: ReadonlyArray<RequestType>): boolean {

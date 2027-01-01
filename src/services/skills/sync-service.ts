@@ -95,23 +95,29 @@ const services: {
  * `null` when peaks-loop is not on the import path or the script
  * is absent (e.g. a partial install).
  */
+function ancestorInstallerCandidates(startDir: string): string[] {
+  const candidates: string[] = [];
+  let cursor = startDir;
+  for (let depth = 0; depth < MAX_ANCESTOR_WALK_DEPTH; depth += 1) {
+    const pkgJson = join(cursor, 'package.json');
+    if (existsSync(pkgJson)) {
+      candidates.push(join(cursor, 'scripts', 'install-skills.mjs'));
+      break;
+    }
+    const parent = dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+  return candidates;
+}
+
 export function resolvePeaksCliInstallerPath(): string | null {
   const candidates: string[] = [];
 
   // Tier 1a: walk up from this module's URL.
   try {
     const here = dirname(fileURLToPath(import.meta.url));
-    let cursor = here;
-    for (let depth = 0; depth < MAX_ANCESTOR_WALK_DEPTH; depth += 1) {
-      const pkgJson = join(cursor, 'package.json');
-      if (existsSync(pkgJson)) {
-        candidates.push(join(cursor, 'scripts', 'install-skills.mjs'));
-        break;
-      }
-      const parent = dirname(cursor);
-      if (parent === cursor) break;
-      cursor = parent;
-    }
+    candidates.push(...ancestorInstallerCandidates(here));
   } catch (error: unknown) {
     // import.meta.url may be unavailable in some bundlers; fall through.
     void error;
@@ -122,17 +128,7 @@ export function resolvePeaksCliInstallerPath(): string | null {
   try {
     const argvEntry = process.argv[1];
     if (typeof argvEntry === 'string' && argvEntry.length > 0) {
-      let cursor = resolvePath(dirname(argvEntry));
-      for (let depth = 0; depth < MAX_ANCESTOR_WALK_DEPTH; depth += 1) {
-        const pkgJson = join(cursor, 'package.json');
-        if (existsSync(pkgJson)) {
-          candidates.push(join(cursor, 'scripts', 'install-skills.mjs'));
-          break;
-        }
-        const parent = dirname(cursor);
-        if (parent === cursor) break;
-        cursor = parent;
-      }
+      candidates.push(...ancestorInstallerCandidates(resolvePath(dirname(argvEntry))));
     }
   } catch (error: unknown) {
     // process.argv may be unavailable in some runtimes; fall through.

@@ -87,22 +87,40 @@ interface VerificationInputs {
   readonly allResolvedPathsCanonical: boolean;
 }
 
-/** Compute the final summary flags and assemble the envelope. */
-function buildVerificationResult(input: VerificationInputs): PipelineVerification {
-  const allFeedbackGatesPassed = input.feedbackGates.every((g) => g.passed);
-  const allRdGatesPassed = input.rdGates.every((g) => g.passed);
-  const allQaGatesPassed = input.qaGates.every((g) => g.passed);
-  const complete =
+function isVerificationComplete(
+  input: VerificationInputs,
+  allRdGatesPassed: boolean,
+  allQaGatesPassed: boolean,
+  allFeedbackGatesPassed: boolean
+): boolean {
+  return (
     input.rdInvoked &&
     (input.qaInvoked ? QA_COMPLETE_STATES.has(input.qaState) : !input.qaPhaseRequired) &&
     allRdGatesPassed &&
     allQaGatesPassed &&
     allFeedbackGatesPassed &&
     input.backcompatViolationCount === 0 &&
-    RD_QA_HANDOFF_STATES.has(input.rdState);
+    RD_QA_HANDOFF_STATES.has(input.rdState)
+  );
+}
+
+function usesCanonicalPath(input: VerificationInputs, allGatesSkipped: boolean): boolean {
+  return !input.anyEvidenceResolved || allGatesSkipped || input.allResolvedPathsCanonical;
+}
+
+/** Compute the final summary flags and assemble the envelope. */
+function buildVerificationResult(input: VerificationInputs): PipelineVerification {
+  const allFeedbackGatesPassed = input.feedbackGates.every((g) => g.passed);
+  const allRdGatesPassed = input.rdGates.every((g) => g.passed);
+  const allQaGatesPassed = input.qaGates.every((g) => g.passed);
+  const complete = isVerificationComplete(
+    input,
+    allRdGatesPassed,
+    allQaGatesPassed,
+    allFeedbackGatesPassed
+  );
   const allGatesSkipped = [...input.rdGates, ...input.qaGates].every((g) => g.status === 'skipped');
-  const usedCanonicalPath =
-    !input.anyEvidenceResolved || allGatesSkipped || input.allResolvedPathsCanonical;
+  const usedCanonicalPath = usesCanonicalPath(input, allGatesSkipped);
 
   return {
     rid: input.rid,

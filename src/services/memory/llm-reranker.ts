@@ -90,16 +90,21 @@ export type {
  * Returns `null` on parse failure (caller falls back to original
  * fuzzy order per AC-ZA-8 L3).
  */
+function stripCodeFence(trimmed: string): string {
+  const fenceMatch = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(trimmed);
+  return fenceMatch !== null && fenceMatch[1] !== undefined ? fenceMatch[1] : trimmed;
+}
+
+function isNonNegativeInteger(item: unknown): item is number {
+  return typeof item === 'number' && Number.isInteger(item) && item >= 0;
+}
+
 export function parseRerankResponse(raw: string): readonly number[] | null {
   const trimmed = raw.trim();
   if (trimmed === '') return null;
 
   // Strip markdown code fence if present.
-  let body = trimmed;
-  const fenceMatch = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(trimmed);
-  if (fenceMatch !== null && fenceMatch[1] !== undefined) {
-    body = fenceMatch[1];
-  }
+  const body = stripCodeFence(trimmed);
 
   // Best-effort: locate the first JSON array in the body.
   const arrayMatch = /\[[\s\S]*?\]/.exec(body);
@@ -117,9 +122,7 @@ export function parseRerankResponse(raw: string): readonly number[] | null {
 
   const indices: number[] = [];
   for (const item of parsed) {
-    if (typeof item !== 'number' || !Number.isInteger(item) || item < 0) {
-      return null;
-    }
+    if (!isNonNegativeInteger(item)) return null;
     indices.push(item);
   }
   return indices;

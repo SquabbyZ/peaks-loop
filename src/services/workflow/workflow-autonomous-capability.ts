@@ -20,20 +20,60 @@ import type {
   CapabilityTrustLevel
 } from './workflow-autonomous-types.js';
 
+const LOCAL_TRUST_SOURCES = new Set(['skills/*/SKILL.md', 'local-peaks-skills']);
+const USER_CURATED_TRUST_SOURCES = new Set([
+  'superpowers',
+  'openspec',
+  'gstack',
+  'impeccable',
+  'andrej-karpathy-skills',
+  'mattpocock-skills'
+]);
+const USER_CURATED_TRUST_PREFIXES = ['everything-claude-code', 'ruflo-'];
+
+const IDENTITY_PURPOSE_CATEGORIES: ReadonlySet<string> = new Set([
+  'browser-validation',
+  'browser-debug',
+  'design-context',
+  'code-search',
+  'database-inspection',
+  'browser-agent',
+  'docs-lookup',
+  'design-source',
+  'code-review',
+  'security-review',
+  'coding-standards',
+  'worker-guidance',
+  'memory',
+  'context-management',
+  'ui-components',
+  'spec-workflow',
+  'repo-intelligence',
+  'openspec',
+  'workflow-methodology',
+  'workflow-reference',
+  'workflow-guidance',
+  'product-guidance',
+  'design-reference',
+  'ui-reference',
+  'engineering-guidance',
+  'typescript-guidance',
+  'quality-guidance',
+  'skill-pack',
+  'external-skill',
+  'design-critique',
+  'design-guidance',
+  'cloud-skill-pack'
+]);
+
 function getCapabilityTrustLevel(sourceId: string): CapabilityTrustLevel {
-  if (sourceId === 'skills/*/SKILL.md' || sourceId === 'local-peaks-skills') {
+  if (LOCAL_TRUST_SOURCES.has(sourceId)) {
     return 'local';
   }
 
   if (
-    sourceId.startsWith('everything-claude-code') ||
-    sourceId.startsWith('ruflo-') ||
-    sourceId === 'superpowers' ||
-    sourceId === 'openspec' ||
-    sourceId === 'gstack' ||
-    sourceId === 'impeccable' ||
-    sourceId === 'andrej-karpathy-skills' ||
-    sourceId === 'mattpocock-skills'
+    USER_CURATED_TRUST_SOURCES.has(sourceId) ||
+    USER_CURATED_TRUST_PREFIXES.some((prefix) => sourceId.startsWith(prefix))
   ) {
     return 'user-curated';
   }
@@ -45,43 +85,10 @@ function getCapabilityPurpose(item: {
   category: string;
   itemType: CapabilityItemType;
 }): CapabilityPurpose {
-  switch (item.category) {
-    case 'browser-validation':
-    case 'browser-debug':
-    case 'design-context':
-    case 'code-search':
-    case 'database-inspection':
-    case 'browser-agent':
-    case 'docs-lookup':
-    case 'design-source':
-    case 'code-review':
-    case 'security-review':
-    case 'coding-standards':
-    case 'worker-guidance':
-    case 'memory':
-    case 'context-management':
-    case 'ui-components':
-    case 'spec-workflow':
-    case 'repo-intelligence':
-    case 'openspec':
-    case 'workflow-methodology':
-    case 'workflow-reference':
-    case 'workflow-guidance':
-    case 'product-guidance':
-    case 'design-reference':
-    case 'ui-reference':
-    case 'engineering-guidance':
-    case 'typescript-guidance':
-    case 'quality-guidance':
-    case 'skill-pack':
-    case 'external-skill':
-    case 'design-critique':
-    case 'design-guidance':
-    case 'cloud-skill-pack':
-      return item.category;
-    default:
-      return item.itemType === 'mcp' ? 'docs-lookup' : 'workflow-guidance';
+  if (IDENTITY_PURPOSE_CATEGORIES.has(item.category)) {
+    return item.category as CapabilityPurpose;
   }
+  return item.itemType === 'mcp' ? 'docs-lookup' : 'workflow-guidance';
 }
 
 /** Project one catalog item into a planned capability candidate. */

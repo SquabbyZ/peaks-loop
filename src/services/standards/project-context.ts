@@ -145,19 +145,26 @@ function detectShadcn(deps: Record<string, string>, projectRoot: string): Compon
   return hasTailwind ? { name: 'shadcn' } : null;
 }
 
-function detectCssFrameworks(projectRoot: string, deps: Record<string, string>): CssFramework[] {
-  const frameworks: CssFramework[] = [];
-  if (
-    'tailwindcss' in deps ||
+function hasAnyDep(deps: Record<string, string>, names: readonly string[]): boolean {
+  return names.some((name) => name in deps);
+}
+
+function hasTailwindConfig(projectRoot: string): boolean {
+  return (
     existsSync(join(projectRoot, 'tailwind.config.js')) ||
     existsSync(join(projectRoot, 'tailwind.config.ts'))
-  ) {
+  );
+}
+
+function detectCssFrameworks(projectRoot: string, deps: Record<string, string>): CssFramework[] {
+  const frameworks: CssFramework[] = [];
+  if (hasAnyDep(deps, ['tailwindcss']) || hasTailwindConfig(projectRoot)) {
     frameworks.push('tailwind');
   }
-  if ('less' in deps || 'less-loader' in deps) frameworks.push('less');
-  if ('sass' in deps || 'node-sass' in deps || 'sass-loader' in deps) frameworks.push('sass');
-  if ('styled-components' in deps) frameworks.push('styled-components');
-  if ('@emotion/react' in deps || '@emotion/styled' in deps) frameworks.push('emotion');
+  if (hasAnyDep(deps, ['less', 'less-loader'])) frameworks.push('less');
+  if (hasAnyDep(deps, ['sass', 'node-sass', 'sass-loader'])) frameworks.push('sass');
+  if (hasAnyDep(deps, ['styled-components'])) frameworks.push('styled-components');
+  if (hasAnyDep(deps, ['@emotion/react', '@emotion/styled'])) frameworks.push('emotion');
   // css-modules detection is heuristic (Umi/Next default); skip unless we see *.module.* in src
   return frameworks;
 }
@@ -232,36 +239,23 @@ export function detectProjectContext(projectRoot: string): ProjectContext {
   };
 }
 
+const COMPONENT_LIBRARY_LABELS: Record<ComponentLibrary['name'], string> = {
+  antd: 'Ant Design',
+  'antd-pro': 'Ant Design + Ant Design Pro',
+  mui: 'Material UI',
+  'element-plus': 'Element Plus',
+  'element-ui': 'Element UI',
+  arco: 'Arco Design',
+  tdesign: 'TDesign',
+  semi: 'Semi Design',
+  nextui: 'NextUI',
+  chakra: 'Chakra UI',
+  shadcn: 'shadcn / ui',
+  vant: 'Vant (mobile)',
+  none: 'no component library detected'
+};
+
 export function componentLibraryLabel(lib: ComponentLibrary): string {
-  const base = (() => {
-    switch (lib.name) {
-      case 'antd':
-        return 'Ant Design';
-      case 'antd-pro':
-        return 'Ant Design + Ant Design Pro';
-      case 'mui':
-        return 'Material UI';
-      case 'element-plus':
-        return 'Element Plus';
-      case 'element-ui':
-        return 'Element UI';
-      case 'arco':
-        return 'Arco Design';
-      case 'tdesign':
-        return 'TDesign';
-      case 'semi':
-        return 'Semi Design';
-      case 'nextui':
-        return 'NextUI';
-      case 'chakra':
-        return 'Chakra UI';
-      case 'shadcn':
-        return 'shadcn / ui';
-      case 'vant':
-        return 'Vant (mobile)';
-      case 'none':
-        return 'no component library detected';
-    }
-  })();
+  const base = COMPONENT_LIBRARY_LABELS[lib.name];
   return lib.majorVersion !== undefined ? `${base} v${lib.majorVersion}` : base;
 }

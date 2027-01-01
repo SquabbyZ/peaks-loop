@@ -191,25 +191,40 @@ export function recordTestResult(
  * one (most-installed). Returns null if no supported framework
  * is found.
  */
-export function detectTestFramework(projectRoot: string): TestFramework | null {
-  const pkgPath = join(projectRoot, 'package.json');
-  if (!existsSync(pkgPath)) return null;
-  let pkg: { devDependencies?: Record<string, string>; dependencies?: Record<string, string> };
+type PackageJsonLike = {
+  devDependencies?: Record<string, string>;
+  dependencies?: Record<string, string>;
+};
+
+function parsePackageJsonFile(pkgPath: string): { ok: true; pkg: PackageJsonLike } | { ok: false } {
   try {
-    pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as typeof pkg;
+    return { ok: true, pkg: JSON.parse(readFileSync(pkgPath, 'utf8')) as PackageJsonLike };
   } catch (error: unknown) {
     // Missing or malformed package.json: report no dependencies.
     void error;
-    return null;
+    return { ok: false };
   }
+}
+
+function detectPresentFrameworks(deps: Record<string, string>): TestFramework[] {
+  const present: TestFramework[] = [];
+  if (deps['jest'] || deps['@jest/core']) present.push('jest');
+  if (deps['vitest']) present.push('vitest');
+  if (deps['mocha']) present.push('mocha');
+  return present;
+}
+
+export function detectTestFramework(projectRoot: string): TestFramework | null {
+  const pkgPath = join(projectRoot, 'package.json');
+  if (!existsSync(pkgPath)) return null;
+  const parsed = parsePackageJsonFile(pkgPath);
+  if (!parsed.ok) return null;
+  const pkg = parsed.pkg;
   const all: Record<string, string> = {
     ...(pkg.dependencies ?? {}),
     ...(pkg.devDependencies ?? {})
   };
-  const present: TestFramework[] = [];
-  if (all['jest'] || all['@jest/core']) present.push('jest');
-  if (all['vitest']) present.push('vitest');
-  if (all['mocha']) present.push('mocha');
+  const present = detectPresentFrameworks(all);
   if (present.length === 0) return null;
   // Deterministic order: jest > vitest > mocha (no "dominant" metric
   // in package.json; we use the most-common-2.x convention).

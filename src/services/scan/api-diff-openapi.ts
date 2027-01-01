@@ -52,6 +52,69 @@ export { loadApiDocument };
  * change. The name is the faithful reading, and it is what a recorded interface
  * writes.
  */
+function enumTypeText(values: unknown[]): string {
+  return values
+    .map((value) => (typeof value === 'string' ? JSON.stringify(value) : String(value)))
+    .join(' | ');
+}
+
+function compositionTypeText(
+  node: Record<string, unknown>,
+  doc: Record<string, unknown>,
+  depth: number
+): string | null {
+  const hasComposition = COMPOSITION_KEYS.some(
+    (key) => Array.isArray(node[key]) && (node[key] as unknown[]).length > 0
+  );
+  if (!hasComposition) return null;
+  const key = COMPOSITION_KEYS.find((candidate) => Array.isArray(node[candidate]))!;
+  const variants = node[key] as unknown[];
+  const glue = key === 'allOf' ? ' & ' : ' | ';
+  return variants.map((variant) => schemaToTypeString(variant, doc, depth + 1)).join(glue);
+}
+
+function arrayTypeText(entries: unknown[]): string {
+  // OpenAPI 3.1 spells nullability as `type: ['string', 'null']`. The same
+  // SCALAR_TYPES mapping must apply here — joining with bare `String(entry)`
+  // leaked an unmapped `integer`, which this file's own comment records as a
+  // source of false `number -> integer` exact lines.
+  return entries
+    .map((entry) =>
+      typeof entry === 'string' && SCALAR_TYPES[entry] !== undefined
+        ? SCALAR_TYPES[entry]
+        : String(entry)
+    )
+    .join(' | ');
+}
+
+function scalarTypeText(
+  node: Record<string, unknown>,
+  doc: Record<string, unknown>,
+  depth: number
+): string {
+  const type = node['type'];
+  if (type === 'array') {
+    const items = node['items'];
+    return `Array<${items === undefined ? 'unknown' : schemaToTypeString(items, doc, depth + 1)}>`;
+  }
+  if (type === 'object') return 'object';
+  if (typeof type === 'string' && SCALAR_TYPES[type] !== undefined) {
+    return SCALAR_TYPES[type];
+  }
+  return 'unknown';
+}
+
+function nonEnumBaseType(
+  node: Record<string, unknown>,
+  doc: Record<string, unknown>,
+  depth: number
+): string {
+  const composition = compositionTypeText(node, doc, depth);
+  if (composition !== null) return composition;
+  if (Array.isArray(node['type'])) return arrayTypeText(node['type'] as unknown[]);
+  return scalarTypeText(node, doc, depth);
+}
+
 function schemaToTypeString(schema: unknown, doc: Record<string, unknown>, depth: number): string {
   if (isRecord(schema) && typeof schema['$ref'] === 'string') {
     const named = refName(schema['$ref']);
@@ -62,48 +125,38 @@ function schemaToTypeString(schema: unknown, doc: Record<string, unknown>, depth
 
   const nullable = node['nullable'] === true;
   const enumValues = node['enum'];
-  let base: string;
-  if (Array.isArray(enumValues) && enumValues.length > 0) {
-    base = enumValues
-      .map((value) => (typeof value === 'string' ? JSON.stringify(value) : String(value)))
-      .join(' | ');
-  } else if (
-    COMPOSITION_KEYS.some((key) => Array.isArray(node[key]) && (node[key] as unknown[]).length > 0)
-  ) {
-    const key = COMPOSITION_KEYS.find((candidate) => Array.isArray(node[candidate]))!;
-    const variants = node[key] as unknown[];
-    const glue = key === 'allOf' ? ' & ' : ' | ';
-    base = variants.map((variant) => schemaToTypeString(variant, doc, depth + 1)).join(glue);
-  } else if (Array.isArray(node['type'])) {
-    // OpenAPI 3.1 spells nullability as `type: ['string', 'null']`. The same
-    // SCALAR_TYPES mapping must apply here — joining with bare `String(entry)`
-    // leaked an unmapped `integer`, which this file's own comment records as a
-    // source of false `number -> integer` exact lines.
-    base = (node['type'] as unknown[])
-      .map((entry) =>
-        typeof entry === 'string' && SCALAR_TYPES[entry] !== undefined
-          ? SCALAR_TYPES[entry]
-          : String(entry)
-      )
-      .join(' | ');
-  } else {
-    const type = node['type'];
-    if (type === 'array') {
-      const items = node['items'];
-      base = `Array<${items === undefined ? 'unknown' : schemaToTypeString(items, doc, depth + 1)}>`;
-    } else if (type === 'object') {
-      base = 'object';
-    } else if (typeof type === 'string' && SCALAR_TYPES[type] !== undefined) {
-      base = SCALAR_TYPES[type]!;
-    } else {
-      base = 'unknown';
-    }
-  }
+  const base =
+    Array.isArray(enumValues) && enumValues.length > 0
+      ? enumTypeText(enumValues)
+      : nonEnumBaseType(node, doc, depth);
 
   return nullable ? `${base} | null` : base;
 }
 
 export { schemaToTypeString };
+
+function unwrapArrayTarget(
+  node: Record<string, unknown>,
+  doc: Record<string, unknown>
+): { ok: true; target: Record<string, unknown> } | { ok: false; reason: string } {
+  if (node['type'] !== 'array' && node['items'] === undefined) return { ok: true, target: node };
+  const items = deref(node['items'], doc, 0);
+  if (!items) return { ok: false, reason: 'its array items schema could not be read' };
+  if (typeof items['$ref'] === 'string') return { ok: false, reason: UNRESOLVED_REF };
+  const itemsIssue = unreadableConstruct(items);
+  if (itemsIssue !== null) return { ok: false, reason: itemsIssue };
+  return { ok: true, target: items };
+}
+
+function requiredKeySet(raw: unknown): Set<string> {
+  // Per OpenAPI, OMITTING `required` means every property is optional — which is
+  // how `openapi-typescript` renders it (`id?: T`). Treating an absent
+  // `required` as "everything is required" produced false
+  // `string | undefined -> string` lines against generated recordings.
+  return Array.isArray(raw)
+    ? new Set(raw.filter((entry): entry is string => typeof entry === 'string'))
+    : new Set<string>();
+}
 
 function collectFields(schema: unknown, doc: Record<string, unknown>): SchemaRead {
   const fields = new Map<string, string>();
@@ -114,15 +167,9 @@ function collectFields(schema: unknown, doc: Record<string, unknown>): SchemaRea
   const rootIssue = unreadableConstruct(node);
   if (rootIssue !== null) return { fields, incompleteReason: rootIssue };
 
-  let target = node;
-  if (target['type'] === 'array' || target['items'] !== undefined) {
-    const items = deref(target['items'], doc, 0);
-    if (!items) return { fields, incompleteReason: 'its array items schema could not be read' };
-    if (typeof items['$ref'] === 'string') return { fields, incompleteReason: UNRESOLVED_REF };
-    const itemsIssue = unreadableConstruct(items);
-    if (itemsIssue !== null) return { fields, incompleteReason: itemsIssue };
-    target = items;
-  }
+  const unwrapped = unwrapArrayTarget(node, doc);
+  if (!unwrapped.ok) return { fields, incompleteReason: unwrapped.reason };
+  const target = unwrapped.target;
 
   const properties = target['properties'];
   // An ABSENT `properties` is not an empty field set: it is a schema this reader
@@ -133,14 +180,7 @@ function collectFields(schema: unknown, doc: Record<string, unknown>): SchemaRea
   // surviving `404`, defeating the multi-status guard.
   if (!isRecord(properties)) return { fields, incompleteReason: NO_PROPERTIES };
 
-  // Per OpenAPI, OMITTING `required` means every property is optional — which is
-  // how `openapi-typescript` renders it (`id?: T`). Treating an absent
-  // `required` as "everything is required" produced false
-  // `string | undefined -> string` lines against generated recordings.
-  const requiredRaw = target['required'];
-  const required = Array.isArray(requiredRaw)
-    ? new Set(requiredRaw.filter((entry): entry is string => typeof entry === 'string'))
-    : new Set<string>();
+  const required = requiredKeySet(target['required']);
   for (const [key, propSchema] of Object.entries(properties)) {
     const type = schemaToTypeString(propSchema, doc, 1);
     fields.set(key, required.has(key) ? type : `${type} | undefined`);

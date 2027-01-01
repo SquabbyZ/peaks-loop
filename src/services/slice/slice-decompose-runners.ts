@@ -74,24 +74,27 @@ const codegraphAffectedOutputSchema = z.object({
  * default `[object Object]` form. Nullish values fall back to the caller's
  * default; every other primitive keeps its plain `String()` rendering.
  */
+function isStringifiablePrimitive(
+  value: unknown
+): value is number | boolean | bigint | symbol | undefined {
+  return (
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    typeof value === 'bigint' ||
+    typeof value === 'symbol' ||
+    value === undefined
+  );
+}
+
 function toText(value: unknown, fallback: string): string {
   if (value === null || value === undefined) return fallback;
-  switch (typeof value) {
-    case 'string':
-      return value;
-    case 'number':
-    case 'boolean':
-    case 'bigint':
-    case 'symbol':
-      return String(value);
-    case 'function':
-      return fallback;
-    default:
-      try {
-        return JSON.stringify(value) ?? fallback;
-      } catch {
-        return fallback;
-      }
+  if (typeof value === 'string') return value;
+  if (isStringifiablePrimitive(value)) return String(value);
+  if (typeof value === 'function') return fallback;
+  try {
+    return JSON.stringify(value) ?? fallback;
+  } catch {
+    return fallback;
   }
 }
 

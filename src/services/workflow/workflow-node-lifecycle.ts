@@ -130,6 +130,17 @@ function assertEnvelopeDispatchRef(input: Record<string, unknown>): void {
   }
 }
 
+function isRecordDrivenPath(
+  from: GraphNodeStatus,
+  to: GraphNodeStatus,
+  input: Record<string, unknown>
+): boolean {
+  if (from === 'running' && to === 'running') return true;
+  if (from === 'dispatched' && to === 'running' && input.firstHeartbeat === true) return true;
+  if (from === 'running' && to === 'envelope-received') return true;
+  return from === 'dispatched' && to === 'envelope-received';
+}
+
 /**
  * Probe-style self-update, first-heartbeat, and envelope arrival are the
  * dispatch-record paths: they carry their own binding. Real node-level
@@ -140,13 +151,22 @@ function assertGraphNodePresent(
   to: GraphNodeStatus,
   input: Record<string, unknown>
 ): void {
-  const isRecordDrivenPath =
-    (from === 'running' && to === 'running') ||
-    (from === 'dispatched' && to === 'running' && input.firstHeartbeat === true) ||
-    (from === 'running' && to === 'envelope-received') ||
-    (from === 'dispatched' && to === 'envelope-received');
-  if (!isRecordDrivenPath && (input.graphNode === undefined || input.graphNode === null)) {
+  if (isRecordDrivenPath(from, to, input)) return;
+  if (input.graphNode === undefined || input.graphNode === null) {
     throw lifeError(PEAKS_GRAPH_NODE_REQUIRED, 'graph node required');
+  }
+}
+
+function applyNodeHeartbeat(
+  to: GraphNodeStatus,
+  input: Record<string, unknown>,
+  result: Record<string, unknown>
+): void {
+  // Probe-style self-update: do not bump lastHeartbeat.
+  if (input.probe === true) result.lastHeartbeat = input.lastHeartbeat;
+  else if (to === 'running' || to === 'dispatched') {
+    result.lastHeartbeat =
+      typeof input.lastHeartbeat === 'string' ? input.lastHeartbeat : new Date().toISOString();
   }
 }
 
@@ -178,20 +198,26 @@ export function transitionNode(
   assertGraphNodePresent(from, to, input);
 
   const result: Record<string, unknown> = { status: to, ...input };
-  if (to === 'envelope-received') {
-    result.ackStatus = 'pending';
-  }
-  if (to === 'consumed-by-parent') {
-    result.ackStatus = 'acknowledged';
-  }
-  // Probe-style self-update: do not bump lastHeartbeat.
-  if (input.probe === true) {
-    result.lastHeartbeat = input.lastHeartbeat;
-  } else if (to === 'running' || to === 'dispatched') {
-    result.lastHeartbeat =
-      typeof input.lastHeartbeat === 'string' ? input.lastHeartbeat : new Date().toISOString();
-  }
+  if (to === 'envelope-received') result.ackStatus = 'pending';
+  else if (to === 'consumed-by-parent') result.ackStatus = 'acknowledged';
+  applyNodeHeartbeat(to, input, result);
   return result;
+}
+
+function graphNodeInput(
+  input: NodeLifecycleInput,
+  id: string,
+  kind: 'step' | 'dispatch' | 'terminal'
+): Parameters<typeof buildGraphNode>[0] {
+  return {
+    id,
+    kind,
+    label: input.graphNode?.label ?? 'node',
+    status: input.status ?? 'prepared',
+    ...(input.dispatchRef ? { dispatchRef: input.dispatchRef } : {}),
+    ...(input.lastHeartbeat ? { lastHeartbeat: input.lastHeartbeat } : {}),
+    ...(input.graphNode?.ackStatus ? { ackStatus: input.graphNode.ackStatus } : {})
+  };
 }
 
 export function prepareNodeAction(input: NodeLifecycleInput): WorkflowGraphNode {
@@ -213,16 +239,7 @@ export function prepareNodeAction(input: NodeLifecycleInput): WorkflowGraphNode 
   if (dependsOn.includes('missing')) {
     throw lifeError(PEAKS_DEPENDENCY_NOT_CONSUMED, 'missing dependency');
   }
-  return buildGraphNode({
-    id,
-    kind,
-    label: input.graphNode?.label ?? 'node',
-    status: input.status ?? 'prepared',
-    ...(input.dispatchRef ? { dispatchRef: input.dispatchRef } : {}),
-    ...(input.lastHeartbeat ? { lastHeartbeat: input.lastHeartbeat } : {}),
-    ...(input.graphNode?.ackStatus ? { ackStatus: input.graphNode.ackStatus } : {}),
-    dependsOn
-  });
+  return buildGraphNode({ ...graphNodeInput(input, id, kind), dependsOn });
 }
 
 export function dispatchNode(input: NodeLifecycleInput): Record<string, unknown> {

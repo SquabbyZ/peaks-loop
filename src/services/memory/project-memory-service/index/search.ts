@@ -20,7 +20,15 @@
 //     when the directory is empty.
 // ---------------------------------------------------------------------------
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+  type Dirent
+} from 'node:fs';
 import { basename, join } from 'node:path';
 
 import {
@@ -36,13 +44,15 @@ import {
 import { parseStoredMemoryFile } from '../parsers/frontmatter.js';
 import { assertSafeProjectMemoryDir, normalizeRoot } from '../store/paths.js';
 
-export function listMarkdownFiles(
-  dirPath: string,
-  options: { maxDepth?: number; skipDotfiles?: boolean } = {}
-): string[] {
-  if (!existsSync(dirPath)) return [];
+function shouldSkipEntry(entry: Dirent, skipDotfiles: boolean): boolean {
+  return skipDotfiles && entry.name.startsWith('.');
+}
 
-  const { maxDepth = Infinity, skipDotfiles = true } = options;
+function isMarkdownFile(entry: Dirent): boolean {
+  return entry.isFile() && entry.name.endsWith('.md');
+}
+
+function walkMarkdownDir(dirPath: string, maxDepth: number, skipDotfiles: boolean): string[] {
   const files: string[] = [];
   const stack: Array<{ path: string; depth: number }> = [{ path: dirPath, depth: 0 }];
 
@@ -52,7 +62,7 @@ export function listMarkdownFiles(
     for (const entry of readdirSync(frame.path, { withFileTypes: true }).sort((left, right) =>
       left.name.localeCompare(right.name)
     )) {
-      if (skipDotfiles && entry.name.startsWith('.')) continue;
+      if (shouldSkipEntry(entry, skipDotfiles)) continue;
       const entryPath = join(frame.path, entry.name);
       if (entry.isSymbolicLink()) {
         continue;
@@ -61,13 +71,25 @@ export function listMarkdownFiles(
         stack.push({ path: entryPath, depth: frame.depth + 1 });
         continue;
       }
-      if (entry.isFile() && entry.name.endsWith('.md')) {
+      if (isMarkdownFile(entry)) {
         files.push(entryPath);
       }
     }
   }
 
-  return files.sort((left, right) => left.localeCompare(right));
+  return files;
+}
+
+export function listMarkdownFiles(
+  dirPath: string,
+  options: { maxDepth?: number; skipDotfiles?: boolean } = {}
+): string[] {
+  if (!existsSync(dirPath)) return [];
+
+  const { maxDepth = Infinity, skipDotfiles = true } = options;
+  return walkMarkdownDir(dirPath, maxDepth, skipDotfiles).sort((left, right) =>
+    left.localeCompare(right)
+  );
 }
 
 export function emptyByKind(): Record<ProjectMemoryKind, StoredProjectMemory[]> {

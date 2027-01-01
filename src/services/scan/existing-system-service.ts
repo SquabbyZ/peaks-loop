@@ -35,39 +35,11 @@ const HOOK_DIRS = ['src/hooks', 'src/hook', 'src/composables'];
 
 type FileSample = { path: string; mtimeMs: number };
 
-async function walkStyleFiles(projectRoot: string): Promise<string[]> {
-  const found: string[] = [];
-  for (const candidate of STYLE_DIRS) {
-    const full = join(projectRoot, candidate);
-    if (!(await isDirectory(full))) continue;
-    const queue: string[] = [full];
-    while (queue.length > 0) {
-      const current = queue.shift();
-      if (current === undefined) break;
-      let entries;
-      try {
-        entries = await readdir(current, { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const entry of entries) {
-        if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-        const entryPath = join(current, entry.name);
-        if (entry.isDirectory()) {
-          queue.push(entryPath);
-        } else if (/\.(less|scss|sass|css)$/i.test(entry.name)) {
-          found.push(entryPath);
-        }
-      }
-    }
-  }
-  return found;
-}
-
-async function listFilesByMtime(dir: string, exts: RegExp, max: number): Promise<FileSample[]> {
-  if (!(await isDirectory(dir))) return [];
-  const collected: FileSample[] = [];
-  const queue: string[] = [dir];
+async function walkDirectory(
+  root: string,
+  onFile: (fullPath: string, name: string) => Promise<void> | void
+): Promise<void> {
+  const queue: string[] = [root];
   while (queue.length > 0) {
     const current = queue.shift();
     if (current === undefined) break;
@@ -79,20 +51,41 @@ async function listFilesByMtime(dir: string, exts: RegExp, max: number): Promise
     }
     for (const entry of entries) {
       if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-      const full = join(current, entry.name);
+      const entryPath = join(current, entry.name);
       if (entry.isDirectory()) {
-        queue.push(full);
-      } else if (exts.test(entry.name)) {
-        try {
-          const stats = await stat(full);
-          collected.push({ path: full, mtimeMs: stats.mtimeMs });
-        } catch (error: unknown) {
-          // skip unreadable
-          void error;
-        }
+        queue.push(entryPath);
+      } else {
+        await onFile(entryPath, entry.name);
       }
     }
   }
+}
+
+async function walkStyleFiles(projectRoot: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const candidate of STYLE_DIRS) {
+    const full = join(projectRoot, candidate);
+    if (!(await isDirectory(full))) continue;
+    await walkDirectory(full, (entryPath, name) => {
+      if (/\.(less|scss|sass|css)$/i.test(name)) found.push(entryPath);
+    });
+  }
+  return found;
+}
+
+async function listFilesByMtime(dir: string, exts: RegExp, max: number): Promise<FileSample[]> {
+  if (!(await isDirectory(dir))) return [];
+  const collected: FileSample[] = [];
+  await walkDirectory(dir, async (full, name) => {
+    if (!exts.test(name)) return;
+    try {
+      const stats = await stat(full);
+      collected.push({ path: full, mtimeMs: stats.mtimeMs });
+    } catch (error: unknown) {
+      // skip unreadable
+      void error;
+    }
+  });
   collected.sort((a, b) => b.mtimeMs - a.mtimeMs);
   return collected.slice(0, max);
 }
@@ -108,10 +101,8 @@ function classifyComponentNaming(
     if (/^[A-Z][a-zA-Z0-9]*$/.test(name)) pascal += 1;
     else if (/^[a-z][a-z0-9-]*$/.test(name)) kebab += 1;
   }
-  if (pascal > 0 && kebab === 0) return 'PascalCase';
-  if (kebab > 0 && pascal === 0) return 'kebab-case';
-  if (pascal > 0 || kebab > 0) return 'mixed';
-  return 'unknown';
+  if (pascal === 0) return kebab === 0 ? 'unknown' : 'kebab-case';
+  return kebab === 0 ? 'PascalCase' : 'mixed';
 }
 
 async function firstExistingDir(projectRoot: string, candidates: string[]): Promise<string | null> {

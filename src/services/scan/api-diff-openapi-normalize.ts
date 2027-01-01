@@ -4,6 +4,16 @@
  * import path is unchanged.
  */
 
+const STRING_QUOTES = new Set(['"', "'", '`']);
+const OPEN_BRACKETS = new Set(['<', '(', '[', '{']);
+const CLOSE_BRACKETS = new Set(['>', ')', ']', '}']);
+
+function trackBracketDepth(ch: string, depth: number): number {
+  if (OPEN_BRACKETS.has(ch)) return depth + 1;
+  if (CLOSE_BRACKETS.has(ch)) return Math.max(0, depth - 1);
+  return depth;
+}
+
 /** Splits on a separator that sits at bracket depth 0, leaving `("a" | "b")[]` and `Record<string, number>` intact. */
 function splitTopLevel(text: string, separator: string): string[] {
   const parts: string[] = [];
@@ -22,13 +32,12 @@ function splitTopLevel(text: string, separator: string): string[] {
       current += ch;
       continue;
     }
-    if (ch === '"' || ch === "'" || ch === '`') {
+    if (STRING_QUOTES.has(ch)) {
       inString = ch;
       current += ch;
       continue;
     }
-    if (ch === '<' || ch === '(' || ch === '[' || ch === '{') depth += 1;
-    else if (ch === '>' || ch === ')' || ch === ']' || ch === '}') depth = Math.max(0, depth - 1);
+    depth = trackBracketDepth(ch, depth);
     if (depth === 0 && text.startsWith(separator, i)) {
       parts.push(current);
       current = '';

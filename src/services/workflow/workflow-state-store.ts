@@ -115,27 +115,38 @@ export function deleteSkipState(projectRoot: string, sessionId: string, rid: str
   return true;
 }
 
+function isCleanGate(g: unknown): boolean {
+  return typeof g === 'string' && g.trim().length > 0 && g === g.trim() && !hasControlChars(g);
+}
+
+function isCleanString(value: unknown): value is string {
+  return typeof value === 'string' && !hasControlChars(value);
+}
+
+function isNonEmptyCleanString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && !hasControlChars(value);
+}
+
+function isCallerKind(value: unknown): boolean {
+  return value === 'human' || value === 'llm' || value === 'script';
+}
+
+function hasCleanAuditFields(v: Partial<WorkflowSkipState>): boolean {
+  return (
+    typeof v.rid === 'string' && isCleanString(v.skipAppliedAt) && isCleanString(v.skipAppliedBy)
+  );
+}
+
 function isWorkflowSkipState(value: unknown): value is WorkflowSkipState {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
   const v = value as Partial<WorkflowSkipState>;
-  if (typeof v.rid !== 'string') return false;
+  if (!hasCleanAuditFields(v)) return false;
   if (!Array.isArray(v.skippedGates)) return false;
   if (v.skippedGates.length === 0) return false;
-  if (
-    !v.skippedGates.every(
-      (g) => typeof g === 'string' && g.trim().length > 0 && g === g.trim() && !hasControlChars(g)
-    )
-  )
-    return false;
-  if (typeof v.skipReason !== 'string') return false;
-  if (v.skipReason.trim().length === 0) return false;
-  if (hasControlChars(v.skipReason)) return false;
-  if (typeof v.skipAppliedAt !== 'string') return false;
-  if (hasControlChars(v.skipAppliedAt)) return false;
-  if (typeof v.skipAppliedBy !== 'string') return false;
-  if (hasControlChars(v.skipAppliedBy)) return false;
-  if (v.callerKind !== 'human' && v.callerKind !== 'llm' && v.callerKind !== 'script') return false;
+  if (!v.skippedGates.every(isCleanGate)) return false;
+  if (!isNonEmptyCleanString(v.skipReason)) return false;
+  if (!isCallerKind(v.callerKind)) return false;
   return true;
 }

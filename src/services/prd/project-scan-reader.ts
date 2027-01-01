@@ -142,19 +142,20 @@ function splitFrontmatter(content: string): { frontmatter: string; body: string 
   return { frontmatter: match[1] ?? '', body: match[2] ?? '' };
 }
 
+function hasObjectField(v: Record<string, unknown>, field: string): boolean {
+  return !!v[field] && typeof v[field] === 'object';
+}
+
 function isProjectScan(value: unknown): value is ProjectScan {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
   return (
     v.schemaVersion === 1 &&
     typeof v.capturedAt === 'string' &&
-    !!v.techStack &&
-    typeof v.techStack === 'object' &&
-    !!v.libraryVersions &&
-    typeof v.libraryVersions === 'object' &&
+    hasObjectField(v, 'techStack') &&
+    hasObjectField(v, 'libraryVersions') &&
     typeof v.architecture === 'string' &&
-    !!v.karpathySelfCheck &&
-    typeof v.karpathySelfCheck === 'object'
+    hasObjectField(v, 'karpathySelfCheck')
   );
 }
 

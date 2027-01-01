@@ -106,31 +106,35 @@ function parseCycleLine(raw: string, rid: string): MonotonicCycle | null {
   return { cycle, scores };
 }
 
+function fallbackScore(gate: 'pass' | 'warn' | 'block'): number {
+  if (gate === 'pass') return 1.0;
+  if (gate === 'warn') return WARN_FALLBACK_SCORE;
+  return 0.0;
+}
+
+function parseScoreRow(s: unknown): MonotonicScoreRow | null {
+  if (s === null || typeof s !== 'object') return null;
+  const r = s as Record<string, unknown>;
+  if (typeof r['evaluator'] !== 'string') return null;
+  const gate = r['gateAction'];
+  if (gate !== 'pass' && gate !== 'warn' && gate !== 'block') return null;
+  const observedAt =
+    typeof r['observedAt'] === 'string' ? r['observedAt'] : new Date(0).toISOString();
+  return {
+    evaluator: r['evaluator'],
+    score: typeof r['score'] === 'number' ? r['score'] : fallbackScore(gate),
+    gateAction: gate,
+    degraded: r['degraded'] === true,
+    observedAt
+  };
+}
+
 function parseScoreRows(raw: unknown): MonotonicScoreRow[] {
   if (!Array.isArray(raw)) return [];
   const out: MonotonicScoreRow[] = [];
   for (const s of raw) {
-    if (s === null || typeof s !== 'object') continue;
-    const r = s as Record<string, unknown>;
-    if (typeof r['evaluator'] !== 'string') continue;
-    const gate = r['gateAction'];
-    if (gate !== 'pass' && gate !== 'warn' && gate !== 'block') continue;
-    const observedAt =
-      typeof r['observedAt'] === 'string' ? r['observedAt'] : new Date(0).toISOString();
-    out.push({
-      evaluator: r['evaluator'],
-      score:
-        typeof r['score'] === 'number'
-          ? r['score']
-          : gate === 'pass'
-            ? 1.0
-            : gate === 'warn'
-              ? WARN_FALLBACK_SCORE
-              : 0.0,
-      gateAction: gate,
-      degraded: r['degraded'] === true,
-      observedAt
-    });
+    const row = parseScoreRow(s);
+    if (row !== null) out.push(row);
   }
   return out;
 }

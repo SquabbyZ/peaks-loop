@@ -137,6 +137,33 @@ function hasGeneratedArtifact(projectRoot: string): boolean {
  * read) and a stamp we cannot parse both mean "no usable stamp"; a
  * `TypeError` from a broken dependency does not.
  */
+function isExpectedStampReadError(err: unknown): boolean {
+  return isExpectedFsMiss(err) || err instanceof SyntaxError;
+}
+
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function toStamp(candidate: Record<string, unknown>): GeneratedArtifactsStamp | null {
+  const packageVersion = candidate['packageVersion'];
+  const templateVersion = candidate['templateVersion'];
+  const writtenAt = candidate['writtenAt'];
+  if (
+    typeof packageVersion !== 'string' ||
+    typeof templateVersion !== 'string' ||
+    typeof writtenAt !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    stampVersion: 1,
+    packageVersion,
+    templateVersion,
+    writtenAt
+  };
+}
+
 export function readGeneratedArtifactsStamp(projectRoot: string): GeneratedArtifactsStamp | null {
   const stampPath = generatedArtifactsStampPath(projectRoot);
   if (!existsSync(stampPath)) return null;
@@ -144,24 +171,11 @@ export function readGeneratedArtifactsStamp(projectRoot: string): GeneratedArtif
   try {
     parsed = JSON.parse(readFileSync(stampPath, 'utf8'));
   } catch (err) {
-    if (!isExpectedFsMiss(err) && !(err instanceof SyntaxError)) throw err;
+    if (!isExpectedStampReadError(err)) throw err;
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-  const candidate = parsed as Record<string, unknown>;
-  if (
-    typeof candidate['packageVersion'] !== 'string' ||
-    typeof candidate['templateVersion'] !== 'string' ||
-    typeof candidate['writtenAt'] !== 'string'
-  ) {
-    return null;
-  }
-  return {
-    stampVersion: 1,
-    packageVersion: candidate['packageVersion'],
-    templateVersion: candidate['templateVersion'],
-    writtenAt: candidate['writtenAt']
-  };
+  if (!isRecordObject(parsed)) return null;
+  return toStamp(parsed);
 }
 
 /**

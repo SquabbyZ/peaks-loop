@@ -185,6 +185,55 @@ function copyDirRecursiveSync(src: string, dest: string): void {
  *   relative paths (e.g. `.peaks/_runtime/<sid>/system/subagent-progress.json`) that
  *   were successfully moved. `errors` lists per-file failures.
  */
+interface SubAgentMigrationContext {
+  readonly root: string;
+  readonly oldSystemDir: string;
+  readonly newSessionDir: string;
+  readonly migratedFiles: string[];
+  readonly errors: Array<{ path: string; message: string }>;
+}
+
+function migrateSubAgentFile(fname: string, context: SubAgentMigrationContext): void {
+  const oldPath = join(context.oldSystemDir, fname);
+  const newPath = join(context.newSessionDir, fname);
+  if (!existsSync(oldPath)) return;
+  if (existsSync(newPath)) {
+    // New path is authoritative; remove stale old file.
+    try {
+      rmSync(oldPath, { force: true });
+    } catch (error: unknown) {
+      void error; // best effort
+    }
+    return;
+  }
+  try {
+    try {
+      renameSync(oldPath, newPath);
+    } catch {
+      // Cross-device or locked-file fallback: copy + unlink.
+      copyFileSync(oldPath, newPath);
+      unlinkSync(oldPath);
+    }
+    context.migratedFiles.push(relative(context.root, oldPath));
+  } catch (error) {
+    context.errors.push({
+      path: oldPath,
+      message: error instanceof Error ? error.message : String(error)
+    });
+  }
+}
+
+function removeEmptyLegacySystemDir(oldSystemDir: string): void {
+  // R-2 guard: only remove the legacy system/ dir when it has zero
+  // remaining files (the user might have unrelated content there).
+  try {
+    const remaining = readdirSync(oldSystemDir);
+    if (remaining.length === 0) rmdirSync(oldSystemDir);
+  } catch (error: unknown) {
+    void error; // best effort
+  }
+}
+
 export function migrateSubAgentState(projectRoot: string): {
   migratedFiles: string[];
   errors: Array<{ path: string; message: string }>;
@@ -199,43 +248,17 @@ export function migrateSubAgentState(projectRoot: string): {
     if (!existsSync(oldSystemDir)) continue;
     const newSessionDir = join(newDir, session.sessionId);
     mkdirSync(newSessionDir, { recursive: true });
+    const context: SubAgentMigrationContext = {
+      root,
+      oldSystemDir,
+      newSessionDir,
+      migratedFiles,
+      errors
+    };
     for (const fname of SUB_AGENT_MIGRATION_FILES) {
-      const oldPath = join(oldSystemDir, fname);
-      const newPath = join(newSessionDir, fname);
-      if (!existsSync(oldPath)) continue;
-      if (existsSync(newPath)) {
-        // New path is authoritative; remove stale old file.
-        try {
-          rmSync(oldPath, { force: true });
-        } catch (error: unknown) {
-          void error; // best effort
-        }
-        continue;
-      }
-      try {
-        try {
-          renameSync(oldPath, newPath);
-        } catch {
-          // Cross-device or locked-file fallback: copy + unlink.
-          copyFileSync(oldPath, newPath);
-          unlinkSync(oldPath);
-        }
-        migratedFiles.push(relative(root, oldPath));
-      } catch (error) {
-        errors.push({
-          path: oldPath,
-          message: error instanceof Error ? error.message : String(error)
-        });
-      }
+      migrateSubAgentFile(fname, context);
     }
-    // R-2 guard: only remove the legacy system/ dir when it has zero
-    // remaining files (the user might have unrelated content there).
-    try {
-      const remaining = readdirSync(oldSystemDir);
-      if (remaining.length === 0) rmdirSync(oldSystemDir);
-    } catch (error: unknown) {
-      void error; // best effort
-    }
+    removeEmptyLegacySystemDir(oldSystemDir);
   }
   return { migratedFiles, errors };
 }

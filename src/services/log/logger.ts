@@ -147,26 +147,26 @@ export type WriteLogOptions = {
  * non-goals (NG1: no remote ship; the user only ever sees a file
  * they read directly).
  */
-export function writeLogEntry(entry: LogEntry, opts: WriteLogOptions = {}): string | null {
-  if (!shouldEmit(entry.level)) return null;
+function resolveLogDate(now: Date, dateOverride: string | undefined): Date {
+  return dateOverride !== undefined ? new Date(`${dateOverride}T00:00:00.000Z`) : now;
+}
 
-  const now = opts.now ? opts.now() : new Date();
-  const dateForFile =
-    opts.dateOverride !== undefined ? new Date(`${opts.dateOverride}T00:00:00.000Z`) : now;
-  const logDir = opts.dirOverride ?? resolveLogDir();
-  const fileName = buildLogFileName(dateForFile);
-  const fullPath = join(logDir, fileName);
-
+function ensureLogDir(logDir: string): boolean {
   try {
     if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
+    return true;
   } catch (error: unknown) {
     void error; // Unwritable log directory: skip writing the entry.
-    return null;
+    return false;
   }
+}
 
-  // Build a redacted copy of the entry. We never mutate the caller's
-  // object (immutability rule from coding-style.md).
-  const redactedEntry: LogEntry = {
+/**
+ * Build a redacted copy of the entry. We never mutate the caller's
+ * object (immutability rule from coding-style.md).
+ */
+function redactLogEntry(entry: LogEntry, now: Date): LogEntry {
+  return {
     ...entry,
     ts: entry.ts ?? now.toISOString(),
     msg: redactLine(entry.msg),
@@ -177,14 +177,46 @@ export function writeLogEntry(entry: LogEntry, opts: WriteLogOptions = {}): stri
       ? { data: redactPayload(entry.data) as Record<string, unknown> }
       : {})
   };
+}
 
-  let line: string;
+function serializeLogEntry(entry: LogEntry): string | null {
   try {
-    line = JSON.stringify(redactedEntry);
+    return JSON.stringify(entry);
   } catch (error: unknown) {
     void error; // Unserialisable log entry: skip writing it.
     return null;
   }
+}
+
+function enforceLogFileMode(fullPath: string): void {
+  // `appendFileSync({mode})` only sets the mode when the file is
+  // created. On subsequent writes the mode would not be re-applied
+  // (Node's documented behavior). chmod is a no-op when the mode
+  // is already correct; safe to call.
+  if (process.platform === 'win32') return;
+  try {
+    const stat = statSync(fullPath);
+    if ((stat.mode & FILE_MODE_MASK) !== LOG_FILE_MODE) {
+      chmodSync(fullPath, LOG_FILE_MODE);
+    }
+  } catch (error: unknown) {
+    /* best-effort */
+    void error;
+  }
+}
+
+export function writeLogEntry(entry: LogEntry, opts: WriteLogOptions = {}): string | null {
+  if (!shouldEmit(entry.level)) return null;
+
+  const now = opts.now ? opts.now() : new Date();
+  const dateForFile = resolveLogDate(now, opts.dateOverride);
+  const logDir = opts.dirOverride ?? resolveLogDir();
+  const fileName = buildLogFileName(dateForFile);
+  const fullPath = join(logDir, fileName);
+
+  if (!ensureLogDir(logDir)) return null;
+  const line = serializeLogEntry(redactLogEntry(entry, now));
+  if (line === null) return null;
 
   try {
     appendFileSync(fullPath, line + '\n', { mode: 0o600 });
@@ -193,22 +225,7 @@ export function writeLogEntry(entry: LogEntry, opts: WriteLogOptions = {}): stri
     return null;
   }
 
-  // `appendFileSync({mode})` only sets the mode when the file is
-  // created. On subsequent writes the mode would not be re-applied
-  // (Node's documented behavior). chmod is a no-op when the mode
-  // is already correct; safe to call.
-  if (process.platform !== 'win32') {
-    try {
-      const stat = statSync(fullPath);
-      if ((stat.mode & FILE_MODE_MASK) !== LOG_FILE_MODE) {
-        chmodSync(fullPath, LOG_FILE_MODE);
-      }
-    } catch (error: unknown) {
-      /* best-effort */
-      void error;
-    }
-  }
-
+  enforceLogFileMode(fullPath);
   return fullPath;
 }
 

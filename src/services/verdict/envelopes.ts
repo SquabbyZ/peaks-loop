@@ -46,37 +46,71 @@ const KARPATHY_GUIDELINES = [
 
 const KARPATHY_SEVERITIES = ['CRITICAL', 'HIGH', 'MED', 'LOW'] as const;
 
+type KarpathyV = KarpathyEnvelope['violations'][number];
+type MutV = MutEnvelope['violations'][number];
+
+function parseKarpathyViolationLine(line: string): KarpathyV | null {
+  const m = line.match(
+    /\[(CRITICAL|HIGH|MED|LOW)\]\s+([^:\s]+):(\d+)\s+[—-]\s+(.+?)\s+\((\w[\w-]*)\)/
+  );
+  if (m === null) return null;
+  const [, severity, file, lineNo, hint, guideline] = m;
+  if (
+    severity === undefined ||
+    file === undefined ||
+    lineNo === undefined ||
+    hint === undefined ||
+    guideline === undefined
+  )
+    return null;
+  if (!(KARPATHY_SEVERITIES as ReadonlyArray<string>).includes(severity)) return null;
+  if (!(KARPATHY_GUIDELINES as ReadonlyArray<string>).includes(guideline)) return null;
+  return {
+    guideline: guideline as KarpathyV['guideline'],
+    severity: severity as KarpathyV['severity'],
+    file,
+    line: parseInt(lineNo, 10),
+    hint: hint.trim()
+  };
+}
+
 export function parseKarpathyViolations(md: string): KarpathyEnvelope['violations'] {
   const section = md.split(/^##\s+Violations\s*$/m)[1];
   if (section === undefined) return [];
   const lines = section.split('\n').filter((l) => l.trim().startsWith('- '));
-  type KarpathyV = KarpathyEnvelope['violations'][number];
   const out: KarpathyV[] = [];
   for (const line of lines) {
-    const m = line.match(
-      /\[(CRITICAL|HIGH|MED|LOW)\]\s+([^:\s]+):(\d+)\s+[—-]\s+(.+?)\s+\((\w[\w-]*)\)/
-    );
-    if (m === null) continue;
-    const [, severity, file, lineNo, hint, guideline] = m;
-    if (
-      severity === undefined ||
-      file === undefined ||
-      lineNo === undefined ||
-      hint === undefined ||
-      guideline === undefined
-    )
-      continue;
-    if (!(KARPATHY_SEVERITIES as ReadonlyArray<string>).includes(severity)) continue;
-    if (!(KARPATHY_GUIDELINES as ReadonlyArray<string>).includes(guideline)) continue;
-    out.push({
-      guideline: guideline as KarpathyV['guideline'],
-      severity: severity as KarpathyV['severity'],
-      file,
-      line: parseInt(lineNo, 10),
-      hint: hint.trim()
-    });
+    const violation = parseKarpathyViolationLine(line);
+    if (violation !== null) out.push(violation);
   }
   return out;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function parseMutViolation(v: unknown): MutV | null {
+  if (v === null || typeof v !== 'object') return null;
+  const vo = v as Record<string, unknown>;
+  if (typeof vo.kind !== 'string') return null;
+  if (typeof vo.actual !== 'number' || typeof vo.threshold !== 'number') return null;
+  return {
+    kind: vo.kind as MutV['kind'],
+    actual: vo.actual,
+    threshold: vo.threshold
+  };
+}
+
+function parseMutViolations(value: unknown): MutV[] | null {
+  if (!Array.isArray(value)) return null;
+  const violations: MutV[] = [];
+  for (const v of value) {
+    const parsed = parseMutViolation(v);
+    if (parsed === null) return null;
+    violations.push(parsed);
+  }
+  return violations;
 }
 
 /**
@@ -88,22 +122,10 @@ export function parseMutEnvelope(json: unknown): MutEnvelope | null {
   if (json === null || typeof json !== 'object') return null;
   const obj = json as Record<string, unknown>;
   if (typeof obj.passed !== 'boolean') return null;
-  if (typeof obj.killRate !== 'number' || !Number.isFinite(obj.killRate)) return null;
-  if (typeof obj.weakRate !== 'number' || !Number.isFinite(obj.weakRate)) return null;
-  if (!Array.isArray(obj.violations)) return null;
-  type MutV = MutEnvelope['violations'][number];
-  const violations: MutV[] = [];
-  for (const v of obj.violations) {
-    if (v === null || typeof v !== 'object') return null;
-    const vo = v as Record<string, unknown>;
-    if (typeof vo.kind !== 'string') return null;
-    if (typeof vo.actual !== 'number' || typeof vo.threshold !== 'number') return null;
-    violations.push({
-      kind: vo.kind as MutV['kind'],
-      actual: vo.actual,
-      threshold: vo.threshold
-    });
-  }
+  if (!isFiniteNumber(obj.killRate)) return null;
+  if (!isFiniteNumber(obj.weakRate)) return null;
+  const violations = parseMutViolations(obj.violations);
+  if (violations === null) return null;
   return {
     passed: obj.passed,
     killRate: obj.killRate,
@@ -197,6 +219,60 @@ export function parseAuditMarkdown<T>(md: string, guard: AuditEnvelopeGuard<T>):
   return guard(candidate) ? candidate : null;
 }
 
+type BulletSeverity = 'CRITICAL' | 'HIGH' | 'MED' | 'LOW';
+
+type ParsedFindingBullet = {
+  dimension: string;
+  severity: BulletSeverity;
+  file: string;
+  line: number;
+  hint: string;
+};
+
+function parseShapeABullet(line: string): ParsedFindingBullet | null {
+  // Shape A (rendered by renderSecurityAuditArtifact): `- [SEV] dim @ file:line — hint`
+  const a = line.match(
+    /^\s*-\s*\[(CRITICAL|HIGH|MED|LOW)\]\s+(\S+)\s+@\s+([^:\s]+):(\d+)\s+[—-]\s+(.+)$/
+  );
+  if (a === null) return null;
+  const [, severity, dimension, file, lineNo, hint] = a;
+  if (
+    severity === undefined ||
+    dimension === undefined ||
+    file === undefined ||
+    lineNo === undefined ||
+    hint === undefined
+  )
+    return null;
+  return {
+    severity: severity as BulletSeverity,
+    dimension,
+    file,
+    line: parseInt(lineNo, 10),
+    hint: hint.trim()
+  };
+}
+
+function parseShapeBBullet(line: string): ParsedFindingBullet | null {
+  // Shape B (real dogfood fixture): `- SEVERITY: hint in file:line`
+  const b = line.match(/^\s*-\s*(CRITICAL|HIGH|MED|LOW)\s*:\s+(.+?)\s+in\s+([^:\s]+):(\d+)\s*$/);
+  if (b === null) return null;
+  const [, severity, hint, file, lineNo] = b;
+  if (severity === undefined || hint === undefined || file === undefined || lineNo === undefined)
+    return null;
+  return {
+    severity: severity as BulletSeverity,
+    // dogfood fixtures omit dimension — fall back to severity. The
+    // aggregator does not surface the dimension string in its output
+    // (it uses `(security-audit|perf-audit)` as the source), so a
+    // generic fallback is sufficient for the legacy real-file path.
+    dimension: severity.toLowerCase(),
+    file,
+    line: parseInt(lineNo, 10),
+    hint: hint.trim()
+  };
+}
+
 /** Parse a single finding bullet. Returns null on malformed input. */
 export function parseFindingBullet(line: string): {
   dimension: string;
@@ -205,46 +281,10 @@ export function parseFindingBullet(line: string): {
   line: number;
   hint: string;
 } | null {
-  // Shape A (rendered by renderSecurityAuditArtifact): `- [SEV] dim @ file:line — hint`
-  const a = line.match(
-    /^\s*-\s*\[(CRITICAL|HIGH|MED|LOW)\]\s+(\S+)\s+@\s+([^:\s]+):(\d+)\s+[—-]\s+(.+)$/
-  );
-  if (a !== null) {
-    const [, severity, dimension, file, lineNo, hint] = a;
-    if (
-      severity === undefined ||
-      dimension === undefined ||
-      file === undefined ||
-      lineNo === undefined ||
-      hint === undefined
-    )
-      return null;
-    return {
-      severity: severity as 'CRITICAL' | 'HIGH' | 'MED' | 'LOW',
-      dimension,
-      file,
-      line: parseInt(lineNo, 10),
-      hint: hint.trim()
-    };
-  }
-  // Shape B (real dogfood fixture): `- SEVERITY: hint in file:line`
-  const b = line.match(/^\s*-\s*(CRITICAL|HIGH|MED|LOW)\s*:\s+(.+?)\s+in\s+([^:\s]+):(\d+)\s*$/);
-  if (b !== null) {
-    const [, severity, hint, file, lineNo] = b;
-    if (severity === undefined || hint === undefined || file === undefined || lineNo === undefined)
-      return null;
-    return {
-      severity: severity as 'CRITICAL' | 'HIGH' | 'MED' | 'LOW',
-      // dogfood fixtures omit dimension — fall back to severity. The
-      // aggregator does not surface the dimension string in its output
-      // (it uses `(security-audit|perf-audit)` as the source), so a
-      // generic fallback is sufficient for the legacy real-file path.
-      dimension: severity.toLowerCase(),
-      file,
-      line: parseInt(lineNo, 10),
-      hint: hint.trim()
-    };
-  }
+  const shapeA = parseShapeABullet(line);
+  if (shapeA !== null) return shapeA;
+  const shapeB = parseShapeBBullet(line);
+  if (shapeB !== null) return shapeB;
   // Shape C (real dogfood fixture, no dimension): `- HIGH: hardcoded password in src/auth.ts:42`
   // — same regex as Shape B; kept as a separate branch only for the
   // future dimension-extraction contract. Already covered above.

@@ -270,19 +270,27 @@ function parseHandoffContent(content: string): Handoff {
  * the tolerance above exists so old capsules stay READABLE, not so they become
  * acceptable. Request §三 bullet 3 asked for exactly this confirmation
  */
+const STRING_FIELDS = ['requestId', 'sessionId', 'handoffHash', 'writtenAt', 'handoffPath'];
+
+function hasRequiredStringFields(v: Record<string, unknown>): boolean {
+  return STRING_FIELDS.every((field) => typeof v[field] === 'string');
+}
+
+function hasRequiredArrayFields(v: Record<string, unknown>): boolean {
+  return (
+    Array.isArray(v.goals) &&
+    Array.isArray(v.acceptanceCriteria) &&
+    Array.isArray(v.preservedBehavior)
+  );
+}
+
 function isHandoffFrontmatter(value: unknown): value is HandoffFrontmatter {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
   return (
-    typeof v.requestId === 'string' &&
-    typeof v.sessionId === 'string' &&
+    hasRequiredStringFields(v) &&
     isSchemaVersion2(v.schemaVersion) &&
-    typeof v.handoffHash === 'string' &&
-    typeof v.writtenAt === 'string' &&
-    Array.isArray(v.goals) &&
-    Array.isArray(v.acceptanceCriteria) &&
-    Array.isArray(v.preservedBehavior) &&
-    typeof v.handoffPath === 'string' &&
+    hasRequiredArrayFields(v) &&
     isGateEvidence(v.gateEvidence)
   );
 }

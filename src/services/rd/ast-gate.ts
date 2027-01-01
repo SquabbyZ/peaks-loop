@@ -46,23 +46,7 @@ interface FileScan {
   readonly externalCalls: ExternalApiCall[];
 }
 
-/** Scan one file's external imports and their call sites. */
-async function scanFile(
-  file: string,
-  fullPath: string,
-  context: AstGateContext
-): Promise<FileScan | null> {
-  let content: string | null = null;
-  try {
-    content = await readFile(fullPath, 'utf8');
-  } catch {
-    content = null;
-  }
-  if (content === null) return null;
-
-  const violations: AstViolation[] = [];
-  const externalCalls: ExternalApiCall[] = [];
-
+function collectImportMap(content: string, context: AstGateContext): Map<string, string> {
   // Find imports from external deps.
   const imports = [...content.matchAll(IMPORT_RE)];
   const importMap = new Map<string, string>(); // localName -> depName
@@ -74,6 +58,17 @@ async function scanFile(
       if (n) importMap.set(n, depName);
     }
   }
+  return importMap;
+}
+
+function collectCallSites(
+  content: string,
+  file: string,
+  context: AstGateContext,
+  importMap: Map<string, string>
+): FileScan {
+  const violations: AstViolation[] = [];
+  const externalCalls: ExternalApiCall[] = [];
 
   // Find call expressions that match imported names.
   const calls = [...content.matchAll(CALL_RE)];
@@ -103,6 +98,24 @@ async function scanFile(
   }
 
   return { violations, externalCalls };
+}
+
+/** Scan one file's external imports and their call sites. */
+async function scanFile(
+  file: string,
+  fullPath: string,
+  context: AstGateContext
+): Promise<FileScan | null> {
+  let content: string | null = null;
+  try {
+    content = await readFile(fullPath, 'utf8');
+  } catch {
+    content = null;
+  }
+  if (content === null) return null;
+
+  const importMap = collectImportMap(content, context);
+  return collectCallSites(content, file, context, importMap);
 }
 
 export async function runAstGate(input: RunAstGateInput): Promise<AstGateResult> {

@@ -80,6 +80,23 @@ function tableRowCriterion(
   return { text: cells[column] ?? '', column };
 }
 
+function parseSectionBullet(raw: string, line: number): RawCriterion | null {
+  const bullet = BULLET_PATTERN.exec(raw);
+  if (bullet === null) return null;
+  return { text: (bullet[1] ?? '').trim(), line, source: 'section' };
+}
+
+function parseSectionTableRow(
+  raw: string,
+  next: string,
+  column: number
+): { text: string; column: number } | null {
+  const row = TABLE_ROW_PATTERN.exec(raw);
+  if (row === null) return null;
+  const cells = (row[1] ?? '').split('|').map((cell) => cell.trim());
+  return tableRowCriterion(cells, next, column);
+}
+
 /** The criteria a document SHOWS: the bullets of its acceptance section and the criterion
  *  column of a criteria table inside it. */
 function sectionCriteria(content: string): RawCriterion[] {
@@ -94,15 +111,12 @@ function sectionCriteria(content: string): RawCriterion[] {
       continue;
     }
     if (/^##\s/.test(raw)) break;
-    const bullet = BULLET_PATTERN.exec(raw);
+    const bullet = parseSectionBullet(raw, i + 1);
     if (bullet !== null) {
-      found.push({ text: (bullet[1] ?? '').trim(), line: i + 1, source: 'section' });
+      found.push(bullet);
       continue;
     }
-    const row = TABLE_ROW_PATTERN.exec(raw);
-    if (row === null) continue;
-    const cells = (row[1] ?? '').split('|').map((cell) => cell.trim());
-    const table = tableRowCriterion(cells, lines[i + 1] ?? '', column);
+    const table = parseSectionTableRow(raw, lines[i + 1] ?? '', column);
     if (table === null) continue;
     column = table.column;
     if (table.text.length > 0) {

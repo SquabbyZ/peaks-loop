@@ -107,6 +107,17 @@ function scanFile(file: string): LegacyFinding[] {
   return findings;
 }
 
+const SKIPPED_ENTRY_NAMES = new Set(['node_modules', '.git', 'dist']);
+const SOURCE_FILE_EXTENSIONS = ['.ts', '.js', '.tsx', '.jsx'];
+
+function isSkippedEntry(name: string): boolean {
+  return name.startsWith('.') || SKIPPED_ENTRY_NAMES.has(name);
+}
+
+function isSourceFileEntry(entry: Dirent): boolean {
+  return entry.isFile() && SOURCE_FILE_EXTENSIONS.some((ext) => entry.name.endsWith(ext));
+}
+
 function walkFiles(root: string, maxDepth: number = 8): string[] {
   const out: string[] = [];
   function walk(dir: string, depth: number): void {
@@ -118,23 +129,10 @@ function walkFiles(root: string, maxDepth: number = 8): string[] {
       return;
     }
     for (const e of entries) {
-      if (
-        e.name === 'node_modules' ||
-        e.name === '.git' ||
-        e.name === 'dist' ||
-        e.name === 'node_modules' ||
-        e.name.startsWith('.')
-      )
-        continue;
+      if (isSkippedEntry(e.name)) continue;
       const full = join(dir, e.name);
       if (e.isDirectory()) walk(full, depth + 1);
-      else if (
-        e.isFile() &&
-        (e.name.endsWith('.ts') ||
-          e.name.endsWith('.js') ||
-          e.name.endsWith('.tsx') ||
-          e.name.endsWith('.jsx'))
-      ) {
+      else if (isSourceFileEntry(e)) {
         out.push(full);
       }
     }

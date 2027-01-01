@@ -60,6 +60,23 @@ function isScreenshotFile(name: string): boolean {
   return false;
 }
 
+function isSkippedSubdir(name: string): boolean {
+  return name.startsWith('.') || name === 'node_modules';
+}
+
+function collectSubdirScreenshots(full: string, out: string[]): void {
+  try {
+    const sub = readdirSync(full, { withFileTypes: true });
+    for (const subEntry of sub) {
+      if (subEntry.isFile() && isScreenshotFile(subEntry.name)) {
+        out.push(join(full, subEntry.name));
+      }
+    }
+  } catch {
+    // unreadable subdir — skip silently
+  }
+}
+
 function listScreenshotFiles(sourceDir: string, targetDir: string): string[] {
   // Recurse 1 level deep. Skip .peaks/ + node_modules/ + hidden dirs.
   // Also skip the targetDir itself to avoid re-scanning already-archived files
@@ -79,20 +96,8 @@ function listScreenshotFiles(sourceDir: string, targetDir: string): string[] {
       }
       continue;
     }
-    if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') || entry.name === 'node_modules') {
-        continue;
-      }
-      try {
-        const sub = readdirSync(full, { withFileTypes: true });
-        for (const subEntry of sub) {
-          if (subEntry.isFile() && isScreenshotFile(subEntry.name)) {
-            out.push(join(full, subEntry.name));
-          }
-        }
-      } catch {
-        // unreadable subdir — skip silently
-      }
+    if (entry.isDirectory() && !isSkippedSubdir(entry.name)) {
+      collectSubdirScreenshots(full, out);
     }
   }
   return out;

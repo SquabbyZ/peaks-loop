@@ -4,6 +4,32 @@
  * extractor is the only caller.
  */
 
+const QUOTES = new Set(['"', "'", '`']);
+
+function skipLineComment(source: string, start: number): number {
+  let i = start;
+  while (i < source.length && source[i] !== '\n') i += 1;
+  return i;
+}
+
+function skipBlockComment(source: string, start: number): number {
+  let i = start + 2;
+  while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) i += 1;
+  return i + 2;
+}
+
+function commentEnd(
+  source: string,
+  ch: string,
+  next: string | undefined,
+  i: number
+): number | null {
+  if (ch !== '/') return null;
+  if (next === '/') return skipLineComment(source, i);
+  if (next === '*') return skipBlockComment(source, i);
+  return null;
+}
+
 /** Removes `//` and block comments while preserving string literals. Regex literals are NOT modelled (documented limit). */
 export function stripComments(source: string): string {
   let out = '';
@@ -23,20 +49,15 @@ export function stripComments(source: string): string {
       i += 1;
       continue;
     }
-    if (ch === '"' || ch === "'" || ch === '`') {
+    if (QUOTES.has(ch)) {
       inString = ch;
       out += ch;
       i += 1;
       continue;
     }
-    if (ch === '/' && next === '/') {
-      while (i < source.length && source[i] !== '\n') i += 1;
-      continue;
-    }
-    if (ch === '/' && next === '*') {
-      i += 2;
-      while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) i += 1;
-      i += 2;
+    const end = commentEnd(source, ch, next, i);
+    if (end !== null) {
+      i = end;
       continue;
     }
     out += ch;
@@ -77,6 +98,18 @@ export function braceBalance(text: string): number {
   return delta;
 }
 
+function isQuoteChar(ch: string): boolean {
+  return ch === '"' || ch === "'" || ch === '`';
+}
+
+function isOpenBracket(ch: string): boolean {
+  return '<([{'.includes(ch);
+}
+
+function isCloseBracket(ch: string): boolean {
+  return '>)]}'.includes(ch);
+}
+
 /**
  * Top-level skeleton of a type text: string literals blanked, bracketed
  * sub-terms collapsed, bracket depth tracked. What remains sits at depth 0 —
@@ -97,15 +130,15 @@ export function typeSkeleton(typeText: string): string {
       if (ch === inString) inString = null;
       continue;
     }
-    if (ch === '"' || ch === "'" || ch === '`') {
+    if (isQuoteChar(ch)) {
       inString = ch;
       continue;
     }
-    if (ch === '<' || ch === '(' || ch === '[' || ch === '{') {
+    if (isOpenBracket(ch)) {
       depth += 1;
       continue;
     }
-    if (ch === '>' || ch === ')' || ch === ']' || ch === '}') {
+    if (isCloseBracket(ch)) {
       depth = Math.max(0, depth - 1);
       continue;
     }

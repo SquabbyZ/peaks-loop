@@ -70,18 +70,15 @@ function classifyArchetype(
   hasBackend: boolean,
   signals: ArchetypeSignal[]
 ): ArchetypeDecision {
+  const noBackendNoFrontend = !hasBackend && detected.frontendEvidence === null;
   // Micro-frontend umbrella wins over monorepo/legacy: its qiankun host and
   // sibling apps are the architecture, and it has no root manifest.
-  if ((detected.microFrontend ?? null) !== null) {
-    return high('micro-frontend', signals);
-  }
+  if (detected.microFrontend != null) return high('micro-frontend', signals);
 
   // A published CLI is not a frontend. `bin` + no backend + no frontend
   // evidence used to fall through to `frontend-monorepo` (monorepo config) or
   // `legacy-frontend`, and `decideFrontendOnly` then called it frontend-only.
-  if (detected.hasBin && !hasBackend && detected.frontendEvidence === null) {
-    return high('cli', signals);
-  }
+  if (detected.hasBin && noBackendNoFrontend) return high('cli', signals);
 
   // Monorepo detection runs BEFORE the backend check: a monorepo with
   // a packages/server dir is a fullstack-monorepo, NOT legacy-fullstack.
@@ -90,14 +87,13 @@ function classifyArchetype(
   // L199 guard above couldn't handle. We now treat `hasMonorepoConfig`
   // as a top-level classifier: any monorepo with a backend sub-package
   // is `fullstack-monorepo`; without a backend it is `frontend-monorepo`.
-  if (detected.hasMonorepoConfig) {
+  if (detected.hasMonorepoConfig)
     return high(hasBackend ? 'fullstack-monorepo' : 'frontend-monorepo', signals);
-  }
 
   const manifestSpecific = classifyManifestSpecific(detected, hasBackend, signals);
   if (manifestSpecific !== null) return manifestSpecific;
 
-  if (!detected.hasPackageJson && !hasBackend && detected.frontendEvidence === null) {
+  if (!detected.hasPackageJson && noBackendNoFrontend) {
     return { archetype: 'unknown', confidence: 'low', signals };
   }
   return classifyUnmanifested(detected, hasBackend, signals);

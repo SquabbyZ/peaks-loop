@@ -65,13 +65,16 @@ interface ResolvedTool {
   readonly args: Record<string, unknown>;
 }
 
+function requireNonEmptyString(value: unknown, message: string): string {
+  if (typeof value !== 'string' || value.length === 0) throw new Error(message);
+  return value;
+}
+
 function toolFor(intent: BrowserIntent, args: BrowserActionArgs): ResolvedTool {
   switch (intent) {
     case 'navigate': {
-      if (typeof args.url !== 'string' || args.url.length === 0) {
-        throw new Error('navigate requires a non-empty --url');
-      }
-      return { name: 'mcp__playwright__browser_navigate', args: { url: args.url } };
+      const url = requireNonEmptyString(args.url, 'navigate requires a non-empty --url');
+      return { name: 'mcp__playwright__browser_navigate', args: { url } };
     }
     case 'click': {
       assertSimpleSelector(args.selector);
@@ -94,12 +97,13 @@ function toolFor(intent: BrowserIntent, args: BrowserActionArgs): ResolvedTool {
       return { name: 'mcp__playwright__browser_snapshot', args: {} };
     }
     case 'extract': {
-      if (typeof args.expression !== 'string' || args.expression.length === 0) {
-        throw new Error('extract requires a non-empty --expression');
-      }
+      const expression = requireNonEmptyString(
+        args.expression,
+        'extract requires a non-empty --expression'
+      );
       return {
         name: 'mcp__playwright__browser_evaluate',
-        args: { function: args.expression }
+        args: { function: expression }
       };
     }
     default: {

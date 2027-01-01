@@ -54,20 +54,10 @@ import { upsertPeaksGitignoreSnippet } from './workspace-claude-settings-gitigno
  * init. The action taken on the offline copy is surfaced in
  * `claudeSettings.offlineTemplate.action`.
  */
-export async function materializeClaudeSettingsLocal(
-  projectRoot: string,
-  noClaudeHooks: boolean
-): Promise<{
-  action: 'written' | 'refreshed' | 'already-current' | 'skipped';
-  path: string;
-  offlineTemplate: { action: 'written' | 'refreshed' | 'already-current'; path: string };
-}> {
-  const settingsRel = CLAUDE_SETTINGS_LOCAL_FILENAME;
-  const settingsPath = join(projectRoot, settingsRel);
-  const template = buildClaudeSettingsLocalJson();
-  const fileExists = existsSync(settingsPath);
-  const existing = fileExists ? readTextIfPresent(settingsPath) : undefined;
-
+function buildMergedSettings(
+  template: ReturnType<typeof buildClaudeSettingsLocalJson>,
+  existing: string | undefined
+): string {
   // `.claude/settings.local.json` has a second writer: `peaks hooks install`
   // unions the user's own exemption globs into `env`. Carry that value across
   // the rewrite this function is about to do, or a refresh would silently
@@ -84,12 +74,29 @@ export async function materializeClaudeSettingsLocal(
   const onDisk = existing === undefined ? undefined : readSettingsObject(existing);
   const onDiskEnv = existing === undefined ? undefined : readEnvObject(existing);
   const merged = onDisk === undefined ? template : carryUserOwnedKeys(onDisk, template);
-  const serialized =
+  return (
     JSON.stringify(
       withExternalGateExemptions(onDiskEnv === undefined ? merged : { ...merged, env: onDiskEnv }),
       null,
       2
-    ) + '\n';
+    ) + '\n'
+  );
+}
+
+export async function materializeClaudeSettingsLocal(
+  projectRoot: string,
+  noClaudeHooks: boolean
+): Promise<{
+  action: 'written' | 'refreshed' | 'already-current' | 'skipped';
+  path: string;
+  offlineTemplate: { action: 'written' | 'refreshed' | 'already-current'; path: string };
+}> {
+  const settingsRel = CLAUDE_SETTINGS_LOCAL_FILENAME;
+  const settingsPath = join(projectRoot, settingsRel);
+  const template = buildClaudeSettingsLocalJson();
+  const fileExists = existsSync(settingsPath);
+  const existing = fileExists ? readTextIfPresent(settingsPath) : undefined;
+  const serialized = buildMergedSettings(template, existing);
 
   // Always drop (or self-heal) a copy of the template under .peaks/
   // so the --no-claude-hooks recovery flow has a known source-of-truth

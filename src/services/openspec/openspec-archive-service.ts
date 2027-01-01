@@ -19,6 +19,40 @@ function defaultOpenSpecRoot(): string {
   return join(process.cwd(), 'openspec');
 }
 
+type CoverageGateOutcome = Awaited<ReturnType<typeof evaluateCoverageGate>>;
+
+function dryRunArchiveResult(
+  changeId: string,
+  from: string,
+  to: string,
+  cover: CoverageGateOutcome
+): OpenSpecArchiveResult {
+  return {
+    changeId,
+    from,
+    to,
+    applied: false,
+    ...(cover.coverage !== undefined ? { coverage: cover.coverage } : {})
+  };
+}
+
+function appliedArchiveResult(
+  changeId: string,
+  from: string,
+  to: string,
+  cover: CoverageGateOutcome
+): OpenSpecArchiveResult {
+  return {
+    changeId,
+    from,
+    to,
+    applied: true,
+    ...(cover.coverage !== undefined ? { coverage: cover.coverage } : {}),
+    ...(cover.coverageGateBypassed === true ? { coverageGateBypassed: true } : {}),
+    ...(cover.coverageMismatchBypassed === true ? { coverageMismatchBypassed: true } : {})
+  };
+}
+
 export async function archiveOpenSpecChange(
   changeId: string,
   options: OpenSpecArchiveOptions = {}
@@ -37,7 +71,7 @@ export async function archiveOpenSpecChange(
     return null;
   }
 
-  const { coverage, coverageGateBypassed, coverageMismatchBypassed } = await evaluateCoverageGate({
+  const coverageGate = await evaluateCoverageGate({
     changeId,
     from,
     openspecRoot,
@@ -45,13 +79,7 @@ export async function archiveOpenSpecChange(
   });
 
   if (options.apply !== true) {
-    return {
-      changeId,
-      from,
-      to,
-      applied: false,
-      ...(coverage !== undefined ? { coverage } : {})
-    };
+    return dryRunArchiveResult(changeId, from, to, coverageGate);
   }
 
   if (await isDirectory(to)) {
@@ -61,13 +89,5 @@ export async function archiveOpenSpecChange(
   await mkdir(dirname(to), { recursive: true });
   await rename(from, to);
 
-  return {
-    changeId,
-    from,
-    to,
-    applied: true,
-    ...(coverage !== undefined ? { coverage } : {}),
-    ...(coverageGateBypassed === true ? { coverageGateBypassed: true } : {}),
-    ...(coverageMismatchBypassed === true ? { coverageMismatchBypassed: true } : {})
-  };
+  return appliedArchiveResult(changeId, from, to, coverageGate);
 }

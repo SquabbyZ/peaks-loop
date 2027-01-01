@@ -16,19 +16,32 @@ export function leadingSpaces(line: string): number {
   return n;
 }
 
+const LITERAL_SCALARS: Readonly<Record<string, unknown>> = {
+  '': '',
+  true: true,
+  false: false,
+  null: null,
+  '~': null
+};
+
+function parseInlineArray(raw: string): unknown[] | null {
+  if (!(raw.startsWith('[') && raw.endsWith(']'))) return null;
+  const inner = raw.slice(1, -1).trim();
+  if (inner === '') return [];
+  return inner.split(',').map((s) => parseScalar(s.trim()));
+}
+
+function isQuotedString(raw: string): boolean {
+  return (raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"));
+}
+
 export function parseScalar(raw: string): unknown {
-  if (raw === '') return '';
-  if (raw === 'true') return true;
-  if (raw === 'false') return false;
-  if (raw === 'null' || raw === '~') return null;
+  if (Object.prototype.hasOwnProperty.call(LITERAL_SCALARS, raw)) return LITERAL_SCALARS[raw];
   // Inline array form `[a, b, c]`
-  if (raw.startsWith('[') && raw.endsWith(']')) {
-    const inner = raw.slice(1, -1).trim();
-    if (inner === '') return [];
-    return inner.split(',').map((s) => parseScalar(s.trim()));
-  }
+  const inlineArray = parseInlineArray(raw);
+  if (inlineArray !== null) return inlineArray;
   // Strip optional surrounding quotes.
-  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+  if (isQuotedString(raw)) {
     return raw.slice(1, -1);
   }
   // Number?

@@ -137,6 +137,20 @@ function readStableFile(
   }
 }
 
+function isUnacceptableArtifactStat(
+  artifactStat: NonNullable<ReturnType<typeof lstatSync>>
+): boolean {
+  return (
+    artifactStat.isSymbolicLink() ||
+    !artifactStat.isFile() ||
+    artifactStat.size > MAX_RESUME_ARTIFACT_BYTES
+  );
+}
+
+function isSymlinkRoot(sessionScopeRoot: string, roleRootPath: string): boolean {
+  return lstatSync(sessionScopeRoot).isSymbolicLink() || lstatSync(roleRootPath).isSymbolicLink();
+}
+
 function readResumeArtifact(
   artifactWorkspacePath: string,
   sessionId: string,
@@ -151,16 +165,12 @@ function readResumeArtifact(
   try {
     const artifactWorkspaceRealPath = realpathSync(artifactWorkspacePath);
     const artifactStat = lstatSync(artifactPath);
-    if (
-      artifactStat.isSymbolicLink() ||
-      !artifactStat.isFile() ||
-      artifactStat.size > MAX_RESUME_ARTIFACT_BYTES
-    ) {
+    if (isUnacceptableArtifactStat(artifactStat)) {
       return null;
     }
 
     const roleRootPath = resolve(sessionScopeRoot, normalizedArtifact.split('/')[0] ?? '');
-    if (lstatSync(sessionScopeRoot).isSymbolicLink() || lstatSync(roleRootPath).isSymbolicLink()) {
+    if (isSymlinkRoot(sessionScopeRoot, roleRootPath)) {
       return null;
     }
 

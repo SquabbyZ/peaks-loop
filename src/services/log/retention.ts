@@ -48,6 +48,30 @@ export type ApplyRetentionOptions = {
  * silently swallowed (the file may have been removed by another
  * process between the `readdir` and the `unlink`).
  */
+function isExpiredLogName(name: string, nowUtcMidnight: number, retentionDays: number): boolean {
+  const match = LOG_FILE_NAME_PATTERN.exec(name);
+  if (match === null) return false;
+  const dateStr = match[1];
+  if (dateStr === undefined) return false;
+  const fileDateUtcMs = Date.parse(`${dateStr}T00:00:00.000Z`);
+  if (Number.isNaN(fileDateUtcMs)) return false;
+  return dayDiffUtc(nowUtcMidnight, fileDateUtcMs) > retentionDays;
+}
+
+function removeExpiredLogFile(logDir: string, name: string): boolean {
+  const fullPath = join(logDir, name);
+  try {
+    const stat = statSync(fullPath);
+    if (!stat.isFile()) return false;
+    unlinkSync(fullPath);
+    return true;
+  } catch (error: unknown) {
+    /* best-effort: file removed by another process or perms denied */
+    void error;
+    return false;
+  }
+}
+
 export function applyRetention(opts: ApplyRetentionOptions = {}): string[] {
   const retentionDays = opts.retentionDays ?? DEFAULT_RETENTION_DAYS;
   const now = opts.nowMs ?? Date.now();
@@ -66,26 +90,8 @@ export function applyRetention(opts: ApplyRetentionOptions = {}): string[] {
   const removed: string[] = [];
 
   for (const name of names) {
-    const match = LOG_FILE_NAME_PATTERN.exec(name);
-    if (match === null) continue;
-    const dateStr = match[1];
-    if (dateStr === undefined) continue;
-    const fileDateUtcMs = Date.parse(`${dateStr}T00:00:00.000Z`);
-    if (Number.isNaN(fileDateUtcMs)) continue;
-
-    const diff = dayDiffUtc(nowUtcMidnight, fileDateUtcMs);
-    if (diff > retentionDays) {
-      const fullPath = join(logDir, name);
-      try {
-        const stat = statSync(fullPath);
-        if (!stat.isFile()) continue;
-        unlinkSync(fullPath);
-        removed.push(fullPath);
-      } catch (error: unknown) {
-        /* best-effort: file removed by another process or perms denied */
-        void error;
-      }
-    }
+    if (!isExpiredLogName(name, nowUtcMidnight, retentionDays)) continue;
+    if (removeExpiredLogFile(logDir, name)) removed.push(join(logDir, name));
   }
 
   return removed;

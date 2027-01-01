@@ -6,6 +6,7 @@
  * using `./hooks-settings-service.js` unchanged.
  */
 import type { IdeId } from '../ide/ide-types.js';
+import type { HookMatcherEntry } from './hooks-settings-types.js';
 import { resolveLegacySentinels } from './hooks-codegate-superpowers.js';
 import { entryIsPeaksManaged, readHookEntriesFromHooks } from './hooks-settings-file-shape.js';
 
@@ -36,6 +37,27 @@ import { entryIsPeaksManaged, readHookEntriesFromHooks } from './hooks-settings-
  * `peaks hooks install` (which now strips it) or `peaks hooks
  * uninstall` (which removes it).
  */
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function collectInstalledRow(
+  entry: HookMatcherEntry,
+  sentinels: ReadonlyArray<string>
+): { matcher: string; sentinel: string } | null {
+  if (!entryIsPeaksManaged(entry, sentinels)) return null;
+  const matcher = typeof entry.matcher === 'string' ? entry.matcher : '';
+  // Find the first matching sentinel inside the entry's command
+  // handlers. For each handler, find the first sentinel substring
+  // it contains. We pick the first handler's first matching
+  // sentinel (entries have a single command in practice).
+  const firstHandler = Array.isArray(entry.hooks) ? entry.hooks[0] : undefined;
+  const cmd = typeof firstHandler?.command === 'string' ? firstHandler.command : '';
+  const sentinel = sentinels.find((s) => cmd.includes(s));
+  if (matcher === '' || sentinel === undefined) return null;
+  return { matcher, sentinel };
+}
+
 export function readInstalledEntriesFromSettings(
   settings: Record<string, unknown>,
   ide: IdeId
@@ -47,22 +69,13 @@ export function readInstalledEntriesFromSettings(
   // entry (Trae: both on beforeToolCall, but a stale install on a
   // future IDE could split them).
   const hooksRoot = settings.hooks;
-  if (!hooksRoot || typeof hooksRoot !== 'object' || Array.isArray(hooksRoot)) return [];
+  if (!isRecordObject(hooksRoot)) return [];
   const result: { matcher: string; sentinel: string }[] = [];
   for (const eventKey of Object.keys(hooksRoot)) {
-    const entries = readHookEntriesFromHooks(hooksRoot as Record<string, unknown>, eventKey);
+    const entries = readHookEntriesFromHooks(hooksRoot, eventKey);
     for (const entry of entries) {
-      if (!entryIsPeaksManaged(entry, sentinels)) continue;
-      const matcher = typeof entry.matcher === 'string' ? entry.matcher : '';
-      // Find the first matching sentinel inside the entry's command
-      // handlers. For each handler, find the first sentinel substring
-      // it contains. We pick the first handler's first matching
-      // sentinel (entries have a single command in practice).
-      const firstHandler = Array.isArray(entry.hooks) ? entry.hooks[0] : undefined;
-      const cmd = typeof firstHandler?.command === 'string' ? firstHandler.command : '';
-      const sentinel = sentinels.find((s) => cmd.includes(s));
-      if (matcher === '' || sentinel === undefined) continue;
-      result.push({ matcher, sentinel });
+      const row = collectInstalledRow(entry, sentinels);
+      if (row !== null) result.push(row);
     }
   }
   return result;

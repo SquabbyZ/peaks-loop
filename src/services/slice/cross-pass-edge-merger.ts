@@ -58,6 +58,58 @@ export type { LlmCallTrace, MergeOptions, MergeResult };
 // Entry point
 // ---------------------------------------------------------------------------
 
+function indexUpperFiles(upper: PassResult): Map<string, string> {
+  // Index every upper file → the slice that owns it.
+  const upperFileToSlice = new Map<string, string>();
+  for (const slice of upper.slices) {
+    for (const file of slice.files) {
+      upperFileToSlice.set(file, slice.id);
+    }
+  }
+  return upperFileToSlice;
+}
+
+interface MergeContext {
+  readonly opts: MergeOptions;
+  readonly cacheDir: string;
+  readonly maxLlm: number;
+  readonly upperFileToSlice: ReadonlyMap<string, string>;
+  readonly edges: CrossPassEdge[];
+  readonly llmCalls: LlmCallTrace[];
+}
+
+async function processLowerSlice(
+  context: MergeContext,
+  upper: PassResult,
+  lower: PassResult,
+  slice: PassResult['slices'][number]
+): Promise<void> {
+  const { edges, llmCalls, upperFileToSlice } = context;
+  const emittedBefore = edges.length;
+
+  for (const file of slice.files) {
+    detectStaticEdges(file, slice.id, upper.passNumber, lower.passNumber, upperFileToSlice, edges);
+  }
+
+  const hadStaticEdge = edges.length > emittedBefore;
+
+  // LLM fallback — only when this slice emitted nothing AND we still have budget.
+  if (!hadStaticEdge && context.opts.llmRunner && llmCalls.length < context.maxLlm) {
+    const llmRunner = context.opts.llmRunner;
+    await runLlmFallback(
+      upper,
+      slice,
+      upper.passNumber,
+      lower.passNumber,
+      context.cacheDir,
+      context.maxLlm,
+      llmRunner,
+      edges,
+      llmCalls
+    );
+  }
+}
+
 export async function merge(
   passes: readonly PassResult[],
   opts: MergeOptions
@@ -71,45 +123,10 @@ export async function merge(
   for (let i = 0; i < passes.length - 1; i++) {
     const upper = passes[i]!;
     const lower = passes[i + 1]!;
-
-    // Index every upper file → the slice that owns it.
-    const upperFileToSlice = new Map<string, string>();
-    for (const slice of upper.slices) {
-      for (const file of slice.files) {
-        upperFileToSlice.set(file, slice.id);
-      }
-    }
-
+    const upperFileToSlice = indexUpperFiles(upper);
+    const context: MergeContext = { opts, cacheDir, maxLlm, upperFileToSlice, edges, llmCalls };
     for (const slice of lower.slices) {
-      const emittedBefore = edges.length;
-
-      for (const file of slice.files) {
-        detectStaticEdges(
-          file,
-          slice.id,
-          upper.passNumber,
-          lower.passNumber,
-          upperFileToSlice,
-          edges
-        );
-      }
-
-      const hadStaticEdge = edges.length > emittedBefore;
-
-      // LLM fallback — only when this slice emitted nothing AND we still have budget.
-      if (!hadStaticEdge && opts.llmRunner && llmCalls.length < maxLlm) {
-        await runLlmFallback(
-          upper,
-          slice,
-          upper.passNumber,
-          lower.passNumber,
-          cacheDir,
-          maxLlm,
-          opts.llmRunner,
-          edges,
-          llmCalls
-        );
-      }
+      await processLowerSlice(context, upper, lower, slice);
     }
   }
 

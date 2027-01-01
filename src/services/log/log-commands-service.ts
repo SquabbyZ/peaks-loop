@@ -77,20 +77,27 @@ export type TailLogResult = {
  * Read today's log file and return the last `lines` entries. When
  * no file exists for the given date, returns `{ file: null, entries: [], total: 0 }`.
  */
-export function tailLog(opts: TailLogOptions = {}): TailLogResult {
-  const lines = opts.lines ?? DEFAULT_TAIL_LINES;
-  const logDir = opts.dirOverride ?? resolveLogDir();
-  const now = opts.now ? opts.now() : new Date();
-  const dateForFile =
-    opts.dateOverride !== undefined ? new Date(`${opts.dateOverride}T00:00:00.000Z`) : now;
-  const fileName = buildLogFileName(dateForFile);
-  const fullPath = join(logDir, fileName);
+function resolveDateForFile(now: Date, dateOverride: string | undefined): Date {
+  return dateOverride !== undefined ? new Date(`${dateOverride}T00:00:00.000Z`) : now;
+}
 
-  const allEntries = readLogEntries({
+function readEntriesForTail(opts: TailLogOptions, now: Date): LogEntry[] {
+  return readLogEntries({
     now: () => now,
     ...(opts.dirOverride !== undefined ? { dirOverride: opts.dirOverride } : {}),
     ...(opts.dateOverride !== undefined ? { dateOverride: opts.dateOverride } : {})
   });
+}
+
+export function tailLog(opts: TailLogOptions = {}): TailLogResult {
+  const lines = opts.lines ?? DEFAULT_TAIL_LINES;
+  const logDir = opts.dirOverride ?? resolveLogDir();
+  const now = opts.now ? opts.now() : new Date();
+  const dateForFile = resolveDateForFile(now, opts.dateOverride);
+  const fileName = buildLogFileName(dateForFile);
+  const fullPath = join(logDir, fileName);
+
+  const allEntries = readEntriesForTail(opts, now);
   const total = allEntries.length;
   if (total === 0) {
     return { file: null, entries: [], total: 0 };

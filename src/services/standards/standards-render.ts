@@ -8,31 +8,40 @@ import { type ProjectContext } from './project-context.js';
 import type { StandardsLanguage } from './project-standards-service.js';
 import { renderHeader } from './standards-render-common.js';
 
+function isAntdLibrary(lib: string): boolean {
+  return lib === 'antd' || lib === 'antd-pro';
+}
+
+function isTailwindComponentLibrary(lib: string): boolean {
+  return isAntdLibrary(lib) || lib === 'mui';
+}
+
+function pushAntdRules(ctx: ProjectContext, stackRules: string[]): void {
+  const major = ctx.componentLibrary.majorVersion ?? '5';
+  stackRules.push(
+    `- Use existing antd v${major} components (\`Button\`, \`Form\`, \`Table\`, \`Modal\`, \`Select\`). Never mix antd v3/v4/v5 APIs.`
+  );
+  stackRules.push(
+    `- Customize antd via \`theme.token\` / \`ConfigProvider\` / \`className\` / \`styles\`. Do NOT apply TailwindCSS utility classes directly to antd components.`
+  );
+  if (ctx.componentLibrary.hasProSuite === true) {
+    stackRules.push(
+      '- Use `@ant-design/pro-components` (`ProTable`, `ProForm`, `ProLayout`) where the page is already pro-based — do not introduce a parallel non-pro table/form.'
+    );
+  }
+}
+
 function buildStackRules(ctx: ProjectContext): string[] {
   const stackRules: string[] = [];
   const lib = ctx.componentLibrary.name;
-  if (lib === 'antd' || lib === 'antd-pro') {
-    const major = ctx.componentLibrary.majorVersion ?? '5';
-    stackRules.push(
-      `- Use existing antd v${major} components (\`Button\`, \`Form\`, \`Table\`, \`Modal\`, \`Select\`). Never mix antd v3/v4/v5 APIs.`
-    );
-    stackRules.push(
-      `- Customize antd via \`theme.token\` / \`ConfigProvider\` / \`className\` / \`styles\`. Do NOT apply TailwindCSS utility classes directly to antd components.`
-    );
-    if (ctx.componentLibrary.hasProSuite === true) {
-      stackRules.push(
-        '- Use `@ant-design/pro-components` (`ProTable`, `ProForm`, `ProLayout`) where the page is already pro-based — do not introduce a parallel non-pro table/form.'
-      );
-    }
+  if (isAntdLibrary(lib)) {
+    pushAntdRules(ctx, stackRules);
   }
   if (lib === 'mui')
     stackRules.push(
       '- Style MUI via `sx`, `styled()`, and `theme`. Do NOT apply TailwindCSS utility classes directly to MUI components.'
     );
-  if (
-    ctx.cssFrameworks.includes('tailwind') &&
-    (lib === 'antd' || lib === 'antd-pro' || lib === 'mui')
-  ) {
+  if (ctx.cssFrameworks.includes('tailwind') && isTailwindComponentLibrary(lib)) {
     stackRules.push(
       '- TailwindCSS is for layout/utility only; component-library tokens own component styling.'
     );
@@ -128,16 +137,47 @@ export function renderUiLibraryPriorityRule(ctx: ProjectContext): string | null 
   return `- UI library priority (peaks-loop, effective 2026-08-01): this project uses \`${lib}\`. Prefer the library's exported components over hand-rolled native DOM / HTML primitives. Native DOM is acceptable only for primitives the library does not ship; leave a one-line comment naming the library primitive that was unavailable. Library themes and tokens are the source of truth; do NOT introduce a parallel CSS framework or inline styles that fight the library.`;
 }
 
+function isJsLikeLanguage(language: StandardsLanguage): boolean {
+  return language === 'typescript' || language === 'javascript';
+}
+
+function languageDisplayName(language: StandardsLanguage): string {
+  return language === 'generic' ? 'Generic' : language[0]!.toUpperCase() + language.slice(1);
+}
+
+function typeSafetyRuleFor(language: StandardsLanguage): string {
+  return isJsLikeLanguage(language)
+    ? '- Do not add new `any` types; use explicit domain types, generics, or `unknown` with narrowing.\n'
+    : '';
+}
+
+function languageSpecificRules(language: StandardsLanguage, ctx: ProjectContext): string[] {
+  const extra: string[] = [];
+  if (!isJsLikeLanguage(language)) return extra;
+  if (isAntdLibrary(ctx.componentLibrary.name)) {
+    extra.push(
+      '- Type form values, table records, and API responses with named interfaces; do not rely on `Form.useForm()` inference for shared shapes.'
+    );
+  }
+  if (ctx.dataFetching.includes('@tanstack/react-query')) {
+    extra.push(
+      '- Declare query/mutation generics (`useQuery<TData, TError>`) so consumers get typed data.'
+    );
+  }
+  if (ctx.buildTool === 'umi') {
+    extra.push(
+      "- Use the project's existing service-layer pattern (`src/services/**`) for API calls; do not hand-roll `fetch` in components."
+    );
+  }
+  return extra;
+}
+
 export function renderLanguageCodingStyle(
   language: StandardsLanguage,
   ctx: ProjectContext
 ): string {
-  const languageName =
-    language === 'generic' ? 'Generic' : language[0]!.toUpperCase() + language.slice(1);
-  const typeSafetyRule =
-    language === 'typescript' || language === 'javascript'
-      ? '- Do not add new `any` types; use explicit domain types, generics, or `unknown` with narrowing.\n'
-      : '';
+  const languageName = languageDisplayName(language);
+  const typeSafetyRule = typeSafetyRuleFor(language);
   const baseRules = [
     `- Apply project-local conventions before generic ${language} guidance.`,
     `- Keep public APIs typed or documented according to ${language} ecosystem norms.`,
@@ -146,28 +186,7 @@ export function renderLanguageCodingStyle(
     `- peaks-rd must check this file before planning code changes in ${language} projects.`
   ].filter((line): line is string => line !== null);
 
-  const extra: string[] = [];
-  if (
-    (language === 'typescript' || language === 'javascript') &&
-    (ctx.componentLibrary.name === 'antd' || ctx.componentLibrary.name === 'antd-pro')
-  ) {
-    extra.push(
-      '- Type form values, table records, and API responses with named interfaces; do not rely on `Form.useForm()` inference for shared shapes.'
-    );
-  }
-  if (
-    (language === 'typescript' || language === 'javascript') &&
-    ctx.dataFetching.includes('@tanstack/react-query')
-  ) {
-    extra.push(
-      '- Declare query/mutation generics (`useQuery<TData, TError>`) so consumers get typed data.'
-    );
-  }
-  if ((language === 'typescript' || language === 'javascript') && ctx.buildTool === 'umi') {
-    extra.push(
-      "- Use the project's existing service-layer pattern (`src/services/**`) for API calls; do not hand-roll `fetch` in components."
-    );
-  }
+  const extra = languageSpecificRules(language, ctx);
   // UI library priority (effective 2026-08-01). Applies to any project whose
   // scan identified one of the supported component libraries; the rule is
   // generated by the standards update so it ships to every downstream

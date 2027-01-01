@@ -129,27 +129,50 @@ function extractEntries(parsed: unknown): RetrospectiveEntry[] {
   return result;
 }
 
+const REQUIRED_STRING_FIELDS = ['sessionId', 'title', 'summary', 'updatedAt'];
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function isStringArray(value: unknown): boolean {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isNonNegativeInteger(value: unknown): boolean {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function isValidType(value: unknown): boolean {
+  return typeof value === 'string' && VALID_TYPES.has(value as RetrospectiveType);
+}
+
+function isValidOutcome(value: unknown): boolean {
+  return typeof value === 'string' && VALID_OUTCOMES.has(value as RetrospectiveOutcome);
+}
+
+function hasRequiredStringFields(v: Record<string, unknown>): boolean {
+  return (
+    isNonEmptyString(v.id) && REQUIRED_STRING_FIELDS.every((field) => typeof v[field] === 'string')
+  );
+}
+
+function hasStringArrayFields(v: Record<string, unknown>): boolean {
+  return isStringArray(v.keyDecisions) && isStringArray(v.artifactPaths);
+}
+
+function hasValidSliceId(v: Record<string, unknown>): boolean {
+  return v.sliceId === undefined || typeof v.sliceId === 'string';
+}
+
 function isRetrospectiveEntry(value: unknown): value is RetrospectiveEntry {
   if (value === null || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
-  if (typeof v.id !== 'string' || v.id.length === 0) return false;
-  if (typeof v.sessionId !== 'string') return false;
-  if (typeof v.type !== 'string' || !VALID_TYPES.has(v.type as RetrospectiveType)) return false;
-  if (typeof v.title !== 'string') return false;
-  if (typeof v.summary !== 'string') return false;
-  if (typeof v.outcome !== 'string' || !VALID_OUTCOMES.has(v.outcome as RetrospectiveOutcome))
-    return false;
-  if (!Array.isArray(v.keyDecisions)) return false;
-  if (!v.keyDecisions.every((decision) => typeof decision === 'string')) return false;
-  if (
-    typeof v.lessonsLearned !== 'number' ||
-    !Number.isInteger(v.lessonsLearned) ||
-    v.lessonsLearned < 0
-  )
-    return false;
-  if (!Array.isArray(v.artifactPaths)) return false;
-  if (!v.artifactPaths.every((p) => typeof p === 'string')) return false;
-  if (typeof v.updatedAt !== 'string') return false;
-  if (v.sliceId !== undefined && typeof v.sliceId !== 'string') return false;
+  if (!hasRequiredStringFields(v)) return false;
+  if (!isValidType(v.type)) return false;
+  if (!isValidOutcome(v.outcome)) return false;
+  if (!hasStringArrayFields(v)) return false;
+  if (!isNonNegativeInteger(v.lessonsLearned)) return false;
+  if (!hasValidSliceId(v)) return false;
   return true;
 }
