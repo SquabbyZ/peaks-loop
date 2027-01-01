@@ -5,6 +5,7 @@ import { tryGetSessionDir } from '../session/getSessionDir.js';
 
 export const DISPATCH_PROVENANCE_ENV = 'PEAKS_SUB_AGENT_DISPATCH_PROVENANCE';
 const PROVENANCE_DIR = 'dispatch-provenance';
+const PROVENANCE_TOKEN_LENGTH = 32;
 
 export type DispatchProvenance = {
   readonly schemaVersion: 1;
@@ -24,7 +25,7 @@ export function createDispatchProvenanceToken(input: {
   return createHash('sha256')
     .update(`${input.sessionId}|${input.requestId}|${input.leaseId}`)
     .digest('hex')
-    .slice(0, 32);
+    .slice(0, PROVENANCE_TOKEN_LENGTH);
 }
 
 export function dispatchProvenanceFilePath(

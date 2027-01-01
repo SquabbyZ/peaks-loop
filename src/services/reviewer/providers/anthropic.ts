@@ -11,6 +11,7 @@ const ANTHROPIC_VERSION = '2023-06-08';
 const REQUEST_TIMEOUT_MS = 30_000;
 const DEFAULT_API_KEY_ENV = 'ANTHROPIC_API_KEY';
 const MAX_TOKENS = 1024;
+const ERROR_MESSAGE_MAX_CHARS = 200;
 
 export async function callAnthropic(input: ProviderCallInput): Promise<ProviderCallResult> {
   const start = Date.now();
@@ -67,7 +68,7 @@ async function safeReadError(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { error?: { message?: unknown } };
     const msg = body.error?.message;
-    return typeof msg === 'string' ? msg.slice(0, 200) : 'unknown';
+    return typeof msg === 'string' ? msg.slice(0, ERROR_MESSAGE_MAX_CHARS) : 'unknown';
   } catch {
     return 'unknown';
   }

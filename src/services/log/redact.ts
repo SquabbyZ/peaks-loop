@@ -20,6 +20,7 @@
 
 const SECRET_KEY_PATTERN =
   /^(?:.*[._-])?(api[_-]?key|apikey|api[_-]?secret|secret|password|passwd|token|authorization|access[_-]?token|refresh[_-]?token|cookie|set[_-]?cookie|client[_-]?secret)$/i;
+const MIN_BARE_SECRET_LENGTH = 4;
 
 /**
  * Returns true when the given key name should be treated as a
@@ -92,7 +93,7 @@ export function redactLine(line: string): string {
         // the value is always opaque (the test fixture
         // `api_key=supersecret12345` is 19 chars; production secrets
         // are usually ≥ 16). This is conservative on purpose.
-        if (bare.length >= 4) return `${key}=${REDACTED}`;
+        if (bare.length >= MIN_BARE_SECRET_LENGTH) return `${key}=${REDACTED}`;
         return `${key}=${bare}`;
       }
       return _match;

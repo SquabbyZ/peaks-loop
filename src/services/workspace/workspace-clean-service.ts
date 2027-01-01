@@ -18,6 +18,7 @@ export interface CleanupResult {
 }
 
 const RUNTIME_DIR = '_runtime';
+const MS_PER_HOUR = 3_600_000;
 
 export function runtimeDirPath(projectRoot: string): string {
   return join(projectRoot, '.peaks', RUNTIME_DIR);
@@ -33,7 +34,7 @@ export function listRuntimeSessions(projectRoot: string): RuntimeSessionInfo[] {
       const sid = e.name;
       const fullPath = join(dir, sid);
       const stat = statSync(fullPath);
-      const ageHours = (now - stat.mtimeMs) / (1000 * 3600);
+      const ageHours = (now - stat.mtimeMs) / MS_PER_HOUR;
       return { sid, mtimeMs: stat.mtimeMs, ageHours };
     });
 }

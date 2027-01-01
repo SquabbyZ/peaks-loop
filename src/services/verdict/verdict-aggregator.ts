@@ -111,10 +111,13 @@ export const VERDICT_PRECEDENCE: ReadonlyArray<AggregatorVerdict> = [
   'return-to-rd',
   'block'
 ];
+const BLOCK_RANK = 4;
+const RETURN_TO_RD_RANK = 3;
+const RATE_DECIMALS = 3;
 
 function bucketOf(v: AggregatorVerdict): number {
-  if (v === 'block') return 4;
-  if (v === 'return-to-rd') return 3;
+  if (v === 'block') return BLOCK_RANK;
+  if (v === 'return-to-rd') return RETURN_TO_RD_RANK;
   if (v === 'warn') return 2;
   return 1; // pass
 }
@@ -248,8 +251,8 @@ function aggregateMut(state: DedupState, elevate: Elevate, env: MutEnvelope): vo
       threshold: violation.threshold,
       hint:
         violation.kind === 'mutationKillRateMin'
-          ? `kill rate ${violation.actual.toFixed(3)} < ${violation.threshold.toFixed(3)}`
-          : `weak-assert rate ${violation.actual.toFixed(3)} > ${violation.threshold.toFixed(3)}`
+          ? `kill rate ${violation.actual.toFixed(RATE_DECIMALS)} < ${violation.threshold.toFixed(RATE_DECIMALS)}`
+          : `weak-assert rate ${violation.actual.toFixed(RATE_DECIMALS)} > ${violation.threshold.toFixed(RATE_DECIMALS)}`
     });
   }
 }

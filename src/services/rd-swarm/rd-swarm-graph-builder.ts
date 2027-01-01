@@ -29,6 +29,7 @@ export type GateStatus = RdTaskGraph['gateStatus'];
 
 export const MIN_WORKERS = 25;
 export const MAX_WORKERS = 40;
+const WORKER_INDEX_PAD_WIDTH = 3;
 const REQUIRED_TECH_FILES = [
   'frontend-tech-doc.md',
   'backend-tech-doc.md',
@@ -151,7 +152,7 @@ function taskIds(target: number): Record<RdWaveName, string[]> {
   );
   const implementation = Array.from(
     { length: implementationCount },
-    (_, i) => `rd-impl-${String(i + 1).padStart(3, '0')}`
+    (_, i) => `rd-impl-${String(i + 1).padStart(WORKER_INDEX_PAD_WIDTH, '0')}`
   );
   return {
     discovery,

@@ -37,13 +37,15 @@ export interface ProposeFromDoctorResult {
 }
 
 const SLUGIFY = /[^a-z0-9]+/g;
+const MAX_SLUG_LENGTH = 50;
+const ISO_DATE_LENGTH = 10;
 
 function slugify(text: string): string {
   return text
     .toLowerCase()
     .replace(SLUGIFY, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 50);
+    .slice(0, MAX_SLUG_LENGTH);
 }
 
 function formatProposal(input: {
@@ -100,7 +102,7 @@ function makeChangeId(finding: DoctorFinding, date: string): string {
 }
 
 export function proposeFromDoctor(input: ProposeFromDoctorInput): ProposeFromDoctorResult {
-  const date = (input.clock ?? (() => new Date().toISOString()))().slice(0, 10);
+  const date = (input.clock ?? (() => new Date().toISOString()))().slice(0, ISO_DATE_LENGTH);
   const changeId = makeChangeId(input.finding, date);
   const changeDir = join(input.projectRoot, 'openspec/changes', changeId);
   const proposalPath = join(changeDir, 'proposal.md');

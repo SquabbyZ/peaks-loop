@@ -175,6 +175,9 @@ export function aggregateRepairCycles(events: readonly ObservabilityEvent[]): Re
   return buildRepairCycleReport(events);
 }
 
+const DAYS_PER_WEEK = 7;
+const MONDAY_OFFSET = 6;
+
 export function periodStartIso(period: Period, now: () => Date = () => new Date()): string {
   const d = now();
   if (period === 'day') {
@@ -184,7 +187,7 @@ export function periodStartIso(period: Period, now: () => Date = () => new Date(
   if (period === 'week') {
     d.setUTCHours(0, 0, 0, 0);
     const day = d.getUTCDay();
-    const diff = (day + 6) % 7; // Monday = 0
+    const diff = (day + MONDAY_OFFSET) % DAYS_PER_WEEK; // Monday = 0
     d.setUTCDate(d.getUTCDate() - diff);
     return d.toISOString();
   }

@@ -25,6 +25,8 @@ export const BACK_COMPAT_FLAG = 'PEAKS_PLAN_LEGACY_FALLBACK';
 
 export const SESSION_ID_PATTERN = /^\d{4}-\d{2}-\d{2}-[a-z][a-z0-9-]*[a-z0-9]$/;
 
+const PLAN_HASH_PREFIX_LENGTH = 12;
+
 export interface ReadPlanArgs {
   readonly type: PlanType;
   readonly project: string;
@@ -62,7 +64,10 @@ export function normalizePlanBody(body: string): string {
 /** Compute the deterministic plan hash on a normalized body. */
 export function hashNormalizedBody(body: string): string {
   const normalized = normalizePlanBody(body);
-  return createHash('sha256').update(normalized, 'utf8').digest('hex').slice(0, 12);
+  return createHash('sha256')
+    .update(normalized, 'utf8')
+    .digest('hex')
+    .slice(0, PLAN_HASH_PREFIX_LENGTH);
 }
 
 function canonicalPath(args: { projectRoot: string; sessionId: string; type: PlanType }): string {

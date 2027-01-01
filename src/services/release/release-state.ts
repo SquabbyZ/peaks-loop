@@ -221,6 +221,8 @@ export function hotfixRelease(
 }
 
 /** Compute the watch window. */
+const WATCH_WINDOW_MS = 86_400_000; // 24 hours
+
 export function watchWindow(
   record: ReleaseRecord,
   now: Date = new Date()
@@ -230,17 +232,21 @@ export function watchWindow(
   windowMs: number;
   percentComplete: number;
 } {
-  const WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
   if (record.promotedAt === undefined) {
-    return { elapsedMs: 0, remainingMs: WINDOW_MS, windowMs: WINDOW_MS, percentComplete: 0 };
+    return {
+      elapsedMs: 0,
+      remainingMs: WATCH_WINDOW_MS,
+      windowMs: WATCH_WINDOW_MS,
+      percentComplete: 0
+    };
   }
   const start = new Date(record.promotedAt).getTime();
   const elapsed = Math.max(0, now.getTime() - start);
-  const remaining = Math.max(0, WINDOW_MS - elapsed);
+  const remaining = Math.max(0, WATCH_WINDOW_MS - elapsed);
   return {
     elapsedMs: elapsed,
     remainingMs: remaining,
-    windowMs: WINDOW_MS,
-    percentComplete: Math.min(1, elapsed / WINDOW_MS)
+    windowMs: WATCH_WINDOW_MS,
+    percentComplete: Math.min(1, elapsed / WATCH_WINDOW_MS)
   };
 }

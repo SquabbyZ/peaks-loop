@@ -47,12 +47,17 @@ const SKILL_DOMAINS = [
   'reviewer'
 ] as const;
 
+const MAX_QUERY_LENGTH = 500;
+const DEFAULT_SEARCH_LIMIT = 20;
+const COMPONENT_WEIGHT = 0.5;
+const SCORE_ROUNDING_FACTOR = 10_000;
+
 export const SkillSearchInputSchema = z
   .object({
-    query: z.string().min(1).max(500).optional(),
+    query: z.string().min(1).max(MAX_QUERY_LENGTH).optional(),
     tag: z.string().min(1).max(100).optional(),
     domain: z.enum(SKILL_DOMAINS).optional(),
-    limit: z.number().int().min(1).max(100).default(20).optional(),
+    limit: z.number().int().min(1).max(100).default(DEFAULT_SEARCH_LIMIT).optional(),
     includeInternal: z.boolean().default(false).optional()
   })
   .refine((v) => v.query !== undefined || v.tag !== undefined || v.domain !== undefined, {
@@ -180,9 +185,9 @@ function scoreQuery(query: string, description: string, triggers: string[]): num
   const trigCount = Math.max(1, triggers.length);
   const trigContribution = Math.min(1, trigHits / trigCount);
 
-  const raw = 0.5 * descContribution + 0.5 * trigContribution;
+  const raw = COMPONENT_WEIGHT * descContribution + COMPONENT_WEIGHT * trigContribution;
   // Clamp to [0, 1] and round to 4 decimals to keep envelope tidy.
-  return Math.round(Math.max(0, Math.min(1, raw)) * 10_000) / 10_000;
+  return Math.round(Math.max(0, Math.min(1, raw)) * SCORE_ROUNDING_FACTOR) / SCORE_ROUNDING_FACTOR;
 }
 
 function countOccurrences(haystack: string, needle: string): number {

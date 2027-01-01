@@ -52,7 +52,7 @@ export { parseStatusLineStdin, read24hOverlay } from './skill-statusline-model.j
 
 import { normalizeSkillPresenceMode } from './skill-presence-service.js';
 
-const STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000;
+const STALE_THRESHOLD_MS = 86_400_000;
 
 /**
  * Read the presence lease without side effects, using the same cross-session

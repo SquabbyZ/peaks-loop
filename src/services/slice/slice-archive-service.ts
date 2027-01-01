@@ -32,7 +32,7 @@ import {
   type DispatchRecord
 } from '../dispatch/dispatch-record-writer.js';
 
-export const ARCHIVE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+export const ARCHIVE_RETENTION_MS = 2_592_000_000; // 30 days
 
 export interface ArchiveResult {
   readonly archivedCompleted: number;

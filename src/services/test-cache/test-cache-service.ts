@@ -58,6 +58,7 @@ export interface TestCacheFile {
 }
 
 export const TEST_CACHE_DIR = 'test-cache';
+const CACHE_KEY_HASH_LENGTH = 16;
 
 export function testCacheDir(projectRoot: string): string {
   return join(defaultStateRoot(projectRoot), TEST_CACHE_DIR);
@@ -65,7 +66,7 @@ export function testCacheDir(projectRoot: string): string {
 
 export function testCachePath(projectRoot: string, filePath: string): string {
   const abs = resolve(filePath);
-  const hash = createHash('sha256').update(abs).digest('hex').slice(0, 16);
+  const hash = createHash('sha256').update(abs).digest('hex').slice(0, CACHE_KEY_HASH_LENGTH);
   return join(testCacheDir(projectRoot), `${hash}.json`);
 }
 

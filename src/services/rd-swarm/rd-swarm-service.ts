@@ -2,6 +2,7 @@ import { validateChangeId, type BoundaryError } from '../openspec/artifact-bound
 import type { RdTaskGraph } from './rd-swarm-types.js';
 import {
   MAX_WORKERS,
+  MIN_WORKERS,
   buildAvailableGraph,
   buildGateAndReasons,
   failure,
@@ -33,7 +34,7 @@ function validate(
 
 export function planRdSwarmGraph(input: RdSwarmPlanRequest): RdTaskGraph {
   const checked = validate(input);
-  const requested = input.maxWorkers ?? 25;
+  const requested = input.maxWorkers ?? MIN_WORKERS;
   if (!checked.ok)
     return failure(
       {

@@ -35,17 +35,22 @@ function toPosix(p: string): string {
   return p.split(sep).join('/');
 }
 
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
+const DAYS_PER_MONTH = 30;
+
 function formatRelativeAge(ms: number): string {
   if (ms < 0) return 'in the future';
   const sec = Math.floor(ms / 1000);
-  if (sec < 60) return `${sec}s ago`;
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const day = Math.floor(hr / 24);
-  if (day < 30) return `${day}d ago`;
-  const month = Math.floor(day / 30);
+  if (sec < SECONDS_PER_MINUTE) return `${sec}s ago`;
+  const min = Math.floor(sec / SECONDS_PER_MINUTE);
+  if (min < MINUTES_PER_HOUR) return `${min}m ago`;
+  const hr = Math.floor(min / MINUTES_PER_HOUR);
+  if (hr < HOURS_PER_DAY) return `${hr}h ago`;
+  const day = Math.floor(hr / HOURS_PER_DAY);
+  if (day < DAYS_PER_MONTH) return `${day}d ago`;
+  const month = Math.floor(day / DAYS_PER_MONTH);
   return `${month}mo ago`;
 }
 

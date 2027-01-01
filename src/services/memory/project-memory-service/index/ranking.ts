@@ -48,12 +48,14 @@ import { ensureMemoryBootstrap, listMarkdownFiles, readProjectMemories } from '.
 
 // Hot kinds: full body kept in index for always-available context.
 const HOT_KINDS = new Set<ProjectMemoryKind>(HOT_MEMORY_KINDS);
+const ISO_DATE_LENGTH = 10;
+const INDEX_FILE_MODE = 0o644;
 
 export function readMemoryFileMtime(filePath: string): string {
   try {
-    return statSync(filePath).mtime.toISOString().slice(0, 10);
+    return statSync(filePath).mtime.toISOString().slice(0, ISO_DATE_LENGTH);
   } catch {
-    return new Date().toISOString().slice(0, 10);
+    return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
   }
 }
 
@@ -136,7 +138,11 @@ export function generateMemoryIndexFile(
 ): void {
   const index = prebuilt ?? buildMemoryIndex(projectRoot);
 
-  const fd = openSync(indexPath, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC, 0o644);
+  const fd = openSync(
+    indexPath,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC,
+    INDEX_FILE_MODE
+  );
   try {
     writeFileSync(fd, JSON.stringify(index, null, 2), 'utf8');
   } finally {

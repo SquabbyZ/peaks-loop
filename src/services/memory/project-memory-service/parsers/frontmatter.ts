@@ -197,6 +197,8 @@ function resolveKindFromFields(fields: ScannedFrontmatterFields): MemoryKindReso
   return kind;
 }
 
+const FRONTMATTER_OPEN_LENGTH = 4;
+
 export function parseMemoryFrontmatter(content: string): ParsedMemoryFrontmatter {
   const normalized = content.replace(/\r\n/g, '\n');
   const head = normalized.slice(leadingCommentPrefixLength(normalized));
@@ -208,7 +210,7 @@ export function parseMemoryFrontmatter(content: string): ParsedMemoryFrontmatter
       body: normalized.trim()
     };
   }
-  const endIndex = head.indexOf('\n---\n', 4);
+  const endIndex = head.indexOf('\n---\n', FRONTMATTER_OPEN_LENGTH);
   if (endIndex < 0) {
     return {
       hasFrontmatter: false,
@@ -218,7 +220,7 @@ export function parseMemoryFrontmatter(content: string): ParsedMemoryFrontmatter
     };
   }
 
-  const frontmatter = head.slice(4, endIndex);
+  const frontmatter = head.slice(FRONTMATTER_OPEN_LENGTH, endIndex);
   const body = head.slice(endIndex + '\n---\n'.length).trim();
   const fields = scanFrontmatterFields(frontmatter);
 

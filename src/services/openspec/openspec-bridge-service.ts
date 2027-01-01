@@ -23,6 +23,8 @@ type ParsedTaskSection = {
   body: string[];
 };
 
+const SECTION_HEADING_PREFIX_LENGTH = 3;
+
 function splitTaskSections(markdown: string): ParsedTaskSection[] {
   const sections: ParsedTaskSection[] = [];
   let current: ParsedTaskSection | null = null;
@@ -31,7 +33,7 @@ function splitTaskSections(markdown: string): ParsedTaskSection[] {
       if (current !== null) {
         sections.push(current);
       }
-      current = { heading: line.slice(3).trim(), body: [] };
+      current = { heading: line.slice(SECTION_HEADING_PREFIX_LENGTH).trim(), body: [] };
     } else if (current !== null) {
       current.body.push(line);
     }

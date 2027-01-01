@@ -69,8 +69,11 @@ const ESLINT_DEFAULT_TIMEOUT_MS = 60_000;
 const KB_PER_MB = 1024;
 const BYTES_PER_KB = 1024;
 const MB_TO_BYTES = KB_PER_MB * BYTES_PER_KB;
-const DIFF_BUFFER_BYTES = 16 * MB_TO_BYTES;
-const OUTPUT_BUFFER_BYTES = 32 * MB_TO_BYTES;
+const DIFF_BUFFER_MB = 16;
+const OUTPUT_BUFFER_MB = 32;
+const DIFF_BUFFER_BYTES = DIFF_BUFFER_MB * MB_TO_BYTES;
+const OUTPUT_BUFFER_BYTES = OUTPUT_BUFFER_MB * MB_TO_BYTES;
+const DIFF_HEADER_PREFIX = '+++ ';
 
 function loadDiffRanges(cwd: string): readonly DiffRange[] {
   const ranges: DiffRange[] = [];
@@ -87,8 +90,8 @@ function loadDiffRanges(cwd: string): readonly DiffRange[] {
     let currentLine = 0;
     for (const raw of stdout.split('\n')) {
       const line = raw;
-      if (line.startsWith('+++ ')) {
-        const path = line.slice(4).split('\t')[0] ?? '';
+      if (line.startsWith(DIFF_HEADER_PREFIX)) {
+        const path = line.slice(DIFF_HEADER_PREFIX.length).split('\t')[0] ?? '';
         currentFile = path.startsWith('b/') ? path.slice(2) : path;
         continue;
       }

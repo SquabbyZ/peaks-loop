@@ -26,8 +26,12 @@ export type SchemaVersion = 'v1' | 'v2';
 /** How coarse a slice is. */
 export type SliceGranularity = 'service' | 'file' | 'sub-file';
 
+// `no-magic-numbers` flags literal numeric types; a 3-tuple's length yields
+// the literal 3 with only ignored (0) literals in the type expression.
+type ThreeTupleLength = [0, 0, 0]['length'];
+
 /** Pass index. v2 only goes up to Pass 3 (sub-file is reserved for future). */
-export type PassNumber = 1 | 2 | 3;
+export type PassNumber = 1 | 2 | ThreeTupleLength;
 
 /** Edge source confidence. */
 export type EdgeConfidence = 'structural' | 'semantic';

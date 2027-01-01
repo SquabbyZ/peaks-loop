@@ -24,6 +24,7 @@ import type { BusinessConcept, BusinessKnowledge, ProjectScan } from './project-
  */
 export const PROJECT_SCAN_RELATIVE = join('.peaks', 'project-scan', 'project-scan.md');
 const BUSINESS_KNOWLEDGE_RELATIVE = join('.peaks', 'project-scan', 'business-knowledge.md');
+const BUSINESS_ROW_COLUMN_COUNT = 5;
 
 /** Read `.peaks/project-scan/project-scan.md`. Returns `null` when the
  *  file or its parent dir is absent (fresh project). Throws on other
@@ -125,7 +126,7 @@ function parseConceptsFromMarkdownTable(body: string): readonly BusinessConcept[
       .filter(
         (cell, idx, arr) => !(idx === 0 && cell === '') && !(idx === arr.length - 1 && cell === '')
       );
-    if (cells.length < 5) continue;
+    if (cells.length < BUSINESS_ROW_COLUMN_COUNT) continue;
     const [concept, definition, sourceRid, decidedAt, evidence] = cells;
     if (!concept || !definition || !sourceRid || !decidedAt || !evidence) continue;
     concepts.push({ concept, definition, sourceRid, decidedAt, evidence });

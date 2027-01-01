@@ -18,6 +18,9 @@ export const MAX_SNAP_NODES = 120;
 /** Maximum tree depth emitted by the pruner. */
 export const MAX_SNAP_DEPTH = 6;
 
+const UTF8_CONTINUATION_MASK = 0xc0;
+const UTF8_CONTINUATION_PREFIX = 0x80;
+
 export interface CappedText {
   readonly text: string;
   readonly truncated: boolean;
@@ -73,7 +76,7 @@ function cutAtLineBoundary(text: string, budget: number): string {
   let end = Math.min(budget, bytes.length);
   // A continuation byte (0b10xxxxxx) at the cut point means the codepoint that
   // started earlier would be split, so walk back until it is not one.
-  while (end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80) {
+  while (end > 0 && ((bytes[end] ?? 0) & UTF8_CONTINUATION_MASK) === UTF8_CONTINUATION_PREFIX) {
     end -= 1;
   }
   const prefix = bytes.subarray(0, end).toString('utf8');

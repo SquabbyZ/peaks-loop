@@ -3,6 +3,7 @@ import { join } from 'node:path';
 // at `shared/path-safety.ts` if this module ever needs them.
 import { WORKSPACE_UNAVAILABLE_NEXT_ACTIONS } from '../../shared/planner-response.js';
 import { createRdSwarmPlan, type RdPlanResult } from '../rd/rd-service.js';
+import { MAX_WORKERS } from '../rd-swarm/rd-swarm-graph-builder.js';
 import { createWorkflowRouterPlan, type WorkflowRouterPlan } from './workflow-router-service.js';
 import {
   AUTONOMOUS_CONSTRAINTS,
@@ -177,7 +178,7 @@ export function createAutonomousWorkflowPlan(
 ): AutonomousWorkflowPlan {
   // no structural validation gate fires here.
   const goal = normalizeGoal(request.goal);
-  const maxWorkers = request.maxWorkers ?? 40;
+  const maxWorkers = request.maxWorkers ?? MAX_WORKERS;
   const artifactWorkspacePath = resolveArtifactWorkspacePath(request);
   const memoryBackupPath = artifactWorkspacePath
     ? join(artifactWorkspacePath, '.peaks', 'memory-backups', 'project-memory-primary')

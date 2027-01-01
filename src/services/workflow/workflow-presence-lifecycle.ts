@@ -112,8 +112,10 @@ function initEvents(
   ];
 }
 
+const BASE36_RADIX = 36;
+
 export async function initWorkflow(input: InitWorkflowInput): Promise<InitWorkflowResult> {
-  const workflowId: WorkflowId = input.workflowId ?? `wf-${Date.now().toString(36)}`;
+  const workflowId: WorkflowId = input.workflowId ?? `wf-${Date.now().toString(BASE36_RADIX)}`;
   const graphRef = input.graphRef ?? `graphs/${workflowId}.json`;
   assertGraphRefNormalized(workflowId, graphRef);
 

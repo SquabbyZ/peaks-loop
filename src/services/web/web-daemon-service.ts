@@ -41,6 +41,13 @@ import { acquireManager, closeDaemon, createDaemonState } from './web-daemon-sta
 
 export { DAEMON_HOST, routeOp };
 
+const HTTP_OK = 200;
+const HTTP_BAD_REQUEST = 400;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_NOT_FOUND = 404;
+const HTTP_INTERNAL_SERVER_ERROR = 500;
+const TOKEN_BYTES = 32;
+
 export interface WebDaemonConfig {
   readonly projectRoot: string;
   readonly sessionId: string;
@@ -66,7 +73,7 @@ export interface RunningWebDaemon {
  * stop was accepted even though the socket is about to disappear.
  */
 function scheduleStop(response: ServerResponse, close: () => Promise<CloseAllResult>): void {
-  sendJson(response, 200, {
+  sendJson(response, HTTP_OK, {
     ok: true,
     data: null,
     code: null,
@@ -107,17 +114,21 @@ async function handleRequest(
   // `/health` is unauthenticated by contract (tech-doc §1.3): it answers
   // liveness, and the caller already proved ownership by reading daemon.json.
   if (request.method === 'GET' && url === '/health') {
-    sendJson(response, 200, { ok: true });
+    sendJson(response, HTTP_OK, { ok: true });
     return;
   }
   if (request.method !== 'POST' || url !== '/op') {
-    sendJson(response, 404, failureResponse(new Error('WEB_DAEMON_NOT_FOUND: no such endpoint')));
+    sendJson(
+      response,
+      HTTP_NOT_FOUND,
+      failureResponse(new Error('WEB_DAEMON_NOT_FOUND: no such endpoint'))
+    );
     return;
   }
   if (!isAuthorized(request, ctx.token)) {
     sendJson(
       response,
-      401,
+      HTTP_UNAUTHORIZED,
       failureResponse(new Error('WEB_DAEMON_UNAUTHORIZED: bad or missing bearer token'))
     );
     return;
@@ -126,7 +137,7 @@ async function handleRequest(
   if (request_ === null) {
     sendJson(
       response,
-      400,
+      HTTP_BAD_REQUEST,
       failureResponse(new Error('WEB_DAEMON_BAD_REQUEST: body is not a WebOpRequest'))
     );
     return;
@@ -139,7 +150,7 @@ async function handleRequest(
     // what makes it evidence and `/health` not.
     sendJson(
       response,
-      200,
+      HTTP_OK,
       succeeded({ pid: process.pid, projectRoot: ctx.projectRoot, sessionId: ctx.sessionId })
     );
     return;
@@ -148,7 +159,7 @@ async function handleRequest(
     scheduleStop(response, ctx.close);
     return;
   }
-  sendJson(response, 200, await routeOp(request_.op, request_.args, ctx.managerFor));
+  sendJson(response, HTTP_OK, await routeOp(request_.op, request_.args, ctx.managerFor));
 }
 
 /**
@@ -158,7 +169,7 @@ async function handleRequest(
  */
 export async function startWebDaemon(config: WebDaemonConfig): Promise<RunningWebDaemon> {
   const { projectRoot, sessionId } = config;
-  const token = randomBytes(32).toString('hex');
+  const token = randomBytes(TOKEN_BYTES).toString('hex');
   const state = createDaemonState();
 
   const managerFor = (): Promise<BrowserSessionManager> =>
@@ -172,7 +183,7 @@ export async function startWebDaemon(config: WebDaemonConfig): Promise<RunningWe
       managerFor,
       close: () => closeDaemon(state, projectRoot, sessionId, server)
     }).catch((error: unknown) => {
-      sendJson(response, 500, failureResponse(error));
+      sendJson(response, HTTP_INTERNAL_SERVER_ERROR, failureResponse(error));
     });
   });
 

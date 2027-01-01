@@ -34,6 +34,9 @@ export type {
 };
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage']);
+const CLI_DESCRIPTION_MAX_CHARS = 120;
+const ASYNC_LOOKBEHIND_CHARS = 10;
+const ASYNC_LOOKAHEAD_CHARS = 30;
 
 const COMMAND_RE = /\.command\(\s*['"]([^'"]+)['"]\s*\)\s*\.description\(\s*['"]([^'"]+)['"]/g;
 const EXPORT_FUNCTION_RE = /^export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm;
@@ -150,7 +153,7 @@ function collectCliEntries(content: string, rel: string, out: CliEntry[]): void 
   while ((m = COMMAND_RE.exec(content)) !== null) {
     out.push({
       name: m[1] as string,
-      description: (m[2] as string).slice(0, 120),
+      description: (m[2] as string).slice(0, CLI_DESCRIPTION_MAX_CHARS),
       sourceFile: rel
     });
   }
@@ -176,7 +179,10 @@ function collectServiceEntries(content: string, rel: string, out: ServiceEntry[]
       name: m[1] as string,
       kind: 'function',
       isAsync: /export\s+async\s+function/.test(
-        content.slice(Math.max(0, m.index - 10), m.index + 30)
+        content.slice(
+          Math.max(0, m.index - ASYNC_LOOKBEHIND_CHARS),
+          m.index + ASYNC_LOOKAHEAD_CHARS
+        )
       ),
       sourceFile: rel,
       line: lineOf(content, m.index)

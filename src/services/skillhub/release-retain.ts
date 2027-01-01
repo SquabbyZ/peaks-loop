@@ -53,9 +53,11 @@ function warnOverflow(column: string, length: number): void {
  * bee_segment_ref.inputs_json, bee_segment_ref.outputs_json,
  * bee_segment_ref.side_effects.
  */
+const MAX_COLUMN_BYTES = 16_384;
+
 function checkOverflow({ table, col }: { table: string; col: string }, value: string): void {
   const len = Buffer.byteLength(value, 'utf-8');
-  if (len > 16 * 1024) warnOverflow(`${table}.${col}`, len);
+  if (len > MAX_COLUMN_BYTES) warnOverflow(`${table}.${col}`, len);
 }
 
 function insertSegmentRefs(db: SqliteDatabase, id: number, manifest: BeeManifest): void {

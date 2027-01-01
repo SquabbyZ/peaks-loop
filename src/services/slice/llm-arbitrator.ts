@@ -37,6 +37,7 @@ export interface ArbitrateResult {
 }
 
 const SYSTEM_PROMPT = 'You are a focused technical arbitrator.';
+const CALL_ID_HASH_LENGTH = 12;
 
 let callsThisInvocation = 0;
 
@@ -52,7 +53,7 @@ export async function arbitrate(prompt: string, opts: ArbitratorOptions): Promis
     const cached = JSON.parse(readFileSync(cacheFile, 'utf8')) as { output: string };
     return {
       output: cached.output,
-      callId: `cache:${promptHash.slice(0, 12)}`,
+      callId: `cache:${promptHash.slice(0, CALL_ID_HASH_LENGTH)}`,
       tokens: null
     };
   }
@@ -76,7 +77,7 @@ export async function arbitrate(prompt: string, opts: ArbitratorOptions): Promis
     );
     return {
       output: result.output,
-      callId: `live:${promptHash.slice(0, 12)}`,
+      callId: `live:${promptHash.slice(0, CALL_ID_HASH_LENGTH)}`,
       tokens: result.tokens
     };
   } catch (err) {

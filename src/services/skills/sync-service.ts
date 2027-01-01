@@ -48,6 +48,7 @@ export type { PlatformSyncResult, SyncServiceInput, SyncServiceResult };
  * without re-walking the filesystem on every platform iteration.
  */
 const NO_INSTALLER_SENTINEL: unique symbol = Symbol('sync-service.no-installer');
+const MAX_ANCESTOR_WALK_DEPTH = 8;
 
 /**
  * Cache state: either an installer function, the "not found"
@@ -101,7 +102,7 @@ export function resolvePeaksCliInstallerPath(): string | null {
   try {
     const here = dirname(fileURLToPath(import.meta.url));
     let cursor = here;
-    for (let depth = 0; depth < 8; depth += 1) {
+    for (let depth = 0; depth < MAX_ANCESTOR_WALK_DEPTH; depth += 1) {
       const pkgJson = join(cursor, 'package.json');
       if (existsSync(pkgJson)) {
         candidates.push(join(cursor, 'scripts', 'install-skills.mjs'));
@@ -122,7 +123,7 @@ export function resolvePeaksCliInstallerPath(): string | null {
     const argvEntry = process.argv[1];
     if (typeof argvEntry === 'string' && argvEntry.length > 0) {
       let cursor = resolvePath(dirname(argvEntry));
-      for (let depth = 0; depth < 8; depth += 1) {
+      for (let depth = 0; depth < MAX_ANCESTOR_WALK_DEPTH; depth += 1) {
         const pkgJson = join(cursor, 'package.json');
         if (existsSync(pkgJson)) {
           candidates.push(join(cursor, 'scripts', 'install-skills.mjs'));

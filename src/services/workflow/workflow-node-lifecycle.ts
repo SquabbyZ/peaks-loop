@@ -44,12 +44,15 @@ export {
 
 /* ---------- Lease transitions ---------- */
 
+const MIN_HEARTBEAT_AGE_MS = 3_600_001;
+const MIN_START_AGE_MS = 86_400_001;
+
 /** ttl-expired requires both age thresholds to hold (RD §3). */
 function assertTtlThresholds(to: LeaseStatus, input: Record<string, unknown>): void {
   if (to !== 'lost' || input.terminalReason !== 'ttl-expired') return;
   const hbAge = typeof input.lastHeartbeatAgeMs === 'number' ? input.lastHeartbeatAgeMs : 0;
   const startAge = typeof input.startedAtAgeMs === 'number' ? input.startedAtAgeMs : 0;
-  if (hbAge < 3_600_001 || startAge < 86_400_001) {
+  if (hbAge < MIN_HEARTBEAT_AGE_MS || startAge < MIN_START_AGE_MS) {
     throw lifeError(
       PEAKS_NODE_TRANSITION_INVALID,
       `ttl-expired requires heartbeatAge>=1h AND startAge>=24h (got hb=${hbAge} start=${startAge})`

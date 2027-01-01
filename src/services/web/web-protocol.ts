@@ -110,7 +110,9 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
 
+const MAX_TCP_PORT = 65_535;
+
 /** 1..65535 — the range `fetch('http://127.0.0.1:<port>')` can actually mean. */
 function isTcpPort(value: unknown): value is number {
-  return isPositiveInteger(value) && value <= 65_535;
+  return isPositiveInteger(value) && value <= MAX_TCP_PORT;
 }

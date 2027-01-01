@@ -18,10 +18,11 @@ import { join } from 'node:path';
 import { resolveLogDir } from './logger.js';
 
 const LOG_FILE_NAME_PATTERN = /^peaks-loop-(\d{4}-\d{2}-\d{2})\.log$/;
+const MS_PER_DAY = 86_400_000;
+const DEFAULT_RETENTION_DAYS = 7;
 
 function dayDiffUtc(nowUtcMidnightMs: number, fileDateUtcMs: number): number {
-  const dayMs = 24 * 60 * 60 * 1000;
-  return Math.floor((nowUtcMidnightMs - fileDateUtcMs) / dayMs);
+  return Math.floor((nowUtcMidnightMs - fileDateUtcMs) / MS_PER_DAY);
 }
 
 function utcMidnightMs(date: Date): number {
@@ -48,7 +49,7 @@ export type ApplyRetentionOptions = {
  * process between the `readdir` and the `unlink`).
  */
 export function applyRetention(opts: ApplyRetentionOptions = {}): string[] {
-  const retentionDays = opts.retentionDays ?? 7;
+  const retentionDays = opts.retentionDays ?? DEFAULT_RETENTION_DAYS;
   const now = opts.nowMs ?? Date.now();
   const logDir = opts.dirOverride ?? resolveLogDir();
 

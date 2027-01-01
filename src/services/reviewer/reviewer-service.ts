@@ -149,10 +149,16 @@ export function extractFirstJsonObject(text: string): unknown {
   }
 }
 
+const CONTEXT_DIGEST_LENGTH = 16;
+const CONTEXT_MAX_CHARS = 8192;
+
 function buildPrompt(input: ReviewerRunInput): string {
   // Stable, deterministic envelope of context — sha256 of the body so
   // the prompt stays bounded and does not leak the full slice content.
-  const digest = createHash('sha256').update(input.context).digest('hex').slice(0, 16);
+  const digest = createHash('sha256')
+    .update(input.context)
+    .digest('hex')
+    .slice(0, CONTEXT_DIGEST_LENGTH);
   return [
     '# peaks-reviewer prompt (v2.14.0 G4)',
     '',
@@ -160,7 +166,7 @@ function buildPrompt(input: ReviewerRunInput): string {
     `contextSha256: ${digest}`,
     '',
     '## Slice context (truncated to 8KB)',
-    input.context.slice(0, 8192),
+    input.context.slice(0, CONTEXT_MAX_CHARS),
     '',
     '## Required output (ReviewerEnvelope JSON)',
     '',

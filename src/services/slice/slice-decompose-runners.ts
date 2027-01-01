@@ -189,12 +189,14 @@ export function defaultCodegraphRunner(): CodegraphRunner {
   };
 }
 
+const CODEGRAPH_MAX_BUFFER_BYTES = 33_554_432;
+
 function runCodegraph(args: string[], projectRoot: string): string {
   const execOptions = {
     cwd: projectRoot,
     stdio: ['ignore', 'pipe', 'pipe'] as ['ignore', 'pipe', 'pipe'],
     timeout: 60_000,
-    maxBuffer: 32 * 1024 * 1024,
+    maxBuffer: CODEGRAPH_MAX_BUFFER_BYTES,
     windowsHide: true
   };
   // Use `peaks codegraph` (the peaks wrapper), which adds --project support.

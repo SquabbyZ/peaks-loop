@@ -11,6 +11,7 @@ const DEFAULT_API_KEY_ENV = 'OPENAI_API_KEY';
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_TOKENS = 1024;
 const TEMPERATURE = 0;
+const ERROR_MESSAGE_MAX_CHARS = 200;
 
 /** The Chat Completions request body for one prompt. */
 function buildRequestBody(input: ProviderCallInput): string {
@@ -73,7 +74,7 @@ async function safeReadError(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { error?: { message?: unknown } };
     const msg = body.error?.message;
-    return typeof msg === 'string' ? msg.slice(0, 200) : 'unknown';
+    return typeof msg === 'string' ? msg.slice(0, ERROR_MESSAGE_MAX_CHARS) : 'unknown';
   } catch {
     return 'unknown';
   }

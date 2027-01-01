@@ -42,6 +42,8 @@ import {
   type RunMonotonicResult
 } from './monotonic-runner-types.js';
 
+const WARN_FALLBACK_SCORE = 0.5;
+
 export type {
   RunMonotonicOptions,
   RunMonotonicResult,
@@ -123,7 +125,7 @@ function parseScoreRows(raw: unknown): MonotonicScoreRow[] {
           : gate === 'pass'
             ? 1.0
             : gate === 'warn'
-              ? 0.5
+              ? WARN_FALLBACK_SCORE
               : 0.0,
       gateAction: gate,
       degraded: r['degraded'] === true,

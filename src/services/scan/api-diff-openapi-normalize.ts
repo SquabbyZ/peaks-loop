@@ -46,6 +46,8 @@ function splitTopLevel(text: string, separator: string): string[] {
  * `string|null` compare equal. Quote style is unified because it is a rendering
  * artifact, and duplicate union members are collapsed.
  */
+const NORMALIZE_MAX_PASSES = 3;
+
 export function normalizeType(text: string): string {
   let out = text
     .trim()
@@ -56,7 +58,7 @@ export function normalizeType(text: string): string {
   const union = splitTopLevel(out, ' | ');
   if (union.length > 1) out = [...new Set(union)].join(' | ');
   out = out.replace(/\s*\[\s*\]/g, '[]');
-  for (let pass = 0; pass < 3; pass += 1) {
+  for (let pass = 0; pass < NORMALIZE_MAX_PASSES; pass += 1) {
     out = out.replace(/Array<([^<>]*)>/g, (_all, inner: string) =>
       /[|&]/.test(inner) ? `(${inner})[]` : `${inner}[]`
     );

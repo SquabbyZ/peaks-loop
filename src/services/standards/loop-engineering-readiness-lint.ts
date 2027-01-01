@@ -44,6 +44,8 @@ import {
 
 export type LintFinding = string;
 
+const EXCERPT_MAX_CHARS = 120;
+
 /** Loop-hygiene block delimiters — a shared, non-per-skill insert; skip it. */
 export const HYGIENE_BLOCK_OPEN_MARKER = '<!-- peaks:loop-hygiene';
 export const HYGIENE_BLOCK_CLOSE_MARKER = '<!-- /peaks:loop-hygiene -->';
@@ -256,7 +258,7 @@ function checkCliVerbBypass(text: string, findings: string[]): void {
     while ((m = lineRegex.exec(line)) !== null) {
       const verb = m[1]!;
       if (!ALLOWED_CLI_VERBS.has(verb)) {
-        const excerpt = line.trim().slice(0, 120);
+        const excerpt = line.trim().slice(0, EXCERPT_MAX_CHARS);
         findings.push(
           `cli-verb-bypass: line ${i + 1} introduces CLI verb \`peaks ${verb}\` to be typed by the user (${excerpt}) — only LLM-coordinated verbs from the sediment/asset/evolution surface are allowed (RL-1)`
         );
@@ -277,7 +279,7 @@ function checkJsonHandAuthoring(text: string, findings: string[]): void {
     const isAllowlisted = JSON_REFERENCE_ALLOWLIST.some((p) => lowered.includes(p));
     if (isAllowlisted) continue;
 
-    const excerpt = line.trim().slice(0, 120);
+    const excerpt = line.trim().slice(0, EXCERPT_MAX_CHARS);
     findings.push(
       `json-hand-authoring: line ${i + 1} introduces JSON / manifest hand-authoring surface ("${matchedPhrase}") — ${excerpt} (RL-1: user only picks or describes in NL)`
     );

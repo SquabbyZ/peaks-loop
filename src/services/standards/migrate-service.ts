@@ -11,6 +11,7 @@ import { PRESENCE_CONTRACT_TEXT } from './standards-render-common.js';
  * of this command.
  */
 const CONSTITUTION_CANDIDATES = ['AGENTS.md', 'CLAUDE.md'] as const;
+const BLOCK_LOOKBACK_CHARS = 200;
 
 /**
  * The file to migrate: the first constitution file that exists, or `null`.
@@ -102,7 +103,10 @@ export function detectLegacyBlock(content: string): { found: boolean; start: num
     const htmlCommentIndex = content.lastIndexOf('<!--', openerIndex);
     const previousNewlineBeforeOpener = content.lastIndexOf('\n', openerIndex);
     let start: number;
-    if (htmlCommentIndex < 0 || htmlCommentIndex < previousNewlineBeforeOpener - 200) {
+    if (
+      htmlCommentIndex < 0 ||
+      htmlCommentIndex < previousNewlineBeforeOpener - BLOCK_LOOKBACK_CHARS
+    ) {
       // No `<!--` line within a reasonable distance — start of the
       // opener's own line.
       start = previousNewlineBeforeOpener + 1;

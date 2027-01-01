@@ -169,16 +169,19 @@ function detectLegacySignals(projectRoot: string, deps: Record<string, string>):
   return signals;
 }
 
+const SOURCE_SAMPLE_LIMIT = 80;
+const INLINE_STYLE_DOMINANT_THRESHOLD = 50;
+
 function collectSourceFileLegacySignals(projectRoot: string, signals: string[]): void {
   const srcRoot = join(projectRoot, 'src');
   if (!existsSync(srcRoot)) return;
-  const sample = sampleSourceFiles(srcRoot, 80);
+  const sample = sampleSourceFiles(srcRoot, SOURCE_SAMPLE_LIMIT);
   const { classComponentHits, inlineStyleHits } = scanSampleForLegacyMarkers(sample);
   if (classComponentHits >= 1)
     signals.push(
       `React class components detected (${classComponentHits}+ files) — keep class style for existing modules, use function components + hooks for new code`
     );
-  if (inlineStyleHits >= 50)
+  if (inlineStyleHits >= INLINE_STYLE_DOMINANT_THRESHOLD)
     signals.push(
       `Inline styles dominant (${inlineStyleHits}+ occurrences) — match existing styling for new code in same modules`
     );

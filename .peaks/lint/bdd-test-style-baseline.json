@@ -3,14 +3,12 @@
   "generatedAt": "2026-12-07T00:26:51.294Z",
   "note": "Shrink-only ratchet for the BDD test-style contract (contracts/test-style-contract.md). Measured 2026-10-23 over the tracked `tests/**/*.test.ts` population: 691 tracked test files at that date, of which 92 conformed and 599 violated the contract. Those three numbers are a DATED measurement and are not read by the gate — the live numbers are in `totals` and `files`. The backlog's §21.9 figure of 11 was measured over the files ONE session happened to touch, not over the tree; this baseline records the repo-wide population. The gate fails on a NEW violating file, a CHANGED violating-call count and a STALE entry. The counts may only go DOWN: fix a file, then shrink or remove its entry here.",
   "scope": {
-    "dirs": [
-      "tests"
-    ],
+    "dirs": ["tests"],
     "pattern": "*.test.ts"
   },
   "totals": {
     "violatingFiles": 614,
-    "violations": 4787
+    "violations": 4786
   },
   "files": [
     {
@@ -2883,7 +2881,7 @@
     },
     {
       "path": "tests/unit/services/lint/no-magic-numbers-config.test.ts",
-      "violations": 7,
+      "violations": 6,
       "reason": "description-no-should-when",
       "line": 42
     },

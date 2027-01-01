@@ -54,11 +54,15 @@ export {
 } from './workflow-graph-store-helpers.js';
 export type { GraphStoreError } from './workflow-graph-store-helpers.js';
 
+const BASE36_RADIX = 36;
+const RANDOM_SUFFIX_START = 2;
+const RANDOM_SUFFIX_END = 8;
+
 /** Atomically write a graph: tmp + rename. */
 function writeAtomic(targetPath: string, body: string): void {
   const dir = dirname(targetPath);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(BASE36_RADIX).slice(RANDOM_SUFFIX_START, RANDOM_SUFFIX_END)}`;
   writeFileSync(tmpPath, body, 'utf8');
   renameSync(tmpPath, targetPath);
 }

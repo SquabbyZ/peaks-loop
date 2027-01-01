@@ -15,6 +15,8 @@ export type OpenSpecScanOptions = {
   openspecRoot?: string;
 };
 
+const SECTION_HEADING_PREFIX_LENGTH = 3;
+
 function defaultOpenSpecRoot(): string {
   return join(process.cwd(), 'openspec');
 }
@@ -34,7 +36,7 @@ function parseMarkdownSections(markdown: string): Map<string, string> {
   for (const line of lines) {
     if (line.startsWith('## ')) {
       flush();
-      currentHeading = line.slice(3).trim();
+      currentHeading = line.slice(SECTION_HEADING_PREFIX_LENGTH).trim();
       buffer = [];
     } else if (currentHeading !== null) {
       buffer.push(line);

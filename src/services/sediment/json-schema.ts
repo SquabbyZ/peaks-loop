@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
+const DESCRIPTION_MAX_LENGTH = 200;
+
 export const BeeManifestSchema = z
   .object({
     schemaVersion: z.literal('peaks.bee/1'),
     name: z.string().regex(/^bee-[a-z0-9][a-z0-9-]*$|^peaks-[a-z0-9][a-z0-9-]*$/),
     source: z.enum(['system', 'user']),
     promotion_status: z.enum(['candidate', 'stable', 'retired', 'system-stable']),
-    description: z.string().min(1).max(200),
+    description: z.string().min(1).max(DESCRIPTION_MAX_LENGTH),
     segments: z.array(
       z.object({
         name: z.string(),

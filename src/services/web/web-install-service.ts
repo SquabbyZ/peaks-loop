@@ -60,14 +60,14 @@ export const INSTALL_SIZE_WARNING = 'downloading chromium (~700 MB on disk, one 
  * outlast any plausible install — the spawn timeout below is shorter, so a
  * timed-out install still owns its lock while it winds down.
  */
-const INSTALL_LOCK_STALE_MS = 30 * 60_000;
+const INSTALL_LOCK_STALE_MS = 1_800_000;
 
 /**
  * A blocking `spawnSync` needs a ceiling or "never hang" is not true (R2). The
  * child is killed at this point; a partial download is left on disk and is
  * recovered by `peaks web install --force` (Playwright's own path, R6).
  */
-const INSTALL_TIMEOUT_MS = 20 * 60_000;
+const INSTALL_TIMEOUT_MS = 1_200_000;
 
 /** Lock and log are ours; 0600 mirrors the daemon record's reasoning. */
 const LOCK_FILE_MODE = 0o600;

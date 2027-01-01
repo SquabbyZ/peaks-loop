@@ -10,6 +10,8 @@ import {
   type WorkflowGraphNode
 } from './workflow-graph-types.js';
 
+const BASE36_RADIX = 36;
+
 export interface ProvisionedDispatchNode {
   readonly nodeId: string;
   readonly workflowId: string;
@@ -78,7 +80,7 @@ export function provisionDispatchNode(input: {
     graphCreated = true;
   }
 
-  const stamp = (input.now ?? Date.now)().toString(36);
+  const stamp = (input.now ?? Date.now)().toString(BASE36_RADIX);
   const nodeId = `dispatch-${input.role}-${stamp}`;
   const node: WorkflowGraphNode = {
     id: nodeId,

@@ -18,6 +18,7 @@ export function registerStratSig(projectDir: string, sig: string): void {
   STRAT_SIG_REGISTRY.set(projectDir, sig);
 }
 export const STRAT_SIG_CHAIN_INVARIANT = 'STRAT.sig chain broken';
+const SIG_PREFIX_LENGTH = 12;
 
 export interface RunTacticalInput {
   readonly project: string;
@@ -59,8 +60,8 @@ export async function runTacticalStage(input: RunTacticalInput): Promise<ImplOut
   const stratSig = STRAT_SIG_REGISTRY.get(projectDir);
   if (stratSig === undefined || stratSig !== input.inputSig) {
     throw new Error(
-      `${STRAT_SIG_CHAIN_INVARIANT}: inputSig=${input.inputSig.slice(0, 12)}… ` +
-        `stratSig=${stratSig ? stratSig.slice(0, 12) + '…' : '<unregistered>'} ` +
+      `${STRAT_SIG_CHAIN_INVARIANT}: inputSig=${input.inputSig.slice(0, SIG_PREFIX_LENGTH)}… ` +
+        `stratSig=${stratSig ? stratSig.slice(0, SIG_PREFIX_LENGTH) + '…' : '<unregistered>'} ` +
         `(projectDir=${projectDir})`
     );
   }

@@ -49,6 +49,10 @@ import { z } from 'zod';
 export const RUN_STATE_STATUSES = ['running', 'paused', 'done', 'failed', 'blocked'] as const;
 export type RunStateStatus = (typeof RUN_STATE_STATUSES)[number];
 
+const BEE_ID_MAX_LENGTH = 64;
+const CURRENT_STEP_MAX_LENGTH = 256;
+const NL_SUMMARY_MAX_LENGTH = 4000;
+
 /**
  * RunStateContract — the locked read-only shape (spec §7A.3).
  *
@@ -69,19 +73,19 @@ export type RunStateStatus = (typeof RUN_STATE_STATUSES)[number];
 export const RunStateContractSchema = z
   .object({
     /** Stable bee id (kebab-case). */
-    bee_id: z.string().min(1).max(64),
+    bee_id: z.string().min(1).max(BEE_ID_MAX_LENGTH),
     /** Current run status (running / paused / done / failed / blocked). */
     status: z.enum(RUN_STATE_STATUSES),
     /** Current step name; NL short label. */
-    current_step: z.string().min(1).max(256),
+    current_step: z.string().min(1).max(CURRENT_STEP_MAX_LENGTH),
     /** ISO8601 timestamp the run started. */
     started_at: z.string().datetime(),
     /** ISO8601 timestamp of the latest update. */
     updated_at: z.string().datetime(),
     /** NL summary of the latest evaluator verdict (or null when none). */
-    last_evaluator_verdict: z.string().max(4000).nullable(),
+    last_evaluator_verdict: z.string().max(NL_SUMMARY_MAX_LENGTH).nullable(),
     /** NL summary of the latest user choice (or null when none). */
-    last_user_choice: z.string().max(4000).nullable()
+    last_user_choice: z.string().max(NL_SUMMARY_MAX_LENGTH).nullable()
   })
   .strict();
 export type RunStateContract = z.infer<typeof RunStateContractSchema>;

@@ -25,6 +25,7 @@ export type DeciderResult =
   | { readonly subdivide: 'tie-break'; readonly reason: string };
 
 export const DEFAULT_THRESHOLDS: GranularityThresholds = { maxFiles: 3, maxLoc: 400 };
+const TIE_BREAK_RATIO = 0.8;
 
 /**
  * Decide whether `wu` should be subdivided.
@@ -45,8 +46,8 @@ export function shouldSubdivide(
       reason: `wu ${wu.id}: loc=${wu.loc} files=${wu.files.length} exceeds threshold`
     };
   }
-  const locBorderline = wu.loc > thresholds.maxLoc * 0.8;
-  const filesBorderline = wu.files.length > thresholds.maxFiles * 0.8;
+  const locBorderline = wu.loc > thresholds.maxLoc * TIE_BREAK_RATIO;
+  const filesBorderline = wu.files.length > thresholds.maxFiles * TIE_BREAK_RATIO;
   if (locBorderline || filesBorderline) {
     return {
       subdivide: 'tie-break',

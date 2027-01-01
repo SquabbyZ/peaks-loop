@@ -69,6 +69,9 @@ const PATTERNS: ReadonlyArray<{ kind: LegacyKind; regex: RegExp }> = [
  * being left for the rule to make.
  */
 const LARGE_FILE_LINES = 500;
+const EXCERPT_MAX_CHARS = 120;
+const HIGH_SMELL_THRESHOLD = 50;
+const MEDIUM_SMELL_THRESHOLD = 10;
 
 function scanFile(file: string): LegacyFinding[] {
   let content: string;
@@ -83,7 +86,12 @@ function scanFile(file: string): LegacyFinding[] {
     const line = lines[i]!;
     for (const { kind, regex } of PATTERNS) {
       if (regex.test(line)) {
-        findings.push({ kind, file, line: i + 1, excerpt: line.trim().slice(0, 120) });
+        findings.push({
+          kind,
+          file,
+          line: i + 1,
+          excerpt: line.trim().slice(0, EXCERPT_MAX_CHARS)
+        });
         break; // one finding per line (avoid double-counting)
       }
     }
@@ -179,6 +187,7 @@ export function detectLegacy(projectRoot: string, dir: string = 'src'): LegacyRe
     }
   }
   const total = Object.values(summary).reduce((s, n) => s + n, 0);
-  const smells: 'low' | 'medium' | 'high' = total > 50 ? 'high' : total > 10 ? 'medium' : 'low';
+  const smells: 'low' | 'medium' | 'high' =
+    total > HIGH_SMELL_THRESHOLD ? 'high' : total > MEDIUM_SMELL_THRESHOLD ? 'medium' : 'low';
   return { projectRoot, scannedFiles: files.length, findings: mapped, summary, smells };
 }

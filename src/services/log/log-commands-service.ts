@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { buildLogFileName, readLogEntries, resolveLogDir, type LogEntry } from './logger.js';
 
 const LOG_FILE_NAME_PATTERN = /^peaks-loop-\d{4}-\d{2}-\d{2}\.log$/;
+const DEFAULT_TAIL_LINES = 50;
 
 /**
  * Return all `peaks-loop-*.log` files in the log dir, sorted by
@@ -77,7 +78,7 @@ export type TailLogResult = {
  * no file exists for the given date, returns `{ file: null, entries: [], total: 0 }`.
  */
 export function tailLog(opts: TailLogOptions = {}): TailLogResult {
-  const lines = opts.lines ?? 50;
+  const lines = opts.lines ?? DEFAULT_TAIL_LINES;
   const logDir = opts.dirOverride ?? resolveLogDir();
   const now = opts.now ? opts.now() : new Date();
   const dateForFile =

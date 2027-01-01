@@ -2,6 +2,7 @@ import { type ModelProviderConfig } from '../config/config-types.js';
 import { getConfiguredExecutionModelId, getStrongestModelId } from '../config/model-routing.js';
 import { getLocalArtifactPath } from '../artifacts/workspace-service.js';
 import { createRdSwarmPlan } from '../rd/rd-service.js';
+import { MAX_WORKERS } from '../rd-swarm/rd-swarm-graph-builder.js';
 import { createTechPlan, getTechStatus } from '../tech/tech-service.js';
 // was removed with the change-id axis. Path-safety helpers now live
 // at `shared/path-safety.ts` if this module ever needs them.
@@ -82,7 +83,7 @@ interface Routing {
 function resolveRouting(request: WorkflowRouterRequest): Routing {
   // no structural validation gate fires here.
   const goal = normalizeGoal(request.goal);
-  const maxWorkers = request.maxWorkers ?? 40;
+  const maxWorkers = request.maxWorkers ?? MAX_WORKERS;
   // Project policy defaults: both flags are opt-outs, so the absence of an
   // explicit `false` means "enabled" (matches the pre-2.0.1 implicit default).
   const economyMode = request.config?.economyMode ?? true;

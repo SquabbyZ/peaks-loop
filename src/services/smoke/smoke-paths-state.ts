@@ -90,13 +90,16 @@ export function isCriticalPathSource(value: string): value is CriticalPathSource
   return (CRITICAL_PATH_SOURCES as readonly string[]).includes(value);
 }
 
+const PATH_ID_MAX_LENGTH = 60;
+const MAX_RUN_HISTORY = 5;
+
 /** Generate a stable id from a name (lowercase, hyphens). */
 export function makeCriticalPathId(name: string): string {
   return name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
+    .slice(0, PATH_ID_MAX_LENGTH);
 }
 
 /** Add a critical path. Deduplicates by id. */
@@ -120,7 +123,7 @@ export function recordRun(
     const newHistory = [
       ...p.history,
       { at: now.toISOString(), status, ...(note !== undefined ? { note } : {}) }
-    ].slice(-5);
+    ].slice(-MAX_RUN_HISTORY);
     return {
       ...p,
       status,

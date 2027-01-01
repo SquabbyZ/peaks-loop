@@ -167,6 +167,8 @@ export function tryGitDiffFiles(
   }
 }
 
+const MAX_EXAMPLE_FILES = 5;
+
 function buildBreakdown(files: string[]): FileBreakdown[] {
   const grouped = new Map<FileCategory, string[]>();
   for (const file of files) {
@@ -178,7 +180,7 @@ function buildBreakdown(files: string[]): FileBreakdown[] {
   return Array.from(grouped.entries()).map(([category, examples]) => ({
     category,
     count: examples.length,
-    examples: examples.slice(0, 5)
+    examples: examples.slice(0, MAX_EXAMPLE_FILES)
   }));
 }
 

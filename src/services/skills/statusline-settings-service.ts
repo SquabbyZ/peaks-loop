@@ -16,6 +16,8 @@ import { assertSafeSettingsFile, isInsidePath } from '../ide/shared/safe-path.js
 import { getAdapter } from '../ide/ide-registry.js';
 import type { IdeId } from '../ide/ide-types.js';
 
+const SETTINGS_FILE_MODE = 0o600;
+
 /**
  * Installs (and removes) the Peaks statusLine entry in an IDE's settings
  * file. The settings file location is adapter-driven
@@ -172,7 +174,7 @@ function atomicWriteJson(settingsPath: string, settings: Record<string, unknown>
   const fd = openSync(
     tempPath,
     constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
-    0o600
+    SETTINGS_FILE_MODE
   );
   try {
     writeFileSync(fd, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');

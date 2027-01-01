@@ -26,6 +26,7 @@ import { getSessionDir } from './getSessionDir.js';
 
 /** The runtime root's non-session `callers/` child (registry name). */
 const CALLERS_DIR = 'callers';
+const LEGACY_HASH_PREFIX_LENGTH = 8;
 
 /**
  * On-disk location of the per-caller binding file. P4 invariant:
@@ -74,7 +75,10 @@ export function getActiveSkillFileForCaller(
  * uniqueness across 1000 synthetic ids).
  */
 export function synthesiseLegacyCallerId(input: string): string {
-  const hash = createHash('sha256').update(input, 'utf8').digest('hex').slice(0, 8);
+  const hash = createHash('sha256')
+    .update(input, 'utf8')
+    .digest('hex')
+    .slice(0, LEGACY_HASH_PREFIX_LENGTH);
   return `legacy-${hash}`;
 }
 

@@ -55,6 +55,7 @@ const SKIP_DIRS = new Set([
 ]);
 
 const SESSION_DIR_RE = /^\d{4}-\d{2}-\d{2}-session-/;
+const FRONTMATTER_SCAN_LINES = 10;
 
 const TECH_DOC_MARKERS = ['## Architecture', '## Component', '## API', '## Dependencies'];
 
@@ -63,7 +64,7 @@ function sha256(content: string): string {
 }
 
 function hasExistingFrontmatter(body: string): boolean {
-  const lines = body.split(/\r?\n/).slice(0, 10);
+  const lines = body.split(/\r?\n/).slice(0, FRONTMATTER_SCAN_LINES);
   return lines.some((line) => line.trim() === '---');
 }
 

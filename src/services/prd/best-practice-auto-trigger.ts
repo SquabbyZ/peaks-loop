@@ -34,6 +34,8 @@ import { join } from 'node:path';
 
 import { showRequestArtifact } from '../artifacts/request-artifact-service.js';
 
+const SPAWN_TIMEOUT_MS = 5_000;
+
 export type BestPracticeTriggerStatus =
   'triggered' | 'skipped-empty-goal' | 'skipped-artifact-missing' | 'failed';
 
@@ -149,6 +151,6 @@ function spawnBestPracticeScan(
     });
     setTimeout(() => {
       resolveOnce({ status: 'failed', businessGoal, reason: 'spawn event timeout (5s)' });
-    }, 5_000).unref();
+    }, SPAWN_TIMEOUT_MS).unref();
   });
 }

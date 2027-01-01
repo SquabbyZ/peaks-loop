@@ -26,6 +26,10 @@ import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { isSecretKey, redactLine, redactValue } from './redact.js';
 
+const YEAR_PAD_WIDTH = 4;
+const FILE_MODE_MASK = 0o777;
+const LOG_FILE_MODE = 0o600;
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export type LogEntry = {
@@ -66,7 +70,7 @@ export function resolveLogDir(): string {
  * tests can pin the date without monkey-patching `Date`.
  */
 export function buildLogFileName(date: Date): string {
-  const yyyy = date.getUTCFullYear().toString().padStart(4, '0');
+  const yyyy = date.getUTCFullYear().toString().padStart(YEAR_PAD_WIDTH, '0');
   const mm = (date.getUTCMonth() + 1).toString().padStart(2, '0');
   const dd = date.getUTCDate().toString().padStart(2, '0');
   return `peaks-loop-${yyyy}-${mm}-${dd}.log`;
@@ -196,8 +200,8 @@ export function writeLogEntry(entry: LogEntry, opts: WriteLogOptions = {}): stri
   if (process.platform !== 'win32') {
     try {
       const stat = statSync(fullPath);
-      if ((stat.mode & 0o777) !== 0o600) {
-        chmodSync(fullPath, 0o600);
+      if ((stat.mode & FILE_MODE_MASK) !== LOG_FILE_MODE) {
+        chmodSync(fullPath, LOG_FILE_MODE);
       }
     } catch (error: unknown) {
       /* best-effort */

@@ -19,8 +19,11 @@ import { fail, type ResultEnvelope } from 'peaks-loop-shared/result';
 import { PLAYWRIGHT_VERSION_PIN } from './playwright-loader.js';
 import type { WebOp } from './web-protocol.js';
 
+const DEGRADATION_TIER_VALUES = { fallback: 3, unavailable: 4 } as const;
+
 /** 3 = fall back to MCP and/or install locally; 4 = nothing available. */
-export type DegradationTier = 3 | 4;
+export type DegradationTier =
+  (typeof DEGRADATION_TIER_VALUES)[keyof typeof DEGRADATION_TIER_VALUES];
 
 /**
  * The MCP tool that replaces each op on the fallback path.
@@ -103,7 +106,8 @@ export function degradedEnvelope(
 ): ResultEnvelope<DegradedData> {
   const mcpTool = MCP_TOOL_FOR_OP[op];
   const code =
-    CODE_PREFIX_RE.exec(reason)?.[1] ?? (tier === 4 ? 'WEB_UNAVAILABLE' : 'WEB_DISABLED');
+    CODE_PREFIX_RE.exec(reason)?.[1] ??
+    (tier === DEGRADATION_TIER_VALUES.unavailable ? 'WEB_UNAVAILABLE' : 'WEB_DISABLED');
   const detail = reason.replace(CODE_PREFIX_RE, '') || reason;
   return {
     ...fail<DegradedData>(

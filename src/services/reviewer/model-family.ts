@@ -14,6 +14,8 @@
  */
 import { createHash } from 'node:crypto';
 
+const FALLBACK_SLUG_LENGTH = 8;
+
 export type ModelFamilyDerivation = {
   modelId: string;
   modelFamily: string;
@@ -71,7 +73,10 @@ export function deriveModelFamily(modelId: string): ModelFamilyDerivation {
       return { modelId, modelFamily: rule.family, source: 'rule' };
     }
   }
-  const slug = createHash('sha256').update(trimmed.toLowerCase()).digest('hex').slice(0, 8);
+  const slug = createHash('sha256')
+    .update(trimmed.toLowerCase())
+    .digest('hex')
+    .slice(0, FALLBACK_SLUG_LENGTH);
   return { modelId, modelFamily: `unknown-${slug}`, source: 'fallback-hash' };
 }
 

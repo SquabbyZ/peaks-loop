@@ -38,6 +38,13 @@ export type GenerateProjectContextOptions = {
 };
 
 const PROJECT_CONTEXT_FILE = '.peaks/PROJECT.md';
+const ARTIFACT_SCAN_MAX_DEPTH = 4;
+const MAX_ARTIFACTS_PER_SESSION = 5;
+const MIN_SUMMARY_LENGTH = 10;
+const MAX_SUMMARY_LENGTH = 200;
+const DATE_PREFIX_LENGTH = 10;
+const TITLE_MAX_LENGTH = 40;
+const BRIEF_MAX_LENGTH = 70;
 
 const CONTEXT_HEADER = `# Peaks Project Context
 
@@ -99,8 +106,8 @@ function listMdFiles(dir: string, maxDepth = 3): string[] {
 }
 
 function extractOneLineSummary(sessionRoot: string): string | null {
-  const artifacts = listMdFiles(sessionRoot, 4);
-  for (const artifact of artifacts.slice(0, 5)) {
+  const artifacts = listMdFiles(sessionRoot, ARTIFACT_SCAN_MAX_DEPTH);
+  for (const artifact of artifacts.slice(0, MAX_ARTIFACTS_PER_SESSION)) {
     try {
       const content = readFileSync(artifact, 'utf8');
       // Grab the first non-heading, non-empty line after the front section
@@ -114,7 +121,8 @@ function extractOneLineSummary(sessionRoot: string): string | null {
           trimmed.startsWith('`')
         )
           continue;
-        if (trimmed.length > 10 && trimmed.length < 200) return trimmed;
+        if (trimmed.length > MIN_SUMMARY_LENGTH && trimmed.length < MAX_SUMMARY_LENGTH)
+          return trimmed;
         break;
       }
     } catch (error: unknown) {
@@ -144,15 +152,15 @@ function buildSessionHistory(projectRoot: string): string {
   body += `| Date | Directory | Title | What |\n`;
   body += `|------|-----------|-------|------|\n`;
   for (const meta of recent) {
-    const date = meta.createdAt ? meta.createdAt.slice(0, 10) : '?';
+    const date = meta.createdAt ? meta.createdAt.slice(0, DATE_PREFIX_LENGTH) : '?';
     const dir = meta.sessionId;
-    const title = (meta.title ?? 'Untitled').slice(0, 40);
+    const title = (meta.title ?? 'Untitled').slice(0, TITLE_MAX_LENGTH);
     const skill = meta.skill ?? '-';
 
     // Extract one-line summary from artifacts for the "What" column
     const sessionRoot = getSessionDir(projectRoot, meta.sessionId);
     const summary = extractOneLineSummary(sessionRoot);
-    const brief = summary ? summary.slice(0, 70) : skill;
+    const brief = summary ? summary.slice(0, BRIEF_MAX_LENGTH) : skill;
 
     body += `| ${date} | \`${dir}\` | ${title} | ${brief} |\n`;
   }

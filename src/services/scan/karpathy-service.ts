@@ -26,6 +26,8 @@ import type {
 export type { KarpathyScanOptions, KarpathyScanReport, KarpathyViolation, KarpathyViolationKind };
 export { escapeMarkdown, formatKarpathyMarkdown } from './karpathy-format.js';
 
+const SNIPPET_MAX_CHARS = 120;
+
 /** 4 Karpathy-guidelines heading markers (case-insensitive, prefix-matched). */
 const GUIDELINE_MARKERS: Record<KarpathyViolationKind, RegExp> = {
   'think-before-coding': /^#{1,3}\s*(?:§?\s*1\s*[-.)]?\s*)?think\s+before\s+coding/im,
@@ -219,7 +221,7 @@ function collectAntiPatternViolations(
         violations.push({
           kind: ap.kind,
           line: i + 1,
-          snippet: line.trim().slice(0, 120),
+          snippet: line.trim().slice(0, SNIPPET_MAX_CHARS),
           hint: ap.hint
         });
         counts[ap.kind] += 1;

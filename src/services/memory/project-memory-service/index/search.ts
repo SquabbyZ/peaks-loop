@@ -201,10 +201,12 @@ export function readProjectMemoryBody(
   return null;
 }
 
+const ISO_DATE_LENGTH = 10;
+
 function readMemoryFileMtime(filePath: string): string {
   try {
-    return statSync(filePath).mtime.toISOString().slice(0, 10);
+    return statSync(filePath).mtime.toISOString().slice(0, ISO_DATE_LENGTH);
   } catch {
-    return new Date().toISOString().slice(0, 10);
+    return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
   }
 }

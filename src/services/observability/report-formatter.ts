@@ -84,6 +84,7 @@ export type ReportInput = {
 };
 
 const SLOWEST_TOP_N = 5;
+const MS_PER_MINUTE = 60_000;
 
 function pad(value: string | number, width: number): string {
   const str = String(value);
@@ -93,8 +94,8 @@ function pad(value: string | number, width: number): string {
 function formatDurationMs(ms: number | null): string {
   if (ms === null || ms === 0) return '0';
   if (ms < 1000) return `${ms}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  return `${(ms / 60_000).toFixed(1)}m`;
+  if (ms < MS_PER_MINUTE) return `${(ms / 1000).toFixed(1)}s`;
+  return `${(ms / MS_PER_MINUTE).toFixed(1)}m`;
 }
 
 function markdownHeader(input: ReportInput): string {

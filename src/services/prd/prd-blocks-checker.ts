@@ -24,9 +24,17 @@ import { artifactPathByRequestId } from '../artifacts/prerequisite-path-resolver
 export type PrdBlocksCode =
   'PRD_BLOCKS_OK' | 'PRD_ARTIFACT_NOT_FOUND' | 'PRD_ARTIFACT_UNREADABLE' | 'PRD_BLOCKS_INCOMPLETE';
 
+const PRD_BLOCK_NUMBERS = {
+  businessScenario: 1,
+  boundaryCases: 2,
+  uiIntent: 3,
+  upstreamBaseline: 4
+} as const;
+type PrdBlockNumber = (typeof PRD_BLOCK_NUMBERS)[keyof typeof PRD_BLOCK_NUMBERS];
+
 export interface PrdBlockFinding {
   /** Block identifier (1-4). */
-  readonly block: 1 | 2 | 3 | 4;
+  readonly block: PrdBlockNumber;
   /** Block name (Chinese). */
   readonly name: string;
   /** Whether the block is required (block 4 only required for fork projects). */
@@ -55,7 +63,7 @@ export interface PrdBlocksReport {
 }
 
 const BLOCK_HEADINGS: readonly {
-  block: 1 | 2 | 3 | 4;
+  block: PrdBlockNumber;
   name: string;
   pattern: RegExp;
   requiredByDefault: boolean;
@@ -179,7 +187,8 @@ function unreadableArtifactReport(projectRoot: string, artifactPath: string): Pr
 }
 
 function buildBlockFinding(h: BlockHeading, body: string, isFork: boolean): PrdBlockFinding {
-  const required = h.requiredByDefault || (h.block === 4 && isFork);
+  const required =
+    h.requiredByDefault || (h.block === PRD_BLOCK_NUMBERS.upstreamBaseline && isFork);
   const match = body.match(h.pattern);
   if (match === null) {
     return {

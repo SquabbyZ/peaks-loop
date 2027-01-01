@@ -28,6 +28,10 @@ import { z } from 'zod';
  *   - `created_at` is server-stamped from the system clock; the input
  *     schema does not let clients supply it (would be a backdate hole).
  */
+const MAX_LOOP_RELEASE_ID_LENGTH = 64;
+const MAX_INT32 = 2_147_483_647;
+const MAX_REASON_LENGTH = 2000;
+
 export const LoopBeeRelationRoleSchema = z.enum(['main', 'supporting', 'candidate', 'retired']);
 export type LoopBeeRelationRole = z.infer<typeof LoopBeeRelationRoleSchema>;
 
@@ -53,17 +57,17 @@ export const LoopBeeRelationInputSchema = z.object({
   loop_release_id: z
     .string()
     .min(1)
-    .max(64)
+    .max(MAX_LOOP_RELEASE_ID_LENGTH)
     .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, {
       message: 'loop_release_id must be kebab-case starting with a lowercase letter'
     }),
-  bee_release_id: z
-    .number()
-    .int()
-    .gt(0)
-    .max(2 ** 31 - 1, 'bee_release_id out of 32-bit range'),
+  bee_release_id: z.number().int().gt(0).max(MAX_INT32, 'bee_release_id out of 32-bit range'),
   role: LoopBeeRelationRoleSchema,
-  reason: z.string().trim().min(1, 'reason is required (LLM-authored NL explanation)').max(2000)
+  reason: z
+    .string()
+    .trim()
+    .min(1, 'reason is required (LLM-authored NL explanation)')
+    .max(MAX_REASON_LENGTH)
 });
 export type LoopBeeRelationInput = z.input<typeof LoopBeeRelationInputSchema>;
 
