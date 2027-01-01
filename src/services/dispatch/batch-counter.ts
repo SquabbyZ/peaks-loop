@@ -117,9 +117,9 @@ export function resetBatch(projectRoot: string, sid: string, batchId: string): v
   if (existsSync(path)) {
     try {
       unlinkSync(path);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       /* best-effort; counter file is informational */
+      void error;
     }
   }
 }

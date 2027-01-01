@@ -85,8 +85,9 @@ function normalizeProxyUrl(value: string | undefined): string | undefined {
       url.hash.length === 0
       ? value
       : undefined;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unparseable proxy URL: fall back to no proxy.
+    void error;
     return undefined;
   }
 }

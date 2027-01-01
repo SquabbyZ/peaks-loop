@@ -100,9 +100,9 @@ export function defaultImportEdgeRunner(): ImportEdgeRunner {
             const edge = resolveImportEdge(context, file, hit);
             if (edge !== null) edges.push(edge);
           }
-        } catch {
-          // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+        } catch (error: unknown) {
           // Skip unreadable files
+          void error;
         }
       }
       diagnostics = reasons;

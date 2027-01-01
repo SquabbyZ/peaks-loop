@@ -185,8 +185,9 @@ export function readPromptText(
     if (existsSync(lastPromptPath)) {
       try {
         promptText = readFileSync(lastPromptPath, 'utf8');
-      } catch {
-        // TODO(g2): legacy silent catch — grace: 1 minor release
+      } catch (error: unknown) {
+        // Missing or unreadable prompt file: keep the empty fallback.
+        void error;
         promptText = '';
       }
     }

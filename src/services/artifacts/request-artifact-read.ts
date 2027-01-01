@@ -214,8 +214,9 @@ async function readRequestArtifact(
   let content: string | null = null;
   try {
     content = await readFile(found.path, 'utf8');
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unreadable artifact content: leave it absent.
+    void error;
     content = null;
   }
   return content === null ? null : { ...summary, content };

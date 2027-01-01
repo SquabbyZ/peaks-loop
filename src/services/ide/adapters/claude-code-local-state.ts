@@ -40,7 +40,6 @@ export function readClaudeStatuslinePercent(): number | null {
       }
     }
   } catch (err) {
-    // TODO(g2): legacy silent catch — now narrows to IO errors only (grace: 1 minor release, v2.14.0)
     if (err instanceof ReferenceError) throw err; // surface module-load bugs
     if (err instanceof SyntaxError) throw err; // surface parse bugs (e.g. broken statusline JSON)
     return null; // only swallow IO errors
@@ -83,7 +82,6 @@ export function findTranscriptJsonl(projectsDir: string, outerSessionId: string)
       if (found !== null) return found;
     }
   } catch (err) {
-    // TODO(g2): legacy silent catch — now narrows to IO errors only (grace: 1 minor release, v2.14.0)
     if (err instanceof ReferenceError) throw err; // surface module-load bugs
     if (err instanceof SyntaxError) throw err; // surface parse bugs
     return null; // only swallow IO errors

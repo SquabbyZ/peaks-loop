@@ -45,9 +45,9 @@ function readOuterSessionCache(projectRoot: string): string | undefined {
     if (parsed === null || typeof parsed !== 'object') return undefined;
     const outer = (parsed as { outerSessionId?: unknown }).outerSessionId;
     return nonEmpty(typeof outer === 'string' ? outer : undefined);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // fall through — file missing / malformed JSON / IO error → undefined
+    void error;
     return undefined;
   }
 }

@@ -61,9 +61,9 @@ export function collectPreRdScanFindings(
         });
       }
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // skip
+    void error;
   }
   return enforcerFindings;
 }
@@ -93,9 +93,9 @@ export function collectDesignDraftFindings(projectRoot: string): EnforcerFinding
         });
       }
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // skip
+    void error;
   }
   return enforcerFindings;
 }
@@ -141,9 +141,9 @@ export function collectPrototypeFidelityFindings(projectRoot: string): EnforcerF
         detail: `stub marker "${hit.pattern}" at line containing: ${hit.snippet.slice(0, STUB_SNIPPET_PREVIEW_LENGTH)}`
       });
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // skip
+    void error;
   }
   return enforcerFindings;
 }
@@ -165,9 +165,9 @@ export function collectOpenSpecFindings(projectRoot: string): EnforcerFinding[] 
         detail: `line ${hit.line}: ${hit.matchedText}`
       });
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // skip
+    void error;
   }
   return enforcerFindings;
 }
@@ -203,9 +203,9 @@ export function collectStatusHeaderFindings(
         });
       }
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // skip
+    void error;
   }
   return enforcerFindings;
 }

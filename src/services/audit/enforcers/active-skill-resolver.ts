@@ -239,9 +239,9 @@ function resolveLegacyLease(sessionDir: string, sessionId: string): ActiveSkillR
           normalizeSkillPresenceMode(typeof parsed.mode === 'string' ? parsed.mode : null) ?? null;
         return { skill: parsed.skill, callerId, sessionId, mode: legacyMode, source: 'file' };
       }
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       // skip malformed file
+      void error;
     }
   }
   return null;

@@ -82,9 +82,9 @@ async function loadRunbookSection(skillPath: string, body: string): Promise<stri
       if (bestRef === null || refSection.length > bestRef.length) {
         bestRef = refSection;
       }
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       // candidate not present or unreadable; try the next one
+      void error;
     }
   }
   const refSection = bestRef;

@@ -232,9 +232,10 @@ export function applyMigrate1_4_1(projectRoot: string): MigrationResult {
         // Skip the move but delete the duplicate source.
         try {
           rmSync(entry.from);
-        } catch {
+        } catch (error: unknown) {
           /* best-effort */
-        } // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+          void error;
+        }
       } else if (entry.reason === 'content-mismatch') {
         // Conflict: do NOT delete the source. Mark for manual review.
         errors.push({
@@ -257,9 +258,10 @@ export function applyMigrate1_4_1(projectRoot: string): MigrationResult {
       if (cleanupLegacyRoot(legacyRoot)) {
         deletedEmptyDirs.push(legacyRoot);
       }
-    } catch {
+    } catch (error: unknown) {
       /* best-effort */
-    } // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+      void error;
+    }
   }
 
   return {

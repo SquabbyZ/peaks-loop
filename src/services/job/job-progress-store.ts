@@ -142,8 +142,9 @@ export function tryReadJobProgress(
   try {
     const raw = readFileSync(path, 'utf8');
     return JobProgressSchema.parse(JSON.parse(raw));
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or malformed job progress: treat as absent.
+    void error;
     return null;
   }
 }

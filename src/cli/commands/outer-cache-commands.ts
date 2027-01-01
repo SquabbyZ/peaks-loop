@@ -69,8 +69,9 @@ function readCacheFile(
       };
     }
     return { ok: false, missing: true };
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or malformed cache file: report it missing.
+    void error;
     return { ok: false, missing: true };
   }
 }

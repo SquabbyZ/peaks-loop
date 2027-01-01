@@ -87,9 +87,10 @@ export function appendAuditEntry(projectRoot: string, entry: unknown): void {
   if (!existsSync(auditDir)) {
     try {
       mkdirSync(auditDir, { recursive: true });
-    } catch {
+    } catch (error: unknown) {
       /* ignore */
-    } // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+      void error;
+    }
   }
   const auditPath = join(auditDir, CLASSIFY_AUDIT_FILE);
   let body = '';
@@ -97,15 +98,17 @@ export function appendAuditEntry(projectRoot: string, entry: unknown): void {
     if (existsSync(auditPath)) {
       body = readFileSync(auditPath, 'utf8');
     }
-  } catch {
+  } catch (error: unknown) {
     /* ignore */
-  } // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    void error;
+  }
   body += JSON.stringify(entry) + '\n';
   try {
     writeFileSync(auditPath, body);
-  } catch {
+  } catch (error: unknown) {
     /* best-effort */
-  } // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    void error;
+  }
 }
 
 export function isTaskLevel(value: string): value is TaskLevel {

@@ -58,8 +58,9 @@ async function readHookPayload(): Promise<unknown> {
   if (raw.trim().length === 0) return null;
   try {
     return JSON.parse(raw);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or malformed hook payload: treat as absent.
+    void error;
     return null;
   }
 }

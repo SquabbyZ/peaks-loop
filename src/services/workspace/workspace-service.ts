@@ -47,8 +47,9 @@ function rebindCurrentCallerBinding(projectRoot: string, sessionId: string): boo
   let callerId: string;
   try {
     callerId = resolveCallerProjection({ projectRoot, env: process.env }).callerId;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unresolvable caller projection: leave the binding unchanged.
+    void error;
     return false;
   }
   return updateCallerBindingSessionId(projectRoot, callerId, sessionId);

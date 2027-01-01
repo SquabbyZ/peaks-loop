@@ -81,9 +81,9 @@ async function runPresenceClear(options: PresenceClearOptions, io: ProgramIO): P
     // option. `peaks project context` is the surface that refreshes a populated
     // scan's fields; this path leaves those alone.)
     await generateProjectContext(projectRoot, { refreshProjectScan: false });
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // non-fatal: context update failure should not block presence clear
+    void error;
   }
   // Report the state the project is actually in, not the state this command
   // intended to reach. `clearSkillPresence` unlinks only the DEPRECATED

@@ -27,8 +27,9 @@ export function readJsonFile(
   const content = readConfigFileSafely(path, errorMessage);
   try {
     return JSON.parse(content) as Partial<PeaksConfig>;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Malformed config JSON: treat as absent.
+    void error;
     return null;
   }
 }

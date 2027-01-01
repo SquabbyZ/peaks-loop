@@ -45,9 +45,9 @@ export function doctorStatusLineInstalledProbe(): boolean {
     if (projectRoot !== null && statusLineAlreadyInstalledForScope('project', projectRoot)) {
       return true;
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     /* fall through to global */
+    void error;
   }
   try {
     return statusLineAlreadyInstalledForScope('global');

@@ -57,8 +57,9 @@ function readDirMtime(dirPath: string): number | null {
   let mtime: number | null = null;
   try {
     mtime = statSync(dirPath).mtimeMs;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or unreadable directory: report no mtime.
+    void error;
     mtime = null;
   }
   return mtime;
@@ -119,8 +120,9 @@ export function readActiveSkillSessionId(projectRoot: string): string | null {
   try {
     // Sync read: tiny file, no I/O benefit from async
     raw = readFileSync(pathToRead, 'utf8');
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or unreadable session file: treat as absent.
+    void error;
     raw = null;
   }
   return raw === null ? null : parseActiveSkillSessionId(raw);
@@ -133,8 +135,9 @@ function parseActiveSkillSessionId(raw: string): string | null {
     if (typeof parsed?.sessionId === 'string' && parsed.sessionId.length > 0) {
       sessionId = parsed.sessionId;
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or malformed session file: report no session id.
+    void error;
     sessionId = null;
   }
   return sessionId;

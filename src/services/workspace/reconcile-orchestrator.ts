@@ -149,9 +149,9 @@ function cleanSystemDirs(sessions: SessionEntry[]): string[] {
       try {
         rmSync(systemDir, { recursive: true, force: true });
         systemCleaned.push(systemDir);
-      } catch {
-        // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+      } catch (error: unknown) {
         // Best-effort: a locked subdir does not block the rest of reconcile.
+        void error;
       }
     }
   }

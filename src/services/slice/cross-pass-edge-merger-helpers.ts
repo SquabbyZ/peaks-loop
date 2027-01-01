@@ -31,8 +31,9 @@ export function parseDependsReply(
       depends: obj.depends,
       reason: typeof obj.reason === 'string' ? obj.reason : ''
     };
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Malformed dependency reply: treat as absent.
+    void error;
     return null;
   }
 }

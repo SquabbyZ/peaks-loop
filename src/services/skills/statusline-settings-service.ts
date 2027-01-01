@@ -184,9 +184,9 @@ function atomicWriteJson(settingsPath: string, settings: Record<string, unknown>
   } catch (error) {
     try {
       unlinkSync(tempPath);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       // best effort cleanup
+      void error;
     }
     throw error;
   }

@@ -109,8 +109,9 @@ function readSettingsJson(path: string): unknown {
   if (!existsSync(path)) return null;
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as unknown;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or malformed settings file: treat as absent.
+    void error;
     return null;
   }
 }

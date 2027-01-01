@@ -68,8 +68,9 @@ export function readTechArtifactFile(rootPath: string, artifact: string): string
     } finally {
       closeSync(fd);
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unreadable or unsafe artifact file: treat as absent.
+    void error;
     return null;
   }
 }

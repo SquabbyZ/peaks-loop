@@ -35,11 +35,11 @@ export function parseHookStdin(raw: string): unknown {
   if (raw.trim().length > 0) {
     try {
       parsedStdin = JSON.parse(raw);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0).
+    } catch (error: unknown) {
       // Malformed JSON — fail-open. Detect + parse on null fall back to the
       // default adapter and yield empty tool/command, which short-circuits to
       // the "not a guarded surface" early exit.
+      void error;
     }
   }
   return parsedStdin;

@@ -70,9 +70,9 @@ export function registerPlaywrightStopCommand(playwright: Command, io: ProgramIO
         if (session.pid !== undefined && session.pid !== null) {
           try {
             process.kill(session.pid, 'SIGTERM');
-          } catch {
-            // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+          } catch (error: unknown) {
             /* process may have already exited */
+            void error;
           }
         }
         removeSession(projectRoot, terminalId);

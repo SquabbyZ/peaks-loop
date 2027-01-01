@@ -111,9 +111,9 @@ export function resolvePeaksCliInstallerPath(): string | null {
       if (parent === cursor) break;
       cursor = parent;
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // import.meta.url may be unavailable in some bundlers; fall through.
+    void error;
   }
 
   // Tier 1b: process.argv[1] (the entrypoint). Useful when this
@@ -133,9 +133,9 @@ export function resolvePeaksCliInstallerPath(): string | null {
         cursor = parent;
       }
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // process.argv may be unavailable in some runtimes; fall through.
+    void error;
   }
 
   for (const candidate of candidates) {

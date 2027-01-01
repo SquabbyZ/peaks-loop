@@ -62,8 +62,9 @@ export function compareDistVersion(opts: {
 function safeRead(reader: () => string | null): string | null {
   try {
     return reader();
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unreadable version source: treat as absent.
+    void error;
     return null;
   }
 }

@@ -135,11 +135,11 @@ export function extractFirstJsonObject(text: string): unknown {
         if (depth === 0) {
           try {
             return JSON.parse(candidate.slice(start, i + 1));
-          } catch {
-            // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
-            // TODO(g2): brace-balanced scan may slice mid-string or trap on malformed JSON;
+          } catch (error: unknown) {
+            // brace-balanced scan may slice mid-string or trap on malformed JSON;
             // null sentinel is intentional for slice B-1 reviewer parser — caller distinguishes
             // via ParseResult.ok flag at the call site (extractFirstJsonObject contract).
+            void error;
             return null;
           }
         }

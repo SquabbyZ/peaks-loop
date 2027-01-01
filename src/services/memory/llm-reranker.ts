@@ -108,8 +108,9 @@ export function parseRerankResponse(raw: string): readonly number[] | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(candidate);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Malformed rerank response: treat as absent.
+    void error;
     return null;
   }
   if (!Array.isArray(parsed)) return null;

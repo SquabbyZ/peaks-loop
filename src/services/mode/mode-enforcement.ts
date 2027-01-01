@@ -1,3 +1,5 @@
+import { ok } from 'peaks-loop-shared/result';
+
 import { getSkillPresence, type SkillPresenceMode } from '../skills/skill-presence-service.js';
 
 type TransitionKey = `${string}:${string}`;
@@ -61,6 +63,17 @@ export class ConfirmationRequiredError extends Error {
   }
 }
 
+/** Warn about a forced confirmation through the envelope warnings channel. */
+function warnForceConfirm(mode: SkillPresenceMode): void {
+  const envelope = ok('mode-enforcement', null, [
+    `[WARNING] --force-confirm used in ${mode} mode. ` +
+      'This bypasses user confirmation. Use with caution.'
+  ]);
+  for (const warning of envelope.warnings) {
+    console.error(warning);
+  }
+}
+
 export async function requireUserConfirmation(options: ConfirmationOptions): Promise<void> {
   // Resolve presence from the project being operated on, not the process cwd.
   const presence = getSkillPresence(options.projectRoot);
@@ -83,11 +96,7 @@ export async function requireUserConfirmation(options: ConfirmationOptions): Pro
   // For assisted/strict, env var is ignored unless --force-confirm is also set
   if (process.env.PEAKS_AUTO_CONFIRM === '1') {
     if (options.forceConfirm) {
-      console.error(
-        // TODO(g2): legacy console.error without envelope — grace: 1 minor release (v2.14.0)
-        `[WARNING] --force-confirm used in ${mode} mode. ` +
-          'This bypasses user confirmation. Use with caution.'
-      );
+      warnForceConfirm(mode);
       return;
     }
     throw new ConfirmationRequiredError(options.transitionKey, mode);
@@ -95,11 +104,7 @@ export async function requireUserConfirmation(options: ConfirmationOptions): Pro
 
   // --force-confirm without env var
   if (options.forceConfirm) {
-    console.error(
-      // TODO(g2): legacy console.error without envelope — grace: 1 minor release (v2.14.0)
-      `[WARNING] --force-confirm used in ${mode} mode. ` +
-        'This bypasses user confirmation. Use with caution.'
-    );
+    warnForceConfirm(mode);
     return;
   }
 

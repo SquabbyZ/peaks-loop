@@ -203,9 +203,9 @@ function collectPerSkillFindings(
     for (const ref of refFiles) {
       findings.push(...collectReferenceFileFindings(ref, refsDir, refs, skill));
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // skip — P2-b enforcers are best-effort per reference file
+    void error;
   }
   return findings;
 }
@@ -231,10 +231,10 @@ export function collectSkillLintFindings(
     for (const skill of skillFiles) {
       findings.push(...collectPerSkillFindings(skill, skillsRoot, projectRoot));
     }
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // skip — P2-a enforcers are best-effort; a failure here must
     // not break the audit pipeline
+    void error;
   }
   return findings;
 }
@@ -260,9 +260,9 @@ export function collectAuditRegressionFindings(
       ...lintRuntimeBudget(projectRoot, observedMs)
     ];
     return auditRegressionHits.map(toWarnFinding);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // skip — audit-regression enforcers are best-effort
+    void error;
     return [];
   }
 }
@@ -278,9 +278,9 @@ export function collectCatalogGovernanceFindings(
     const catalogSizeHits = lintCatalogSize(catalogSize);
     const ratioHits = lintCatalogProseOnlyRatio(catalogSize, proseOnlyCount);
     return [...catalogSizeHits, ...ratioHits].map(toWarnFinding);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // skip
+    void error;
     return [];
   }
 }

@@ -12,13 +12,6 @@
     },
     {
       "ruleId": null,
-      "file": "packages/peaks-loop-mut/src/services/agent/ecc-cache-service.ts",
-      "line": 0,
-      "severity": "error",
-      "message": "Parsing error: \"parserOptions.project\" has been provided for @typescript-eslint/parser.\nThe file was not found in any of the provided project(s): packages\\peaks-loop-mut\\src\\services\\agent\\ecc-cache-service.ts"
-    },
-    {
-      "ruleId": null,
       "file": "packages/peaks-loop-mut/src/services/mut/assert-scanner.ts",
       "line": 0,
       "severity": "error",
@@ -1262,34 +1255,6 @@
       "line": 531,
       "severity": "error",
       "message": "File has too many lines (402). Maximum allowed is 400."
-    },
-    {
-      "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
-      "file": "src/services/vm/vm-lease.ts",
-      "line": 42,
-      "severity": "error",
-      "message": "This assertion is unnecessary since the receiver accepts the original type of the expression."
-    },
-    {
-      "ruleId": "peaks-legacy/complexity",
-      "file": "src/services/vm/vm-lease.ts",
-      "line": 128,
-      "severity": "warn",
-      "message": "Function 'deserializeVmLease' has a complexity of 17. Maximum allowed is 10."
-    },
-    {
-      "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
-      "file": "src/services/worktree/worktree-lease.ts",
-      "line": 54,
-      "severity": "error",
-      "message": "This assertion is unnecessary since the receiver accepts the original type of the expression."
-    },
-    {
-      "ruleId": "peaks-legacy/complexity",
-      "file": "src/services/worktree/worktree-lease.ts",
-      "line": 270,
-      "severity": "warn",
-      "message": "Function 'deserializeLease' has a complexity of 13. Maximum allowed is 10."
     },
     {
       "ruleId": null,

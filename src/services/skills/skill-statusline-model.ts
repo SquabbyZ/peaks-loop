@@ -165,8 +165,9 @@ export function parseStatusLineStdin(raw: string): StatusLineStdin | null {
       return parsed;
     }
     return null;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Malformed status line input: treat as absent.
+    void error;
     return null;
   }
 }

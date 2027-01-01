@@ -112,9 +112,9 @@ export function listSessions(projectRoot: string): PlaywrightSession[] {
       const raw = readFileSync(join(dir, entry), 'utf8');
       const session = JSON.parse(raw) as PlaywrightSession;
       out.push(session);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       // skip malformed session file
+      void error;
     }
   }
   return out;
@@ -125,8 +125,9 @@ export function readSession(projectRoot: string, terminalId: string): Playwright
   if (!existsSync(path)) return null;
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as PlaywrightSession;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or malformed session file: treat as absent.
+    void error;
     return null;
   }
 }

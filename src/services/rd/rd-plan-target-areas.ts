@@ -98,8 +98,9 @@ function readArtifactFile(
   let content: string | null = null;
   try {
     content = readVerifiedArtifact(rootPath, artifactWorkspacePath, artifactPath);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unreadable or unverified artifact: leave content absent.
+    void error;
     content = null;
   }
   return content;

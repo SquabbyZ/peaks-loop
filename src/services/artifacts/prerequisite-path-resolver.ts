@@ -109,8 +109,9 @@ async function resolvePrerequisiteAbsolutePath(
   let entries: string[];
   try {
     entries = await readdir(dir);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unreadable prerequisite directory: treat as absent.
+    void error;
     return null;
   }
   // Number-first form (`003-<rid>.md`, the `qa/test-cases/` shape).

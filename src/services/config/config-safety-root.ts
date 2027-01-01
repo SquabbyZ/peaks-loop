@@ -246,10 +246,10 @@ function resolveProjectRootFromGit(startPath: string): string | null {
     const trimmed = stdout.trim();
     if (trimmed.length === 0) return null;
     rawRoot = resolve(trimmed);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     // git not on PATH, startPath is not in a repo, or some other
     // benign failure — fall through to the heuristic.
+    void error;
     return null;
   }
   // On macOS, /tmp is a symlink to /private/tmp; git returns the

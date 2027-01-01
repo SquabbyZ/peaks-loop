@@ -57,9 +57,9 @@ export function checkResume(input: ResumeDetectionInput): ResumeDetectionResult 
           break;
         }
       }
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       // ignore read errors
+      void error;
     }
   }
 

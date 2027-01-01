@@ -51,8 +51,9 @@ export function resolveCallerBindingForEnsure(
   let projection;
   try {
     projection = resolveCallerProjection({ projectRoot, env: process.env });
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unresolvable caller projection: report no ensured session.
+    void error;
     return null;
   }
   try {
@@ -63,8 +64,9 @@ export function resolveCallerBindingForEnsure(
       createdAt: resolution.binding.createdAt,
       callerId: projection.callerId
     };
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unreadable caller binding: report no ensured session.
+    void error;
     return null;
   }
 }

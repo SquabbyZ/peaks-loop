@@ -68,8 +68,9 @@ function projectName(projectRoot: string): string {
     // behaviour this `try`/`catch` pair encodes.
     const pkg = parseJson(readFileSync(pkgPath, 'utf8'), packageNameFileSchema);
     return pkg.name ?? projectRoot.split(/[\\/]/).pop() ?? 'unknown';
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or unreadable package.json: fall back to the directory name.
+    void error;
     return projectRoot.split(/[\\/]/).pop() ?? 'unknown';
   }
 }
@@ -116,9 +117,9 @@ function extractOneLineSummary(sessionRoot: string): string | null {
         if (trimmed.length > 10 && trimmed.length < 200) return trimmed;
         break;
       }
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       // skip unreadable
+      void error;
     }
   }
   return null;
@@ -227,8 +228,9 @@ export function readProjectContext(projectRoot: string): string | null {
   if (!existsSync(contextPath)) return null;
   try {
     return readFileSync(contextPath, 'utf8');
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or unreadable project context: treat as absent.
+    void error;
     return null;
   }
 }

@@ -207,9 +207,9 @@ export function migrateSubAgentState(projectRoot: string): {
         // New path is authoritative; remove stale old file.
         try {
           rmSync(oldPath, { force: true });
-        } catch {
-          /* best effort */
-        } // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+        } catch (error: unknown) {
+          void error; // best effort
+        }
         continue;
       }
       try {
@@ -232,12 +232,10 @@ export function migrateSubAgentState(projectRoot: string): {
     // remaining files (the user might have unrelated content there).
     try {
       const remaining = readdirSync(oldSystemDir);
-      if (remaining.length === 0) {
-        rmdirSync(oldSystemDir);
-      }
-    } catch {
-      /* best effort */
-    } // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+      if (remaining.length === 0) rmdirSync(oldSystemDir);
+    } catch (error: unknown) {
+      void error; // best effort
+    }
   }
   return { migratedFiles, errors };
 }

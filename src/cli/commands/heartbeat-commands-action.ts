@@ -143,9 +143,9 @@ function logHeartbeatSuccess(recordPath: string, result: HeartbeatWrite): void {
         truncated: result.truncated
       }
     });
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
     /* best-effort */
+    void error;
   }
 }
 

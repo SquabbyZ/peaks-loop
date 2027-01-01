@@ -67,8 +67,9 @@ function readLatestUsageRow(projectRoot: string, sessionId: string): UsageRow | 
     const last = lines[lines.length - 1];
     if (last === undefined) return null;
     return JSON.parse(last) as UsageRow;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or malformed usage row: treat as absent.
+    void error;
     return null;
   }
 }

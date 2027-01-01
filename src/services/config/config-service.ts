@@ -109,8 +109,9 @@ export function readContextWindowTokensOverride(projectRoot?: string | null): un
       return getNestedValue(userRaw, CONTEXT_WINDOW_TOKENS_CONFIG_KEY);
     }
     return undefined;
-  } catch {
-    // TODO(g2): legacy silent catch — never let config IO break a probe (grace: 1 minor release, v2.14.0)
+  } catch (error: unknown) {
+    // Never let config IO break a probe.
+    void error;
     return undefined;
   }
 }

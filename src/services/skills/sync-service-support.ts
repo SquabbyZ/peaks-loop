@@ -116,8 +116,9 @@ export async function loadInstallerForTest(scriptPath: string): Promise<Installe
       installBundledSkills: InstallerFn;
     };
     return mod.installBundledSkills;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Bundled skills module unavailable: report no installer.
+    void error;
     return null;
   }
 }

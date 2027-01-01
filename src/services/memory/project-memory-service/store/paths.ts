@@ -119,8 +119,9 @@ export function assertSafeProjectMemoryDir(projectRoot: string): string {
 export function safeRealpath(path: string): string | null {
   try {
     return realpathSync(path);
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing path or unresolvable link: report no real path.
+    void error;
     return null;
   }
 }

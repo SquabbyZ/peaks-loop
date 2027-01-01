@@ -60,8 +60,9 @@ export function getCurrentSessionId(projectRootOverride?: string): string | null
   try {
     const parsed = tryParseJson(readFileSync(pathToRead, 'utf8'), SessionIdentitySchema);
     return parsed.ok ? parsed.value.sessionId : null;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Missing or malformed session identity: report no session.
+    void error;
     return null;
   }
 }

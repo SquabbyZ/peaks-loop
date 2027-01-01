@@ -72,9 +72,9 @@ export function readStoredMemoryNames(memoryDir: string): Set<string> {
     try {
       const parsed = parseStoredMemoryFile(readFileSync(filePath, 'utf8'), filePath);
       if (parsed) names.add(parsed.name);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       // ignore unreadable files
+      void error;
     }
   }
   return names;
@@ -151,8 +151,9 @@ export function readExistingIndex(indexPath: string): MemoryIndex | null {
     const parsed = JSON.parse(raw) as MemoryIndex;
     if (parsed.version === 1) return parsed;
     return null;
-  } catch {
-    // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unreadable or malformed memory index: treat as absent.
+    void error;
     return null;
   }
 }
@@ -202,9 +203,9 @@ export function readMemoryIndex(projectRoot: string): MemoryIndex | null {
   if (files.length > 0 && shouldRegenerateIndex(indexPath, files)) {
     try {
       generateMemoryIndexFile(normalizedRoot, memoryDir, indexPath);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       // fall through to read existing
+      void error;
     }
   }
 

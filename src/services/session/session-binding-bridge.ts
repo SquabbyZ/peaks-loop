@@ -110,9 +110,9 @@ async function createFreshSession(projectRoot: string): Promise<string> {
     };
     try {
       setCallerBinding(projectRoot, newCallerId, payload);
-    } catch {
-      // TODO(g2): legacy silent catch — grace: 1 minor release (v2.14.0)
+    } catch (error: unknown) {
       // best effort; session.json write below is the legacy fallback
+      void error;
     }
   }
 

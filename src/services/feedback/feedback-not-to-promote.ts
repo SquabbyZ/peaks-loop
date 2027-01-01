@@ -72,8 +72,9 @@ function readFrontmatter(filePath: string): string | null {
   let raw: string;
   try {
     raw = readFileSync(filePath, 'utf8');
-  } catch {
-    // TODO(g2): unreadable frontmatter is treated as absent — grace: 1 minor release (v2.14.0)
+  } catch (error: unknown) {
+    // Unreadable frontmatter is treated as absent.
+    void error;
     return null;
   }
   const normalized = raw.replace(/\r\n/g, '\n');
