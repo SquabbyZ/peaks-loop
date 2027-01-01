@@ -15,13 +15,14 @@ const REPAIR_STATUS_REQUEST_ID_HELP = 'request id';
 const REPAIR_STATUS_PROJECT_HELP = 'target project root';
 const REPAIR_STATUS_SESSION_HELP = 'restrict to a specific session id';
 const REPAIR_STATUS_MAX_CYCLES_HELP = 'override the default max cycle cap (default 3)';
+const DEFAULT_MAX_REPAIR_CYCLES = 3;
 
 type RepairReport = NonNullable<Awaited<ReturnType<typeof getRepairCycleStatus>>>;
 
 function resolveRepairMaxCycles(options: RequestRepairStatusOptions): number {
   return options.maxCycles !== undefined && /^\d+$/.test(options.maxCycles)
     ? Number(options.maxCycles)
-    : 3;
+    : DEFAULT_MAX_REPAIR_CYCLES;
 }
 
 function failRepairStatusNotFound(

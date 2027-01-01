@@ -41,6 +41,8 @@ import {
   type RateStats
 } from './lease-metrics-commands.js';
 
+const MAX_PER_RID_ROWS = 20;
+
 type LeaseStatsOptions = {
   project?: string;
   json?: boolean;
@@ -109,7 +111,7 @@ export function computeLeaseStats(args: {
     perRid: Array.from(ridTally.entries())
       .map(([rid, count]) => ({ rid, count }))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 20),
+      .slice(0, MAX_PER_RID_ROWS),
     perRole: Array.from(roleTally.entries())
       .map(([role, count]) => ({ role, count }))
       .sort((a, b) => b.count - a.count),

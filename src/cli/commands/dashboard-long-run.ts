@@ -10,9 +10,12 @@ import { getErrorMessage, type ProgramIO } from '../cli-helpers.js';
 const SINCE_PATTERN = /^(\d+)([smhd])$/i;
 const WINDOW_CAP_HOURS = 24;
 const MS_PER_SECOND = 1000;
-const MS_PER_MINUTE = 60 * MS_PER_SECOND;
-const MS_PER_HOUR = 60 * MS_PER_MINUTE;
-const MS_PER_DAY = 24 * MS_PER_HOUR;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
+const MS_PER_MINUTE = SECONDS_PER_MINUTE * MS_PER_SECOND;
+const MS_PER_HOUR = MINUTES_PER_HOUR * MS_PER_MINUTE;
+const MS_PER_DAY = HOURS_PER_DAY * MS_PER_HOUR;
 const WINDOW_CAP_MS = WINDOW_CAP_HOURS * MS_PER_HOUR;
 
 type ParseResult = { ok: true; ms: number } | { ok: false; error: string };

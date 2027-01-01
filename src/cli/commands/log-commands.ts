@@ -18,6 +18,8 @@ import { tailLog, listLogFiles } from '../../services/log/log-commands-service.j
 import { getErrorMessage, printResult, addJsonOption, type ProgramIO } from '../cli-helpers.js';
 import { ok, fail } from 'peaks-loop-shared/result';
 
+const DEFAULT_TAIL_LINES = 50;
+
 export function registerLogCommands(program: Command, io: ProgramIO): void {
   const log = program
     .command('log')
@@ -59,9 +61,11 @@ interface LogTailOptions {
 
 function runLogTail(io: ProgramIO, options: LogTailOptions): void {
   try {
-    const requestedLines = options.lines ?? 50;
+    const requestedLines = options.lines ?? DEFAULT_TAIL_LINES;
     const safeLines =
-      Number.isFinite(requestedLines) && requestedLines > 0 ? Math.floor(requestedLines) : 50;
+      Number.isFinite(requestedLines) && requestedLines > 0
+        ? Math.floor(requestedLines)
+        : DEFAULT_TAIL_LINES;
     const result = tailLog({
       lines: safeLines,
       ...(options.date !== undefined ? { dateOverride: options.date } : {}),

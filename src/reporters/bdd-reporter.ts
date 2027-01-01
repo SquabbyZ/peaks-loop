@@ -84,6 +84,9 @@ interface RenderedFeature {
   readonly ok: boolean;
 }
 
+const ERROR_TRUNCATE_CHARS = 200;
+const ELLIPSIS_CHARS = 3;
+
 class BddReporter implements Reporter {
   /** Key: relative module id; Value: per-feature rendered scenarios. */
   private readonly features = new Map<string, RenderedScenario[]>();
@@ -134,7 +137,7 @@ class BddReporter implements Reporter {
         } else if (s.state === 'skipped') {
           lines.push(`    Then  should skip`);
         } else {
-          const reason = s.error ? ` (${truncate(s.error, 200)})` : '';
+          const reason = s.error ? ` (${truncate(s.error, ERROR_TRUNCATE_CHARS)})` : '';
           lines.push(`    Then  FAILED: ${s.title}${reason}`);
         }
       }
@@ -230,7 +233,7 @@ function collectTestNode(node: unknown, scenarioLabel: string, out: RenderedScen
 }
 
 function truncate(s: string, n: number): string {
-  return s.length <= n ? s : `${s.slice(0, n - 3)}...`;
+  return s.length <= n ? s : `${s.slice(0, n - ELLIPSIS_CHARS)}...`;
 }
 
 export default BddReporter;

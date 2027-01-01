@@ -7,6 +7,8 @@ import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../
 import { fail, ok } from 'peaks-loop-shared/result';
 import { loopSpecParent } from './loop-eval-parents.js';
 
+const RAW_SNIPPET_CHARS = 200;
+
 interface LoopSpecLintOptions {
   rid?: string;
   json?: boolean;
@@ -50,7 +52,7 @@ function runLoopSpecLint(file: string, options: LoopSpecLintOptions, io: Program
           'loop.spec.lint',
           'SPEC_LINT_FAILED',
           result.report.errors.join('; '),
-          { file, raw: result.raw.slice(0, 200) },
+          { file, raw: result.raw.slice(0, RAW_SNIPPET_CHARS) },
           ['Verify the file path and YAML syntax.']
         ),
         options.json

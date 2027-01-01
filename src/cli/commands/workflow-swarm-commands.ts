@@ -18,6 +18,8 @@ import { registerWorkflowLifecycleCommand } from './workflow-lifecycle-commands.
 import { addSwarmPlanOptions, runSwarmPlan } from './workflow-swarm-actions.js';
 import type { SwarmPlanOptions } from './workflow-plan-helpers.js';
 
+const MAX_SWARM_LOOP_ITERATIONS = 10;
+
 interface SwarmProjectOpts {
   project: string;
   json?: boolean;
@@ -97,7 +99,7 @@ function runSwarmVerifyPlaceholder(options: SwarmVerifyOpts, io: ProgramIO): voi
 /** The `13.5` loop-until-dry placeholder action, lifted verbatim out of the registrar. */
 function runSwarmLoopPlaceholder(options: SwarmProjectOpts, io: ProgramIO): void {
   const history: { iteration: number; failCount: number; status: string }[] = [];
-  for (let i = 1; i <= 10; i++) {
+  for (let i = 1; i <= MAX_SWARM_LOOP_ITERATIONS; i++) {
     const failCount = 0;
     history.push({ iteration: i, failCount, status: failCount === 0 ? 'dry' : 'still-failing' });
     if (i > 1 && history[i - 2]?.failCount === failCount) break;

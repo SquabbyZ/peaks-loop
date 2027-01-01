@@ -12,6 +12,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
+const PROMPT_TIMEOUT_MS = 30_000;
+
 /** Sticky decision marker for the first-time "install hooks" prompt. */
 export const HOOKS_DECISION_REL_PATH = '.peaks/.peaks-init-hooks-decision.json';
 
@@ -75,7 +77,7 @@ export function promptYesNo(question: string): Promise<boolean | null> {
     const timer = setTimeout(() => {
       rl.close();
       resolve(null);
-    }, 30_000);
+    }, PROMPT_TIMEOUT_MS);
     rl.question(question, (answer) => {
       clearTimeout(timer);
       rl.close();

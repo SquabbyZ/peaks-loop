@@ -96,7 +96,9 @@ export const ACQUIRE_NETWORK_WARNING = `fetching ${OCR_18_PACKAGE} from the npm 
  * Deliberately longer than `ACQUIRE_TIMEOUT_MS`, so a timed-out install still
  * owns its lock while it winds down.
  */
-const ACQUIRE_LOCK_STALE_MS = 30 * 60_000;
+const MS_PER_MINUTE = 60_000;
+const ACQUIRE_LOCK_STALE_MINUTES = 30;
+const ACQUIRE_LOCK_STALE_MS = ACQUIRE_LOCK_STALE_MINUTES * MS_PER_MINUTE;
 
 /**
  * A blocking `spawnSync` needs a ceiling or "never hang" is not true. The
@@ -104,7 +106,8 @@ const ACQUIRE_LOCK_STALE_MS = 30 * 60_000;
  * cut down; the child is killed at this point and a partial fetch is recovered
  * by simply running the verb again (npm exec is idempotent).
  */
-const ACQUIRE_TIMEOUT_MS = 10 * 60_000;
+const ACQUIRE_TIMEOUT_MINUTES = 10;
+const ACQUIRE_TIMEOUT_MS = ACQUIRE_TIMEOUT_MINUTES * MS_PER_MINUTE;
 
 /** 0600 mirrors the web install lock's reasoning: ours, and nobody else's. */
 const LOCK_FILE_MODE = 0o600;

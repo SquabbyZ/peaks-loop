@@ -22,7 +22,8 @@ import type { ProgramIO } from '../cli-helpers.js';
 
 // The ESC control character is built from its code point so the regex
 // source stays free of a literal control character.
-const ANSI_SGR_PATTERN = new RegExp(String.fromCharCode(0x1b) + '\\[[0-9;]*m', 'g');
+const ESC_CODE_POINT = 0x1b;
+const ANSI_SGR_PATTERN = new RegExp(String.fromCharCode(ESC_CODE_POINT) + '\\[[0-9;]*m', 'g');
 
 /**
  * Upstream `status` answers a different question than peaks-loop's

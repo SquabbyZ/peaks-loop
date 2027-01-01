@@ -93,7 +93,11 @@ export function getNextNumber(dirPath: string): number {
 // for the `<NNN>-` numeric prefix and 3 chars for the `.md` suffix, so
 // the slug may be at most 248 chars (giving 4 + 248 + 3 = 255 total).
 const MAX_FILENAME_LENGTH = 255;
-const MAX_FILENAME_SLUG_LENGTH = MAX_FILENAME_LENGTH - 7;
+const NUMBER_DIGITS = 3;
+const NUMBERED_PREFIX_LENGTH = NUMBER_DIGITS + 1; // `<NNN>-`
+const MARKDOWN_SUFFIX_LENGTH = 3; // `.md`
+const MAX_FILENAME_SLUG_LENGTH =
+  MAX_FILENAME_LENGTH - NUMBERED_PREFIX_LENGTH - MARKDOWN_SUFFIX_LENGTH;
 
 /**
  * Convert a human-readable description into the kebab-case slug used in
@@ -113,7 +117,7 @@ export function slugifyDescription(description: string): string {
 }
 
 export function buildNumberedFilename(number: number, description: string): string {
-  const padded = String(number).padStart(3, '0');
+  const padded = String(number).padStart(NUMBER_DIGITS, '0');
   // The writer is held to the reader's own family. A number with no three-digit
   // spelling (1000 and up) would produce a prefix `requestIdFromFileName` does not
   // strip, and the artifact's id would then disagree with the id it was given —

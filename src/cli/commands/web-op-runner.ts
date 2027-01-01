@@ -26,6 +26,7 @@ import {
 
 /** A browser op is user-visible latency; 30 s is generous but bounded. */
 const OP_TIMEOUT_MS = 30_000;
+const DEGRADED_FALLBACK_TIER = 3;
 
 /** The resolved `--profile` (folded), its fold notice, or the refusal envelope. */
 interface ProfileOutcome {
@@ -126,7 +127,12 @@ function webOpFailure(
  * (S1's bounded output is a property of the envelope, not only of stdout).
  */
 function webDisabledEnvelope(op: WebOp, args: Record<string, unknown>): ResultEnvelope<unknown> {
-  return degradedEnvelope(op, 'PEAKS_WEB_DISABLED=1', 3, cappedProfileArg(args));
+  return degradedEnvelope(
+    op,
+    'PEAKS_WEB_DISABLED=1',
+    DEGRADED_FALLBACK_TIER,
+    cappedProfileArg(args)
+  );
 }
 
 /**
@@ -145,7 +151,10 @@ function daemonRefusal(input: {
   const code = safeDaemonCode(input.response.code);
   if (code === 'WEB_INSTALL_REQUIRED') {
     const reason = `WEB_INSTALL_REQUIRED: ${input.response.message ?? ''}`;
-    return withFold(degradedEnvelope(input.op, reason, 3, input.opArgs), input.foldWarnings);
+    return withFold(
+      degradedEnvelope(input.op, reason, DEGRADED_FALLBACK_TIER, input.opArgs),
+      input.foldWarnings
+    );
   }
   return withFold(
     daemonFailureEnvelope({

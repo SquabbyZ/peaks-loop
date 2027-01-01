@@ -4,10 +4,12 @@ import { detectBinaryInstalled } from './detect-binary.js';
 import { parseProgressLine } from './progress-line.js';
 import { claudeToolFaceArgs } from './tool-face-map.js';
 
+const MAX_PROMPT_BYTES = 8_192; // 8 KiB
+
 export class ClaudeAdapter implements VendorAdapter {
   readonly id = 'claude' as const;
   readonly binary = 'claude';
-  readonly maxPromptBytes = 8 * 1024;
+  readonly maxPromptBytes = MAX_PROMPT_BYTES;
 
   headlessArgs(prompt: string, opts?: HeadlessArgOptions): string[] {
     const injected = opts?.autoCompactMarker ? `${opts.autoCompactMarker}\n\n${prompt}` : prompt;

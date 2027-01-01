@@ -31,11 +31,11 @@ import {
 // file cap; re-exported here so the package's public path is unchanged.
 export { compileKeyPattern };
 export type { SharedChannel, SharedChannelEntry, WriteSharedEntryResult };
-
-export const SHARED_CHANNEL_MAX_VALUE_BYTES = 64 * 1024; // 64KB hard reject
+export const SHARED_CHANNEL_MAX_VALUE_BYTES = 65_536; // 64KB hard reject
 export const SHARED_CHANNEL_SOFT_VALUE_WARN = 1024; // 1KB soft warning
-export const SHARED_CHANNEL_MAX_FILE_BYTES = 1024 * 1024; // 1MB LRU cap
+export const SHARED_CHANNEL_MAX_FILE_BYTES = 1_048_576; // 1MB LRU cap
 export const SHARED_CHANNEL_TTL_DAYS = 30; // 30-day TTL on orphan channels
+const MS_PER_DAY = 86_400_000; // milliseconds per day
 
 interface WriteSharedEntryOptions {
   projectRoot: string;
@@ -294,6 +294,6 @@ export function isOrphanChannel(opts: {
   const s = statSync(channelFile);
   const now = opts.now ?? new Date();
   const ageMs = now.getTime() - s.mtimeMs;
-  const ttlMs = SHARED_CHANNEL_TTL_DAYS * 24 * 60 * 60 * 1000;
+  const ttlMs = SHARED_CHANNEL_TTL_DAYS * MS_PER_DAY;
   return ageMs > ttlMs;
 }

@@ -4,10 +4,12 @@ import { detectBinaryInstalled } from './detect-binary.js';
 import { parseProgressLine } from './progress-line.js';
 import { codexSandboxMode } from './tool-face-map.js';
 
+const MAX_PROMPT_BYTES = 5_120; // 5 KiB
+
 export class CodexAdapter implements VendorAdapter {
   readonly id = 'codex' as const;
   readonly binary = 'codex';
-  readonly maxPromptBytes = 5 * 1024;
+  readonly maxPromptBytes = MAX_PROMPT_BYTES;
 
   /**
    * Codex CLI exposes no per-tool allowlist or step-cap flag. A tool face is

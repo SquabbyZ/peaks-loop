@@ -32,6 +32,8 @@ import { RuntimeService } from '../../services/runtime/runtime-service.js';
 import { AdapterRegistry } from '../../services/adapter/adapter-registry.js';
 import type { VendorCompactResult } from '../../services/runtime/vendor-adapter.js';
 
+const BINARY_MISSING_EXIT_CODE = 127;
+
 export interface RuntimeDetectOptions {
   json?: boolean;
 }
@@ -202,7 +204,7 @@ function printRegisteredCompactResult(
   asJson: boolean | undefined
 ): void {
   const warnings: string[] = [];
-  if (r.exitCode === 127) {
+  if (r.exitCode === BINARY_MISSING_EXIT_CODE) {
     warnings.push(`binary for adapter "${viaId}" not found on PATH; compact is a no-op`);
   }
   printResult(
@@ -225,7 +227,7 @@ function printBuiltInCompactResult(
 ): void {
   const warnings: string[] = [];
   if (r.warning !== undefined) warnings.push(r.warning);
-  if (r.exitCode === 127) {
+  if (r.exitCode === BINARY_MISSING_EXIT_CODE) {
     warnings.push(`built-in adapter "${viaId}" binary not found on PATH; compact is a no-op`);
   }
   printResult(

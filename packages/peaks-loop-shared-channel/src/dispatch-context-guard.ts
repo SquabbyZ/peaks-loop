@@ -29,6 +29,11 @@ const SHARED_SUBDIR = 'shared';
 const ARTIFACT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]+$/;
 const BATCH_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
+const INDEX_PAD_WIDTH = 3;
+const MAX_SEGMENT_LENGTH = 256;
+const SPACE_CODE_POINT = 0x20;
+const DEL_CODE_POINT = 0x7f;
+
 /** Build the canonical artifact path for a given session/rid/role/idx/ext. */
 export function artifactPath(
   projectRoot: string,
@@ -57,7 +62,7 @@ export function artifactPath(
     SUB_AGENTS_DIR,
     safeSid,
     ARTIFACTS_SUBDIR,
-    `${safeRid}-${safeRole}-${String(idx).padStart(3, '0')}.${safeExt}`
+    `${safeRid}-${safeRole}-${String(idx).padStart(INDEX_PAD_WIDTH, '0')}.${safeExt}`
   );
 }
 
@@ -204,12 +209,12 @@ function sanitizeSegment(value: string, field: string): string {
   if (typeof value !== 'string' || value.length === 0) {
     throw new Error(`${field} must be non-empty`);
   }
-  if (value.length > 256) {
+  if (value.length > MAX_SEGMENT_LENGTH) {
     throw new Error(`${field} must be ≤ 256 chars (got ${value.length})`);
   }
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);
-    if (code <= 0x20 || code === 0x7f) {
+    if (code <= SPACE_CODE_POINT || code === DEL_CODE_POINT) {
       throw new Error(`${field} must not contain whitespace or control characters`);
     }
   }

@@ -26,6 +26,8 @@ import {
   type ContextGuardDecision
 } from '../../services/context/context-guard.js';
 
+const RATIO_PRECISION_DECIMALS = 3;
+
 export const HOOK_GUARD_RESULT_TYPE = 'peaks-hook-guard/v1' as const;
 
 export interface HookGuardResult {
@@ -59,7 +61,7 @@ export function evaluateHookGuard(promptSize: number): HookGuardResult {
     code: decision.code,
     reason: decision.allow
       ? `prompt size ${promptSize} bytes within threshold (tier=${decision.evaluation.tier})`
-      : `prompt size ${promptSize} bytes exceeds threshold (tier=${decision.evaluation.tier}, ratio=${decision.evaluation.ratio.toFixed(3)})`,
+      : `prompt size ${promptSize} bytes exceeds threshold (tier=${decision.evaluation.tier}, ratio=${decision.evaluation.ratio.toFixed(RATIO_PRECISION_DECIMALS)})`,
     suggest: decision.suggest,
     tier: decision.evaluation.tier,
     ratio: decision.evaluation.ratio,

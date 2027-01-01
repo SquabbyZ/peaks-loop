@@ -55,6 +55,8 @@ import { handleCronInit, handleCronList, handleCronRun } from './cron-commands-a
 export { readSchedule, appendHistory, listDueTasks } from './cron-commands-schedule.js';
 export type { ScheduleEntry, ScheduleFile, RunRecord } from './cron-commands-schedule.js';
 
+const EXEC_TIMEOUT_MINUTES = 5;
+
 /**
  * PRD-002b slice 2 — cron-orchestration magic numbers, exec half. The
  * interval/truncation constants live with the code that renders them
@@ -70,7 +72,7 @@ export type { ScheduleEntry, ScheduleFile, RunRecord } from './cron-commands-sch
  * ms (5 h) — five times too long, contradicting the name and the intent. See
  * backlog §2.21.
  */
-export const EXEC_TIMEOUT_MS = 5 * SECONDS_PER_MINUTE * MS_PER_SECOND;
+export const EXEC_TIMEOUT_MS = EXEC_TIMEOUT_MINUTES * SECONDS_PER_MINUTE * MS_PER_SECOND;
 const STDERR_RECORD_TRUNCATE_BYTES = 2000;
 
 /**

@@ -20,7 +20,7 @@ import { writeContract, type WriteContractInput } from '../../services/dispatch/
 import { getCurrentSessionId } from '../../services/skills/skill-presence-service.js';
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
 
-const INPUT_LIMIT_BYTES = 256 * 1024;
+const INPUT_LIMIT_BYTES = 262_144; // 256 KiB
 
 type ContractWriteOptions = {
   project?: string;

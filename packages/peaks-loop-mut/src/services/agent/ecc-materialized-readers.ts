@@ -27,6 +27,9 @@ import {
   type EccMaterializeManifest
 } from './ecc-package-source.js';
 
+const DESCRIPTION_MAX_LENGTH = 80;
+const DESCRIPTION_TRUNCATED_LENGTH = 77; // leaves room for the `...` suffix
+
 export function readEccMaterializeManifest(dirOverride?: string): EccMaterializeManifest | null {
   const path = resolveEccMaterializedManifestPath(dirOverride);
   if (!existsSync(path)) return null;
@@ -149,7 +152,9 @@ function firstBodyLine(dir: string, fileName: string): string {
   } catch {
     /* best-effort */
   }
-  return description.length > 80 ? `${description.slice(0, 77)}...` : description;
+  return description.length > DESCRIPTION_MAX_LENGTH
+    ? `${description.slice(0, DESCRIPTION_TRUNCATED_LENGTH)}...`
+    : description;
 }
 
 /**

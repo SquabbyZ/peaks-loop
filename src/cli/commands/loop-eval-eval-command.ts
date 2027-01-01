@@ -29,6 +29,9 @@ const VALID_EVALUATORS: ReadonlySet<EvaluatorKind> = new Set<EvaluatorKind>([
   'canary-watch'
 ]);
 
+const DEGRADED_EVAL_SCORE = 0.25;
+const WARN_EVAL_SCORE = 0.5;
+
 interface LoopEvalOptions {
   evaluator: string;
   session?: string;
@@ -142,11 +145,11 @@ function captureEvalScore(
   envelope: EvaluatorVerdictEnvelope
 ): EvalCapture {
   const score = envelope.degraded
-    ? 0.25
+    ? DEGRADED_EVAL_SCORE
     : envelope.gateAction === 'pass'
       ? 1.0
       : envelope.gateAction === 'warn'
-        ? 0.5
+        ? WARN_EVAL_SCORE
         : 0.0;
   const dir = join(getSessionDir(projectRoot, sid), 'loop', rid, 'cycles');
   const n = nextEvalCaptureIndex(projectRoot, sid, rid);

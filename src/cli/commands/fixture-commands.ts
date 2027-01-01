@@ -38,6 +38,8 @@ import {
 import { addJsonOption, printResult, type ProgramIO } from '../cli-helpers.js';
 import { fail, ok } from 'peaks-loop-shared/result';
 
+const MAX_FIXTURE_ID_LENGTH = 80;
+
 type CaptureOptions = {
   fromRid?: string;
   sid?: string;
@@ -236,7 +238,7 @@ function deriveHistoricalFixtureId(rid: string, envelope: EnvelopeKind): string 
   return `${rid}-${envelope}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .slice(0, 80);
+    .slice(0, MAX_FIXTURE_ID_LENGTH);
 }
 
 function deriveVariantFixtureId(parentPath: string, variant: EdgeCaseVariant): string {
@@ -248,5 +250,5 @@ function deriveVariantFixtureId(parentPath: string, variant: EdgeCaseVariant): s
   return `${base}--${variant}`
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, '-')
-    .slice(0, 80);
+    .slice(0, MAX_FIXTURE_ID_LENGTH);
 }

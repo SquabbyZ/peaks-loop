@@ -22,6 +22,9 @@ import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../
 /** Pinned upstream version — bump deliberately, never float on `latest`. */
 export const SHADCN_PACKAGE = 'shadcn@4.21.0';
 
+const DEFAULT_SHADCN_TIMEOUT_MS = 300_000; // 5 min
+const MAX_SPAWN_BUFFER_BYTES = 33_554_432; // 32 MiB
+
 export type ShadcnInitState = 'ok' | 'shadcn-missing' | 'execution-failed';
 
 export type ShadcnInitOptions = {
@@ -71,8 +74,8 @@ export function runShadcnInit(options: ShadcnInitOptions): ShadcnInitResult {
     cwd: options.cwd,
     encoding: 'utf8',
     windowsHide: true,
-    timeout: options.timeoutMs ?? 300_000,
-    maxBuffer: 32 * 1024 * 1024,
+    timeout: options.timeoutMs ?? DEFAULT_SHADCN_TIMEOUT_MS,
+    maxBuffer: MAX_SPAWN_BUFFER_BYTES,
     env: invocation.baseEnv
   });
   const stdout = typeof result.stdout === 'string' ? result.stdout : '';

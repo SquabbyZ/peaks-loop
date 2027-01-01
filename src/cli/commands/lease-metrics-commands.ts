@@ -45,6 +45,9 @@ import {
 
 export { readAllSessionLeaseEvents, type RateStats };
 
+const RECENT_EVENT_TAIL_COUNT = 5;
+const P99_QUANTILE = 0.99;
+
 /** Compute per-kind counts + chronological tail from a list of events. */
 function aggregateLeaseEvents(leaseEvents: ReadonlyArray<ObservabilityEvent>): {
   counts: KindCounts;
@@ -76,7 +79,7 @@ function aggregateLeaseEvents(leaseEvents: ReadonlyArray<ObservabilityEvent>): {
     recent.push({ ts: ev.ts, kind, leaseId, rid, reason });
   }
   recent.sort((a, b) => b.ts.localeCompare(a.ts));
-  return { counts: counts as KindCounts, tail: recent.slice(0, 5) };
+  return { counts: counts as KindCounts, tail: recent.slice(0, RECENT_EVENT_TAIL_COUNT) };
 }
 
 function countLeaseKinds(leaseEvents: ReadonlyArray<ObservabilityEvent>): Record<string, number> {
@@ -138,7 +141,8 @@ function lifetimeAverages(lifetimes: ReadonlyArray<number>): {
   const p99 =
     lifetimes.length === 0
       ? null
-      : (lifetimes[Math.min(lifetimes.length - 1, Math.floor(lifetimes.length * 0.99))] ?? null);
+      : (lifetimes[Math.min(lifetimes.length - 1, Math.floor(lifetimes.length * P99_QUANTILE))] ??
+        null);
   return { avg, p99 };
 }
 

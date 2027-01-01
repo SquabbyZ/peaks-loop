@@ -13,6 +13,8 @@ import { resolveBordersDeclaration } from '../../../services/dispatch/borders-co
 import type { DispatchBorders } from '../../../services/dispatch/borders-types.js';
 import { isUnsafePathInput } from '../../../shared/path-safety.js';
 
+const DEFAULT_MAX_CONCURRENT = 8;
+
 export interface DispatchFlags {
   role: string;
   prompt: string;
@@ -37,7 +39,7 @@ type DetachedDispatchResult = {
 
 function applyResourceBudgetGuard(f: DispatchFlags, warnings: string[]): number {
   // Task 11.5: ResourceBudgetGuard gate
-  const maxConcurrent = f.maxConcurrent ?? 8;
+  const maxConcurrent = f.maxConcurrent ?? DEFAULT_MAX_CONCURRENT;
   const guard = new ResourceBudgetGuard({ maxRssMb: 200, maxCpuPct: 5 });
   const enforce = guard.enforce({ active: 1 }, { maxConcurrent });
   if (enforce.throttle && !f.noThrottle) {

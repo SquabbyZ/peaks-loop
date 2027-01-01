@@ -28,6 +28,8 @@ import { registerLoopGoalComposeCommand } from './loop-goal-compose-command.js';
 import { registerLoopImportCommand } from './loop-import-command.js';
 import { registerLoopPlaceholderCommands } from './loop-placeholder-commands.js';
 
+const DELEGATE_STDOUT_LIMIT_CHARS = 200;
+
 export function registerLoopCommands(program: Command, io: ProgramIO): void {
   // 14.5 peaks goal compose — a TOP-LEVEL command (not under `peaks loop`),
   // because IDE adapters expose it as `goalCommand`.
@@ -106,7 +108,11 @@ async function extractMemoryViaDelegate(
     stdio: ['ignore', 'pipe', 'ignore'],
     windowsHide: true
   }).toString('utf-8');
-  return { project: options.project, apply, delegateStdout: stdout.slice(0, 200) };
+  return {
+    project: options.project,
+    apply,
+    delegateStdout: stdout.slice(0, DELEGATE_STDOUT_LIMIT_CHARS)
+  };
 }
 
 /** The two sentences `loop.distill` tells the caller about what it just ran. */

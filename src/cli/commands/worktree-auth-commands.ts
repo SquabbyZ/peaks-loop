@@ -41,7 +41,7 @@ import { registerWorktreeLeaseCommands } from './worktree-lease-commands.js';
 // (mechanical verbatim moves). The default TTL stays here and is passed
 // into the grant builder so the two `no-magic-numbers` findings on it do
 // not relocate into a sibling that must be clean outright.
-const DEFAULT_TTL_MS = 5 * 60 * 1_000;
+const DEFAULT_TTL_MS = 300_000; // 5 min
 
 export function registerWorktreeAuthCommand(program: Command, io: ProgramIO): void {
   const auth = program

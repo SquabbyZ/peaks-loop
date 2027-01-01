@@ -17,6 +17,8 @@ import {
   type DispatchOptions
 } from './sub-agent-shared.js';
 
+const RATIO_PRECISION_DECIMALS = 3;
+
 function rejectInvalidRole(io: ProgramIO, role: string, validation: string, asJson: boolean): null {
   printResult(
     io,
@@ -149,7 +151,7 @@ function rejectGuardDecision(
     fail(
       'sub-agent.dispatch',
       decision.code,
-      `prompt size ${promptLength} bytes exceeds threshold (tier=${decision.evaluation.tier}, ratio=${decision.evaluation.ratio.toFixed(3)})`,
+      `prompt size ${promptLength} bytes exceeds threshold (tier=${decision.evaluation.tier}, ratio=${decision.evaluation.ratio.toFixed(RATIO_PRECISION_DECIMALS)})`,
       {
         role,
         toolCall: null,

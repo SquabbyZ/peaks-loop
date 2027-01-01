@@ -15,6 +15,7 @@ import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../
 import { renderStoreReport } from './skill-store-report.js';
 
 const PLATFORM_IDS = SYNC_PLATFORMS.join(', ');
+const SKILL_NAME_PAD_WIDTH = 14;
 const LIST_DESCRIPTION = 'List skills derived from skills/*/SKILL.md';
 const LIST_INCLUDE_INTERNAL_HELP = 'include skills with visibility: internal (default: hide them)';
 const DOCTOR_DESCRIPTION = 'Run skill-related doctor checks';
@@ -62,7 +63,7 @@ function runSkillList(options: ListOptions, io: ProgramIO): Promise<void> {
       return;
     }
     for (const skill of sortSkillsForDisplay(skills)) {
-      io.stdout(`  ${skill.name.padEnd(14)}${skill.description}`);
+      io.stdout(`  ${skill.name.padEnd(SKILL_NAME_PAD_WIDTH)}${skill.description}`);
     }
     io.stdout(`\n  Invoke any skill by typing its name in conversation (e.g. \`peaks-sop\`).`);
   });

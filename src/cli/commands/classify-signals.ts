@@ -24,6 +24,8 @@ import {
 
 export const CLASSIFY_AUDIT_FILE = 'classify-audit.jsonl';
 
+const GIT_DIFF_MAX_BUFFER_BYTES = 33_554_432; // 32 MiB
+
 export function getSignalsFromGitDiff(projectRoot: string): ClassifySignals {
   // Use git diff --stat to extract file count + line count. Fall back to
   // zeros if git is unavailable (e.g. fresh repo with no commits).
@@ -32,7 +34,7 @@ export function getSignalsFromGitDiff(projectRoot: string): ClassifySignals {
     stdout = execFileSync('git', ['diff', '--shortstat', 'HEAD'], {
       cwd: projectRoot,
       stdio: ['ignore', 'pipe', 'ignore'],
-      maxBuffer: 32 * 1024 * 1024,
+      maxBuffer: GIT_DIFF_MAX_BUFFER_BYTES,
       windowsHide: true
     }).toString('utf8');
   } catch {

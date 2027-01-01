@@ -3,10 +3,12 @@ import type { ChildStatus } from '../types.js';
 import { detectBinaryInstalled } from './detect-binary.js';
 import { parseProgressLine } from './progress-line.js';
 
+const MAX_PROMPT_BYTES = 6_144; // 6 KiB
+
 export class CopilotAdapter implements VendorAdapter {
   readonly id = 'copilot' as const;
   readonly binary = 'copilot';
-  readonly maxPromptBytes = 6 * 1024;
+  readonly maxPromptBytes = MAX_PROMPT_BYTES;
 
   /**
    * The current Copilot CLI adapter layer does not translate per-tool or

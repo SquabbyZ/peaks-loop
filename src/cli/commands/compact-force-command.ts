@@ -30,6 +30,7 @@ type SessionResolveError = { code: string; message: string; nextActions: string[
 const COMPACT_FORCE_NEXT_ACTIONS = [
   'After the LLM fires the IDE-side /compact, call `peaks compact survival` to see what to persist before the next compact.'
 ];
+const MAX_REASON_LENGTH = 200;
 
 function splitList(value: string | undefined): string[] {
   if (!value) return [];
@@ -82,7 +83,7 @@ function runCompactForce(options: CompactForceOptions, io: ProgramIO): void {
       printCompactForceSessionError(session.error, projectRoot, io, options.json);
       return;
     }
-    const reason = (options.reason ?? 'pre-force-compact').slice(0, 200);
+    const reason = (options.reason ?? 'pre-force-compact').slice(0, MAX_REASON_LENGTH);
     // The session-checkpoint-service restricts `reason` to a fixed
     // enum. The strategic-compact `force` primitive uses
     // 'context-fill' (the closest semantic match: the LLM is

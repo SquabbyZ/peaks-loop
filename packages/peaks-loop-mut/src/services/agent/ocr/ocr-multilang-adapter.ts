@@ -18,6 +18,9 @@ import {
 
 export const OCR_18_PACKAGE = '@alibaba-group/open-code-review@1.14.9';
 
+const DEFAULT_INVOKE_TIMEOUT_MS = 60_000;
+const MAX_BUFFER_BYTES = 33_554_432; // 32 MiB
+
 export type Ocr18State =
   | 'ok'
   | 'no-routed-language'
@@ -135,8 +138,8 @@ export function invokeOcr(
     // Repo convention: without this the child pops a console window on the
     // user's desktop — and this child can run for the length of a full review.
     windowsHide: true,
-    timeout: timeoutMs ?? 60_000,
-    maxBuffer: 32 * 1024 * 1024
+    timeout: timeoutMs ?? DEFAULT_INVOKE_TIMEOUT_MS,
+    maxBuffer: MAX_BUFFER_BYTES
   };
 
   // 2026-09-10: bare `spawnSync('npx', …)` cannot launch the Windows `npx.cmd`

@@ -19,7 +19,7 @@ import { addJsonOption, getErrorMessage, printResult, type ProgramIO } from '../
 // were used as bare identifiers in the legacy file. Future refactor:
 // move to a shared module.
 const DEFAULT_RECONCILE_AGE_DAYS = 7;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MS_PER_DAY = 86_400_000; // 24 h
 
 const RECONCILE_DESCRIPTION =
   'Scan .peaks/2026-MM-DD-session-*/ directories and consolidate the runtime state. ' +

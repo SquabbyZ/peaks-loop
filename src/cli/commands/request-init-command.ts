@@ -40,6 +40,8 @@ const INIT_SESSION_HINTS = [
   'Re-run with --session-id <sid>',
   'Or run `peaks workspace init` to create a session first'
 ];
+const EX_USAGE_EXIT_CODE = 64;
+const EX_DATAERR_EXIT_CODE = 65;
 
 function initSessionProblemMessage(problem: InitSessionProblem): string {
   if (problem === 'blank') {
@@ -161,7 +163,7 @@ async function resolveInitCallerId(
     if (error instanceof CallerIdError) {
       // D2 (EX_USAGE, exit 64) = nothing usable; D5 (EX_DATAERR, exit 65)
       // = something was passed but did not match the D1 regex.
-      const code = error.code === 'EX_USAGE' ? 64 : 65;
+      const code = error.code === 'EX_USAGE' ? EX_USAGE_EXIT_CODE : EX_DATAERR_EXIT_CODE;
       printResult(
         io,
         fail('request.init', 'CALLER_ID_INVALID', error.message, { source: error.source }, [

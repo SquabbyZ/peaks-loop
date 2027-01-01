@@ -16,7 +16,7 @@ import {
 import { getErrorMessage, type ProgramIO } from '../cli-helpers.js';
 
 const DEFAULT_INTERVAL_MS = 10_000;
-const DEFAULT_STALE_THRESHOLD_MS = 5 * 60 * 1000;
+const DEFAULT_STALE_THRESHOLD_MS = 300_000; // 5 min
 const TERMINAL_STATUSES = new Set<DispatchRecord['status']>([
   'done',
   'failed',

@@ -25,6 +25,9 @@ const DEFAULT_SKILL: Readonly<Record<string, string>> = Object.freeze({
   make: 'peaks-compose'
 });
 
+const DEFAULT_ROUTE_CONFIDENCE = 0.25;
+const MATCHED_ROUTE_CONFIDENCE = 0.92;
+
 const ROUTES: Record<string, Route[]> = {
   make: [
     { skill: 'peaks-code', words: ['code', 'implement', 'refactor', 'cli', 'bug', 'feature'] },
@@ -75,7 +78,7 @@ function route(command: string, input: string): SuperRouteData {
   const alternatives = candidates
     .filter((candidate) => candidate !== chosen)
     .map((candidate) => candidate.skill);
-  const confidence = selected === undefined ? 0.25 : 0.92;
+  const confidence = selected === undefined ? DEFAULT_ROUTE_CONFIDENCE : MATCHED_ROUTE_CONFIDENCE;
   const rationale =
     selected === undefined
       ? fallback === undefined

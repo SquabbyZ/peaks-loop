@@ -23,6 +23,8 @@ import {
 } from './job-command-shared.js';
 import { SESSION_ID_HELP, resolveJobStateRoot } from './job-state-root.js';
 
+const STATUS_POLL_INTERVAL_MS = 3_000;
+
 /**
  * `job init` resolves its own session id (the schema needs it before the state
  * root exists), so it repeats the D6 precedence rather than reusing
@@ -194,7 +196,7 @@ function runJobStatus(opts: JobStatusOpts, io: ProgramIO): void {
       Object.assign(s, u);
       draw();
       if (u.done + u.failed + u.skipped + u.blocked >= u.total) clearInterval(iv);
-    }, 3000);
+    }, STATUS_POLL_INTERVAL_MS);
     process.on('SIGINT', () => {
       clearInterval(iv);
       process.stdout.write('\n');

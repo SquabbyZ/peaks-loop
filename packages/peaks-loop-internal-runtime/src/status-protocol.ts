@@ -96,6 +96,8 @@ function readCompactEvents(rec: StatusRecord): AutoCompactEvent[] {
   return out;
 }
 
+const MAX_HEARTBEATS = 100; // cap on heartbeats kept by `merge`
+
 export class StatusProtocol {
   /**
    * Append one heartbeat and refresh `status`. Every other key the record
@@ -104,10 +106,10 @@ export class StatusProtocol {
    */
   merge(rec: StatusRecord, s: ChildStatus): MergedStatusRecord {
     const appended = [...readHeartbeats(rec), { progress: s.progress, note: s.note, ts: s.ts }];
-    const truncated = appended.length > 100;
+    const truncated = appended.length > MAX_HEARTBEATS;
     return {
       ...rec,
-      heartbeats: truncated ? appended.slice(-100) : appended,
+      heartbeats: truncated ? appended.slice(-MAX_HEARTBEATS) : appended,
       ...(truncated ? { heartbeatsTruncated: true } : {}),
       status: s.state === 'running' ? 'running' : s.state
     };

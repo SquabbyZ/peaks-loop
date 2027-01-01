@@ -52,7 +52,11 @@ export const HEARTBEAT_STATUSES: readonly HeartbeatStatus[] = [
   'unreadable'
 ];
 
-export const PROMPT_LIMIT_BYTES = 256 * 1024;
+export const PROMPT_LIMIT_BYTES = 262_144; // 256 KiB
+
+const MAX_ROLE_LENGTH = 256;
+const SPACE_CODE_POINT = 0x20;
+const DEL_CODE_POINT = 0x7f;
 
 export type DispatchOptions = {
   prompt?: string;
@@ -200,12 +204,12 @@ export function validateRole(role: string): string | null {
   if (typeof role !== 'string' || role.length === 0) {
     return 'role must be a non-empty string';
   }
-  if (role.length > 256) {
+  if (role.length > MAX_ROLE_LENGTH) {
     return 'role must be ≤ 256 chars';
   }
   for (let i = 0; i < role.length; i += 1) {
     const code = role.charCodeAt(i);
-    if (code <= 0x20 || code === 0x7f) {
+    if (code <= SPACE_CODE_POINT || code === DEL_CODE_POINT) {
       return 'role must not contain whitespace or control characters';
     }
   }

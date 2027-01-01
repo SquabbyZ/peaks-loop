@@ -24,6 +24,8 @@ import {
   type MemoryListCommandOptions
 } from './memory-command-shared.js';
 
+const DESCRIPTION_PREVIEW_CHARS = 60;
+
 /**
  * Slice B: bounded view of `memory list`. `count` is the true total; `names`
  * carries `name (kind)` labels for the first N entries.
@@ -158,7 +160,8 @@ async function pickMemoryEntries(
   const byName = new Map(entries.map((e) => [e.name, e] as const));
   const result = await pickFromList<MemoryIndexEntry>({
     items: entries,
-    formatLine: (entry) => `${entry.name} | ${entry.kind} | ${entry.description.slice(0, 60)}`,
+    formatLine: (entry) =>
+      `${entry.name} | ${entry.kind} | ${entry.description.slice(0, DESCRIPTION_PREVIEW_CHARS)}`,
     parseLine: (line) => {
       const parts = line.split('|').map((p) => p.trim());
       if (parts.length < 1) return null;
