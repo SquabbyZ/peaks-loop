@@ -218,8 +218,8 @@ function readLeaseSkill(
         source: 'canonical'
       };
     }
-  } catch {
-    /* fall through to next lease */
+  } catch (error: unknown) {
+    void error; // fall through to next lease
   }
   return null;
 }

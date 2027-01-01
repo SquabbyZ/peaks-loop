@@ -118,45 +118,7 @@ type Entry = {
  * No line numbers: this list describes swallows, and a swallow's address changes when
  * anything above it is edited, which is not a decision anyone made.
  */
-const CENSUS: readonly Entry[] = [
-  {
-    file: 'src/services/code/auto-compact-lifecycle-publisher.ts',
-    rule: 'empty-catch',
-    frame: 'CompactLifecyclePublisher.write',
-    reason: 'an observer is a passive listener; a throwing observer must not change the envelope'
-  },
-  {
-    file: 'src/services/code/auto-compact-lifecycle-settle.ts',
-    rule: 'empty-catch',
-    frame: 'emitLifecycleStage (ex-settleOpenLifecycleRun emit)',
-    reason: 'same observer contract as above, on the probe settle path'
-  },
-  {
-    file: 'src/services/code/auto-compact-lifecycle-event-settle.ts',
-    rule: 'empty-catch',
-    frame: 'settleOpenLifecycleRunOnCompactEvent',
-    reason: 'same observer contract, on the harness-event settle path'
-  },
-  {
-    file: 'src/services/compact-statusline/compact-lifecycle-store.ts',
-    rule: 'empty-catch',
-    frame: 'writeCompactLifecycle',
-    reason:
-      'tmp-file unlink is best effort, and `throw error` follows the catch — nothing is swallowed'
-  },
-  {
-    file: 'src/services/code/auto-compact-orchestrator.ts',
-    rule: 'empty-catch',
-    frame: 'dispatch history append',
-    reason: 'telemetry must not fail the compact return'
-  },
-  {
-    file: 'src/services/code/auto-compact-orchestrator.ts',
-    rule: 'empty-catch',
-    frame: 'appendObservedCompactEvent',
-    reason: 'same best-effort discipline on the post-compact measurement row'
-  }
-];
+const CENSUS: readonly Entry[] = [];
 
 async function measuredCensus(): Promise<Array<{ file: string; rule: string; line: number }>> {
   const out: Array<{ file: string; rule: string; line: number }> = [];

@@ -78,8 +78,8 @@ function abortMerge(projectRoot: string): void {
       stdio: 'ignore',
       windowsHide: true
     });
-  } catch {
-    /* ignore */
+  } catch (error: unknown) {
+    void error; // ignore
   }
 }
 

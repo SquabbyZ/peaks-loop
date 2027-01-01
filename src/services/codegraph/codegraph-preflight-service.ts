@@ -171,8 +171,8 @@ async function runInitStep(
       // faked (tests). Best-effort: failure must not undo the init.
       mkdirSync(guard.codegraphDir, { recursive: true });
       writeCodegraphMarker(guard.codegraphDir);
-    } catch {
-      // Best-effort: a marker-write failure must not undo the init.
+    } catch (error: unknown) {
+      void error; // Best-effort: a marker-write failure must not undo the init.
     }
     // Upstream init just wrote its 99-rule default `exclude` template,
     // some of which block tracked source files. Without this, a fresh

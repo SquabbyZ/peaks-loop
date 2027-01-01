@@ -159,8 +159,8 @@ function decideLegacyFallback(input: {
           detail: pendingPath
         };
       }
-    } catch {
-      // fall through to history check
+    } catch (error: unknown) {
+      void error; // fall through to history check
     }
   }
 
@@ -210,8 +210,8 @@ function decideLegacyFallback(input: {
         detail: historyPath
       };
     }
-  } catch {
-    // fall through to idle
+  } catch (error: unknown) {
+    void error; // fall through to idle
   }
 
   return { kind: 'none', filledCells: 0 };

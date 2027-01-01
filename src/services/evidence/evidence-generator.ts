@@ -79,8 +79,8 @@ async function resolveQaRequestPath(qaDir: string, rid: string): Promise<string>
     // file and misses it whenever the rid carries a capital.
     const match = entries.find((name) => requestIdFromFileName(name) === slugifyDescription(rid));
     if (match !== undefined) return join(qaDir, 'requests', match);
-  } catch {
-    // directory missing — fall through to the default numbered name
+  } catch (error: unknown) {
+    void error; // directory missing — fall through to the default numbered name
   }
   return join(qaDir, 'requests', `001-${slugifyDescription(rid)}.md`);
 }

@@ -50,7 +50,7 @@ export function removeWorktreeBestEffort(
 export function pruneWorktreesBestEffort(runGit: RunGit, projectRoot: string): void {
   try {
     runGit(['worktree', 'prune'], { cwd: projectRoot });
-  } catch {
-    // ignore — prune is idempotent
+  } catch (error: unknown) {
+    void error; // ignore — prune is idempotent
   }
 }

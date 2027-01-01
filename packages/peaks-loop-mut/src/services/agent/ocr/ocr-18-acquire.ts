@@ -170,16 +170,16 @@ export function acquireOcrLock(): boolean {
     } catch {
       try {
         unlinkSync(claim);
-      } catch {
-        // Nothing left to clean up.
+      } catch (error: unknown) {
+        void error; // Nothing left to clean up.
       }
     }
     return false;
   }
   try {
     unlinkSync(claim);
-  } catch {
-    // Already gone; the create below is the decider.
+  } catch (error: unknown) {
+    void error; // Already gone; the create below is the decider.
   }
   return tryCreateLock(target) && ownsLock(target);
 }
@@ -196,8 +196,8 @@ export function releaseOcrLock(): void {
   }
   try {
     unlinkSync(target);
-  } catch {
-    // Already released (or never held).
+  } catch (error: unknown) {
+    void error; // Already released (or never held).
   }
 }
 

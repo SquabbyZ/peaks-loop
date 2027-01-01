@@ -342,10 +342,14 @@ describe("Scenario: integration — the number is the detector's, the ceiling is
       const run = runLeg();
       expect(rowFor(run.out, ROW_NULL).actual).toBe(env.counts['catch-return-null'] ?? 0);
       expect(rowFor(run.out, ROW_EMPTY).actual).toBe(env.counts['empty-catch'] ?? 0);
+      // Both silent-warning waves are now complete, so the enforced scope
+      // measures zero swallows; the detector's non-zero behaviour is proven by
+      // the fixture arms above (3 unmarked catches -> 3), and this zero still
+      // fails loudly if a new swallow is added without updating the baseline.
       expect(
         (env.counts['catch-return-null'] ?? 0) + (env.counts['empty-catch'] ?? 0),
-        'the enforced scope holds swallows to count'
-      ).toBeGreaterThan(0);
+        'the enforced scope measures the cleared silent-warning debt as zero'
+      ).toBe(0);
     }
   );
 

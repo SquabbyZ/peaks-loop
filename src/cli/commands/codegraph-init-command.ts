@@ -162,8 +162,8 @@ async function finalizeInit(
   // the upstream init (peaks-loop still owns the schema logically).
   try {
     writeCodegraphMarker(guardOutcome.codegraphDir);
-  } catch {
-    // intentionally swallowed — surface as warning below
+  } catch (error: unknown) {
+    void error; // intentionally swallowed — surface as warning below
   }
 
   // A project whose config excludes tracked source from its own index is

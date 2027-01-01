@@ -231,8 +231,8 @@ function streamTranscript(
   } finally {
     try {
       closeSync(fd);
-    } catch {
-      /* best-effort close */
+    } catch (error: unknown) {
+      void error; // best-effort close
     }
   }
   return { totalBytes, entryCount };

@@ -67,8 +67,8 @@ export async function stopDaemon(
       if (!(await waitForExit(info.pid, STOP_EXIT_TIMEOUT_MS))) {
         try {
           process.kill(info.pid, 'SIGTERM');
-        } catch {
-          // It exited between the probe and the signal.
+        } catch (error: unknown) {
+          void error; // It exited between the probe and the signal.
         }
         await waitForExit(info.pid, STOP_EXIT_TIMEOUT_MS);
       }
@@ -115,9 +115,10 @@ async function isOwnDaemon(client: WebDaemonClient, info: WebDaemonInfo): Promis
 async function requestStop(client: WebDaemonClient): Promise<void> {
   try {
     await client.call('stop', {}, STOP_REQUEST_TIMEOUT_MS);
-  } catch {
+  } catch (error: unknown) {
     // Transport-level failure only: the daemon is gone, or its shutdown raced
     // the response. Either way the exit wait decides what actually happened.
+    void error;
   }
 }
 

@@ -179,9 +179,10 @@ function walkChildren(
   try {
     for (const t of obj.children.tests()) walk(t, label);
     for (const s of obj.children.suites()) walk(s, label);
-  } catch {
+  } catch (error: unknown) {
     // Defensive: vitest internals may throw on teardown. We do not
     // mask the document — we just stop collecting from this node.
+    void error;
   }
 }
 

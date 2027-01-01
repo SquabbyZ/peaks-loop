@@ -77,8 +77,8 @@ function acquireLock(lockPath: string, holder: string, ttlMs = 30_000): void {
       // Stale lock — remove and continue.
       try {
         unlinkSync(lockPath);
-      } catch {
-        /* swallow */
+      } catch (error: unknown) {
+        void error; // swallow
       }
     } else {
       throw makeError('PEAKS_GRAPH_LOCK_HELD', `graph lock held: ${lockPath}`);
@@ -90,8 +90,8 @@ function acquireLock(lockPath: string, holder: string, ttlMs = 30_000): void {
 function releaseLock(lockPath: string): void {
   try {
     if (existsSync(lockPath)) unlinkSync(lockPath);
-  } catch {
-    /* swallow */
+  } catch (error: unknown) {
+    void error; // swallow
   }
 }
 

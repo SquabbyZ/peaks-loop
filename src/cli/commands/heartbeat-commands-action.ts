@@ -121,9 +121,10 @@ function releaseLeaseForTerminalHeartbeat(
         sessionId: result.record.sessionId,
         leaseId: result.record.leaseId
       });
-    } catch {
+    } catch (error: unknown) {
       // best-effort
       /* swallow */
+      void error;
     }
   }
 }

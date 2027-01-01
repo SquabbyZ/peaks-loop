@@ -92,8 +92,8 @@ function writeRecord(path: string, record: SpillRecord): void {
     writeFileSync(path, content, 'utf8');
     try {
       unlinkSync(temporaryPath);
-    } catch {
-      // Best-effort cleanup after the direct-write fallback.
+    } catch (error: unknown) {
+      void error; // Best-effort cleanup after the direct-write fallback.
     }
   }
 }
@@ -185,8 +185,8 @@ export function pruneExpiredSpills(projectRoot: string, sessionId: string): read
     try {
       unlinkSync(path);
       removed.push(path);
-    } catch {
-      // Best-effort pruning leaves failed paths for a later attempt.
+    } catch (error: unknown) {
+      void error; // Best-effort pruning leaves failed paths for a later attempt.
     }
   }
   return removed;

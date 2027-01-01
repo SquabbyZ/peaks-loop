@@ -84,8 +84,8 @@ function closeDescriptor(fd: number | null): void {
   if (fd === null) return;
   try {
     closeSync(fd);
-  } catch {
-    /* best-effort */
+  } catch (error: unknown) {
+    void error; // best-effort
   }
 }
 

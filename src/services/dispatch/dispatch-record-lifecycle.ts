@@ -107,9 +107,10 @@ function releaseLeaseForRecord(input: LifecycleInput, record: DispatchRecord): v
       sessionId: record.sessionId,
       leaseId: record.leaseId as string
     });
-  } catch {
+  } catch (error: unknown) {
     // best-effort; release is async anyway
     /* swallow */
+    void error;
   }
 }
 
@@ -167,12 +168,12 @@ function scheduleGraphEnvelopeTransition(input: LifecycleInput, record: Dispatch
           dispatchRef,
           envelopeDispatchRef: dispatchRef
         });
-      } catch {
-        /* best-effort graph transition */
+      } catch (error: unknown) {
+        void error; // best-effort graph transition
       }
     })();
-  } catch {
-    /* best-effort */
+  } catch (error: unknown) {
+    void error; // best-effort
   }
 }
 

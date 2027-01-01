@@ -225,7 +225,7 @@ function writePresenceReceipt(receiptPath: string, migratedCount: number, source
   };
   try {
     writeFileSync(receiptPath, JSON.stringify(receipt, null, 2), 'utf8');
-  } catch {
-    /* best-effort */
+  } catch (error: unknown) {
+    void error; // best-effort
   }
 }

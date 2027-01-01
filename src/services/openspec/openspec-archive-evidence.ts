@@ -160,8 +160,8 @@ export async function changeHasSpecs(changeRoot: string): Promise<boolean> {
       try {
         await readFile(specPath, 'utf8');
         return true;
-      } catch {
-        // missing spec.md; keep scanning siblings
+      } catch (error: unknown) {
+        void error; // missing spec.md; keep scanning siblings
       }
     }
   }

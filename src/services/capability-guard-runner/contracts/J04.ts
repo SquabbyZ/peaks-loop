@@ -48,8 +48,8 @@ async function probeEachDimensionDrop(): Promise<{
       await auditGoal({ need: 'n' }, runnerReturning(envelope(dims)));
       eachDropRejected = false;
       accepted.add(dropped);
-    } catch {
-      /* expected */
+    } catch (error: unknown) {
+      void error; // expected
     }
   }
   return { eachDropRejected, accepted };

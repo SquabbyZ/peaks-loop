@@ -138,8 +138,8 @@ function emitLifecycleStage(
   }
   try {
     input.onLifecycleStage?.(stage, record);
-  } catch {
-    // Observer failures are not ours to propagate.
+  } catch (error: unknown) {
+    void error; // Observer failures are not ours to propagate.
   }
   return true;
 }

@@ -72,8 +72,8 @@ function collectSubdirScreenshots(full: string, out: string[]): void {
         out.push(join(full, subEntry.name));
       }
     }
-  } catch {
-    // unreadable subdir — skip silently
+  } catch (error: unknown) {
+    void error; // unreadable subdir — skip silently
   }
 }
 

@@ -230,7 +230,7 @@ function truncateLogIfOversized(logPath: string): void {
     if (statSync(logPath).size > MAX_LOG_BYTES) {
       closeSync(openSync(logPath, 'w'));
     }
-  } catch {
-    // No log yet.
+  } catch (error: unknown) {
+    void error; // No log yet.
   }
 }

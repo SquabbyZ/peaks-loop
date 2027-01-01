@@ -110,9 +110,10 @@ export async function closeSessions(
         `context close for dispatch ${dispatchId}`
       );
       closedContexts += 1;
-    } catch {
+    } catch (error: unknown) {
       // Already closed, or wedged past its budget: teardown must still reach
       // the remaining dispatches and the final `browser.close()`.
+      void error;
     }
   }
   sessions.clear();

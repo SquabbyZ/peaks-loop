@@ -157,8 +157,8 @@ async function loadContextProbe(
       outerSessionId,
       env: process.env
     });
-  } catch {
-    // Probe is best-effort; the composer renders a
+  } catch (error: unknown) {
+    void error; // Probe is best-effort; the composer renders a
     // "no probe available" hint instead of failing the
     // dispatch.
   }

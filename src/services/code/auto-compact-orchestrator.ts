@@ -273,8 +273,8 @@ function appendDispatchHistory(
         windowSource: probe.capacitySource ?? null
       }
     });
-  } catch {
-    /* best-effort; do not fail the compact return */
+  } catch (error: unknown) {
+    void error; // best-effort; do not fail the compact return
   }
 }
 
@@ -286,7 +286,7 @@ function appendObservedCompactEvent(input: {
 }): void {
   try {
     appendCompactHistoryEvent(input);
-  } catch {
-    /* best-effort; the probe result is already settled */
+  } catch (error: unknown) {
+    void error; // best-effort; the probe result is already settled
   }
 }

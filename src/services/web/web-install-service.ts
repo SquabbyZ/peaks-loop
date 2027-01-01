@@ -141,16 +141,16 @@ export function acquireInstallLock(): boolean {
     } catch {
       try {
         unlinkSync(claim);
-      } catch {
-        // Nothing left to clean up.
+      } catch (error: unknown) {
+        void error; // Nothing left to clean up.
       }
     }
     return false;
   }
   try {
     unlinkSync(claim);
-  } catch {
-    // The claimed file is already gone; the create below is the decider.
+  } catch (error: unknown) {
+    void error; // The claimed file is already gone; the create below is the decider.
   }
   return tryCreateInstallLock(target) && ownsInstallLock(target);
 }
@@ -167,8 +167,8 @@ export function releaseInstallLock(): void {
   }
   try {
     unlinkSync(target);
-  } catch {
-    // Already released (or never held).
+  } catch (error: unknown) {
+    void error; // Already released (or never held).
   }
 }
 

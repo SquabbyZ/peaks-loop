@@ -62,8 +62,8 @@ function collectScanFiles(root: string, out: string[], depth: number): void {
     let size = Number.MAX_SAFE_INTEGER;
     try {
       size = statSync(file).size;
-    } catch {
-      // Unreadable files are skipped by the size guard below, not by throwing.
+    } catch (error: unknown) {
+      void error; // Unreadable files are skipped by the size guard below, not by throwing.
     }
     if (size <= MAX_SCAN_FILE_BYTES) out.push(file);
   }

@@ -43,8 +43,8 @@ function terminateScheduler(
   const pidFile = schedulerPidPath(projectRoot);
   try {
     unlinkSync(pidFile);
-  } catch {
-    /* best-effort */
+  } catch (error: unknown) {
+    void error; // best-effort
   }
   return { signalSent, pidFile };
 }

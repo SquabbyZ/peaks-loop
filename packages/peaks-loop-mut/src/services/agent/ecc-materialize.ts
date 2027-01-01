@@ -84,8 +84,8 @@ function copyAgentFiles(agentsDir: string, targetDir: string, entries: string[])
       const body = readFileSync(join(agentsDir, file), 'utf8');
       writeFileSync(join(targetDir, `${name}.md`), body);
       materialized.push(name);
-    } catch {
-      /* fail-soft per agent */
+    } catch (error: unknown) {
+      void error; // fail-soft per agent
     }
   }
   materialized.sort();

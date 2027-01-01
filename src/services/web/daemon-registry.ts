@@ -117,8 +117,8 @@ export function removeDaemonInfo(projectRoot: string, sessionId: string): void {
   }
   try {
     unlinkSync(target);
-  } catch {
-    // Another process removed it between the probe and the unlink.
+  } catch (error: unknown) {
+    void error; // Another process removed it between the probe and the unlink.
   }
 }
 
@@ -254,8 +254,8 @@ export function releaseSpawnLock(projectRoot: string, sessionId: string): void {
   if (existing === null && lockFileAgeMs(target) <= SPAWN_LOCK_STALE_MS) return;
   try {
     unlinkSync(target);
-  } catch {
-    // Already released (or never held).
+  } catch (error: unknown) {
+    void error; // Already released (or never held).
   }
 }
 

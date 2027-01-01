@@ -151,8 +151,8 @@ function firstBodyLine(dir: string, fileName: string): string {
       description = line;
       break;
     }
-  } catch {
-    /* best-effort */
+  } catch (error: unknown) {
+    void error; // best-effort
   }
   return description.length > DESCRIPTION_MAX_LENGTH
     ? `${description.slice(0, DESCRIPTION_TRUNCATED_LENGTH)}...`

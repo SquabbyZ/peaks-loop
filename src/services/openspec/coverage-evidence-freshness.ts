@@ -66,8 +66,8 @@ export async function findStaleChangeFiles(input: {
       if (m > summaryMtime) {
         stale.push(normalizePath(relative(input.projectRoot, candidate)));
       }
-    } catch {
-      // file does not exist — not stale, just absent
+    } catch (error: unknown) {
+      void error; // file does not exist — not stale, just absent
     }
   }
   return stale;

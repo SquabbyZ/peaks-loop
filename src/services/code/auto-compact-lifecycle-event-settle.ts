@@ -89,10 +89,8 @@ export function settleOpenLifecycleRunOnCompactEvent(input: {
    */
   readonly lifecycleWritten: boolean;
 } | null {
-  const openRead = readOpenCompactLifecycle({
-    projectRoot: input.projectRoot,
-    sessionId: input.sessionId
-  });
+  const { projectRoot, sessionId } = input;
+  const openRead = readOpenCompactLifecycle({ projectRoot, sessionId });
   // Same collapse as `settleOpenLifecycleRun` above, for the same reason:
   // an unresolvable id names no session directory, so no open run exists
   // for this event to be about, and `null` here admits nothing.
@@ -117,11 +115,7 @@ export function settleOpenLifecycleRunOnCompactEvent(input: {
   const facts = { runId: prior.runId, triggerRatio: prior.triggerRatio, afterRatio };
   try {
     if (input.failLifecycleWrite) throw new Error('lifecycle store unavailable');
-    writeCompactLifecycle({
-      projectRoot: input.projectRoot,
-      sessionId: input.sessionId,
-      record
-    });
+    writeCompactLifecycle({ projectRoot, sessionId, record });
   } catch {
     // Deliberately NOT `null`. The run WAS open and the write FAILED; returning
     // the same value as "no run is open" is the conflation the repo's own lint
@@ -132,8 +126,8 @@ export function settleOpenLifecycleRunOnCompactEvent(input: {
   }
   try {
     input.onLifecycleStage?.('completed', record);
-  } catch {
-    // Observer failures are not ours to propagate.
+  } catch (error: unknown) {
+    void error; // Observer failures are not ours to propagate.
   }
   return { ...facts, lifecycleWritten: true };
 }

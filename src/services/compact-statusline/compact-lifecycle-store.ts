@@ -184,8 +184,8 @@ export function writeCompactLifecycle(input: {
   } catch (error) {
     try {
       unlinkSync(tmp);
-    } catch {
-      // best effort: the OS will reap the tmp file eventually
+    } catch (error: unknown) {
+      void error; // best effort: the OS will reap the tmp file eventually
     }
     throw error;
   }

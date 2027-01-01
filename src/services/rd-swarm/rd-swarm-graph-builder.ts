@@ -69,8 +69,8 @@ function localTechStatus(input: RdSwarmPlanRequest): string {
       ...(input.workspace ? { workspace: input.workspace } : {})
     });
     if (canonical.status === 'approved') return 'approved';
-  } catch {
-    /* pure planner fallback for an unconfigured workspace */
+  } catch (error: unknown) {
+    void error; // pure planner fallback for an unconfigured workspace
   }
   const root = join(input.workspaceRoot, input.changeId, 'rd', 'architecture');
   const missing = REQUIRED_TECH_FILES.filter((name) => !existsSync(join(root, name)));

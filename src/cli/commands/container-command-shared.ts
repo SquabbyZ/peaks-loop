@@ -36,8 +36,8 @@ export function detectContainerRuntime(
         windowsHide: true
       }).trim();
       return { ok: true, runtime: r, binary: `${r} (${version.split('\n')[0] ?? ''})` };
-    } catch {
-      /* try next */
+    } catch (error: unknown) {
+      void error; // try next
     }
   }
   return {

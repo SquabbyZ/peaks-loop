@@ -197,8 +197,8 @@ function buildCacheEntry(
 function writeCacheSafe(cachePath: string, entry: ContextHintCacheEntry): void {
   try {
     atomicWriteJson(cachePath, entry);
-  } catch {
-    // Fail-soft: an unwritable cache must not lose this turn's hint.
+  } catch (error: unknown) {
+    void error; // Fail-soft: an unwritable cache must not lose this turn's hint.
   }
 }
 

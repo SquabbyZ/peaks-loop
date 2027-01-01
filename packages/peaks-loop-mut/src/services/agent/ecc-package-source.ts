@@ -150,8 +150,8 @@ export function setPeaksDirPermissions(dir: string): void {
   if (process.platform === 'win32') return;
   try {
     chmodSync(dir, PEAKS_DIR_MODE);
-  } catch {
-    /* best-effort */
+  } catch (error: unknown) {
+    void error; // best-effort
   }
 }
 

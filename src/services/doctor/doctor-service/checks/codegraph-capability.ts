@@ -85,9 +85,10 @@ function defaultCodegraphProbe(): CodegraphCapabilityProbe {
     const pkgRaw = readFileSync(packagePath, 'utf8');
     const parsed = JSON.parse(pkgRaw) as { version?: string };
     version = parsed.version ?? 'unknown';
-  } catch {
+  } catch (error: unknown) {
     // Fall through with version='unknown'; the binary-existence
     // check below is the load-bearing assertion.
+    void error;
   }
   // Probing, not path-joining: 1.6.x keeps the entry in the per-platform
   // bundle's `lib/dist/`, not in the main package's own `dist/`. The shared

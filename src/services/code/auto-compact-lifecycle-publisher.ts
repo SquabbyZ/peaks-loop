@@ -100,8 +100,8 @@ export class CompactLifecyclePublisher {
     }
     try {
       this.ctx.onLifecycleStage?.(record.stage, record);
-    } catch {
-      // An observer is a passive listener; its failure is not ours.
+    } catch (error: unknown) {
+      void error; // An observer is a passive listener; its failure is not ours.
     }
   }
 }
