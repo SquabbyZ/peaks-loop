@@ -1,8 +1,9 @@
 // tests/unit/standards/vitest-slow-lane.test.ts
 //
 // GUARD for the unit-suite fast lane. `config/vitest-slow-lane.json` names the
-// 105 slow unit files selected by per-file total cost (module import + test
-// duration >= 2.0 s) from the 4-worker fast-lane profile; vitest.config.ts
+// 135 slow unit files selected by per-file total cost (module import + test
+// duration >= 2.0 s) or module import >= 0.7 s from the 4-worker fast-lane
+// profile; vitest.config.ts
 // appends them to test.exclude when PEAKS_TEST_LANE=fast; and
 // scripts/run-vitest-lane.mjs is the cross-platform entry that sets the lane.
 //
