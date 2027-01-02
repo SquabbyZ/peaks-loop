@@ -109,8 +109,12 @@ import {
   findModuleLocationRuntimePaths,
   findRepoRootedArtifactReads
 } from './no-runtime-input-guard-detect-bc.js';
+import { findUnguardedRuntimeIdJoins } from './no-runtime-input-guard-detect-ruled.js';
 import {
   SCAN,
+  mayHoldModuleLocationRuntimePath,
+  mayHoldRepoRootedArtifactRead,
+  mayHoldRuntimeIdJoin,
   parseSourceFile,
   scanTestTree,
   where,
@@ -436,5 +440,36 @@ describe('the walk survives a file that vanishes between enumeration and read', 
     expect(result.listedFiles).toBe(2);
     expect(result.scannedFiles).toBe(2);
     expect(result.vanishedFiles).toEqual([]);
+  });
+});
+
+describe('the necessary-condition text prefilter cannot skip a violating file', () => {
+  it('when a file violates a rule, should keep it past the prefilter and skip a benign file', () => {
+    // given: one minimal violating fixture per rule and one benign source
+    // when: the text predicates classify the sources and the detectors run on the kept ones
+    // then: every violating text is kept and still yields its finding, the benign text is skipped
+    const violatingB = [
+      `const REPO = resolve(__dirname, '../..');`,
+      `const p = join(REPO, '.peaks', '_runtime', sid);`
+    ].join('\n');
+    const violatingC = `runCli(['request', 'show', 'x', '--project', process.cwd(), '--json'], process.cwd());`;
+    const violatingD = `const p = join(root, '.peaks', '_runtime', sid, 'x');`;
+    const benign = `const value = 'plain';\nexport const answer = value.length;`;
+    const parsedB = parseSourceFile('fixture.ts', violatingB);
+    const parsedC = parseSourceFile('fixture.ts', violatingC);
+    const parsedD = parseSourceFile('fixture.ts', violatingD);
+    expect(mayHoldModuleLocationRuntimePath(violatingB)).toBe(true);
+    expect(findModuleLocationRuntimePaths(parsedB)).toHaveLength(1);
+    expect(mayHoldRepoRootedArtifactRead(violatingC)).toBe(true);
+    expect(findRepoRootedArtifactReads(parsedC)).toHaveLength(1);
+    expect(mayHoldRuntimeIdJoin(violatingD)).toBe(true);
+    expect(findUnguardedRuntimeIdJoins(parsedD).map((hit) => hit.segment)).toEqual(['sid']);
+    for (const predicate of [
+      mayHoldModuleLocationRuntimePath,
+      mayHoldRepoRootedArtifactRead,
+      mayHoldRuntimeIdJoin
+    ]) {
+      expect(predicate(benign)).toBe(false);
+    }
   });
 });

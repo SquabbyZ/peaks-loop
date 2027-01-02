@@ -5,7 +5,7 @@
 
 /* eslint-disable no-magic-numbers -- latency ratios are protocol constants */
 
-import autocannon, { type AutocannonResult } from 'autocannon';
+import type { AutocannonResult } from 'autocannon';
 
 import type { ApiLatencyEndpoint, ApiLatencyMeasurement } from './quality-measurement-types.js';
 import { QualityInputError } from './quality-types.js';
@@ -20,14 +20,18 @@ export type LatencyRunner = (input: {
   readonly connections: number;
 }) => Promise<AutocannonResult>;
 
-export const defaultRunner: LatencyRunner = (input) =>
-  autocannon({
+export const defaultRunner: LatencyRunner = async (input) => {
+  // Loaded on the first real measurement: the module graph pays autocannon's
+  // ~137 ms import at every file that merely imports the latency check.
+  const { default: autocannon } = await import('autocannon');
+  return autocannon({
     url: input.url,
     method: input.method,
     timeout: input.timeoutMs,
     amount: input.amount,
     connections: input.connections
   });
+};
 
 export function endpointUrl(endpoint: ApiLatencyEndpoint): string {
   const base = process.env[endpoint.baseUrlEnv];

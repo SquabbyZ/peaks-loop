@@ -64,6 +64,50 @@ export function parseSourceFile(absolutePath: string, source: string): ts.Source
 }
 
 // ===========================================================================
+// NECESSARY-CONDITION TEXT PREFILTERS.
+//
+// A file whose raw text fails these predicates cannot yield a finding or a
+// counted slot, so the scans still WALK and READ it (listed/read/vanished stay
+// exact) but skip `ts.createSourceFile`. The conditions follow the detectors,
+// each NECESSARY for them to report:
+//   - Rule B: `mentionsRuntimeTree` reads the call's raw text, so it contains
+//     '.peaks' AND '_runtime'; the anchor is `__dirname`, `import.meta`, or a
+//     declaration whose initializer text matches /__dirname|import\.meta/.
+//   - Rule C: a StringLiteral element equals `--project` or `--artifact`, and
+//     the anchor is `process.cwd()` (whitespace-collapsed) or a module-location
+//     anchor (`__dirname` / `import.meta`).
+//   - Rule D: every finding, literal-first row and counted slot needs a
+//     StringLiteral argument with text `_runtime` (runtimeJoinSlots /
+//     containsRuntimeJoin); a same-file builder needs that literal too.
+// Shapes that split the token (`'_run' + 'time'`, a template literal, a
+// cross-file constant) are not StringLiterals, so the detectors ignore them
+// with or without this filter. LIMIT: a single string literal spelled with
+// escapes (`'\u005f_runtime'`, `'\_runtime'`) cooks to the token without its
+// raw text and would be skipped; no such spelling exists under tests/ or
+// src/cli/commands/ today.
+// ===========================================================================
+export function mayHoldModuleLocationRuntimePath(text: string): boolean {
+  return (
+    text.includes('.peaks') &&
+    text.includes('_runtime') &&
+    (text.includes('__dirname') || text.includes('import.meta'))
+  );
+}
+
+export function mayHoldRepoRootedArtifactRead(text: string): boolean {
+  if (!text.includes('--project') && !text.includes('--artifact')) return false;
+  return (
+    text.includes('__dirname') ||
+    text.includes('import.meta') ||
+    collapse(text).includes('process.cwd()')
+  );
+}
+
+export function mayHoldRuntimeIdJoin(text: string): boolean {
+  return text.includes('_runtime');
+}
+
+// ===========================================================================
 // RULE D — an id joined into the runtime tree must carry a guard.
 //
 // Added 2026-09-14 (slice `2026-09-14-cli-id-escape-instrumentation`, AC2).
@@ -362,6 +406,9 @@ export function scanTestTree(
     // MEASURED, not derived from the vanished list: a skip that failed to record
     // itself would still leave `readFiles < listedFiles` visible on the result.
     readFiles += 1;
+    if (!mayHoldModuleLocationRuntimePath(source) && !mayHoldRepoRootedArtifactRead(source)) {
+      continue;
+    }
     // This is the one file in the tree that must be able to NAME a violating
     // fixture in order to test the rules against it. Its fixtures are ASSEMBLED
     // at runtime (`['2026','07','25'].join('-')`) rather than written as
@@ -405,7 +452,9 @@ function scanSourceLayer(): SrcScanResult {
   const literalFirstJoins: LiteralFirstIdJoin[] = [];
   let idJoinSites = 0;
   for (const absolutePath of files) {
-    const sourceFile = parseSourceFile(absolutePath, readFileSync(absolutePath, 'utf8'));
+    const source = readFileSync(absolutePath, 'utf8');
+    if (!mayHoldRuntimeIdJoin(source)) continue;
+    const sourceFile = parseSourceFile(absolutePath, source);
     unguardedIdJoins.push(...findUnguardedRuntimeIdJoins(sourceFile));
     literalFirstJoins.push(...findLiteralFirstIdJoins(sourceFile));
     // Every asserted slot of every recognised runtime join, guarded or not: the
