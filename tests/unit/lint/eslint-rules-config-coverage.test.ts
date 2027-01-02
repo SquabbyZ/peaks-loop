@@ -46,6 +46,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { declareDimensions } from '../_setup/4dim-template.js';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_setup/subprocess-timeouts.js';
 import { FILE_SIZE_SCOPE_DIRS } from '../../../src/services/scan/file-size-policy.js';
+import { repoRelativeKey } from '../../../src/shared/path-utils.js';
 
 declareDimensions(
   'tests/unit/lint/eslint-rules-config-coverage.test.ts',
@@ -198,6 +199,27 @@ function eslintCli(files: readonly string[]): CliResult[] {
   return JSON.parse(raw) as CliResult[];
 }
 
+const LINT_SAMPLES = ['scripts/watch.mjs', 'packages/peaks-loop-mut/src/index.ts'] as const;
+
+/**
+ * The one real eslint CLI run both coverage arms share: one invocation builds
+ * the type-aware program once, while a second invocation over the same config
+ * only repeats that build (measured 14.9 s + 12.9 s separately, 15.1 s
+ * combined). The single JSON report is split per arm by repo-relative path;
+ * both runs were measured to carry the same per-file messages.
+ */
+const CLI_INPUTS = [...LINT_SAMPLES, KNOWN_UNCOVERED_FILE];
+
+let sharedCliReport: CliResult[] | null = null;
+
+function resultsFor(files: readonly string[]): CliResult[] {
+  sharedCliReport ??= eslintCli(CLI_INPUTS);
+  const wanted = new Set(files);
+  return sharedCliReport.filter((result) =>
+    wanted.has(repoRelativeKey(result.filePath, REPO_ROOT))
+  );
+}
+
 /**
  * `isPathIgnored` has no CLI equivalent, so this is the one place the Node API
  * is used. eslint is untyped here (see the header), so the instance is described
@@ -335,8 +357,8 @@ describe('(integration) parserOptions.project covers scripts/ and packages/', ()
     'eslint lints a scripts/ and a packages/*/src/ sample with no coverage gap',
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     () => {
-      const samples = ['scripts/watch.mjs', 'packages/peaks-loop-mut/src/index.ts'];
-      const results = eslintCli(samples);
+      const samples = [...LINT_SAMPLES];
+      const results = resultsFor(samples);
       expect(results.length).toBe(samples.length);
 
       for (const result of results) {
@@ -392,7 +414,7 @@ describe('(integration) parserOptions.project covers scripts/ and packages/', ()
     'CONTROL: a file genuinely outside the project is still reported as a gap',
     { timeout: SUBPROCESS_TEST_TIMEOUT_MS },
     () => {
-      const [result] = eslintCli([KNOWN_UNCOVERED_FILE]);
+      const [result] = resultsFor([KNOWN_UNCOVERED_FILE]);
       expect(result).toBeDefined();
       const gaps = (result?.messages ?? []).filter((m) => COVERAGE_GAP_RE.test(m.message));
       expect(gaps.length).toBeGreaterThan(0);

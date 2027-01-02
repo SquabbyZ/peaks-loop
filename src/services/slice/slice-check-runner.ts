@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SliceCheckStage } from './slice-check-types.js';
@@ -124,6 +124,53 @@ export function runCommand(
       durationMs: Date.now() - start
     };
   }
+}
+
+/**
+ * The asynchronous twin of `runCommand`: same options, buffers, timeout and
+ * pass/fail shape. Callers with two independent commands overlap them instead
+ * of paying the sum of their wall times.
+ */
+export function runCommandAsync(
+  command: string,
+  args: string[],
+  cwd: string,
+  timeoutMs: number
+): Promise<RunResult> {
+  const start = Date.now();
+  return new Promise((resolve) => {
+    execFile(
+      command,
+      args,
+      {
+        cwd,
+        encoding: 'utf8',
+        timeout: timeoutMs,
+        maxBuffer: EXEC_MAX_BUFFER_BYTES,
+        windowsHide: true
+      },
+      (error, stdout, stderr) => {
+        if (error === null) {
+          resolve({
+            status: 'pass',
+            stdout,
+            stderr: '',
+            exitCode: 0,
+            durationMs: Date.now() - start
+          });
+          return;
+        }
+        const e = error as { code?: number | string };
+        resolve({
+          status: 'fail',
+          stdout,
+          stderr,
+          exitCode: typeof e.code === 'number' ? e.code : 1,
+          durationMs: Date.now() - start
+        });
+      }
+    );
+  });
 }
 
 export function tailLines(text: string, max: number): string {

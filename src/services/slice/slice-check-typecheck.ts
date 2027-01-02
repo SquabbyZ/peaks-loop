@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import type { SliceCheckStage } from './slice-check-types.js';
 import {
   resolveLocalBinary,
-  runCommand,
+  runCommandAsync,
   tailLines,
+  type RunResult,
   unresolvedBinaryStage
 } from './slice-check-runner.js';
 
@@ -23,8 +24,8 @@ const TYPECHECK_TAIL_LINES = 10;
 export const TYPECHECK_PREEXISTING_BASELINE = 142;
 
 interface TypecheckOutcome {
-  readonly gate: ReturnType<typeof runCommand>;
-  readonly wide: ReturnType<typeof runCommand>;
+  readonly gate: RunResult;
+  readonly wide: RunResult;
   readonly wideErrors: number;
   readonly wideLabel: string;
   readonly regressed: boolean;
@@ -36,7 +37,7 @@ interface TypecheckOutcome {
  * Run the gating typecheck and the wider baseline-count typecheck. Returns
  * `null` when the project-local `tsc` entry is missing.
  */
-function measureTypecheck(projectRoot: string): TypecheckOutcome | null {
+async function measureTypecheck(projectRoot: string): Promise<TypecheckOutcome | null> {
   // Prefer the project-local tsc; it is installed by pnpm at
   // workspace-install time and avoids the npx PATH-lookup issue. That local
   // binary is the package's JS entry run through `process.execPath`, not the
@@ -49,27 +50,34 @@ function measureTypecheck(projectRoot: string): TypecheckOutcome | null {
   // pre-existing test-side errors, leaving the stage permanently red.
   const buildConfig = 'tsconfig.build.json';
   const hasBuildConfig = existsSync(join(projectRoot, buildConfig));
-  const gate = runCommand(
-    tsc.command,
-    [...tsc.args, '-p', hasBuildConfig ? buildConfig : 'tsconfig.json', '--noEmit'],
-    projectRoot,
-    TYPECHECK_TIMEOUT_MS
-  );
+  const buildArgs = [...tsc.args, '-p', hasBuildConfig ? buildConfig : 'tsconfig.json', '--noEmit'];
+  // Both checks are `--noEmit` readers of the same sources, so overlap them
+  // instead of paying one after the other.
+  const gate = runCommandAsync(tsc.command, buildArgs, projectRoot, TYPECHECK_TIMEOUT_MS);
 
   // Measure the wider count so the residue is surfaced rather than hidden.
   const wide = hasBuildConfig
-    ? runCommand(
+    ? runCommandAsync(
         tsc.command,
         [...tsc.args, '-p', 'tsconfig.json', '--noEmit'],
         projectRoot,
         TYPECHECK_TIMEOUT_MS
       )
     : gate;
-  const wideErrors = (wide.stdout + wide.stderr).match(/error TS\d+/g)?.length ?? 0;
+  const [gateResult, wideResult] = await Promise.all([gate, wide]);
+  const wideErrors = (wideResult.stdout + wideResult.stderr).match(/error TS\d+/g)?.length ?? 0;
   const wideLabel = hasBuildConfig ? 'tsconfig.json (src/** + tests/**)' : 'tsconfig.json';
   const regressed =
-    hasBuildConfig && gate.status === 'pass' && wideErrors > TYPECHECK_PREEXISTING_BASELINE;
-  return { gate, wide, wideErrors, wideLabel, regressed, hasBuildConfig, buildConfig };
+    hasBuildConfig && gateResult.status === 'pass' && wideErrors > TYPECHECK_PREEXISTING_BASELINE;
+  return {
+    gate: gateResult,
+    wide: wideResult,
+    wideErrors,
+    wideLabel,
+    regressed,
+    hasBuildConfig,
+    buildConfig
+  };
 }
 
 function typecheckReason(outcome: TypecheckOutcome): string {
@@ -85,7 +93,7 @@ function typecheckReason(outcome: TypecheckOutcome): string {
 
 export async function runTypecheck(projectRoot: string): Promise<SliceCheckStage> {
   const start = Date.now();
-  const outcome = measureTypecheck(projectRoot);
+  const outcome = await measureTypecheck(projectRoot);
   if (outcome === null) {
     return unresolvedBinaryStage('typecheck', 'tsc', projectRoot, Date.now() - start);
   }

@@ -12,11 +12,12 @@
 // comparison.
 //
 // WHAT EACH ARM PROVES, AND WHY IT IS WRITTEN THIS WAY
-//   - Every arm spawns `.husky/peaks-gate.mjs silent-warning`: one measurement,
+//   - Every arm drives `.husky/peaks-gate.mjs silent-warning`: one measurement,
 //     one comparison, the same `check()` and the same ceilings `repo` mode uses,
-//     ~1s instead of the minutes `repo` mode costs. A test that re-implemented
-//     `actual <= ceiling` locally would be asserting about itself, not about the
-//     gate.
+//     ~1s on a scoped run instead of the minutes `repo` mode costs; the three
+//     full-scope arms share one measurement of the unchanged scope. A test that
+//     re-implemented `actual <= ceiling` locally would be asserting about itself,
+//     not about the gate.
 //   - The grace control writes the same swallows carrying a `// TODO(g2):` marker
 //     and must go green again. The detector's node-extent suppression (slice
 //     S5a) is inherited by this leg; were the leg to count marked sites, the
@@ -64,7 +65,7 @@
 //                  baseline artifact
 //   - a11y:        the refusal text and the exit code of an unmeasurable leg
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -162,6 +163,32 @@ function runLeg(fileArgs: readonly string[] = []): LegRun {
   }
 }
 
+/**
+ * The same spawn for the shared full-scope measurement: the child runs while
+ * the in-process enforced-scope scan blocks the event loop, so the file pays
+ * their max instead of their sum. Output is concatenated in the same
+ * stdout-then-stderr order `runLeg` returns.
+ */
+function runLegAsync(fileArgs: readonly string[] = []): Promise<LegRun> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('node', [GATE, 'silent-warning', ...fileArgs], {
+      cwd: REPO_ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code: code ?? 1, out: `${stdout}${stderr}` }));
+  });
+}
+
 type Row = { readonly mark: string; readonly actual: number; readonly ceiling: number };
 
 function rowFor(out: string, label: string): Row {
@@ -191,35 +218,79 @@ function ceilingOf(key: string): number {
   return value;
 }
 
+type EnforcedScan = {
+  readonly scope: readonly string[];
+  readonly env: {
+    readonly failure: string | null;
+    readonly scannedFiles: number;
+    readonly counts: Readonly<Record<string, number>>;
+  };
+};
+
+let fullScopeLeg: Promise<LegRun> | null = null;
+let enforcedScope: Promise<EnforcedScan> | null = null;
+
+/** One full-scope leg spawn shared by every arm that asserts about it. */
+function measureFullScopeLeg(): Promise<LegRun> {
+  fullScopeLeg ??= runLegAsync();
+  return fullScopeLeg;
+}
+
+/** One in-process enforced-scope scan shared with the leg it is compared against. */
+function measureEnforcedScope(): Promise<EnforcedScan> {
+  enforcedScope ??= (async () => {
+    const leg = (await import(
+      pathToFileURL(join(REPO_ROOT, '.husky', 'peaks-gate-silent-warning.mjs')).href
+    )) as {
+      runSilentWarningScan(
+        files: string[],
+        cwd?: string
+      ): { failure: string | null; scannedFiles: number; counts: Record<string, number> };
+    };
+    const list = (await import(
+      pathToFileURL(join(REPO_ROOT, 'scripts', 'lint', 'lint-file-list.mjs')).href
+    )) as { lintFileList(): string[] };
+    const scope = list.lintFileList();
+    return { scope, env: leg.runSilentWarningScan(scope, REPO_ROOT) };
+  })();
+  return enforcedScope;
+}
+
 afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
-beforeAll(() => {
+beforeAll(async () => {
   // Fail loudly rather than mid-suite: every injection arm's count comes from
   // these two keys, and a baseline without them means the ratchet is unseeded.
   ceilingOf(KEY_NULL);
   ceilingOf(KEY_EMPTY);
-});
+  // Start both full-scope measurements together so they overlap.
+  await Promise.all([measureFullScopeLeg(), measureEnforcedScope()]);
+}, 240_000);
 
 describe('Scenario: behavior — the verdict, against the real ceilings', () => {
-  it('when the scanned scope is untouched, should hold both ceilings', { timeout: 240_000 }, () => {
-    // given: the leg exactly as `repo` mode runs it, over the detector's own
-    //        `src/` walk, with nothing injected anywhere
-    // when: the gate compares what it measured to what the baseline allows
-    // then: exit 0, both rows ✓, and the measured count AT OR BELOW the ceiling.
-    //       NOT equal to it — see the header: the equality made one unrelated
-    //       swallow (or one unrelated cleanup) redden this suite as well as the
-    //       gate, which is two signals for one fact.
-    const run = runLeg();
-    expect(run.out, run.out).toContain('ceilings held');
-    expect(run.code).toBe(0);
-    for (const label of [ROW_NULL, ROW_EMPTY]) {
-      const row = rowFor(run.out, label);
-      expect(row.mark, run.out).toBe('✓');
-      expect(row.actual, run.out).toBeLessThanOrEqual(row.ceiling);
+  it(
+    'when the scanned scope is untouched, should hold both ceilings',
+    { timeout: 240_000 },
+    async () => {
+      // given: the leg exactly as `repo` mode runs it, over the detector's own
+      //        `src/` walk, with nothing injected anywhere
+      // when: the gate compares what it measured to what the baseline allows
+      // then: exit 0, both rows ✓, and the measured count AT OR BELOW the ceiling.
+      //       NOT equal to it — see the header: the equality made one unrelated
+      //       swallow (or one unrelated cleanup) redden this suite as well as the
+      //       gate, which is two signals for one fact.
+      const run = await measureFullScopeLeg();
+      expect(run.out, run.out).toContain('ceilings held');
+      expect(run.code).toBe(0);
+      for (const label of [ROW_NULL, ROW_EMPTY]) {
+        const row = rowFor(run.out, label);
+        expect(row.mark, run.out).toBe('✓');
+        expect(row.actual, run.out).toBeLessThanOrEqual(row.ceiling);
+      }
     }
-  });
+  );
 
   it('when one unmarked catch {} joins the scanned scope, should turn the leg RED', () => {
     // given: the leg over a fixture carrying EXACTLY the ceiling's worth of
@@ -317,20 +388,8 @@ describe("Scenario: integration — the number is the detector's, the ceiling is
       // batching that keeps 943 paths inside the Windows command-line bound — over the
       // SAME list the leg is handed (`lintFileList()`), and checks the printed row equals
       // that measurement rather than the stale default walk that hid `packages/*/src`.
-      const leg = (await import(
-        pathToFileURL(join(REPO_ROOT, '.husky', 'peaks-gate-silent-warning.mjs')).href
-      )) as {
-        runSilentWarningScan(
-          files: string[],
-          cwd?: string
-        ): { failure: string | null; scannedFiles: number; counts: Record<string, number> };
-      };
-      const list = (await import(
-        pathToFileURL(join(REPO_ROOT, 'scripts', 'lint', 'lint-file-list.mjs')).href
-      )) as { lintFileList(): string[] };
-      const scope = list.lintFileList();
+      const { scope, env } = await measureEnforcedScope();
       expect(scope.length, 'a real enforced scope, not an empty scan').toBeGreaterThan(0);
-      const env = leg.runSilentWarningScan(scope, REPO_ROOT);
       expect(
         env.failure,
         `the enforced-scope detector could not be measured: ${String(env.failure)}`
@@ -339,7 +398,7 @@ describe("Scenario: integration — the number is the detector's, the ceiling is
         env.scannedFiles,
         'the enforced scope is the population both readings count over'
       ).toBe(scope.length);
-      const run = runLeg();
+      const run = await measureFullScopeLeg();
       expect(rowFor(run.out, ROW_NULL).actual).toBe(env.counts['catch-return-null'] ?? 0);
       expect(rowFor(run.out, ROW_EMPTY).actual).toBe(env.counts['empty-catch'] ?? 0);
       // Both silent-warning waves are now complete, so the enforced scope
@@ -356,7 +415,7 @@ describe("Scenario: integration — the number is the detector's, the ceiling is
   it(
     'when the leg prints a ceiling, should read it off the regenerated baseline',
     { timeout: 240_000 },
-    () => {
+    async () => {
       // given: `.peaks/lint/gate-baseline.json`, written by the regenerator from
       //        this same detector
       // when: the leg compares
@@ -365,7 +424,7 @@ describe("Scenario: integration — the number is the detector's, the ceiling is
       for (const key of [KEY_NULL, KEY_EMPTY]) {
         expect(Number.isInteger(artifact[key]), `${key} is not an integer ceiling`).toBe(true);
       }
-      const run = runLeg();
+      const run = await measureFullScopeLeg();
       expect(rowFor(run.out, ROW_NULL).ceiling).toBe(artifact[KEY_NULL]);
       expect(rowFor(run.out, ROW_EMPTY).ceiling).toBe(artifact[KEY_EMPTY]);
     }

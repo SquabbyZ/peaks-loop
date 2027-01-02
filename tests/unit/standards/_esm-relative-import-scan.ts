@@ -261,19 +261,40 @@ interface TreeScan {
 }
 
 /**
+ * A parse cache for a tree that does not change while the guard runs. Parsing
+ * ~1200 files is the expensive part of a walk and both collectors only READ the
+ * parsed AST, so a damaged-arm re-walk can reuse it instead of re-parsing every
+ * file. Callers scanning a tree that might change pass nothing and get a fresh
+ * cache per call.
+ */
+export type ScanCache = Map<string, ts.SourceFile>;
+
+export function createScanCache(): ScanCache {
+  return new Map();
+}
+
+/**
  * Walk a source tree. `root` is a parameter rather than the module constant so
  * the decision below can be driven from a fixture (see the behavior cases);
  * `arm` is a parameter so the injection cases can drive the same walk damaged.
  * Each file is parsed ONCE and handed to both mechanisms.
  */
-export function scanTree(root: string, arm: Arm = FULL_ARM): TreeScan {
+export function scanTree(
+  root: string,
+  arm: Arm = FULL_ARM,
+  cache: ScanCache = createScanCache()
+): TreeScan {
   const files: string[] = [];
   const specifiers: Specifier[] = [];
   const specifiersFlat: Specifier[] = [];
   for (const tree of TREES) {
     for (const file of listTsFiles(join(root, tree), root)) {
       files.push(file);
-      const sourceFile = parse(file);
+      let sourceFile = cache.get(file);
+      if (sourceFile === undefined) {
+        sourceFile = parse(file);
+        cache.set(file, sourceFile);
+      }
       specifiers.push(...collectRelativeSpecifiers(sourceFile, file, root, arm));
       specifiersFlat.push(...collectRelativeSpecifiersFlat(sourceFile, file, root));
     }

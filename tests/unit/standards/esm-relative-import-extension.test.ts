@@ -110,6 +110,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
 import {
+  createScanCache,
   decide,
   describeViolations,
   FULL_ARM,
@@ -144,12 +145,27 @@ declareDimensions(
 
 // ── integration: the real tree ───────────────────────────────────────
 
-describe('Scenario: integration — the guard walks the real src/ + tests/ trees', () => {
-  const scan = scanTree(REPO_ROOT);
-  const violations = decide(scan);
-  // Enumerated once, from git, and reused by both reach assertions below.
-  const filesFromGit = listTsFilesFromGit(REPO_ROOT);
+// The real tree is immutable while this file runs, so one parse cache serves
+// the real scan and every damaged-arm re-walk; each distinct arm walks once.
+const parseCache = createScanCache();
+const scan = scanTree(REPO_ROOT, FULL_ARM, parseCache);
+const violations = decide(scan);
+// Enumerated once, from git, and reused by both reach assertions below.
+const filesFromGit = listTsFilesFromGit(REPO_ROOT);
+const scansByArm = new Map<string, ReturnType<typeof scanTree>>();
 
+function scanDamaged(overrides: Partial<typeof FULL_ARM>): ReturnType<typeof scanTree> {
+  const arm = { ...FULL_ARM, ...overrides };
+  const key = JSON.stringify(arm);
+  let damaged = scansByArm.get(key);
+  if (damaged === undefined) {
+    damaged = scanTree(REPO_ROOT, arm, parseCache);
+    scansByArm.set(key, damaged);
+  }
+  return damaged;
+}
+
+describe('Scenario: integration — the guard walks the real src/ + tests/ trees', () => {
   it('reaches exactly the .ts files git reports under src/ + tests/', () => {
     // Set equality, not a count: a duplicate, a dropped subtree and a narrowed
     // root each break it, and a NEW FILE does not — both sides see it. This is
@@ -202,24 +218,24 @@ describe('Scenario: integration — the guard walks the real src/ + tests/ trees
 // ── injection: damaging the traversal must be visible ────────────────
 
 describe('Scenario: injection — damage to the traversal is visible, not absorbed', () => {
-  const full = scanTree(REPO_ROOT);
+  const full = scan;
 
   it('loses specifiers when the ExportDeclaration arm is dropped', () => {
     // The concrete regression this refuses to leave uncovered: deleting
     // `isExportDeclaration` from the walk. Measured on this tree that arm
     // carries 109 of the 2793 specifiers.
-    const withoutExports = scanTree(REPO_ROOT, { ...FULL_ARM, exports: false });
+    const withoutExports = scanDamaged({ exports: false });
     expect(withoutExports.specifiers.length).toBeLessThan(full.specifiers.length);
   });
 
   it('loses specifiers when the ImportDeclaration arm is dropped', () => {
-    const withoutImports = scanTree(REPO_ROOT, { ...FULL_ARM, imports: false });
+    const withoutImports = scanDamaged({ imports: false });
     expect(withoutImports.specifiers.length).toBeLessThan(full.specifiers.length);
   });
 
   it('loses specifiers when the walk halts at its first match', () => {
     // An early `return` in the recursion. Measured: 900 of the 2793 survive.
-    const truncated = scanTree(REPO_ROOT, { ...FULL_ARM, continueWalk: false });
+    const truncated = scanDamaged({ continueWalk: false });
     expect(truncated.specifiers.length).toBeLessThan(full.specifiers.length);
   });
 
@@ -229,7 +245,7 @@ describe('Scenario: injection — damage to the traversal is visible, not absorb
     // damaged mechanism 1 is exactly the situation the integration cross-check
     // fails on. If a future edit removes an arm from the real walk, the matching
     // injection stops damaging anything and this assertion fails with it.
-    const damaged = scanTree(REPO_ROOT, { ...FULL_ARM, exports: false });
+    const damaged = scanDamaged({ exports: false });
     expect(damaged.specifiers.length).not.toBe(damaged.specifiersFlat.length);
   });
 });
