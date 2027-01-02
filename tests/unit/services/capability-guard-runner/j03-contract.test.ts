@@ -1,8 +1,9 @@
 // tests/unit/services/capability-guard-runner/j03-contract.test.ts
 //
 // Unit coverage for the J03 silent-catch ratchet contract: real detector
-// scripts in a temp project, malformed detector output, missing detector and
-// missing baseline files, plus result/diff shapes and failure text.
+// scripts in a temp project emitting the `--json` envelope, fail-closed
+// handling of malformed envelopes, missing detector and missing baseline
+// files, plus result/diff shapes and failure text.
 //
 // Dimensions covered: behavior, integration, render, a11y.
 
@@ -92,25 +93,48 @@ function makeProject(options: ProjectOptions): { root: string; ctx: GuardContext
   return { root, ctx };
 }
 
-function okDetector(summary = 'catch-return-null=0, empty-catch=59', scanned = '767'): string {
-  return [
-    `console.log('[silent-warning-detector] summary: ${summary}');`,
-    `console.log('scanned ${scanned} files');`
-  ].join('\n');
+/**
+ * A detector stub that emits the `--json` envelope. It exits 3 without output
+ * when `--json` is not passed, so every arm also pins that J03 asks for the
+ * machine-readable envelope rather than parsing the human-text report.
+ */
+function jsonDetector(envelope: Record<string, unknown>, exitCode = 0): string {
+  const payload = JSON.stringify(JSON.stringify(envelope));
+  const lines = [
+    "import { writeSync } from 'node:fs';",
+    "if (!process.argv.includes('--json')) process.exit(3);",
+    `writeSync(1, ${payload});`
+  ];
+  if (exitCode !== 0) lines.push(`process.exit(${String(exitCode)});`);
+  return lines.join('\n');
 }
 
-const CEILING_TEXT = JSON.stringify({ 'catch-return-null': 41, 'empty-catch': 59 });
+const CLEAN_ENVELOPE: Record<string, unknown> = {
+  ok: true,
+  scannedFiles: 767,
+  violationCount: 0,
+  byRule: {},
+  violations: []
+};
+
+const HUMAN_TEXT_CLEAN = [
+  "import { writeSync } from 'node:fs';",
+  "writeSync(1, '[silent-warning-detector] scanned 767 files\\n');",
+  "writeSync(1, '[silent-warning-detector] OK — no silent-warning anti-patterns detected\\n');"
+].join('\n');
+
+const CEILING_TEXT = JSON.stringify({ 'catch-return-null': 0, 'empty-catch': 0 });
 const FALLBACK_ARTIFACT = 'src/services/final-review/final-review-service.ts';
 
 describe('integration — real detector scripts in a temp project', () => {
-  it('when counts stay at or below the ceiling, should pass and name the second source file', async () => {
-    // given: a project whose detector reports counts at the frozen ceilings
+  it('when the envelope reports an empty byRule, should pass and name the second source file', async () => {
+    // given: a project whose detector emits a clean `--json` envelope
     // when: the J03 contract runs
     // then: it passes and selects sourceFiles[1] as the artifact
     const { ctx } = makeProject({
       sourceFiles: ['src/a.ts', 'src/b.ts'],
       existing: ['src/a.ts', 'src/b.ts'],
-      detector: okDetector()
+      detector: jsonDetector(CLEAN_ENVELOPE)
     });
 
     const result = await runJ03Contract(ctx);
@@ -123,22 +147,55 @@ describe('integration — real detector scripts in a temp project', () => {
     });
   });
 
-  it('when the detector reports counts above the ceiling, should fail with each overflow pair', async () => {
-    // given: a project whose detector reports both rules over their ceilings
+  it('when the envelope reports rule counts above zero, should fail with each overflow pair', async () => {
+    // given: a clean baseline project and a detector reporting both rules above 0
     // when: the J03 contract runs
-    // then: it fails and names both "count > ceiling" pairs in the diff detail
+    // then: it fails and names both "count > 0" pairs in the diff detail
     const { ctx } = makeProject({
       sourceFiles: ['src/a.ts', 'src/b.ts'],
       existing: ['src/a.ts', 'src/b.ts'],
-      detector: okDetector('catch-return-null=42, empty-catch=60')
+      detector: jsonDetector({
+        ok: false,
+        scannedFiles: 767,
+        violationCount: 3,
+        byRule: { 'catch-return-null': 1, 'empty-catch': 2 },
+        violations: []
+      })
     });
 
     const result = await runJ03Contract(ctx);
 
     expect(result.status).toBe('fail');
     expect(result.artifactPath).toBe('src/b.ts');
-    expect(result.diff?.after).toContain('catch-return-null: 42 > 41');
-    expect(result.diff?.after).toContain('empty-catch: 60 > 59');
+    expect(result.diff?.after).toContain('catch-return-null: 1 > 0');
+    expect(result.diff?.after).toContain('empty-catch: 2 > 0');
+  });
+
+  it('when the detector exits 1 but still prints the envelope, should read stdout and fail on the count', async () => {
+    // given: a detector that reports one violation and exits 1 after writing stdout
+    // when: the J03 contract runs
+    // then: the envelope is still parsed and the refused swallow fails the contract
+    const { ctx } = makeProject({
+      sourceFiles: ['src/a.ts', 'src/b.ts'],
+      existing: ['src/a.ts', 'src/b.ts'],
+      detector: jsonDetector(
+        {
+          ok: false,
+          scannedFiles: 767,
+          violationCount: 1,
+          byRule: { 'catch-return-null': 1 },
+          violations: []
+        },
+        1
+      )
+    });
+
+    const result = await runJ03Contract(ctx);
+
+    expect(result.status).toBe('fail');
+    expect(result.diff?.after).toBe(
+      'no silent-catch rule count grew past its ceiling (catch-return-null: 1 > 0)'
+    );
   });
 
   it('when a baseline source file is missing, should fail and keep the baseline artifact path', async () => {
@@ -148,7 +205,7 @@ describe('integration — real detector scripts in a temp project', () => {
     const { ctx } = makeProject({
       sourceFiles: ['src/a.ts', 'src/gone.ts'],
       existing: ['src/a.ts'],
-      detector: okDetector()
+      detector: jsonDetector(CLEAN_ENVELOPE)
     });
 
     const result = await runJ03Contract(ctx);
@@ -157,36 +214,58 @@ describe('integration — real detector scripts in a temp project', () => {
     expect(result.artifactPath).toBe('src/gone.ts');
     expect(result.diff?.after).toBe('baseline sourceFiles present (2)');
   });
-});
 
-describe('behavior — malformed detector output and missing pieces', () => {
-  it('when the detector prints no summary or scan line, should report unparseable counts and no scan', async () => {
-    // given: a detector that prints neither the summary line nor the file count
+  it('when a ratcheted rule is absent from byRule, should count it as zero and pass', async () => {
+    // given: an envelope that names only catch-return-null (empty-catch omitted)
     // when: the J03 contract runs
-    // then: the scan and counts probes fail while unparseable counts skip the drift check
+    // then: the omitted rule reads as 0, mirroring the push gate's `byRule[rule] ?? 0`
     const { ctx } = makeProject({
       sourceFiles: ['src/a.ts', 'src/b.ts'],
       existing: ['src/a.ts', 'src/b.ts'],
-      detector: "console.log('nothing useful here');"
+      detector: jsonDetector({ ok: true, scannedFiles: 5, byRule: { 'catch-return-null': 0 } })
+    });
+
+    const result = await runJ03Contract(ctx);
+
+    expect(result.status).toBe('pass');
+    expect(result.artifactPath).toBe('src/b.ts');
+  });
+});
+
+describe('behavior — malformed envelopes and missing pieces', () => {
+  it('when the detector prints human text instead of JSON, should fail every envelope probe', async () => {
+    // given: a detector that prints the clean human-text report with no summary line
+    // when: the J03 contract runs
+    // then: parse, scan, counts and drift probes all fail instead of reading zero
+    const { ctx } = makeProject({
+      sourceFiles: ['src/a.ts', 'src/b.ts'],
+      existing: ['src/a.ts', 'src/b.ts'],
+      detector: HUMAN_TEXT_CLEAN
     });
 
     const result = await runJ03Contract(ctx);
 
     expect(result.status).toBe('fail');
+    expect(result.diff?.after).toContain(
+      'the AST guard emitted a parseable JSON report (unparseable)'
+    );
     expect(result.diff?.after).toContain('the AST guard scanned files (none)');
-    expect(result.diff?.after).toContain('the AST guard reported per-rule counts (unparseable)');
-    expect(result.diff?.after).not.toContain('no silent-catch rule count grew');
-    expect(result.diff?.after).not.toContain('every ratcheted rule was reported');
+    expect(result.diff?.after).toContain(
+      'the AST guard reported per-rule counts (byRule not an object)'
+    );
+    expect(result.diff?.after).toContain(
+      'no silent-catch rule count grew past its ceiling (unscored (byRule not an object))'
+    );
   });
 
-  it('when the summary has malformed pairs and scanned zero files, should skip bad pairs and fail the scan probe', async () => {
-    // given: a summary with one unparseable pair and a zero file count
+  it('when scannedFiles is zero, should fail only the scan probe and name the zero', async () => {
+    // given: a clean envelope whose scannedFiles is 0
     // when: the J03 contract runs
-    // then: valid pairs parse and only the scanned-files probe fails
+    // then: the scan probe fails with the measured zero
     const { ctx } = makeProject({
       sourceFiles: ['src/a.ts', 'src/b.ts'],
       existing: ['src/a.ts', 'src/b.ts'],
-      detector: okDetector('catch-return-null=1, bogus pair, empty-catch=2', '0')
+      detector: jsonDetector({ ok: true, scannedFiles: 0, byRule: {} })
     });
 
     const result = await runJ03Contract(ctx);
@@ -195,20 +274,80 @@ describe('behavior — malformed detector output and missing pieces', () => {
     expect(result.diff?.after).toBe('the AST guard scanned files (0)');
   });
 
-  it('when the summary omits a ratcheted rule, should report the missing rule name', async () => {
-    // given: a detector summary that only reports catch-return-null
+  it('when scannedFiles is a string, should fail the scan probe as no count', async () => {
+    // given: an envelope whose scannedFiles is the string "2387"
     // when: the J03 contract runs
-    // then: the missing-rules probe names empty-catch and fails
+    // then: the non-integer count fails the scan probe instead of passing through
     const { ctx } = makeProject({
       sourceFiles: ['src/a.ts', 'src/b.ts'],
       existing: ['src/a.ts', 'src/b.ts'],
-      detector: okDetector('catch-return-null=5', '3')
+      detector: jsonDetector({ ok: true, scannedFiles: '2387', byRule: {} })
     });
 
     const result = await runJ03Contract(ctx);
 
     expect(result.status).toBe('fail');
-    expect(result.diff?.after).toBe('every ratcheted rule was reported (missing: empty-catch)');
+    expect(result.diff?.after).toBe('the AST guard scanned files (none)');
+  });
+
+  it('when byRule is missing, should fail the counts and drift probes', async () => {
+    // given: an envelope with a valid scannedFiles but no byRule field
+    // when: the J03 contract runs
+    // then: counts are not trusted and the drift probe reports them unscored
+    const { ctx } = makeProject({
+      sourceFiles: ['src/a.ts', 'src/b.ts'],
+      existing: ['src/a.ts', 'src/b.ts'],
+      detector: jsonDetector({ ok: true, scannedFiles: 767 })
+    });
+
+    const result = await runJ03Contract(ctx);
+
+    expect(result.status).toBe('fail');
+    expect(result.diff?.after).toBe(
+      'the AST guard reported per-rule counts (byRule not an object); ' +
+        'no silent-catch rule count grew past its ceiling (unscored (byRule not an object))'
+    );
+  });
+
+  it('when byRule is an array, should treat it as a non-object and fail', async () => {
+    // given: an envelope whose byRule is an array rather than a rule map
+    // when: the J03 contract runs
+    // then: the array is refused instead of reading as an empty rule map
+    const { ctx } = makeProject({
+      sourceFiles: ['src/a.ts', 'src/b.ts'],
+      existing: ['src/a.ts', 'src/b.ts'],
+      detector: jsonDetector({ ok: true, scannedFiles: 767, byRule: [] })
+    });
+
+    const result = await runJ03Contract(ctx);
+
+    expect(result.status).toBe('fail');
+    expect(result.diff?.after).toContain(
+      'the AST guard reported per-rule counts (byRule not an object)'
+    );
+  });
+
+  it('when a per-rule count is not an integer, should name the malformed rule', async () => {
+    // given: an envelope whose catch-return-null value is the string "x"
+    // when: the J03 contract runs
+    // then: the malformed rule is named and the drift probe stays unscored
+    const { ctx } = makeProject({
+      sourceFiles: ['src/a.ts', 'src/b.ts'],
+      existing: ['src/a.ts', 'src/b.ts'],
+      detector: jsonDetector({
+        ok: true,
+        scannedFiles: 767,
+        byRule: { 'catch-return-null': 'x' }
+      })
+    });
+
+    const result = await runJ03Contract(ctx);
+
+    expect(result.status).toBe('fail');
+    expect(result.diff?.after).toBe(
+      'the AST guard reported per-rule counts (malformed: catch-return-null); ' +
+        'no silent-catch rule count grew past its ceiling (unscored (malformed: catch-return-null))'
+    );
   });
 
   it('when the detector is absent, should fail and fall back to the canonical artifact path', async () => {
@@ -242,15 +381,17 @@ describe('behavior — malformed detector output and missing pieces', () => {
     const result = await runJ03Contract(ctx);
 
     expect(result.status).toBe('fail');
-    expect(result.diff?.after).toContain('the AST guard reported per-rule counts (unparseable)');
+    expect(result.diff?.after).toContain(
+      'the AST guard emitted a parseable JSON report (unparseable)'
+    );
     expect(result.diff?.after).not.toContain('the repository AST guard is present');
   });
 
   it('when sourceFiles is empty, should pass using the fallback artifact path', async () => {
-    // given: a baseline row with an empty sourceFiles list and a good detector
+    // given: a baseline row with an empty sourceFiles list and a clean envelope
     // when: the J03 contract runs
     // then: it passes and falls back to the canonical final-review path
-    const { ctx } = makeProject({ sourceFiles: [], detector: okDetector() });
+    const { ctx } = makeProject({ sourceFiles: [], detector: jsonDetector(CLEAN_ENVELOPE) });
 
     const result = await runJ03Contract(ctx);
 
@@ -262,7 +403,7 @@ describe('behavior — malformed detector output and missing pieces', () => {
     // given: a temp project with no capability baseline on disk
     // when: the J03 contract runs
     // then: it rejects naming the unreadable baseline path and code
-    const { root, ctx } = makeProject({ sourceFiles: [], detector: okDetector() });
+    const { root, ctx } = makeProject({ sourceFiles: [], detector: jsonDetector(CLEAN_ENVELOPE) });
     rmSync(join(root, 'openspec'), { recursive: true, force: true });
 
     await expect(runJ03Contract(ctx)).rejects.toThrow('baseline unreadable');
@@ -271,13 +412,13 @@ describe('behavior — malformed detector output and missing pieces', () => {
 
 describe('render — guard result envelope shapes', () => {
   it('when the contract passes, should expose only the four pass keys', async () => {
-    // given: a passing temp project
+    // given: a passing temp project with a clean envelope
     // when: the J03 contract returns
     // then: the result carries journeyId, contract, status and artifactPath only
     const { ctx } = makeProject({
       sourceFiles: ['src/a.ts', 'src/b.ts'],
       existing: ['src/a.ts', 'src/b.ts'],
-      detector: okDetector()
+      detector: jsonDetector(CLEAN_ENVELOPE)
     });
 
     const result = await runJ03Contract(ctx);
@@ -305,14 +446,20 @@ describe('render — guard result envelope shapes', () => {
 });
 
 describe('a11y — failure explanation text', () => {
-  it('when the contract fails, should name the ceiling invariant and remediation reason', async () => {
-    // given: a project whose detector reports a grown count
+  it('when the contract fails, should name the zero ceiling invariant and remediation reason', async () => {
+    // given: a project whose detector reports one reintroduced swallow
     // when: the J03 contract fails
-    // then: the diff states the ceiling before-state and the invariant-broken reason
+    // then: the diff states the zero-ceiling before-state and the invariant-broken reason
     const { ctx } = makeProject({
       sourceFiles: ['src/a.ts', 'src/b.ts'],
       existing: ['src/a.ts', 'src/b.ts'],
-      detector: okDetector('catch-return-null=99, empty-catch=0')
+      detector: jsonDetector({
+        ok: false,
+        scannedFiles: 767,
+        violationCount: 1,
+        byRule: { 'catch-return-null': 1 },
+        violations: []
+      })
     });
 
     const result = await runJ03Contract(ctx);

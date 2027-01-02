@@ -78,7 +78,10 @@ export default defineConfig({
       './tests/_global-setup/packages-build.ts',
       './tests/integration/_dist-freshness-global-setup.ts'
     ],
-    setupFiles: ['./tests/unit/_setup/index.ts'],
+    // No `setupFiles`: this suite spawns the BUILT CLI as a child process, and
+    // the unit-lane setup file defaults `PEAKS_CODEGRAPH_BIN` to the unit
+    // codegraph stub — inheriting it here would exercise the stub instead of
+    // the real upstream codegraph binary (e.g. `codegraph affected --json`).
     testTimeout: 60_000,
     hookTimeout: 60_000,
     pool: 'forks',
