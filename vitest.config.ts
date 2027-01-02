@@ -12,12 +12,38 @@
 // again — no shared mutable files, no real network, no real subprocess
 // in unit tests.
 
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { maxWorkers as workerCount } from './vitest.workers';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)));
+
+// PEAKS_TEST_LANE=fast excludes the slow files measured into
+// config/vitest-slow-lane.json (scripts/run-vitest-lane.mjs sets the variable).
+// Unset, 'full', or any other value keeps the full unit suite unchanged. The
+// lane is an explicit env var like PEAKS_VITEST_MAX_WORKERS, never inferred
+// from VITEST or NODE_ENV.
+const SLOW_LANE_PATH = resolve(projectRoot, 'config', 'vitest-slow-lane.json');
+
+function readSlowLaneFiles(path: string): string[] {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  const files =
+    typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>).files
+      : undefined;
+  if (
+    !Array.isArray(files) ||
+    !files.every((entry): entry is string => typeof entry === 'string')
+  ) {
+    throw new Error(`${path} must be a JSON object with a string "files" array`);
+  }
+  return files;
+}
+
+const fastLaneExclude =
+  process.env.PEAKS_TEST_LANE === 'fast' ? readSlowLaneFiles(SLOW_LANE_PATH) : [];
 
 const srcAlias = {
   find: /^~\/src\/(.*)$/,
@@ -61,7 +87,8 @@ export default defineConfig({
       // product coverage. It stays at this path (the standards doc cites it)
       // but runs from vitest.config.e2e.ts, outside the unit total.
       'tests/unit/_samples/**',
-      'node_modules/**'
+      'node_modules/**',
+      ...fastLaneExclude
     ],
     setupFiles: ['./tests/unit/_setup/index.ts'],
     // The workspace packages are NOT aliased to their `src/` (see the aliases

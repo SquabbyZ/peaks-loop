@@ -5,7 +5,7 @@ This repository uses project-local Peaks standards. Existing repository conventi
 ## Build, test and lint commands
 
 - Build: `pnpm build` — builds the project.
-- Test: `pnpm test` — runs the test suite.
+- Test: `pnpm test` — runs the fast unit lane (skips the slow files listed in `config/vitest-slow-lane.json`); `pnpm test:full` runs the whole unit suite plus the workspace packages. CI, pre-push `test:changed`, the duration/coverage ratchets and `release:full` always run the full lane.
 - Lint: `pnpm lint` — runs the whole-repo GATE RATCHET over the published scope (`src/**` + `packages/*/src/**`): each file is judged against its row in `.peaks/lint/gate-baseline.json` by the same comparator the push gate uses, so it exits 0 on an unchanged tree and 1 when a new file has a finding or a named row grows. It does NOT print every finding; for the raw, uncompressed full-tree report run `pnpm lint:report` (exit 1 on any error-severity finding, independent of the baseline).
 
 ## Peaks standards to read

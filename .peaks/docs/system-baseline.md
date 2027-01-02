@@ -7,9 +7,9 @@
 
 | Metric | Value |
 |---|---:|
-| trackedFiles | 6616 |
+| trackedFiles | 6619 |
 | srcTsFiles | 2387 |
-| testFiles | 2020 |
+| testFiles | 2021 |
 | skillTopLevel | 30 |
 | skillDocs | 39 |
 | referenceDocs | 217 |
