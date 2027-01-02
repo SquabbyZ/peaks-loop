@@ -5,6 +5,11 @@
 // argv upstream receives, and the canonical `--project` resolution.
 // `codegraph-service.ts` re-exports this module's public surface, so every
 // existing import site keeps resolving unchanged.
+//
+// `PEAKS_CODEGRAPH_BIN` overrides only the script path in `args[0]` (read at
+// invocation time): a test seam for the spawned binary. `executable` stays
+// `process.execPath`, and `resolveCodegraphUpstreamLayout()` is untouched so
+// the in-process module oracles and the doctor probe keep reading the install.
 
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
@@ -15,7 +20,7 @@ import { resolveCodegraphProjectRoot, resolveProjectRoot } from './codegraph-ser
 const CODEGRAPH_PACKAGE_NAME = '@colbymchenry/codegraph';
 const CODEGRAPH_PACKAGE_VERSION = '1.6.7';
 const CODEGRAPH_EXECUTABLE = process.execPath;
-const CODEGRAPH_BINARY_PATH = resolveCodegraphBinaryPath();
+const CODEGRAPH_BIN_ENV_OVERRIDE = 'PEAKS_CODEGRAPH_BIN';
 const POSITIONAL_ARGUMENT_PREFIX = '-';
 const ALLOWED_SUBCOMMANDS = [
   'status',
@@ -91,8 +96,15 @@ export type CodegraphProcessRunner = (
 
 // Upstream's on-disk layout is owned by `codegraph-upstream-layout.ts` — the
 // same resolver the two module oracles and the doctor's probe read, so none
-// of the four can disagree about which install it is reading.
+// of the four can disagree about which install it is reading. The env override
+// is read here, per invocation, so a test can toggle it after import.
 function resolveCodegraphBinaryPath(): string {
+  const override = process.env[CODEGRAPH_BIN_ENV_OVERRIDE]?.trim();
+
+  if (override !== undefined && override.length > 0) {
+    return override;
+  }
+
   return resolveCodegraphUpstreamLayout().binaryPath;
 }
 
@@ -246,7 +258,7 @@ function buildFlagArgs(options: CodegraphInvocationOptions): string[] {
 
 function buildCommandArgs(options: CodegraphInvocationOptions, projectRoot: string): string[] {
   return [
-    CODEGRAPH_BINARY_PATH,
+    resolveCodegraphBinaryPath(),
     options.subcommand,
     ...buildSubcommandArgs(options, projectRoot),
     ...buildFlagArgs(options)

@@ -53,7 +53,7 @@ import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declareDimensions } from '../_setup/4dim-template.js';
-import { makeCapturedIo } from '../_setup/io.js';
+import { makeCapturedIo, withEnv } from '../_setup/io.js';
 import {
   cleanupTmpWorkspace,
   useTmpWorkspace,
@@ -409,6 +409,9 @@ describe('rewriteSqliteBackendAdvice (rid-CG-008) — integration', () => {
     // refuses a second `init` over an existing index with its own exit code 73.
     // Retrying in place would turn a third-party abort into a conflict and go red
     // for a reason that has nothing to do with this arm.
+    // This arm's subject is the REAL upstream binary, so opt out of the unit
+    // setup's stub before any invocation captures its script path.
+    withEnv('PEAKS_CODEGRAPH_BIN', undefined);
     let project = mkdtempSync(join(live.path, 'attempt-'));
     let init = await defaultCodegraphProcessRunner(
       createCodegraphInvocation({ subcommand: 'init', project })

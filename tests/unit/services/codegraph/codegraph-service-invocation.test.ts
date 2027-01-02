@@ -16,6 +16,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declareDimensions } from '../../_setup/4dim-template.js';
+import { withEnv } from '../../_setup/io.js';
 import {
   createCodegraphInvocation,
   executeCodegraphInvocation,
@@ -62,6 +63,7 @@ describe('behavior — subcommand argv and canonical cwd', () => {
     // given: a real project directory
     // when: a status invocation is created
     // then: the argv is just the binary and subcommand and the project root is canonical
+    withEnv('PEAKS_CODEGRAPH_BIN', undefined);
     const expectedBinary = resolveCodegraphUpstreamLayout().binaryPath;
 
     const invocation = createCodegraphInvocation({ subcommand: 'status', project });
